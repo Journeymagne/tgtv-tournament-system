@@ -15,7 +15,7 @@ module.exports = {
   version: 134,
   name: "proxy_win_elo",
   async up(client) {
-    await recalculateCompletedGameRatings(client);
+    await recalculateCompletedGameRatings(client, { proxyWinsOnly: true });
     for (const [locale, note] of Object.entries(releaseNotes)) {
       const { rows: [current] } = await client.query(
         "SELECT markdown FROM tournaments.documentation_pages WHERE page_id='changelog' AND locale=$1 FOR UPDATE",

@@ -82,12 +82,26 @@ function ratingReplayOrder(a, b) {
   return a.id - b.id;
 }
 
+// Each new opponent enters the replay at their first affected game. Earlier
+// deltas stay in their opening balance when inferBaseRatings reverses this subset.
+function proxyWinHistory(orderedGames, policies) {
+  const affected = new Set();
+  return orderedGames.filter(game => {
+    if (!isRankedGame(game, policies)) return false;
+    const proxyWin = game.ratingParticipants.some(p => p.isProxy) &&
+      game.ratingParticipants.some(p => p.userId && !p.isProxy && p.resultKey === game.result?.winnerId);
+    if (!proxyWin && !(game.elo && game.playerIds.some(id => affected.has(id)))) return false;
+    for (const id of game.playerIds) affected.add(id);
+    return true;
+  });
+}
+
 async function recalculateCompletedGameRatings(client, options = {}) {
   await require("../db/rating-write-lock").acquireRatingWriteLock(client);
   const includeCombined = options.includeCombined !== false;
   const users = await usersRepo.listForRatingReplay(client, { includeCombined });
   const games = await gamesRepo.listCompletedForRatingReplay(client);
-  const replayGames = games.sort(ratingReplayOrder);
+  games.sort(ratingReplayOrder);
   const tournamentGameIds = games
     .filter((game) => game.sourceType === "tournament_match")
     .map((game) => game.id);
@@ -110,6 +124,7 @@ async function recalculateCompletedGameRatings(client, options = {}) {
       throw new HttpError(409, "Only completed ranked games can have their rating recalculated");
     }
   }
+  const replayGames = options.proxyWinsOnly ? proxyWinHistory(games, tournamentPolicies) : games;
   const ratings = inferBaseRatings(users, replayGames, options);
 
   for (const game of replayGames) {
