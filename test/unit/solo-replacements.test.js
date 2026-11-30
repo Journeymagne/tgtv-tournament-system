@@ -19,11 +19,19 @@ test("a replacement retains seat points while the recorded player remains histor
   assert.equal(participantResultKey(historical), 10);
 });
 
-test("proxy results never change either rating; real unregistered players retain existing rating rules", () => {
+test("a win over a fixed 1000 proxy earns Elo; a loss or draw has no rating effect", () => {
   const registered = { userId: 8, resultKey: 8 };
   const guest = { userId: null, resultKey: -2 };
   const result = { winnerId: 8 };
   const ratings = new Map([[8, 1000]]);
-  assert.equal(calculateParticipantElo([registered, { ...guest, isProxy: true }], ratings, result), null);
+  const proxy = { ...guest, isProxy: true };
+  for (const sides of [[registered, proxy], [proxy, registered]]) {
+    const win = calculateParticipantElo(sides, ratings, result);
+    assert.equal(win[8].delta, 16);
+    assert.deepEqual(win[-2], { before: 1000, after: 1000, delta: 0, fixed: true });
+    assert.equal(calculateParticipantElo(sides, ratings, { winnerId: -2 }), null);
+    assert.equal(calculateParticipantElo(sides, ratings, { winnerId: null }), null);
+  }
+  assert.equal(calculateParticipantElo([registered, guest], ratings, { winnerId: -2 })[8].delta, -16);
   assert.ok(calculateParticipantElo([registered, guest], ratings, result)[8].delta > 0);
 });

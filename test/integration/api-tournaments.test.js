@@ -3022,7 +3022,7 @@ test("running solo replacement keeps standings and historical identity while new
   assert.ok((await gamesRepo.findById(client, next.gameId)).playerIds.includes(replacement.id));
 });
 
-test("multiple proxy replacements are accountless and remain unrated after later linking and replay", async () => {
+test("proxy replacements preserve win-only personal Elo after later linking and replay", async () => {
   const tournament = await createPublishedTournament({ format: "swiss", swissRoundCount: 2 });
   for (const name of ["Proxy A", "Proxy B", "Proxy C", "Proxy D"]) await addUserParticipant(tournament, await createUser(name));
   const replacement = await createUser("After Proxy");
@@ -3042,12 +3042,16 @@ test("multiple proxy replacements are accountless and remain unrated after later
   }
   assert.notEqual(proxies[0].displayName, proxies[1].displayName);
   assert.equal((await client.query("SELECT count(*)::int AS n FROM users")).rows[0].n, count);
-  for (const match of originalMatches) {
+  for (const [index, match] of originalMatches.entries()) {
+    const playerId = match.participantB.userId;
+    const proxyId = -match.participantAId;
     view = await tournamentsApi.saveMatchResultAdmin({ client, user: root,
       params: { ...params, matchId: String(match.id) },
-      body: { scores: scores(-match.participantAId, match.participantB.userId) } });
-    assert.equal((await gamesRepo.findById(client, match.gameId)).elo, null);
-    assert.equal((await usersRepo.findById(client, match.participantB.userId)).rating, 1000);
+      body: { scores: index ? scores(playerId, proxyId) : scores(proxyId, playerId) } });
+    const { elo } = await gamesRepo.findById(client, match.gameId);
+    if (index) assert.equal(elo.combined[playerId].delta, 16);
+    else assert.equal(elo, null);
+    assert.equal((await usersRepo.findById(client, playerId)).rating, index ? 1016 : 1000);
   }
   const seat = proxies[0];
   await tournamentsApi.updateParticipant({ client, user: root,
@@ -3058,7 +3062,9 @@ test("multiple proxy replacements are accountless and remain unrated after later
   assert.equal(view.rounds[0].matches[0].participantA.isProxy, true);
   assert.equal(view.rounds[0].matches[0].participantA.userId, null);
   assert.equal((await gamesRepo.listCompletedForUser(client, replacement.id)).length, 0);
-  for (const match of originalMatches) assert.equal((await gamesRepo.findById(client, match.gameId)).elo, null);
+  assert.equal((await gamesRepo.findById(client, originalMatches[0].gameId)).elo, null);
+  const win = await gamesRepo.findById(client, originalMatches[1].gameId);
+  assert.equal(win.elo.combined[originalMatches[1].participantB.userId].delta, 16);
 });
 
 test("solo replacement rejects outsiders, duplicate players and stale organizer forms", async () => {

@@ -59,6 +59,7 @@ function isRankedGame(game, tournamentPolicies) {
   if (game.sourceType === "tournament_match") {
     return game.tournament?.ratingPolicy === "ranked" || tournamentPolicies.get(game.id) === "ranked";
   }
+  if (tournamentPolicies.has(game.id)) return tournamentPolicies.get(game.id) === "ranked";
   return Boolean(game.elo);
 }
 
@@ -81,22 +82,49 @@ function ratingReplayOrder(a, b) {
   return a.id - b.id;
 }
 
+// Each new opponent enters the replay at their first affected game. Earlier
+// deltas stay in their opening balance when inferBaseRatings reverses this subset.
+function proxyWinHistory(orderedGames, policies) {
+  const affected = new Set();
+  return orderedGames.filter(game => {
+    if (!isRankedGame(game, policies)) return false;
+    const proxyWin = game.ratingParticipants.some(p => p.isProxy) &&
+      game.ratingParticipants.some(p => p.userId && !p.isProxy && p.resultKey === game.result?.winnerId);
+    if (!proxyWin && !(game.elo && game.playerIds.some(id => affected.has(id)))) return false;
+    for (const id of game.playerIds) affected.add(id);
+    return true;
+  });
+}
+
 async function recalculateCompletedGameRatings(client, options = {}) {
   await require("../db/rating-write-lock").acquireRatingWriteLock(client);
   const includeCombined = options.includeCombined !== false;
   const users = await usersRepo.listForRatingReplay(client, { includeCombined });
   const games = await gamesRepo.listCompletedForRatingReplay(client);
-  const replayGames = games.sort(ratingReplayOrder);
+  games.sort(ratingReplayOrder);
   const tournamentGameIds = games
     .filter((game) => game.sourceType === "tournament_match")
     .map((game) => game.id);
   const tournamentPolicies = await tournamentMatchesRepo.ratingPoliciesByGameIds(client, tournamentGameIds);
+  const teamProxyGames = games.filter(game =>
+    game.sourceType === "team_match_game" && game.ratingParticipants.some(p => p.isProxy));
+  if (teamProxyGames.length) {
+    // These historical games can have no saved Elo even when the event was ranked.
+    const { rows } = await client.query(
+      `SELECT g.id, t.rating_policy FROM games g
+       JOIN tournament_team_matches m ON m.id = g.source_id
+       JOIN tournaments t ON t.id = m.tournament_id WHERE g.id = ANY($1::int[])`,
+      [teamProxyGames.map(game => game.id)]
+    );
+    for (const row of rows) tournamentPolicies.set(row.id, row.rating_policy);
+  }
   if (options.requiredGameId) {
     const target = games.find((game) => game.id === options.requiredGameId);
     if (!target || !isRankedGame(target, tournamentPolicies)) {
       throw new HttpError(409, "Only completed ranked games can have their rating recalculated");
     }
   }
+  const replayGames = options.proxyWinsOnly ? proxyWinHistory(games, tournamentPolicies) : games;
   const ratings = inferBaseRatings(users, replayGames, options);
 
   for (const game of replayGames) {
