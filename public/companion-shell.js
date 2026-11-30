@@ -31,6 +31,9 @@
   let tournamentHeader;
   const accounts = [];
   const mounts = [...document.querySelectorAll("[data-companion-nav]")];
+  const hasPortalHelp = mounts.length > 0 && window.self === window.top;
+  let helpSession = null, helpStyle, helpScript, mountHelp;
+  let sessionVersion = 0, latestSession;
   const mainContent = document.querySelector('#app, main, #studio-workspace, #root');
   if (mainContent && !document.querySelector('.skip-link')) {
     if (!mainContent.id) mainContent.id = 'companion-main';
@@ -144,7 +147,68 @@
     tournamentHeader.mount.classList.toggle("companion-tournament-header", Boolean(profile));
     return true;
   }
+  function adminAccountId(value) {
+    return value?.isAdmin === true && value.id != null ? String(value.id) : null;
+  }
+  function removePortalHelp() {
+    helpSession?.controller.abort();
+    helpSession = null;
+  }
+  function invalidateSession() {
+    sessionVersion++;
+    latestSession = null;
+    removePortalHelp();
+  }
+  function mountVerifiedHelp() {
+    if (!helpSession || helpSession.mounted || !mountHelp || !helpStyle?.sheet) return;
+    const { accountId, controller } = helpSession;
+    helpSession.mounted = true;
+    mountHelp(accountId, controller.signal, () => {
+      if (controller.signal.aborted) return;
+      invalidateSession();
+      void session().catch(() => {});
+    });
+  }
+  function registerPortalHelp(mount) {
+    mountHelp = mount;
+    mountVerifiedHelp();
+  }
+  function syncPortalHelp(verifiedUser) {
+    if (!hasPortalHelp) return;
+    const accountId = adminAccountId(verifiedUser);
+    if ((helpSession?.accountId ?? null) !== accountId) {
+      removePortalHelp();
+      if (accountId !== null) helpSession = { accountId, controller: new AbortController(), mounted: false };
+    }
+    if (!helpSession) return;
+    if (!helpStyle) {
+      const style = document.createElement('link');
+      style.rel = 'stylesheet';
+      style.href = '/portal-help.css?v=shared-84741b0dbfde';
+      style.onload = mountVerifiedHelp;
+      style.onerror = () => { style.remove(); helpStyle = null; };
+      helpStyle = style;
+      document.head.append(style);
+    }
+    if (!mountHelp && !helpScript) {
+      const script = document.createElement('script');
+      script.src = '/portal-help.js?v=shared-84741b0dbfde';
+      script.onerror = () => { script.remove(); helpScript = null; };
+      helpScript = script;
+      document.head.append(script);
+    }
+    mountVerifiedHelp();
+  }
   function setUser(value) {
+    // Tournament screens also publish /api/me. Revoke immediately on a change
+    // and let a fresh shared session authorize a newly announced administrator.
+    const accountId = adminAccountId(value);
+    const verifiedAdmin = accountId !== null && helpSession?.accountId === accountId;
+    if (!verifiedAdmin) invalidateSession();
+    publishUser(value);
+    if (hasPortalHelp && accountId !== null && !verifiedAdmin) void session().catch(() => {});
+  }
+  function publishUser(value) {
     const previousId = user?.id;
     user = value;
     // Republish verified identity even when the shell's account is unchanged:
@@ -195,6 +259,7 @@
             await window.KTCommunity?.flush?.();
             const response = await fetch("/api/logout", { method: "POST", credentials: "same-origin" });
             if (!response.ok) throw Error("Не удалось выйти. Повторите попытку.");
+            setUser(null);
             changed();
             location.reload();
           } catch (error) { button.disabled = false; status.textContent = error.message; }
@@ -206,14 +271,27 @@
   function changed() {
     try { localStorage.setItem("kt-companion-session-change", Date.now() + ":" + Math.random()); } catch {}
   }
-  async function session() {
-    const response = await fetch("/api/session", { credentials: "same-origin", cache: "no-store" });
-    if (!response.ok) throw Error("Не удалось проверить вход. Обновите страницу.");
-    const result = await response.json();
+  function session() {
+    latestSession = readSession(++sessionVersion);
+    return latestSession;
+  }
+  async function readSession(version) {
+    let response, result;
+    try {
+      response = await fetch("/api/session", { credentials: "same-origin", cache: "no-store" });
+      if (!response.ok) throw Error("Не удалось проверить вход. Обновите страницу.");
+      result = await response.json();
+    } catch (error) {
+      if (version !== sessionVersion) return latestSession || { user: user ?? null };
+      if (response?.status === 401 || response?.status === 403) removePortalHelp();
+      throw error;
+    }
+    if (version !== sessionVersion) return latestSession || { user: user ?? null };
     const changedAccount = user !== undefined && (user?.id ?? null) !== (result.user?.id ?? null);
     const changedFAQAccess = active === "faq" && user !== undefined &&
       ["isAdmin", "isSuperAdmin", "isFAQModerator"].some(flag => Boolean(user?.[flag]) !== Boolean(result.user?.[flag]));
-    setUser(result.user);
+    syncPortalHelp(result.user);
+    publishUser(result.user);
     if ((window.KTAccount?.id != null && String(result.user?.id) !== String(window.KTAccount.id)) ||
         (["tournament", "faq", "training"].includes(active) && changedAccount) || changedFAQAccess) location.reload();
     return result;
@@ -238,9 +316,9 @@
     setUser(null);
     for (const account of accounts) account.closest('.companion-account-bar').querySelector('.companion-account-status').textContent = "Не удалось проверить вход. Обновите страницу.";
   });
-  window.KTCompanion = { ready, session, setUser, changed, loginUrl, returnAfterLogin, serviceUrl, setTournamentHeader, brandLogoUrl };
+  window.KTCompanion = { ready, session, setUser, changed, loginUrl, returnAfterLogin, serviceUrl, setTournamentHeader, brandLogoUrl, registerPortalHelp };
   if (active !== 'tournament' && mounts[0]) {
-    const script = document.createElement('script'); script.src='/companion-notifications.js?v=shared-020ee48f0ae2'; document.head.append(script);
+    const script = document.createElement('script'); script.src='/companion-notifications.js?v=shared-84741b0dbfde'; document.head.append(script);
   }
   const exports = document.querySelector(".studio-export-menu");
   if (exports) {
@@ -253,6 +331,7 @@
   }
   window.addEventListener("storage", event => {
     if (event.key === "kt-companion-session-change") {
+      invalidateSession();
       if (["tournament", "faq", "training"].includes(active) || (active === "studio" && window.KTAccount?.id != null)) location.reload();
       else void session().catch(() => {});
     }
@@ -260,6 +339,9 @@
   window.addEventListener("focus", () => { void session().catch(() => {}); });
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) void session().catch(() => {});
+  });
+  window.addEventListener("pagehide", event => {
+    if (event.persisted) invalidateSession();
   });
   window.addEventListener("pageshow", event => {
     if (event.persisted) void session().catch(() => {});

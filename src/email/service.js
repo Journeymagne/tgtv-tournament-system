@@ -21,12 +21,29 @@ async function queue(client, user, to, kind, options = {}) {
   const origin = siteOrigin(options.req) || config.site;
   const payload = {
     from: config.fromByOrigin[origin] || config.from, to: [to], ...(config.replyTo ? { reply_to: config.replyTo } : {}),
-    ...message(kind, { name: user.name, locale: options.locale || "ru", link: options.link || origin + "/account-email.html" })
+    ...message(kind, { name: user.name, locale: options.locale, link: options.link, origin, feedback: options.feedback })
   };
   await client.query(
     "INSERT INTO email_outbox(id,user_id,kind,recipient_hash,payload,token_hash,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7)",
     [id, user.id, kind, hash(to), encrypt(payload), options.tokenHash || null,
       options.expires || new Date(Date.now() + 23 * 3600000)]);
+}
+async function feedbackRecipient(client) {
+  const { rows } = await client.query(`
+    SELECT u.id, u.name, e.email, e.locale
+    FROM platform_ownership p
+    JOIN users u ON u.id=p.owner_user_id
+    JOIN user_email_accounts e ON e.user_id=u.id
+    WHERE p.singleton AND e.verified_at IS NOT NULL`);
+  return rows[0] || null;
+}
+async function notifyFeedback(client, item, author, req) {
+  if (!configuration().enabled) return;
+  const recipient = await feedbackRecipient(client);
+  if (!recipient) return;
+  await queue(client, recipient, recipient.email, "feedback_received", {
+    req, locale: recipient.locale, feedback: { id: item.id, author, screen: item.screen, description: item.description }
+  });
 }
 async function invalidate(client, userId, purpose) {
   const { rows } = await client.query(
@@ -69,4 +86,4 @@ async function passwordChanged(client, user, keepSession, req) {
   const data = await account(client, user.id);
   if (data?.email) await queue(client, user, data.email, "password_changed", { locale: data.locale, req });
 }
-module.exports = { account, summary, queue, invalidate, issue, beginRegistration, passwordChanged };
+module.exports = { account, summary, queue, feedbackRecipient, notifyFeedback, invalidate, issue, beginRegistration, passwordChanged };

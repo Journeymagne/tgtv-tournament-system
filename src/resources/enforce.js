@@ -37,12 +37,6 @@ async function before(route, ctx) {
     const limits = await q.limits(client, user.id);
     q.check('tournamentRounds', limits.tournamentRounds, 0, Number(body.swissRoundCount || 0));
     await q.spend(client, user.id, 'tournamentsCreateDay', DAY, '', limits);
-  } else if (action === 'POST /api/feedback') {
-    await q.lock(client, user.id);
-    const limits = await q.limits(client, user.id);
-    const used = await count(client, "SELECT count(*) FROM feedback WHERE user_id=$1 AND status='open'", [user.id]);
-    q.check('feedbackOpen', limits.feedbackOpen, used, used + 1);
-    await q.spend(client, user.id, 'feedbackDay', DAY, '', limits);
   } else if (action === 'POST /api/achievements') {
     await q.spend(client, user.id, 'achievementCreateDay', DAY);
   } else if (action === 'PATCH /api/achievements/:id' || action === 'PATCH /api/faq/entries/:id') {

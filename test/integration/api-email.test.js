@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
 const http = require("node:http");
 const { TEST_DATABASE_URL } = require("../helpers/db");
+const { grantOwner } = require("../helpers/access");
 Object.assign(process.env, {
   DATABASE_URL: TEST_DATABASE_URL, NODE_ENV: "test", HOST: "127.0.0.1",
   EMAIL_PROVIDER: "local", SITE_URL: "http://127.0.0.1",
@@ -145,6 +146,154 @@ test("untrusted host and forwarded headers cannot select a regional sender", asy
   assert.equal(payload.from, "KT Companion <account@auth.ktcompanion.ru>");
   assert.ok(payload.text.includes(origin + "/account-email.html"));
   assert.ok(!payload.text.includes("evil.test"));
+});
+
+async function feedbackJobs() {
+  const { rows } = await pool.query("SELECT user_id,state,payload FROM email_outbox WHERE kind='feedback_received' ORDER BY created_at,id");
+  return rows;
+}
+
+test("portal help admits only admins and saves the confirmed draft with one owner notification", async () => {
+  const chat = "/api/account/portal-help", submit = chat + "/feedback";
+  const owner = await signup(), admin = await signup("HelpAdmin", "help-admin@example.com");
+  await confirm(owner);
+  await grantOwner(pool, { id: owner.body.user.id });
+  const adminId = admin.body.user.id;
+  const problem = "В карточке турнира не открывается вкладка участников.";
+  const ask = (cookie, message, extra = {}) => request(chat, "POST", { locale: "ru", message, ...extra }, cookie);
+  const draft = { screen: "Турниры", clientRequestId: crypto.randomUUID(), expectedAccountId: adminId };
+  assert.equal((await ask(undefined, problem)).status, 401);
+  assert.equal((await request(submit, "POST", { ...draft, description: problem })).status, 401);
+  assert.equal((await ask(admin.cookie, problem)).status, 403);
+  assert.equal((await request(submit, "POST", { ...draft, description: problem }, admin.cookie)).status, 403);
+
+  await pool.query("UPDATE users SET is_admin=TRUE WHERE id=$1", [adminId]);
+  assert.equal((await ask(admin.cookie, problem, { expectedAccountId: owner.body.user.id })).status, 409);
+  const answer = await ask(admin.cookie, "Где найти календарь турниров?");
+  assert.equal(answer.status, 200);
+  assert.equal(answer.body.kind, "answer");
+  assert.ok(answer.body.sources.length);
+  const report = await ask(admin.cookie, problem);
+  assert.equal(report.body.draftDescription, problem);
+  const confirmation = await ask(admin.cookie, "Создайте обращение по этой проблеме.", { history: [problem], previousIssue: report.body.draftDescription });
+  assert.equal(confirmation.body.kind, "support");
+  assert.equal(confirmation.body.draftDescription, problem);
+  assert.equal((await pool.query("SELECT COUNT(*)::int AS count FROM feedback")).rows[0].count, 0);
+  assert.deepEqual(await feedbackJobs(), []);
+
+  const body = { ...draft, description: confirmation.body.draftDescription };
+  const first = await request(submit, "POST", body, admin.cookie);
+  const retry = await request(submit, "POST", body, admin.cookie);
+  assert.equal(first.status, 201);
+  assert.equal(retry.body.feedback.id, first.body.feedback.id);
+  const list = await request("/api/admin/feedback", "GET", undefined, owner.cookie);
+  assert.equal(list.status, 200);
+  assert.equal(list.body.feedback.length, 1);
+  assert.equal(list.body.feedback[0].description, problem);
+  const jobs = await feedbackJobs();
+  assert.equal(jobs.length, 1);
+  assert.equal(jobs[0].user_id, owner.body.user.id);
+  assert.ok(decrypt(jobs[0].payload).text.includes(problem));
+});
+
+test("new feedback emails the verified platform owner in their language and quotes player input safely", async () => {
+  const owner = await signup(), reporter = await signup("OtherAdmin", "admin@example.com");
+  await confirm(owner);
+  await confirm(reporter);
+  await grantOwner(pool, { id: owner.body.user.id });
+  await pool.query("UPDATE users SET is_admin=TRUE WHERE id=$1", [reporter.body.user.id]);
+  await pool.query("UPDATE user_email_accounts SET pending_email='pending@example.com' WHERE user_id=$1", [owner.body.user.id]);
+
+  const report = { screen: "FAQ & Studio", description: "Missing <b>entry</b>." };
+  const response = await regionalRequest("/api/feedback", report, "killteamcompanion.com", "https://killteamcompanion.com", reporter.cookie);
+  assert.equal(response.status, 201);
+  const id = response.body.feedback.id;
+  assert.equal((await request("/api/admin/feedback/" + id, "PATCH", { status: "resolved" }, owner.cookie)).status, 200);
+  const jobs = await feedbackJobs();
+  assert.equal(jobs.length, 1);
+  assert.equal(jobs[0].user_id, owner.body.user.id);
+  assert.equal(jobs[0].state, "pending");
+  const payload = decrypt(jobs[0].payload);
+  assert.deepEqual(payload.to, ["owner@example.com"]);
+  assert.equal(payload.from, "KT Companion <account@auth.killteamcompanion.com>");
+  assert.equal(payload.subject, "KT Companion — New feedback #" + id);
+  assert.ok(payload.text.includes("OtherAdmin"));
+  assert.ok(payload.text.includes(report.description));
+  assert.ok(payload.html.includes("FAQ &amp; Studio"));
+  assert.ok(payload.html.includes("Missing &lt;b&gt;entry&lt;/b&gt;."));
+  assert.ok(payload.html.includes('href="https://killteamcompanion.com/tournament#/administration/feedback"'));
+});
+
+test("feedback is saved when the platform owner is missing, unverified, or email is disabled", async () => {
+  const owner = await signup();
+  const send = () => request("/api/feedback", "POST", { screen: "Home", description: "Menu feedback" }, owner.cookie);
+  assert.equal((await send()).status, 201);
+  await grantOwner(pool, { id: owner.body.user.id });
+  assert.equal((await send()).status, 201);
+  await confirm(owner);
+  process.env.EMAIL_PROVIDER = "disabled";
+  assert.equal((await send()).status, 201);
+  assert.equal((await pool.query("SELECT COUNT(*)::int AS count FROM feedback")).rows[0].count, 3);
+  assert.deepEqual(await feedbackJobs(), []);
+});
+
+test("concurrent feedback retries reuse one receipt, quota charge and owner email", async () => {
+  const owner = await signup(), reporter = await signup("Reporter", "reporter@example.com");
+  await confirm(owner);
+  await grantOwner(pool, { id: owner.body.user.id });
+  const reporterId = reporter.body.user.id;
+  await pool.query("INSERT INTO accounts.resource_quotas(user_id,limits,reason) VALUES($1,$2,$3)",
+    [reporterId, { feedbackDay: 1, feedbackOpen: 1 }, "One support request"]);
+  const body = { clientRequestId: crypto.randomUUID(), screen: "Home", description: "Menu feedback" };
+  const send = changes => request("/api/feedback", "POST", { ...body, expectedAccountId: reporterId, ...changes }, reporter.cookie);
+  const wrongAccount = await send({ expectedAccountId: owner.body.user.id });
+  assert.equal(wrongAccount.status, 409);
+  assert.equal(wrongAccount.body.code, "account_changed");
+  assert.equal((await send({ clientRequestId: "invalid" })).status, 400);
+  const [first, retry] = await Promise.all([send(), send()]);
+  assert.equal(first.status, 201);
+  assert.equal(retry.status, 201);
+  assert.deepEqual(retry.body, first.body);
+  const ticketId = first.body.feedback.id;
+  const normalized = await send({ screen: "   Home   ", description: "Menu   feedback" });
+  assert.equal(normalized.status, 201);
+  assert.equal(normalized.body.feedback.id, ticketId);
+  const conflict = await send({ description: "Different message" });
+  assert.equal(conflict.status, 409);
+  assert.match(conflict.body.error, /different feedback/);
+  const overLimit = await send({ clientRequestId: crypto.randomUUID() });
+  assert.equal(overLimit.body.quota.key, "feedbackOpen");
+  assert.equal((await pool.query("SELECT count(*)::int AS count FROM feedback")).rows[0].count, 1);
+  assert.equal((await pool.query("SELECT hits::int AS hits FROM accounts.resource_budgets WHERE key=$1",
+    ["user:" + reporterId + ":feedbackDay:"])).rows[0].hits, 1);
+  assert.equal((await feedbackJobs()).length, 1);
+
+  assert.equal((await request("/api/admin/feedback/" + ticketId, "DELETE", undefined, owner.cookie)).status, 200);
+  const late = await send();
+  assert.equal(late.status, 201);
+  assert.deepEqual(late.body, first.body);
+  assert.equal((await pool.query("SELECT count(*)::int AS count FROM feedback")).rows[0].count, 0);
+  assert.equal((await feedbackJobs()).length, 1);
+  const anotherAccount = await request("/api/feedback", "POST", body, owner.cookie);
+  assert.equal(anotherAccount.status, 201);
+  assert.notEqual(anotherAccount.body.feedback.id, ticketId);
+  assert.equal((await feedbackJobs()).length, 2);
+});
+
+test("the worker cancels feedback addressed to a former mailbox or former platform owner", async () => {
+  const owner = await signup(), player = await signup("Player", "player@example.com");
+  await confirm(owner);
+  await confirm(player);
+  await grantOwner(pool, { id: owner.body.user.id });
+  const send = () => request("/api/feedback", "POST", { screen: "Studio", description: "Private feedback" }, player.cookie);
+  assert.equal((await send()).status, 201);
+  await pool.query("UPDATE user_email_accounts SET email='changed@example.com' WHERE user_id=$1", [owner.body.user.id]);
+  await tick();
+  assert.equal((await send()).status, 201);
+  await pool.query("UPDATE platform_ownership SET owner_user_id=$1", [player.body.user.id]);
+  await tick();
+  const cancelled = { user_id: owner.body.user.id, state: "cancelled", payload: null };
+  assert.deepEqual(await feedbackJobs(), [cancelled, cancelled]);
 });
 
 test("regional registration and recovery retain their domain without allowing cross-origin requests", async () => {

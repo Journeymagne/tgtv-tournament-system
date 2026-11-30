@@ -8,6 +8,9 @@ const accessManagement = require("./access-management");
 const feedback = require('./feedback');
 
 module.exports = [
+  { method:'POST', path:'/api/account/portal-help', handler:require('./portal-help').ask,
+    auth:'admin', maxBodyBytes:12288 },
+  { method:'POST', path:'/api/account/portal-help/feedback', handler:feedback.create, auth:'admin', tx:true },
   { method:'POST', path:'/api/auth/telegram-link', handler:require('./miniapp-account-link').login,
     tx:true, rateLimit:'auth', miniappLinkLimit:'credentials', maxBodyBytes:4096 },
   { method:'GET', path:'/api/account/quotas', handler:require('./resource-quotas').get, auth:'user' },

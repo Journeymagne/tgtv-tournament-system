@@ -1,0 +1,210 @@
+#portal-help {
+  --help-end: max(20px, env(safe-area-inset-right, 0px));
+  --help-bottom: max(20px, env(safe-area-inset-bottom, 0px));
+  --help-top: max(12px, env(safe-area-inset-top, 0px));
+  --help-view-height: 100vh;
+  position: fixed;
+  z-index: 22;
+  right: var(--help-end);
+  bottom: calc(var(--help-bottom) + var(--help-keyboard, 0px));
+  display: grid;
+  justify-items: end;
+  gap: 10px;
+  min-width: 0;
+  color: var(--ink);
+  font: 14px/1.45 var(--font-ui);
+  letter-spacing: normal;
+  text-align: start;
+  text-transform: none;
+  pointer-events: none;
+}
+@supports (height: 100dvh) { #portal-help { --help-view-height: 100dvh; } }
+
+#portal-help *, #portal-help *::before, #portal-help *::after { box-sizing: border-box; }
+#portal-help [hidden] { display: none !important; }
+#portal-help button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--button-radius);
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font: var(--button-font-weight) 14px/1.25 var(--font-ui);
+  letter-spacing: normal;
+  text-decoration: none;
+  text-transform: none;
+  cursor: pointer;
+}
+#portal-help :is(button, a, input, textarea, .help-log, .help-receipt):focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+#portal-help .help-trigger {
+  width: 50px;
+  height: 50px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: var(--shadow);
+  color: var(--on-accent);
+  font-size: 26px;
+  font-weight: 800;
+  pointer-events: auto;
+}
+#portal-help .help-panel {
+  order: -1;
+  display: flex;
+  flex-direction: column;
+  width: min(24rem, calc(100vw - var(--help-end) - max(12px, env(safe-area-inset-left, 0px))));
+  height: min(30rem, calc(var(--help-view-height) - var(--help-bottom) - var(--help-top) - 60px));
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  pointer-events: auto;
+}
+#portal-help .help-header {
+  position: static;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 54px;
+  margin: 0;
+  padding: 4px 8px 4px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+#portal-help h2 {
+  margin: 0;
+  color: var(--ink);
+  font: 750 17px/1.3 var(--font-ui);
+  letter-spacing: normal;
+  text-transform: none;
+}
+#portal-help .help-close, #portal-help .help-send {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+#portal-help .help-close { color: var(--muted); }
+#portal-help .help-chat, #portal-help .help-log {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+#portal-help .help-log {
+  gap: 16px;
+  padding: 14px 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+#portal-help .help-log:focus-visible { outline-offset: -3px; }
+#portal-help .help-log p, #portal-help .help-feedback p { margin: 0; font: inherit; }
+#portal-help .help-welcome { color: var(--muted); }
+#portal-help .help-message { display: grid; gap: 3px; max-width: 100%; }
+#portal-help .help-author, #portal-help .help-sources > span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+#portal-help .help-you { justify-items: end; align-self: end; max-width: 92%; }
+#portal-help .help-you .help-body {
+  padding: 8px 11px;
+  border-radius: 8px 8px 2px 8px;
+  background: var(--panel-2);
+}
+#portal-help .help-body p, #portal-help .help-you .help-body { white-space: pre-wrap; }
+#portal-help .help-sources { margin-top: 8px; }
+#portal-help .help-sources ul { margin: 3px 0 0; padding-inline-start: 18px; }
+#portal-help .help-sources li + li { margin-top: 4px; }
+#portal-help .help-sources a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; }
+#portal-help .help-log .help-receipt {
+  padding: 9px 12px;
+  border-radius: var(--button-radius);
+  background: var(--panel-2);
+  font-weight: 650;
+}
+#portal-help .help-footer {
+  flex: none;
+  padding: 12px 12px 2px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+#portal-help .help-composer { display: flex; align-items: end; gap: 8px; margin: 0; }
+#portal-help :is(textarea, input) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--button-radius);
+  background: var(--surface-input);
+  box-shadow: none;
+  color: var(--ink);
+  caret-color: var(--accent-text);
+  font: 400 16px/1.4 var(--font-ui);
+  letter-spacing: normal;
+  text-transform: none;
+}
+#portal-help textarea::placeholder { color: var(--muted); opacity: 1; }
+#portal-help .help-composer textarea { flex: 1; max-height: 82px; resize: none; field-sizing: content; }
+#portal-help :is(.help-send, .help-submit) { background: var(--accent); color: var(--on-accent); }
+#portal-help :is(.help-contact, .help-back, .help-retry) { color: var(--accent-text); }
+#portal-help .help-contact { padding-inline: 4px; }
+#portal-help .help-retry { padding-inline: 0; }
+#portal-help .help-feedback {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  margin: 0;
+  padding: 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#portal-help .help-feedback > * { flex-shrink: 0; }
+#portal-help .help-feedback label {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  color: var(--ink);
+  font: 650 14px/1.4 var(--font-ui);
+  letter-spacing: normal;
+  text-transform: none;
+}
+#portal-help .help-feedback textarea { resize: vertical; }
+#portal-help .help-feedback-status { color: var(--danger); }
+#portal-help .help-feedback-status:empty { display: none; }
+#portal-help :is(button, a):hover { transform: none; }
+@media (hover: hover) {
+  #portal-help :is(.help-trigger, .help-send, .help-submit):not(:disabled):hover { background: var(--accent-hover); }
+  #portal-help .help-close:hover { color: var(--ink); background: var(--panel-2); }
+  #portal-help :is(.help-contact, .help-back, .help-retry):hover { text-decoration: underline; text-underline-offset: 3px; }
+}
+#portal-help button:disabled { opacity: .55; cursor: not-allowed; }
+@media (max-width: 600px), (max-height: 500px) {
+  #portal-help { --help-end: max(12px, env(safe-area-inset-right, 0px)); --help-bottom: max(12px, env(safe-area-inset-bottom, 0px)); }
+  #portal-help.is-open .help-trigger { display: none; }
+  #portal-help .help-panel { height: min(30rem, calc(var(--help-view-height) - var(--help-bottom) - var(--help-top))); }
+}
+@media print { #portal-help { display: none; } }

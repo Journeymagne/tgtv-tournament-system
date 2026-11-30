@@ -17,8 +17,20 @@ const background = color => `background-color:${color};background-image:linear-g
 // solid gradients; other clients use the ordinary inline colors. Do not wrap
 // images or the orange/dark-ink CTA: the blend workaround is for light text.
 const copy = html => `<div class="gmail-screen"><div class="gmail-difference">${html}</div></div>`;
-function message(kind, { name, link, locale = "ru" }) {
+function message(kind, { name, link, origin, locale = "ru", feedback }) {
   const en = locale === "en";
+  if (kind === "feedback_received") {
+    return renderMessage({
+      name, en, action: (origin || configuration().site) + "/tournament#/administration/feedback",
+      title: en ? `New feedback #${feedback.id}` : `Новое обращение №${feedback.id}`,
+      intro: en ? `Feedback from ${feedback.author} on “${feedback.screen}”.` : `Обращение от ${feedback.author}. Раздел «${feedback.screen}».`,
+      button: en ? "Open feedback inbox" : "Открыть обращения",
+      note: feedback.description,
+      categoryLabel: en ? "ADMINISTRATION" : "АДМИНИСТРИРОВАНИЕ",
+      noteLabel: en ? "PLAYER MESSAGE" : "СООБЩЕНИЕ ИГРОКА",
+      footer: en ? "Feedback notification from KT Companion." : "Уведомление об обращении в KT Companion."
+    });
+  }
   const texts = en ? {
     verify: ["Confirm your email", "Confirm this address for your KT Companion account.", "Confirm email", "This link is valid for 24 hours. If you did not request this, ignore this email."],
     reset: ["Reset your password", "We received a password reset request for your KT Companion account.", "Set a new password", "This link is valid for 30 minutes and can be used once. Your password stays unchanged until you submit a new one. If this was not you, ignore this email."],
@@ -34,14 +46,20 @@ function message(kind, { name, link, locale = "ru" }) {
   };
   const [title, intro, button, note] = texts[kind] || [];
   if (!title) throw Error("Unknown email template");
+  return renderMessage({
+    name, en, title, intro, button, note,
+    action: link || (origin || configuration().site) + "/account-email.html",
+    categoryLabel: en ? "YOUR COMPANION ACCOUNT" : "ВАШ АККАУНТ КОМПАНЬОНА",
+    noteLabel: en ? "ACCOUNT SECURITY" : "БЕЗОПАСНОСТЬ АККАУНТА",
+    footer: en ? "Automatic account notification from KT Companion." : "Автоматическое уведомление об аккаунте KT Companion."
+  });
+}
+
+function renderMessage({ name, en, title, intro, button, note, action, categoryLabel, noteLabel, footer }) {
   const greeting = (en ? "Hello, " : "Здравствуйте, ") + name + "!";
-  const action = link || configuration().site + "/account-email.html";
   const time = new Date().toISOString();
   const logo = new URL("/brand/kt-companion/app-icon.png", action).href;
   const site = new URL(action).origin;
-  const accountLabel = en ? "YOUR COMPANION ACCOUNT" : "ВАШ АККАУНТ КОМПАНЬОНА";
-  const securityLabel = en ? "ACCOUNT SECURITY" : "БЕЗОПАСНОСТЬ АККАУНТА";
-  const footer = en ? "Automatic account notification from KT Companion." : "Автоматическое уведомление об аккаунте KT Companion.";
   return {
     subject: "KT Companion — " + title,
     text: [greeting, intro, button + ": " + action, note, time].join("\n\n"),
@@ -75,7 +93,7 @@ function message(kind, { name, link, locale = "ru" }) {
       <tr><td class="inset" style="padding:28px 32px;border-bottom:1px solid ${palette.border}">
         <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
           <tr><td width="76" style="vertical-align:middle"><img src="${escapeHtml(logo)}" width="64" height="64" alt="KT Companion" style="display:block;border:0;border-radius:10px"></td>
-          <td style="vertical-align:middle;color:${palette.text};font:800 18px/1.3 ${font};letter-spacing:1px">${copy('KT COMPANION' + `<p style="margin:6px 0 0;color:${palette.muted};font:500 11px/1.5 ${font};letter-spacing:1px">${accountLabel}</p>`)}</td></tr>
+          <td style="vertical-align:middle;color:${palette.text};font:800 18px/1.3 ${font};letter-spacing:1px">${copy('KT COMPANION' + `<p style="margin:6px 0 0;color:${palette.muted};font:500 11px/1.5 ${font};letter-spacing:1px">${categoryLabel}</p>`)}</td></tr>
         </table>
       </td></tr>
       <tr><td class="inset" style="padding:32px 32px 0;color:${palette.text};font:16px/1.6 ${font};overflow-wrap:anywhere;word-wrap:break-word">
@@ -93,7 +111,7 @@ function message(kind, { name, link, locale = "ru" }) {
       <tr><td class="inset" style="padding:0 32px 32px">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${palette.panel}" style="${background(palette.panel)};border:1px solid ${palette.border};border-left:3px solid ${palette.accent};border-radius:7px">
           <tr><td style="padding:16px 18px;color:${palette.text};font:14px/1.6 ${font}">
-            ${copy(`<p style="margin:0 0 8px;color:${palette.text};font:700 10px/1.5 ${font};letter-spacing:1.2px">${securityLabel}</p>
+            ${copy(`<p style="margin:0 0 8px;color:${palette.text};font:700 10px/1.5 ${font};letter-spacing:1.2px">${noteLabel}</p>
             <p style="margin:0;color:${palette.muted}">${escapeHtml(note)}</p>`)}
           </td></tr>
         </table>

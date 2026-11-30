@@ -28,6 +28,12 @@ test("MEDIUM 3: каждый мутирующий маршрут открыва�
   const mutating = routes.filter((route) => MUTATING_METHODS.has(route.method));
   assert.ok(mutating.length > 0, "sanity: there should be mutating routes to check");
   for (const route of mutating) {
+    if (route.method === "POST" && route.path === "/api/account/portal-help") {
+      // The search question travels in the body; this endpoint only reads release-owned help.
+      assert.equal(route.auth, "admin");
+      assert.ok(!route.tx && !route.loadUser && !route.permission);
+      continue;
+    }
     assert.equal(route.tx, true, `${route.method} ${route.path} mutates data and must carry tx: true`);
   }
 });

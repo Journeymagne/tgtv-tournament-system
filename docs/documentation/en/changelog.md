@@ -2,6 +2,12 @@
 
 KT Companion release history, newest first.
 
+## 1.8.9 — 1 December 2026
+
+- Administrators can select “?” to search the Russian or English KT Companion guides. Results include excerpts and links to their sources.
+- In the help widget, review and edit a support request draft. Select “Send request” to submit it and get a request number.
+- When someone submits a new request through the help widget or the Feedback form, the portal emails the super administrator at their verified address. The email links to the feedback inbox.
+
 ## 1.8.8 — 28 November 2026
 
 - In individual and team tournaments, the Details button on a game card opens the score breakdown. Players, spectators and organizers can use it in Swiss and single-elimination rounds. Back returns to the round’s matches.

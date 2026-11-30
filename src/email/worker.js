@@ -1,7 +1,8 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { configuration } = require("./config");
-const { decrypt } = require("./security");
+const { decrypt, hash } = require("./security");
+const { feedbackRecipient } = require("./service");
 const { withClient, withTransaction } = require("../db/pool");
 
 async function claim() {
@@ -16,7 +17,15 @@ async function claim() {
       "(state='pending' OR (state='processing' AND locked_until<NOW())) ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1) " +
       "UPDATE email_outbox SET state='processing',attempts=attempts+1,locked_until=NOW()+INTERVAL '60 seconds'," +
       "first_attempt_at=COALESCE(first_attempt_at,NOW()) WHERE id IN(SELECT id FROM candidate) RETURNING *");
-    return rows[0];
+    const job = rows[0];
+    if (job?.kind === "feedback_received") {
+      const recipient = await feedbackRecipient(client);
+      if (!recipient || recipient.id !== job.user_id || hash(recipient.email) !== job.recipient_hash) {
+        await client.query("UPDATE email_outbox SET state='cancelled', payload=NULL, locked_until=NULL WHERE id=$1", [job.id]);
+        return;
+      }
+    }
+    return job;
   });
 }
 async function deliver(job) {

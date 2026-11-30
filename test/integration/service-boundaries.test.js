@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const net = require('node:net');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const { randomBytes } = require('node:crypto');
+const { randomBytes, randomUUID } = require('node:crypto');
 const { Client } = require('pg');
 const { TEST_DATABASE_URL } = require('../helpers/db');
 process.env.DATABASE_URL = TEST_DATABASE_URL;
@@ -91,6 +91,19 @@ test('scoped services share sessions, save prepared rounds and survive a tournam
     playerUsers.push((await ok(player.post('/api/register', registration('ServicePlayer' + index)), 201)).user);
   }
   for (const route of ['/api/session', '/api/me', '/api/notifications', '/api/studio/drafts', '/api/faq', '/api/knowthykt/progress']) await ok(admin.get(route));
+  await t.test('portal help and its feedback receipts work through the gateway with the accounts database role', async () => {
+    const chat = '/api/account/portal-help', submit = chat + '/feedback';
+    const question = { locale: 'en', message: 'Where is the tournament calendar?' };
+    await ok(createClient(origin).post(chat, question), 401);
+    await ok(players[0].post(chat, question), 403);
+    const answer = await ok(admin.post(chat, question));
+    assert.equal(answer.kind, 'answer');
+    const draft = { screen: 'Calendar', description: 'The month selector is blank.', clientRequestId: randomUUID() };
+    await ok(players[0].post(submit, draft), 403);
+    const ticket = (await ok(admin.post(submit, draft), 201)).feedback;
+    assert.equal((await ok(admin.post(submit, draft), 201)).feedback.id, ticket.id);
+    assert.equal((await ok(admin.get('/api/admin/feedback'))).feedback.filter(item => item.id === ticket.id).length, 1);
+  });
   const weapons = '/api/account/weapon-profiles/shoot';
   await ok(createClient(origin).get(weapons), 401);
   await ok(admin.put(weapons, { name: 'Rifle', model: { numDice: 4, diceStat: 3, normDmg: 3, critDmg: 4, abilities: [] } }));
