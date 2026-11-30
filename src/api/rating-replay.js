@@ -59,6 +59,7 @@ function isRankedGame(game, tournamentPolicies) {
   if (game.sourceType === "tournament_match") {
     return game.tournament?.ratingPolicy === "ranked" || tournamentPolicies.get(game.id) === "ranked";
   }
+  if (tournamentPolicies.has(game.id)) return tournamentPolicies.get(game.id) === "ranked";
   return Boolean(game.elo);
 }
 
@@ -91,6 +92,18 @@ async function recalculateCompletedGameRatings(client, options = {}) {
     .filter((game) => game.sourceType === "tournament_match")
     .map((game) => game.id);
   const tournamentPolicies = await tournamentMatchesRepo.ratingPoliciesByGameIds(client, tournamentGameIds);
+  const teamProxyGames = games.filter(game =>
+    game.sourceType === "team_match_game" && game.ratingParticipants.some(p => p.isProxy));
+  if (teamProxyGames.length) {
+    // These historical games can have no saved Elo even when the event was ranked.
+    const { rows } = await client.query(
+      `SELECT g.id, t.rating_policy FROM games g
+       JOIN tournament_team_matches m ON m.id = g.source_id
+       JOIN tournaments t ON t.id = m.tournament_id WHERE g.id = ANY($1::int[])`,
+      [teamProxyGames.map(game => game.id)]
+    );
+    for (const row of rows) tournamentPolicies.set(row.id, row.rating_policy);
+  }
   if (options.requiredGameId) {
     const target = games.find((game) => game.id === options.requiredGameId);
     if (!target || !isRankedGame(target, tournamentPolicies)) {

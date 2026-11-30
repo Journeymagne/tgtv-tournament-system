@@ -18,6 +18,7 @@ const teamsRepo = require("../db/repositories/player-teams");
 const rostersRepo = require("../db/repositories/team-rosters");
 const teamMatchesRepo = require("../db/repositories/team-matches");
 const { tournamentSummaryView, tournamentTableView, gameView } = require("./views");
+const { applyTournamentElo } = require("./tournament-elo");
 const { recalculateCompletedGameRatings } = require("./rating-replay");
 const { calculateSubmittedResult, matchScoreFor } = require("../domain/scoring");
 const { calculateElo, ELO_K } = require("../domain/elo");
@@ -1611,9 +1612,10 @@ async function applyFinalGameResult(client, tournament, game, result, submittedB
   const gamesApi = require("./games");
   if (replaceCompleted && game.elo) await gamesApi.reverseElo(client, game);
   if (game.hasProxy) {
+    const elo = await applyTournamentElo(client, tournament, game.ratingParticipants, result);
     return gamesRepo.saveFinalResult(client, game.id, {
       result: { ...result, confirmedBy: submittedBy, confirmedAt: nowIso() },
-      elo: null, submittedBy, newSubmission: true
+      elo, submittedBy, newSubmission: true
     });
   }
   const people = await usersRepo.lockByIds(client, game.playerIds);
@@ -1657,6 +1659,7 @@ async function handleGameRequest(context, action) {
   if (participants.length !== 2) throw new HttpError(409, "Game participant snapshots are missing");
   game.resultPlayerIds = participants.map((participant) => participant.resultKey);
   game.playerUserIds = participants.map((participant) => participant.userId);
+  game.ratingParticipants = participants;
   game.hasProxy = participants.some((participant) => participant.isProxy);
   const removed = await client.query(
     "SELECT id FROM tournament_team_rosters WHERE id = ANY($1::int[]) AND status = 'withdrawn'",

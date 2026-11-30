@@ -2,6 +2,10 @@
 
 KT Companion release history, newest first.
 
+## 1.8.9 — 1 December 2026
+
+- Winning a ranked game against a proxy bot earns personal Elo against a fixed opponent rating of 1000. A loss or draw leaves the player’s rating unchanged. This also applies to past games in individual and team tournaments.
+
 ## 1.8.8 — 28 November 2026
 
 - In individual and team tournaments, the Details button on a game card opens the score breakdown. Players, spectators and organizers can use it in Swiss and single-elimination rounds. Back returns to the round’s matches.

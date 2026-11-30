@@ -10,7 +10,6 @@ function calculateElo(ratingA, ratingB, scoreA) {
 // Result keys identify both registered players and guests; user IDs identify
 // accounts whose ratings can actually change. Never discard the guest's slot.
 function calculateParticipantElo(participants, ratings, result) {
-  if (participants.some((p) => p.isProxy)) return null;
   if (participants.length !== 2 || !participants.some((p) => p.userId)) return null;
   if (participants.some((p) => p.userId && !ratings.has(p.userId))) return null;
   const [a, b] = participants;
@@ -18,6 +17,8 @@ function calculateParticipantElo(participants, ratings, result) {
   if (winner !== null && winner !== a.resultKey && winner !== b.resultKey) {
     throw new Error("Result winner does not match game participants");
   }
+  if (participants.some((p) => p.isProxy) &&
+      !participants.some((p) => !p.isProxy && p.userId && p.resultKey === winner)) return null;
   const beforeA = a.userId ? ratings.get(a.userId) : UNREGISTERED_OPPONENT_RATING;
   const beforeB = b.userId ? ratings.get(b.userId) : UNREGISTERED_OPPONENT_RATING;
   const scoreA = winner === a.resultKey ? 1 : winner === b.resultKey ? 0 : 0.5;

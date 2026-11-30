@@ -22,7 +22,7 @@ const { normalizeRoundDeadline } = require("../domain/tournaments/round-deadline
 const { buildStandings } = require("../domain/tournaments/standings");
 const { matchParticipant, participantResultKey, winnerParticipantIdFromResult, assertMatchWinner, tournamentResultSnapshot } = require("../domain/tournaments/results");
 const { calculateSubmittedResult, parseKillzone } = require("../domain/scoring");
-const { calculateParticipantElo } = require("../domain/elo");
+const { applyTournamentElo } = require("./tournament-elo");
 const { normalizeFactions, registeredFactions, validateResultFactions } = require("../domain/tournaments/factions");
 const { usesSharedTeamTables, teamSizeFor } = require("../domain/team-tournaments");
 const { uniqueSlug } = require("../domain/tournaments/slug");
@@ -1772,27 +1772,6 @@ async function ensureTournamentGame(client, tournament, match, participantA, par
   return game;
 }
 
-async function applyTournamentElo(client, tournament, participantA, participantB, result) {
-  if (tournament.ratingPolicy !== "ranked" || participantA.isProxy || participantB.isProxy) return null;
-  const participants = [participantA, participantB].map((participant) => ({
-    userId: participant.userId || null, resultKey: participantResultKey(participant)
-  }));
-  const userIds = [...new Set(participants.map((p) => p.userId).filter(Number.isInteger))];
-  if (!userIds.length) return null;
-  const players = await usersRepo.lockByIds(client, userIds);
-  if (players.length !== userIds.length) throw new HttpError(409, "One of the tournament players has been deleted");
-  const calculate = (mode) => calculateParticipantElo(participants,
-    new Map(players.map((player) => [player.id, usersRepo.ratingForVenue(player, mode)])), result);
-  const venueElo = calculate(tournament.venueMode);
-  const combined = calculate("combined");
-  for (const p of participants) {
-    if (!p.userId) continue;
-    await usersRepo.addRating(client, p.userId, venueElo[p.resultKey].delta, tournament.venueMode);
-    await usersRepo.addRating(client, p.userId, combined[p.resultKey].delta, "combined");
-  }
-  return { ...venueElo, combined };
-}
-
 async function recalculateStandingsAdmin({ client, user, params, body = {} }) {
   if (!canManageTournament(user, params.id)) throw new HttpError(403, "Tournament access required");
   const tournament = await requireTournament(client, params.id, { forUpdate: true });
@@ -2366,7 +2345,7 @@ async function completeMatch(
   const finalResult = resultForTournament(tournament, result, user?.id || null);
   if (replaceCompleted) await reverseMatchElo(client, tournament, match);
   const game = await ensureTournamentGame(client, tournament, match, participantA, participantB);
-  const elo = await applyTournamentElo(client, tournament, participantA, participantB, finalResult);
+  const elo = await applyTournamentElo(client, tournament, [participantA, participantB], finalResult);
   const updatedGame = await gamesRepo.saveFinalResult(client, game.id, {
     result: finalResult,
     elo,
