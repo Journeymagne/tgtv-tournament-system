@@ -74,6 +74,7 @@ services:
     environment:
       <<: *env
       SERVICE_NAME: accounts
+      PORTAL_HELP_GRANT_SECRET: ${PORTAL_HELP_GRANT_SECRET:-}
       DATABASE_URL: postgres://kt_accounts:${ACCOUNTS_DB_PASSWORD}@postgres:5432/tgtv_tournament
       EMAIL_PROVIDER: ${EMAIL_PROVIDER:-disabled}
       EMAIL_OUTBOX_KEY: ${EMAIL_OUTBOX_KEY:-}

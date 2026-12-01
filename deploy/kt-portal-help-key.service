@@ -1,0 +1,6 @@
+[Unit]
+Description=Apply updated portal assistant credentials
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl try-restart kt-portal-help.service

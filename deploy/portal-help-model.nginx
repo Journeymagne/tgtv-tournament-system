@@ -1,0 +1,18 @@
+# Loaded only by the HTTPS server for killteamcompanion.com.
+location ^~ /portal-model/ {
+    client_max_body_size 72k;
+    access_log off;
+    proxy_cache off;
+    proxy_pass http://127.0.0.1:3049;
+    proxy_http_version 1.1;
+    proxy_set_header Host killteamcompanion.com;
+    proxy_set_header Connection "";
+    proxy_set_header X-KT-Client-IP $remote_addr;
+    proxy_set_header X-Forwarded-For "";
+    proxy_set_header X-Real-IP "";
+    proxy_set_header Forwarded "";
+    proxy_set_header Authorization "";
+    proxy_set_header Cookie "";
+    proxy_connect_timeout 3s;
+    proxy_read_timeout 50s;
+}

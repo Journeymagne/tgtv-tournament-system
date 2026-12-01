@@ -65,6 +65,8 @@ jobs:
           cache: npm
       - name: Install application dependencies without calculator build
         run: npm ci --ignore-scripts
+      - name: Install the regional model service dependencies
+        run: npm ci --prefix services/portal-help-inference --ignore-scripts
       - name: Run selected tests
         run: node scripts/ci-plan.js --run
       - name: Check generated shared assets and account fields

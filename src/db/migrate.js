@@ -133,7 +133,8 @@ const MIGRATIONS = [
   require("./migrations/133_tournament_match_details_release_notes"),
   require("./migrations/134_feedback_receipts"),
   require("./migrations/135_portal_help_release_notes"),
-  require("./migrations/136_proxy_win_elo")
+  require("./migrations/136_proxy_win_elo"),
+  require("./migrations/137_portal_model_help")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `

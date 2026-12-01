@@ -1,0 +1,9 @@
+[Unit]
+Description=Reload the portal assistant after its owner changes the OpenAI credentials
+
+[Path]
+PathChanged=/etc/kt-portal-help/edge.env
+Unit=kt-portal-help-key.service
+
+[Install]
+WantedBy=multi-user.target

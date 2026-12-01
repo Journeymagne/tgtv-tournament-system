@@ -97,6 +97,17 @@ async function runSendStatic(url) {
   return res;
 }
 
+test("only the isolated portal help worker can contact a personal HTTPS provider", async () => {
+  const worker = await runSendStatic("/portal-help-provider.js");
+  assert.equal(worker.statusCode, 200);
+  assert.match(worker.headers["Content-Security-Policy"], /default-src 'none'; connect-src https:/);
+  for (const page of ["/portal-help.js", "/home.html"]) {
+    const response = await runSendStatic(page);
+    assert.equal(response.statusCode, 200);
+    assert.doesNotMatch(response.headers["Content-Security-Policy"], /connect-src https:/);
+  }
+});
+
 test("sendStatic отдаёт существующий файл: статус 200, Content-Type из таблицы MIME, security-заголовки", async () => {
   const res = await runSendStatic("/app.js");
   assert.equal(res.statusCode, 200);

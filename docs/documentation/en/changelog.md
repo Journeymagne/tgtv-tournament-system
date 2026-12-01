@@ -2,6 +2,11 @@
 
 KT Companion release history, newest first.
 
+## 1.8.11 — 1 December 2026
+
+- The administrator’s assistant uses portal guides to compose its answers and follows the conversation. The pairing guide explains how undoing a step, resetting a match’s pairings and rolling back a round affect games and results.
+- In supported countries, the assistant uses the official OpenAI API when the portal has a key configured. Widget settings also accept the HTTPS endpoint, model name and personal key for an OpenAI-compatible service. The browser sends the key to the selected service and keeps it only for the current widget session.
+
 ## 1.8.10 — 1 December 2026
 
 - Winning a ranked game against a proxy bot earns personal Elo against a fixed opponent rating of 1000. A loss or draw leaves the player’s rating unchanged. This also applies to past games in individual and team tournaments.

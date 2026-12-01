@@ -1,0 +1,14 @@
+{
+  "name": "kt-portal-help-inference",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "mmdb-lib": "3.0.5"
+  }
+}

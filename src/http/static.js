@@ -150,6 +150,12 @@ function sendStatic(req, res) {
         .replace("frame-ancestors 'none'", "frame-ancestors 'self' https://web.telegram.org https://*.web.telegram.org");
     }
 
+    if (filePath === path.join(PUBLIC_DIR, "portal-help-provider.js")) {
+      // Only the isolated model client can contact the administrator's chosen HTTPS provider.
+      headers["Content-Security-Policy"] = "default-src 'none'; connect-src https:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
+      headers["Permissions-Policy"] = "local-network=(), loopback-network=(), local-network-access=()";
+    }
+
     if (req.headers["if-none-match"] === entry.etag) {
       res.writeHead(304, headers);
       res.end();

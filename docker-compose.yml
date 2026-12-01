@@ -6,6 +6,8 @@ services:
     env_file:
       - .env
     environment:
+      PORTAL_HELP_GRANT_SECRET: ""
+      OPENAI_API_KEY: ""
       POSTGRES_USER: tgtv
       POSTGRES_PASSWORD: ${DB_PASSWORD}
       POSTGRES_DB: tgtv_tournament

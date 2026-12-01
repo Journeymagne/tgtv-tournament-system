@@ -97,7 +97,8 @@ test('scoped services share sessions, save prepared rounds and survive a tournam
     await ok(createClient(origin).post(chat, question), 401);
     await ok(players[0].post(chat, question), 403);
     const answer = await ok(admin.post(chat, question));
-    assert.equal(answer.kind, 'answer');
+    assert.equal(answer.kind, 'generate');
+    assert.equal(answer.messages[0].role, 'system');
     const draft = { screen: 'Calendar', description: 'The month selector is blank.', clientRequestId: randomUUID() };
     await ok(players[0].post(submit, draft), 403);
     const ticket = (await ok(admin.post(submit, draft), 201)).feedback;

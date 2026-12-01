@@ -1,0 +1,15 @@
+[Unit]
+Description=Refresh country data for KT Companion portal assistant
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+StateDirectory=kt-portal-help-geo
+StateDirectoryMode=0755
+WorkingDirectory=/opt/kt-portal-help/current/services/portal-help-inference
+ExecStart=/bin/bash /opt/kt-portal-help/current/deploy/update-portal-help-geo.sh
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true

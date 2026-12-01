@@ -24,6 +24,8 @@ server {
     ssl_protocols TLSv1.2 TLSv1.3;
     client_max_body_size 100m;
 
+    include /etc/kt-portal-help/portal-help-model.nginx;
+
     location / {
         proxy_pass https://193.19.118.183;
         proxy_ssl_server_name on;

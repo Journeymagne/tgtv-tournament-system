@@ -169,10 +169,18 @@ test("portal help admits only admins and saves the confirmed draft with one owne
 
   await pool.query("UPDATE users SET is_admin=TRUE WHERE id=$1", [adminId]);
   assert.equal((await ask(admin.cookie, problem, { expectedAccountId: owner.body.user.id })).status, 409);
-  const answer = await ask(admin.cookie, "Где найти календарь турниров?");
+  const prompt = "Где найти календарь турниров?";
+  const regionOrigin = "https://ktcompanion.ru";
+  process.env.PORTAL_HELP_GRANT_SECRET = crypto.randomBytes(32).toString("hex");
+  const answer = await regionalRequest(chat, { message: prompt, locale: "ru" }, "ktcompanion.ru", regionOrigin, admin.cookie);
   assert.equal(answer.status, 200);
-  assert.equal(answer.body.kind, "answer");
+  assert.equal(answer.body.kind, "generate");
   assert.ok(answer.body.sources.length);
+  const grant = require("../../src/portal-help/grant").verifyGrant(answer.body.grant, process.env.PORTAL_HELP_GRANT_SECRET, regionOrigin);
+  assert.equal(grant.sub, String(adminId));
+  assert.equal(grant.sourceCount, answer.body.sources.length);
+  assert.deepEqual(grant.messages, answer.body.messages);
+  delete process.env.PORTAL_HELP_GRANT_SECRET;
   const report = await ask(admin.cookie, problem);
   assert.equal(report.body.draftDescription, problem);
   const confirmation = await ask(admin.cookie, "Создайте обращение по этой проблеме.", { history: [problem], previousIssue: report.body.draftDescription });

@@ -42,7 +42,7 @@
   text-transform: none;
   cursor: pointer;
 }
-#portal-help :is(button, a, input, textarea, .help-log, .help-receipt):focus-visible {
+#portal-help :is(button, a, input, textarea, select, .help-log, .help-receipt):focus-visible {
   outline: 2px solid var(--accent-text);
   outline-offset: 2px;
 }
@@ -116,7 +116,7 @@
   overflow-wrap: anywhere;
 }
 #portal-help .help-log:focus-visible { outline-offset: -3px; }
-#portal-help .help-log p, #portal-help .help-feedback p { margin: 0; font: inherit; }
+#portal-help .help-log p, #portal-help .help-feedback p, #portal-help .help-model-settings p { margin: 0; font: inherit; }
 #portal-help .help-welcome { color: var(--muted); }
 #portal-help .help-message { display: grid; gap: 3px; max-width: 100%; }
 #portal-help .help-author, #portal-help .help-sources > span {
@@ -134,7 +134,7 @@
 #portal-help .help-sources { margin-top: 8px; }
 #portal-help .help-sources ul { margin: 3px 0 0; padding-inline-start: 18px; }
 #portal-help .help-sources li + li { margin-top: 4px; }
-#portal-help .help-sources a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; }
+#portal-help .help-sources a, #portal-help .help-availability a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; }
 #portal-help .help-log .help-receipt {
   padding: 9px 12px;
   border-radius: var(--button-radius);
@@ -147,8 +147,10 @@
   border-top: 1px solid var(--line);
   background: var(--panel);
 }
+#portal-help .help-footer .help-active-provider { margin: 0 0 6px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+#portal-help .help-actions { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 #portal-help .help-composer { display: flex; align-items: end; gap: 8px; margin: 0; }
-#portal-help :is(textarea, input) {
+#portal-help :is(textarea, input, select) {
   display: block;
   width: 100%;
   min-width: 0;
@@ -167,11 +169,12 @@
 }
 #portal-help textarea::placeholder { color: var(--muted); opacity: 1; }
 #portal-help .help-composer textarea { flex: 1; max-height: 82px; resize: none; field-sizing: content; }
-#portal-help :is(.help-send, .help-submit) { background: var(--accent); color: var(--on-accent); }
-#portal-help :is(.help-contact, .help-back, .help-retry) { color: var(--accent-text); }
-#portal-help .help-contact { padding-inline: 4px; }
-#portal-help .help-retry { padding-inline: 0; }
-#portal-help .help-feedback {
+#portal-help :is(.help-send, .help-submit, .help-model-apply) { background: var(--accent); color: var(--on-accent); }
+#portal-help :is(.help-contact, .help-back, .help-retry, .help-configure, .help-example, .help-model-back, .help-model-open) { color: var(--accent-text); }
+#portal-help .help-actions button { padding-inline: 4px; }
+#portal-help :is(.help-retry, .help-configure, .help-example) { padding-inline: 0; }
+#portal-help .help-configure { margin-inline-end: 12px; }
+#portal-help .help-feedback, #portal-help .help-model-settings {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -182,8 +185,8 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
-#portal-help .help-feedback > * { flex-shrink: 0; }
-#portal-help .help-feedback label {
+#portal-help .help-feedback > *, #portal-help .help-model-settings > * { flex-shrink: 0; }
+#portal-help .help-feedback label, #portal-help .help-model-settings label {
   display: grid;
   gap: 5px;
   margin: 0;
@@ -193,13 +196,18 @@
   text-transform: none;
 }
 #portal-help .help-feedback textarea { resize: vertical; }
-#portal-help .help-feedback-status { color: var(--danger); }
-#portal-help .help-feedback-status:empty { display: none; }
+#portal-help :is(.help-feedback-status, .help-model-error) { color: var(--danger); }
+#portal-help :is(.help-feedback-status, .help-model-error, .help-access):empty { display: none; }
+#portal-help .help-personal { display: grid; gap: 10px; }
+#portal-help .help-example { justify-self: start; }
+#portal-help .help-model-settings :is(.help-availability, .help-recipient, #portal-help-key-scope) { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+#portal-help .help-availability a { font-size: 12px; }
+#portal-help .help-model-settings .help-recipient { color: var(--ink); }
 #portal-help :is(button, a):hover { transform: none; }
 @media (hover: hover) {
-  #portal-help :is(.help-trigger, .help-send, .help-submit):not(:disabled):hover { background: var(--accent-hover); }
+  #portal-help :is(.help-trigger, .help-send, .help-submit, .help-model-apply):not(:disabled):hover { background: var(--accent-hover); }
   #portal-help .help-close:hover { color: var(--ink); background: var(--panel-2); }
-  #portal-help :is(.help-contact, .help-back, .help-retry):hover { text-decoration: underline; text-underline-offset: 3px; }
+  #portal-help :is(.help-contact, .help-back, .help-retry, .help-configure, .help-example, .help-model-back, .help-model-open):hover { text-decoration: underline; text-underline-offset: 3px; }
 }
 #portal-help button:disabled { opacity: .55; cursor: not-allowed; }
 @media (max-width: 600px), (max-height: 500px) {

@@ -8,7 +8,7 @@ const readSource = filename => fs.readFileSync(filename, 'utf8').replace(/\r\n/g
 const assets = [
   'theme-boot.js', 'companion-tokens.css', 'companion-tabs.css', 'companion-shell.css', 'companion-shell.js',
   'companion-i18n.js', 'companion-auth.js', 'companion-notifications.js',
-  'portal-help.js', 'portal-help.css',
+  'portal-help.js', 'portal-help.css', 'portal-help-provider.js',
   'companion-notifications.css', 'companion/css/common.css', 'companion/css/base.css',
   'companion/css/components.css', 'companion/css/nav.css', 'training/journey-shared.css',
   'exodite-runner.css', 'styles.css', 'dice/dice.css', 'miniapp/app.css',

@@ -1,3 +1,5 @@
+const fs = require("node:fs");
+const path = require("node:path");
 const { SERVICE_PATHS } = require("../domain/sites");
 const documentation = require("../../docs/documentation/pages.json");
 const pairingInstructions = require("../../public/pairing-instructions");
@@ -292,7 +294,35 @@ const pairingFormats = {
   "wtc-doubles-irl": "wtcDoublesIrl"
 };
 
-async function loadSources({ locale } = {}) {
+const recoveryHeadings = {
+  ru: {
+    "Отменить последнее действие": "pairing-undo-step",
+    "Сбросить паринг": "pairing-reset-match",
+    "Откатить раунд": "tournament-undo-round"
+  },
+  en: {
+    "Undo last action": "pairing-undo-step",
+    "Reset pairing": "pairing-reset-match",
+    "Undo round": "tournament-undo-round"
+  }
+};
+
+// The browser opens this document for a citation. Read the same release-owned
+// sections into the prompt so that the explanation and its source stay in sync.
+function recoverySources(language) {
+  const filename = path.join(__dirname, "../../docs/documentation", language, "pairing-instructions.md");
+  const markdown = fs.readFileSync(filename, "utf8");
+  const sources = [];
+  for (const section of markdown.split(/^## /m).slice(1)) {
+    const newline = section.indexOf("\n");
+    const title = section.slice(0, newline).trim();
+    const id = recoveryHeadings[language][title];
+    if (id) sources.push({ id, title, text: section.slice(newline + 1).trim(), url: documentationUrl + "/pairing-instructions" });
+  }
+  return sources;
+}
+
+function loadSources({ locale } = {}) {
   const language = locale === "ru" ? "ru" : "en";
   const published = new Set(documentation[language].filter(page => !page.archived).map(page => page.id));
   const sources = cards
@@ -300,6 +330,7 @@ async function loadSources({ locale } = {}) {
     .map(card => ({ id: card.id, url: card.url, ...card[language] }));
 
   if (published.has("pairing-instructions")) {
+    sources.push(...recoverySources(language));
     for (const [id, format] of Object.entries(pairingFormats)) {
       const guide = pairingInstructions.guides[language][format];
       sources.push({

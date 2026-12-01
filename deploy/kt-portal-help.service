@@ -1,0 +1,27 @@
+[Unit]
+Description=KT Companion regional portal assistant
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+WorkingDirectory=/opt/kt-portal-help/current/services/portal-help-inference
+Environment=NODE_ENV=production
+Environment=PORTAL_HELP_COUNTRY_DB=/var/lib/kt-portal-help-geo/country.mmdb
+EnvironmentFile=/etc/kt-portal-help/grant.env
+EnvironmentFile=-/etc/kt-portal-help/edge.env
+ExecStart=/usr/bin/node server.js
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

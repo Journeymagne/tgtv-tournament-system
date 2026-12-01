@@ -9,6 +9,7 @@ function credentials() {
   return { DATABASE_URL: 'postgres://owner:owner-secret@127.0.0.1:5432/app', DB_PASSWORD: 'owner-compose-secret',
     TEST_DATABASE_URL: 'postgres://test_owner:test-secret@127.0.0.1:5432/test', NODE_ENV: 'development', PORT: '3000',
     TGTV_ENV_LOADED: '0', EMAIL_PROVIDER: 'resend', EMAIL_OUTBOX_KEY: 'outbox-secret', RESEND_API_KEY: 'mail-secret',
+    PORTAL_HELP_GRANT_SECRET: 'grant-secret', OPENAI_API_KEY: 'edge-only-secret',
     TELEGRAM_MODE: 'polling', TELEGRAM_BOT_TOKEN: 'telegram-secret',
     FUTURE_DB_PASSWORD: 'future-secret', RETIRED_DATABASE_URL: 'postgres://retired:retired-secret@127.0.0.1/old',
     ...Object.fromEntries(SERVICES.flatMap(name => [
@@ -39,6 +40,8 @@ for (const [launcher, build] of Object.entries(launchers)) {
         assert.equal(scoped.password, launcher === 'single' ? service + '-explicit-secret' : base[service.toUpperCase() + '_DB_PASSWORD']);
       }
       assert.equal(env.RESEND_API_KEY, service === 'accounts' ? 'mail-secret' : undefined);
+      assert.equal(env.PORTAL_HELP_GRANT_SECRET, service === 'accounts' ? 'grant-secret' : undefined);
+      assert.equal(env.OPENAI_API_KEY, undefined);
       assert.equal(env.EMAIL_OUTBOX_KEY, service === 'accounts' ? 'outbox-secret' : undefined);
       assert.equal(env.EMAIL_PROVIDER, service === 'accounts' ? 'resend' : 'disabled');
       assert.equal(env.TELEGRAM_BOT_TOKEN, service === 'tournaments' ? 'telegram-secret' : undefined);

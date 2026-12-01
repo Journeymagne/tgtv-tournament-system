@@ -4,6 +4,7 @@ function sanitizeServiceEnvironment(source, service) {
   for (const key of Object.keys(env)) {
     const name = key.toUpperCase();
     if (name === 'DB_PASSWORD' || name === 'TEST_DATABASE_URL' || /_(?:DB_PASSWORD|DATABASE_URL)$/.test(name)) delete env[key];
+    else if (name === 'OPENAI_API_KEY' || (name === 'PORTAL_HELP_GRANT_SECRET' && service !== 'accounts')) delete env[key];
     else if (service !== 'accounts' && /^(EMAIL_|RESEND_)/.test(name)) delete env[key];
     else if (service !== 'tournaments' && /^TELEGRAM_/.test(name)) delete env[key];
   }

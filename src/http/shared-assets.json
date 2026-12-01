@@ -1,5 +1,5 @@
 {
-  "version": "shared-84741b0dbfde",
+  "version": "shared-a0a2c67dc1b8",
   "assets": [
     "theme-boot.js",
     "companion-tokens.css",
@@ -11,6 +11,7 @@
     "companion-notifications.js",
     "portal-help.js",
     "portal-help.css",
+    "portal-help-provider.js",
     "companion-notifications.css",
     "companion/css/common.css",
     "companion/css/base.css",

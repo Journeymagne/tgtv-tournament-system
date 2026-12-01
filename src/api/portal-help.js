@@ -1,6 +1,8 @@
-const { HttpError, ValidationError } = require('../http/io');
+const { HttpError, ValidationError, clientKey } = require('../http/io');
+const { TRUST_PROXY } = require('../config');
 const { siteOrigin } = require('../http/sites');
 const { answerQuestion, MAX_ISSUE_LENGTH } = require('../portal-help/assistant');
+const { issueGrant } = require('../portal-help/grant');
 
 function cleanMessage(value, limit = 800) {
   if (typeof value !== 'string' || !value.trim() || value.length > limit || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value)) {
@@ -21,11 +23,21 @@ async function ask({ client, req, user, body }) {
   }
   const message = cleanMessage(body.message);
   const previous = body.history === undefined ? [] : body.history;
-  if (!Array.isArray(previous) || previous.length > 2) throw new ValidationError('portalHelp.invalidHistory');
-  const history = previous.map(text => cleanMessage(text));
+  if (!Array.isArray(previous) || previous.length > 4) throw new ValidationError('portalHelp.invalidHistory');
+  const history = previous.map(turn => {
+    if (typeof turn === 'string') return cleanMessage(turn);
+    if (!turn || !['user', 'assistant'].includes(turn.role)) throw new ValidationError('portalHelp.invalidHistory');
+    return { role: turn.role, content: cleanMessage(turn.content, turn.role === 'user' ? 800 : 1200) };
+  });
   const previousIssue = body.previousIssue === undefined ? '' : cleanMessage(body.previousIssue, MAX_ISSUE_LENGTH);
+  const result = await answerQuestion(client, { message, history, locale: body.locale, previousIssue });
+  if (result.kind === 'generate') {
+    const grant = issueGrant({ userId: user.id, origin: siteOrigin(req), clientIp: clientKey(req, TRUST_PROXY),
+      locale: body.locale, messages: result.messages, sourceCount: result.sources.length }, process.env.PORTAL_HELP_GRANT_SECRET);
+    if (grant) result.grant = grant;
+  }
   return {
-    body: await answerQuestion(client, { message, history, locale: body.locale, previousIssue }),
+    body: result,
     headers: { 'Cache-Control': 'no-store' }
   };
 }

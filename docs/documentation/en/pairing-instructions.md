@@ -91,3 +91,21 @@
 3. Each captain secretly chooses an opposing Sword for their own Shield from the other team's two Swords. Both choices are revealed together. The remaining Swords form the third pairing.
 
 4. Defender chooses the table for their Shield; Attacker chooses its mission. Attacker then chooses the table for their Shield; Defender chooses its mission. The third pairing automatically receives the remaining table and mission.
+
+## Undo last action
+
+While the tournament is in progress, either captain or an organizer with permission to manage the tournament can select Undo last action in a team match. Both captains return to the previous step. Earlier choices are kept and the last step can be played again. The button is available when the match is open for pairing and has an action to undo.
+
+If the match already has individual games, those games are deleted. If any game has a result awaiting confirmation or a confirmed result, the portal asks you to confirm removal of the results and recalculates player and team ratings. If a later round has already been created, undo later rounds first.
+
+## Reset pairing
+
+While the tournament is in progress, an organizer with permission to manage the tournament can return one team match to a selected phase in Administration. On the match card, choose a phase under Reset to, then select Reset pairing. Choices from that phase onward must be made again. Step-by-step WTC Doubles restarts from initiative. Manual formats reopen the assignments. A bye, forfeit or withdrawn roster closes the match for pairing.
+
+Resetting clears the pairing history and removes all individual games for this match, including submitted and confirmed results. After you confirm the reset, the portal recalculates player and team ratings. If a later round has already been created, undo later rounds first.
+
+## Undo round
+
+On the Matches tab in Administration, an organizer with permission to manage the tournament can select Undo round. The entire latest round of a tournament in progress returns to an editable draft. In a team tournament, the prepared first round can also be undone before the tournament starts. A submitted or confirmed game result blocks the rollback. To proceed, reset those results first. Finish editing the restored round before undoing another round.
+
+In a team tournament, the draft keeps the team matchups, line numbers, tables with their numbers and images, and missions. Active individual games in the round are removed. When the round restarts, captains choose the player pairings, tables and missions for their matches again. In a solo tournament, the draft keeps the player pairings, assigned tables, mission and any bye. Active games from that round are also removed.
