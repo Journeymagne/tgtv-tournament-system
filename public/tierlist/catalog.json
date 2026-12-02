@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "teams": [
     {
       "id": "angels-of-death",
@@ -191,6 +191,13 @@
       "logo": "/kill-team-logos/Kommandos.webp"
     },
     {
+      "id": "legion-of-the-damned",
+      "name": "Legion Of The Damned",
+      "image": "/kill-team-logos/Legion%20Of%20The%20Damned.webp",
+      "statsName": "Legion Of The Damned",
+      "logo": "/kill-team-logos/Legion%20Of%20The%20Damned.webp"
+    },
+    {
       "id": "legionaries",
       "name": "Legionaries",
       "image": "/tierlist/images/legionaries-balefire-acolyte.png",
@@ -217,6 +224,13 @@
       "image": "/tierlist/images/nemesis-claw.png",
       "statsName": "Nemesis Claw",
       "logo": "/kill-team-logos/Nemesis%20Claw.webp"
+    },
+    {
+      "id": "nobz-mob",
+      "name": "Nobz Mob",
+      "image": "/kill-team-logos/Nobz%20Mob.webp",
+      "statsName": "Nobz Mob",
+      "logo": "/kill-team-logos/Nobz%20Mob.webp"
     },
     {
       "id": "novitiates",

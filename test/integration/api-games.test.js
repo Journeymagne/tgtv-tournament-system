@@ -47,9 +47,64 @@ function scores(winnerId, loserId) {
   };
 }
 
-async function openGame() {
-  return gamesRepo.insert(client, { challengeId: null, playerIds: [alpha.id, bravo.id] });
+async function openGame(approvedOpsId = "approved-ops-2025") {
+  return gamesRepo.insert(client, { approvedOpsId, challengeId: null, playerIds: [alpha.id, bravo.id] });
 }
+
+test("Approved Ops 2026 conceals both choices through concurrent confirmations and binds the revealed choices to the score", async () => {
+  const preMatch = require("../../src/api/pre-match");
+  const game = await openGame("approved-ops-2026");
+  const params = { id: String(game.id) };
+  const change = (user, body) => withOwnTransaction(db => preMatch.change({ client: db, user, params, body }));
+  const submit = () => withOwnTransaction(db => api.submitResult({ client: db, user: alpha, params,
+    body: { scores: scores(alpha.id, bravo.id) } }));
+  const alphaChoice = { action: "confirm", faction: "Kasrkin", tacOp: "Ritual", primary: "kill", passOpponent: true };
+  const bravoChoice = { action: "confirm", faction: "Blades of Khaine", tacOp: "Scout Ahead", primary: "tac", aspectArchetype: "Recon" };
+  assert.equal((await preMatch.get({ client, user: alpha, params })).body.phase, "choosing");
+  await assert.rejects(submit(), { status: 409 });
+  await assert.rejects(change(alpha, { ...alphaChoice, tacOp: "Scout Ahead" }), { status: 400 });
+  await assert.rejects(change(bravo, { ...bravoChoice, aspectArchetype: "Security" }), { status: 400 });
+  await assert.rejects(change(alpha, { action: "reveal" }), { status: 409 });
+  const outsider = await usersRepo.insert(client, { name: "Other", passwordHash: "s:h", rating: 1000 });
+  await assert.rejects(change(outsider, { action: "pass" }), { status: 403 });
+  const hidden = await Promise.all([change(alpha, alphaChoice), change(bravo, bravoChoice)]);
+  for (const response of hidden) assert.deepEqual(response.body.choices, {});
+  const sealed = (await preMatch.get({ client, user: bravo, params })).body;
+  assert.equal(sealed.phase, "ready");
+  assert.deepEqual(sealed.ready, [alpha.id, bravo.id]);
+  assert.deepEqual(sealed.choices, {});
+  assert.equal(JSON.stringify((await api.getOne({ client, user: bravo, params })).game).includes("Ritual"), false);
+  await assert.rejects(change(alpha, { action: "pass" }), { status: 409 });
+  await assert.rejects(submit(), { status: 409 });
+  const opened = await Promise.all([change(alpha, { action: "reveal" }), change(bravo, { action: "reveal" })]);
+  for (const response of opened) {
+    assert.equal(response.body.choices[alpha.id].tacOp, "Ritual");
+    assert.equal(response.body.choices[bravo.id].tacOp, "Scout Ahead");
+  }
+  const saved = (await submit()).game.pendingResult.result;
+  assert.equal(saved.scores[alpha.id].primary, "kill");
+  assert.equal(saved.scores[alpha.id].primaryBonus, 2);
+  assert.equal(saved.scores[bravo.id].faction, "Blades of Khaine");
+  await withOwnTransaction(db => api.respondToResult({ client: db, user: bravo, params: { ...params, action: "confirm-result" } }));
+  assert.deepEqual((await preMatch.get({ client, user: bravo, params })).body.choices, opened[0].body.choices);
+});
+
+test("an already confirmed player can pass for a missing opponent; manual scoring remains available for that side", async () => {
+  const preMatch = require("../../src/api/pre-match");
+  const game = await openGame("approved-ops-2026");
+  const params = { id: String(game.id) };
+  const change = body => withOwnTransaction(db => preMatch.change({ client: db, user: alpha, params, body }));
+  await change({ action: "confirm", faction: "Kasrkin", tacOp: "Ritual", primary: "tac" });
+  await change({ action: "pass-opponent" });
+  const revealed = (await change({ action: "reveal" })).body;
+  assert.equal(revealed.choices[alpha.id].passed, false);
+  assert.equal(revealed.choices[bravo.id].passed, true);
+  const submitted = scores(alpha.id, bravo.id);
+  submitted[bravo.id].tacOp = "Sabotage";
+  const result = await withOwnTransaction(db => api.submitResult({ client: db, user: alpha, params, body: { scores: submitted } }));
+  assert.equal(result.game.pendingResult.result.scores[bravo.id].tacOp, "Sabotage");
+  assert.equal(result.game.pendingResult.result.scores[bravo.id].primary, "kill");
+});
 
 test("игра загружается отдельно по id", async () => {
   const game = await openGame();

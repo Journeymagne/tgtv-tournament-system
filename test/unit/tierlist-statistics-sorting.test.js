@@ -124,6 +124,12 @@ test('tierlist asks the server to select each top three from all candidates and 
   await load('team');
   assert.equal(teamStats.data.games, 5);
   assert.equal(requests.length, 4, 'both the historical and default results are cached separately');
+  teamStats.approvedOpsId = 'approved-ops-2025';
+  teamStats.seasonId = 'past';
+  await load('team');
+  const filtered = new URL(requests[4], 'http://localhost').searchParams;
+  assert.equal(filtered.get('approvedOpsId'), teamStats.approvedOpsId);
+  assert.equal(filtered.get('seasonId'), teamStats.seasonId);
 });
 
 test('tierlist columns and reset independently change one ranking while preserving the other', async () => {
@@ -150,7 +156,9 @@ test('all-time player rankings remain visible when the current season has no gam
     return targets.get(id);
   };
   const current = { id: 'q4', name: 'Q4' }, previous = { id: 'q3', name: 'Q3' };
-  targets.set('team-stats-season', { options: [], replaceChildren(...options) { this.options = options; } });
+  for (const id of ['team-stats-season', 'team-stats-pack']) {
+    targets.set(id, { options: [], replaceChildren(...options) { this.options = options; } });
+  }
   const context = { teamStats: { teamId: 'aquilons', status: 'ready', data: { season: current, availableSeasons: [current, previous],
     games: 0, winRate: null, topPlayers: [{ userId: 1, games: 11, wins: 9, wilsonScore: 52.3014 }], topTacOps: [] } },
     state: { selected: 'aquilons', teamsById: new Map([['aquilons', { id: 'aquilons', name: 'Tempestus Aquilons' }]]) },

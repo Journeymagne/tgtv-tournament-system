@@ -32,7 +32,9 @@ const CLASSIFIED_TRACK = [
   "Celestian Insidiants",
   "Murderwing",
   "Spectre Squad",
-  "Dragon Masters"
+  "Dragon Masters",
+  "Legion Of The Damned",
+  "Nobz Mob"
 ];
 
 const EXTRA_TRACK_TEAMS = [

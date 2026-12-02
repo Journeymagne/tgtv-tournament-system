@@ -11,16 +11,17 @@ const extract = name => {
 
 test("all tournament tabs use the same header and facts for viewers and managers", () => {
   const render = new Function("t", "escapeHtml", "tournamentFormatSummary", "formatLabel", "teamSizeFor", "tournamentStatusClass", "tournamentStatusLabel",
-    "metricCard", "tournamentDateLabel", "tournamentParticipantCountLabel", "tournamentRoundsLabel", "venueModeLabel", "seasonLabel",
+    "metricCard", "tournamentDateLabel", "tournamentParticipantCountLabel", "tournamentRoundsLabel", "venueModeLabel", "seasonLabel", "opsForGame",
     `${extract("isListedTournamentParticipant")}; ${extract("listedTournamentParticipants")}; ${extract("tournamentCompactHeaderMarkup")}; return tournamentCompactHeaderMarkup;`
   )(key => key, String, () => "Swiss", () => "Swiss", () => 3, () => "open", () => "In progress", (label, value) => `<div>${label}:${value}</div>`,
-    () => "18 Sep", () => "24/128", () => "6", () => "Tabletop Simulator", () => "2026 Q3");
+    () => "18 Sep", () => "24/128", () => "6", () => "Tabletop Simulator", () => "2026 Q3", require("../../public/game-data").opsForGame);
   const data = { tournament: { name: "A Living Killteam", participantMode: "team" }, rosters: [], rounds: [] };
   const publicHeader = render(data);
   for (const activeTab of ["preview", "standings", "matches", "stats", "participants", "settings", "tables"]) {
     assert.equal(render(data, { admin: true, activeTab }), publicHeader);
   }
   assert.match(publicHeader, /2026 Q3/);
+  assert.match(publicHeader, /Approved Ops 2025/);
   assert.match(publicHeader, /24\/128/);
 });
 

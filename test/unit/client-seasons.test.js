@@ -53,6 +53,25 @@ test("solo and team tournament games move to their selected season regardless of
   }
 });
 
+test("AO 2026 results move into the new Q4 season at Moscow midnight for every source", () => {
+  const before = "2026-12-02T20:59:59.999Z", boundary = "2026-12-02T21:00:00Z";
+  const q4 = seasons.find(season => season.id === "2026-q4-dataslate");
+  const ao = currentSeason(boundary);
+  assert.equal(ao.name, "Dataslate Q4 AO 2026");
+  assert.equal(currentSeason(before).id, q4.id);
+  for (const sourceType of ["challenge", "tournament_match", "team_match_game"]) {
+    const game = { sourceType, approvedOpsId: "approved-ops-2026", submittedAt: before };
+    assert.equal(gameInSeason(game, ao), false);
+    assert.equal(gameInSeason(game, q4), true);
+    game.submittedAt = boundary;
+    assert.equal(gameInSeason(game, ao), true);
+    assert.equal(gameInSeason(game, q4), false);
+    delete game.approvedOpsId;
+    assert.equal(gameInSeason(game, ao), false);
+    assert.equal(gameInSeason(game, q4), true);
+  }
+});
+
 test("the default season follows the latest active period without selecting a future season", () => {
   const available = [
     { id: "future", startsAt: "2027-01-01T00:00:00+04:00", endsAt: null },

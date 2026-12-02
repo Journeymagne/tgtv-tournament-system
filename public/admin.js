@@ -714,6 +714,12 @@ function adminTournamentSetupForm(data, { active, creating, canApplyTiebreakers 
             ${data.calendarTimeZone ? `<p class="field-help" id="tournament-setup-timezone">${adminLabel('Время показано в вашем часовом поясе. Часовой пояс календаря', 'Time is shown in your local time zone. Calendar time zone')} &middot; ${escapeHtml(data.calendarTimeZone)}</p>` : ""}
           </div>
           <div class="field">
+            <label for="tournament-setup-ops">Approved Ops</label>
+            <select id="tournament-setup-ops" name="approvedOpsId" ${tournament.roundDraft || data.rounds?.length ? "disabled" : lockAttrs}>
+              ${approvedOpsOptionsHtml(creating ? DEFAULT_APPROVED_OPS : opsForGame(tournament).id)}
+            </select>
+          </div>
+          <div class="field">
             <label for="tournament-setup-season">${t("tournaments.field.season")}</label>
             <select id="tournament-setup-season" name="seasonId" ${canChangeSeason ? "" : "disabled"}>
               ${seasons.map((season) => `<option value="${escapeHtml(season.id)}" ${(tournament.seasonId || newTournamentDefaultSeason().id) === season.id ? "selected" : ""}>${escapeHtml(season.name)}</option>`).join("")}
@@ -725,6 +731,8 @@ function adminTournamentSetupForm(data, { active, creating, canApplyTiebreakers 
               ${venueModeOptions.map((option) => `<option value="${escapeHtml(option.key)}" ${(tournament.venueMode || "tts") === option.key ? "selected" : ""}>${escapeHtml(t(option.labelKey))}</option>`).join("")}
             </select>
           </div>
+          <label class="checkbox-line"><input type="checkbox" name="tacOpChoice" data-read-only="${readOnly}" ${tournament.tacOpChoice === false ? "" : "checked"} ${textLockAttrs}>
+            <span>${t("admin.tournament.field.tacOpChoice")}</span></label>
           ${adminTournamentVenueAddressField(tournament, textLockAttrs)}
         </div>
         <details class="admin-settings-section">
@@ -1487,6 +1495,17 @@ function wireAdminTournamentFormBehavior() {
   wireAdminTournamentSetupTabs();
   document.querySelectorAll(".admin-tournament-form").forEach((form) => {
     wireTournamentLogo(form);
+    const packField = form.elements.approvedOpsId;
+    const choiceField = form.elements.tacOpChoice;
+    if (packField && choiceField) {
+      const syncChoice = () => {
+        const applicable = packField.value === DEFAULT_APPROVED_OPS;
+        choiceField.closest("label").hidden = !applicable;
+        choiceField.disabled = !applicable || choiceField.dataset.readOnly === "true";
+      };
+      packField.addEventListener("change", syncChoice);
+      syncChoice();
+    }
     const formatSelect = form.querySelector("[data-admin-tournament-format]");
     if (formatSelect && formatSelect.dataset.modeBaseDisabled === undefined) {
       formatSelect.dataset.modeBaseDisabled = formatSelect.disabled ? "1" : "0";
@@ -2146,8 +2165,10 @@ function adminTournamentBodyFromForm(form, options = {}) {
     }
   }
   setFormValue(body, form, "ratingPolicy");
+  if (form.elements.tacOpChoice && !form.elements.tacOpChoice.disabled) body.tacOpChoice = form.elements.tacOpChoice.checked;
   setFormValue(body, form, "challengeCreditPolicy");
   setFormValue(body, form, "seasonId");
+  setFormValue(body, form, "approvedOpsId");
   setFormValue(body, form, "pairingMode");
   setFormValue(body, form, "venueMode");
   setFormValue(body, form, "venueAddress");

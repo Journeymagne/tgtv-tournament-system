@@ -12,7 +12,8 @@ const playerTeamsApi = require("../../src/api/player-teams");
 const teamTournamentsApi = require("../../src/api/team-tournaments");
 const usersRepo = require("../../src/db/repositories/users");
 const gamesRepo = require("../../src/db/repositories/games");
-const { CRIT_OPS } = require("../../src/domain/kill-teams");
+const { DEFAULT_APPROVED_OPS, approvedOpsPacks } = require("../../public/game-data");
+const CRIT_OPS = approvedOpsPacks[DEFAULT_APPROVED_OPS].critOpOptions;
 
 // Direct handler calls must have the same atomic boundary as production routes.
 // In particular, deferred result guards run after both game and match writes.
@@ -79,6 +80,7 @@ async function createUser(name, overrides = {}) {
 function tournamentBody(overrides = {}) {
   return {
     name: "August Cup",
+    tacOpChoice: false,
     description: "A test tournament with enough public data to publish.",
     gameSystem: "Warhammer 40k Kill Team",
     startsAt: "2026-08-10T10:00:00.000Z",
@@ -135,6 +137,45 @@ async function reviewSoloCup(count = 4, overrides = {}, factions = []) {
   }
   return { tournament, started: await closeAndStart(tournament), params: { id: String(tournament.id) } };
 }
+
+test("tournament pre-match checks registered factions and guards both match result routes until reveal", async () => {
+  const preMatch = require("../../src/api/pre-match");
+  const { tournament, started } = await reviewSoloCup(6, { tacOpChoice: true, factionCount: 2 }, ["Kasrkin", "Legionaries"]);
+  const match = started.rounds[0].matches[0];
+  const a = await usersRepo.findById(client, match.participantA.userId);
+  const b = await usersRepo.findById(client, match.participantB.userId);
+  const params = { id: tournament.id, matchId: match.id };
+  const toggle = tacOpChoice => tournamentsApi.updateAdmin({ client, user: root, params: { id: tournament.id }, body: { tacOpChoice } });
+  const inspect = gameId => preMatch.get({ client, user: root, params: { id: gameId } });
+  const body = { scores: scores(a.id, b.id) };
+  const change = (user, choice) => inTransaction(client, () => preMatch.change({ client, user, params: { id: match.gameId }, body: choice }));
+  const confirm = { action: "confirm", faction: "Blades of Khaine", tacOp: "Ritual", primary: "kill", aspectArchetype: "Security" };
+  await assert.rejects(change(a, confirm), { status: 400 });
+  await change(a, { ...confirm, faction: "Kasrkin" });
+  await toggle(false);
+  assert.equal((await inspect(match.gameId)).body.phase, "off");
+  await toggle(true);
+  assert.deepEqual((await inspect(match.gameId)).body.ready, []);
+  await change(a, { ...confirm, faction: "Kasrkin" });
+  await change(b, { action: "pass" });
+  await assert.rejects(tournamentsApi.submitResult({ client, user: a, params, body }), { status: 409 });
+  await assert.rejects(tournamentsApi.saveMatchResultAdmin({ client, user: root, params, body }), { status: 409 });
+  await change(b, { action: "reveal" });
+  await toggle(false);
+  assert.equal((await inspect(match.gameId)).body.phase, "revealed");
+  await tournamentsApi.submitResult({ client, user: a, params, body });
+  const manual = started.rounds[0].matches[1];
+  const manualParams = { id: tournament.id, matchId: manual.id };
+  const manualScores = scores(manual.participantA.userId, manual.participantB.userId);
+  await tournamentsApi.saveMatchResultAdmin({ client, user: root, params: manualParams, body: { scores: manualScores } });
+  await toggle(true);
+  assert.equal((await inspect(manual.gameId)).body.phase, "off");
+  manualScores[manual.participantA.userId].kill = 3;
+  await tournamentsApi.saveMatchResultAdmin({ client, user: root, params: manualParams, body: { scores: manualScores } });
+  const saved = (await gamesRepo.findById(client, match.gameId)).result;
+  assert.equal(saved.scores[a.id].tacOp, "Ritual");
+  assert.equal(saved.scores[a.id].primary, "kill");
+});
 
 test("IRL preparation rejects shared physical tables and reserves later explicit assignments", async () => {
   const tournament = await createPublishedTournament({ format: "swiss", swissRoundCount: 3, venueMode: "irl" });
@@ -535,7 +576,7 @@ for (const phase of ["sword_selection", "environment_selection"]) {
       await inTransaction(client, () => teamTournamentsApi.selectSword({ ...context, body: { side, memberId } }));
     }
     const steps = [{ side: "a", tableId: match.tableIds[0] }, { side: "b", mission: "Transmission" },
-      { side: "b", tableId: match.tableIds[1] }, { side: "a", mission: "Orb" }, { side: "b", mission: "Stake Claim" }];
+      { side: "b", tableId: match.tableIds[1] }, { side: "a", mission: CRIT_OPS[3] }, { side: "b", mission: CRIT_OPS[4] }];
     for (const [step, body] of steps.entries()) await inTransaction(client, () => teamTournamentsApi.selectEnvironment({ ...context, body: { ...body, step } }));
     const ready = await teamTournamentsApi.getPairingMatch(context);
     assert.equal(ready.teamMatch.games.length, 3);
@@ -760,10 +801,14 @@ test("individual Excel export uses persisted results, is admin-only and rejects 
   const routes = require("../../src/api/routes");
   const { startApiServer } = require("../helpers/client");
   const { unzipSync, strFromU8 } = require("../../public/studio/vendor/fflate");
-  const tournament = await createPublishedTournament({ format: "swiss", swissRoundCount: 1, venueMode: "irl" });
+  const tournament = await createPublishedTournament({ format: "swiss", swissRoundCount: 1, venueMode: "irl", tacOpChoice: true });
   for (const name of ["Альфа", "Браво", "Чарли", "Дельта"]) await addUnregisteredParticipant(tournament, name);
   const started = await closeAndStart(tournament);
   for (const match of started.rounds[0].matches) {
+    const preMatch = await require("../../src/api/pre-match").get({ client, user: root, params: { id: match.gameId } });
+    assert.equal(preMatch.body.phase, "revealed");
+    assert.equal(preMatch.body.mine, null);
+    assert.ok(preMatch.body.choices[-match.participantAId].passed && preMatch.body.choices[-match.participantBId].passed);
     await tournamentsApi.saveMatchResultAdmin({ client, user: root,
       params: { id: String(tournament.id), matchId: String(match.id) },
       body: { scores: scores(-match.participantAId, -match.participantBId) }
@@ -1776,6 +1821,7 @@ test("admin tournament match edit replays Elo for later completed games", async 
 
   const laterGame = await gamesRepo.insert(client, {
     challengeId: null,
+    approvedOpsId: "approved-ops-2025",
     playerIds: [alpha.id, laterOpponent.id]
   });
   await gamesApi.submitResult({
@@ -3272,7 +3318,7 @@ test("Swiss result reset replays later Elo and rejects old rounds and unauthoriz
   const opponentId = matchOpponentUserId(match, alpha.id);
   const params = { id: String(tournament.id), matchId: String(match.id) };
   await tournamentsApi.saveMatchResultAdmin({ client, user: root, params, body: { scores: scores(alpha.id, opponentId) } });
-  const later = await gamesRepo.insert(client, { playerIds: [alpha.id, outside.id] });
+  const later = await gamesRepo.insert(client, { approvedOpsId: "approved-ops-2025", playerIds: [alpha.id, outside.id] });
   await gamesApi.submitResult({ client, user: alpha, params: { id: String(later.id) }, body: { scores: scores(alpha.id, outside.id) } });
   await gamesApi.respondToResult({ client, user: outside, params: { id: String(later.id), action: "confirm-result" } });
   const resultBefore = (await gamesRepo.findById(client, later.id)).result;

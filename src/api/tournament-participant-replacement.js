@@ -80,6 +80,7 @@ async function replaceParticipant(client, tournament, participant, user, body) {
       if (game.status !== "open") throw new HttpError(409, "Resolve the current game before replacing this player");
       const newSides = sides.map(p => p.id === participant.id ? next : p);
       if (new Set(newSides.map(participantResultKey)).size !== newSides.length) throw new HttpError(409, "A player cannot face themselves");
+      await client.query("DELETE FROM game_pre_match WHERE game_id = $1", [game.id]);
       await gameParticipantsRepo.replaceForGame(client, game.id, newSides.map(p => ({
         userId: p.userId, tournamentParticipantId: p.id, resultKey: participantResultKey(p),
         displayNameSnapshot: p.displayName, factionSnapshot: p.faction, isProxy: p.isProxy

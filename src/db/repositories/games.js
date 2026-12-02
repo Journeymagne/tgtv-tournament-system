@@ -1,3 +1,4 @@
+const { DEFAULT_APPROVED_OPS } = require("../../../public/game-data");
 const { GAME_COLUMNS: COLUMNS, mapGame } = require("../rows");
 const gameParticipantsRepo = require("./game-participants");
 
@@ -192,7 +193,7 @@ async function completedPlayerSuggestions(client, { venue, playerQuery }) {
 // field through the row JSON so legacy schemas and current proxy games both work.
 async function listCompletedForRatingReplay(client) {
   const { rows } = await client.query(
-    `SELECT ${COLUMNS} FROM games
+    `SELECT * FROM games
      WHERE status = 'completed' AND result IS NOT NULL
      ORDER BY COALESCE(submitted_at, created_at), id
      FOR UPDATE`
@@ -254,13 +255,13 @@ async function findActiveBetween(client, userId, otherUserId) {
 
 async function insert(
   client,
-  { challengeId, playerIds, sourceType = "challenge", sourceId = null, sourceSlot = 0, venueMode = "tts", participants = null }
+  { challengeId, playerIds, sourceType = "challenge", sourceId = null, sourceSlot = 0, venueMode = "tts", participants = null, approvedOpsId = DEFAULT_APPROVED_OPS }
 ) {
   const venue = venueMode === "irl" ? "irl" : "tts";
   const { rows } = await client.query(
-    `INSERT INTO games (challenge_id, player_ids, status, source_type, source_id, venue_mode, source_slot)
-     VALUES ($1, $2, 'open', $3, $4, $5, $6) RETURNING ${COLUMNS}`,
-    [challengeId || null, playerIds, sourceType, sourceId ?? (sourceType === "challenge" ? challengeId || null : null), venue, sourceSlot]
+    `INSERT INTO games (challenge_id, player_ids, status, source_type, source_id, venue_mode, source_slot, approved_ops_id)
+     VALUES ($1, $2, 'open', $3, $4, $5, $6, $7) RETURNING ${COLUMNS}`,
+    [challengeId || null, playerIds, sourceType, sourceId ?? (sourceType === "challenge" ? challengeId || null : null), venue, sourceSlot, approvedOpsId]
   );
   const game = mapGame(rows[0]);
   if (Array.isArray(participants) && participants.length) {
@@ -317,7 +318,7 @@ async function saveFinalResult(client, id, { result, elo, submittedBy = null, ne
 
 async function updateElo(client, id, elo) {
   const { rows } = await client.query(
-    `UPDATE games SET elo = $2::jsonb WHERE id = $1 RETURNING ${COLUMNS}`,
+    `UPDATE games SET elo = $2::jsonb WHERE id = $1 RETURNING *`,
     [id, JSON.stringify(elo || null)]
   );
   return mapGame(rows[0]);

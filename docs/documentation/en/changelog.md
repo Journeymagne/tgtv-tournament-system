@@ -2,6 +2,12 @@
 
 KT Companion release history, newest first.
 
+## 1.9.0 — 3 December 2026
+
+- New tournaments and challenges default to Approved Ops 2026. The documentation includes the printable PDF and all 22 card faces. Select “?” in a match to read a rule card.
+- Before a match, players can secretly choose a Tac Op and Primary, pass for themselves or their opponent, and change their decision before confirming. Reveal choices shows both selections. Players who passed can enter their Tac Op and Primary when recording the score. Organizers can turn off pre-match choices.
+- Games played with the new deck from 3 December count towards Dataslate Q4 AO 2026. Statistics can be filtered by deck. Legion Of The Damned and Nobz Mob are available in challenges and statistics.
+
 ## 1.8.11 — 1 December 2026
 
 - The administrator’s assistant uses portal guides to compose its answers and follows the conversation. The pairing guide explains how undoing a step, resetting a match’s pairings and rolling back a round affect games and results.

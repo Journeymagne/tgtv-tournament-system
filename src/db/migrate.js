@@ -134,7 +134,11 @@ const MIGRATIONS = [
   require("./migrations/134_feedback_receipts"),
   require("./migrations/135_portal_help_release_notes"),
   require("./migrations/136_proxy_win_elo"),
-  require("./migrations/137_portal_model_help")
+  require("./migrations/137_portal_model_help"),
+  require("./migrations/138_approved_ops_documentation"),
+  require("./migrations/139_approved_ops_2026"),
+  require("./migrations/140_pre_match_choices"),
+  require("./migrations/141_approved_ops_release_notes")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `

@@ -185,6 +185,31 @@ test("historical statistics use the requested season for metrics and Tac Ops and
   assert.equal(loads, initialLoads);
 });
 
+test("concurrent Approved Ops packs have separate season totals, all-time player rankings and caches", async () => {
+  const at = "2026-12-03T00:00:00+03:00";
+  const archived = game(1, { submittedAt: at });
+  const current = game(2, { submittedAt: at, approvedOpsId: "approved-ops-2026" });
+  current.result.scores[1].tacOp = "Scan Enemy Position";
+  const earlier = game(3, { submittedAt: "2026-11-20T00:00:00Z" });
+  let loads = 0;
+  const get = createHandler({ clock: () => Date.parse(at),
+    loadCompleted: async () => { loads++; return { games: [archived, current, earlier] }; },
+    loadPublishedIds: async () => new Set() });
+  const request = (params = {}) => get({ query: new URLSearchParams({ team, ...params }) });
+  const [old, active] = await Promise.all([
+    request({ approvedOpsId: "approved-ops-2025" }), request({ approvedOpsId: "approved-ops-2026" })]);
+  assert.equal(old.body.season.id, "2026-q4-dataslate");
+  assert.equal(old.body.provisionalPlayers[0].games, 2);
+  assert.deepEqual(old.body.topTacOps.map(row => row.name), ["Plant Banner"]);
+  assert.equal(active.body.season.id, "2026-q4-ao-2026");
+  assert.equal(active.body.provisionalPlayers[0].games, 1);
+  assert.deepEqual(active.body.topTacOps.map(row => row.name), ["Scan Enemy Position"]);
+  await request({ approvedOpsId: "approved-ops-2026", seasonId: active.body.season.id });
+  await assert.rejects(request({ approvedOpsId: "approved-ops-2025", seasonId: active.body.season.id }), { status: 400 });
+  await assert.rejects(request({ approvedOpsId: "unknown" }), { status: 400 });
+  assert.equal(loads, 2);
+});
+
 test("legacy challenge ids merge real players while hidden profiles and guest namespaces never link", () => {
   const legacy = id => game(id, { players: [{ id: 1, name: "Legacy account" }, { id: 2, name: "Other" }] });
   const legacySummary = summarizeTeam(team, [legacy(1), legacy(2)], season);

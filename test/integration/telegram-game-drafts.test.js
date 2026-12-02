@@ -31,7 +31,7 @@ test.beforeEach(async () => {
   const create = (name, isAdmin = false) => users.insert(pool, { name, passwordHash: 's:h', rating: 1000, isAdmin });
   alpha = await create('DraftAlpha'); bravo = await create('DraftBravo'); stranger = await create('DraftStranger', true);
   link = (await pool.query('INSERT INTO telegram_links(user_id,telegram_id,chat_id) VALUES($1,850001,850001) RETURNING *', [alpha.id])).rows[0];
-  game = await games.insert(pool, { playerIds: [alpha.id, bravo.id] });
+  game = await games.insert(pool, { approvedOpsId: 'approved-ops-2025', playerIds: [alpha.id, bravo.id] });
 });
 async function tx(fn) {
   const client = await pool.connect();
@@ -79,7 +79,7 @@ async function captainGame() {
 }
 
 async function soloGame(format = 'swiss') {
-  const tournament = (await pool.query("INSERT INTO tournaments(slug,name,status,format,swiss_round_count,single_elimination_size) VALUES('draft-solo','Solo event','in_progress',$1,3,$2) RETURNING id", [format, format === 'single_elimination' ? 8 : null])).rows[0];
+  const tournament = (await pool.query("INSERT INTO tournaments(slug,name,status,format,swiss_round_count,single_elimination_size,tac_op_choice) VALUES('draft-solo','Solo event','in_progress',$1,3,$2,false) RETURNING id", [format, format === 'single_elimination' ? 8 : null])).rows[0];
   const participants = [];
   for (const actor of [alpha, bravo]) {
     participants.push((await pool.query("INSERT INTO tournament_participants(tournament_id,user_id,display_name,display_name_key,faction,status,source) VALUES($1,$2,$3,$4,'Kasrkin','active','admin_manual') RETURNING id", [tournament.id, actor.id, actor.name, actor.name.toLowerCase()])).rows[0]);

@@ -1,5 +1,5 @@
 {
-  "version": "shared-a0a2c67dc1b8",
+  "version": "shared-b98fa69e1fa7",
   "assets": [
     "theme-boot.js",
     "companion-tokens.css",
@@ -32,6 +32,10 @@
     "studio/account.js",
     "i18n/ru.js",
     "i18n/en.js",
+    "approved-ops-2026/match.css",
+    "approved-ops-2026/match.js",
+    "approved-ops-2026/manifest.js",
+    "approved-ops-2026/archetypes.js",
     "documentation.js",
     "documentation.css",
     "tournament-results.js",

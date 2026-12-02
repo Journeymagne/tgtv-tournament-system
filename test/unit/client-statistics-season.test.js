@@ -21,7 +21,7 @@ test('alltime remains selected and includes games from every season', () => {
   assert.equal(ui.activeSeason(), null);
   assert.equal(state.selectedSeasonId, 'alltime');
   assert.deepEqual(ui.filterGamesBySeason(games, ui.activeSeason()), games);
-  state.selectedSeasonId = seasons.at(-1).id;
+  state.selectedSeasonId = '2026-q4-dataslate';
   assert.deepEqual(ui.filterGamesBySeason(games, ui.activeSeason()).map(game => game.id), [3]);
 });
 

@@ -5,6 +5,7 @@ const access = require('./access');
 const results = require('../api/game-results');
 const { acquireRatingWriteLock } = require('../db/rating-write-lock');
 const steps = require('./game-draft-steps');
+const preMatch = require('../api/pre-match');
 
 function failure(status, code, message) { return Object.assign(new HttpError(status, message), { code }); }
 const conflict = () => failure(409, 'GAME_DRAFT_CONTEXT_CHANGED', 'The game changed. Open the current game again.');
@@ -76,7 +77,7 @@ function compact(game) {
   const mission = game.teamTournamentGame;
   const match = game.tournamentMatch;
   const missionValues = value => value ? { killzone: value.killzone || '', critOp: value.critOp || '', layout: value.layout ?? null } : null;
-  return { id: game.id, status: game.status, sourceType: game.sourceType,
+  return { id: game.id, status: game.status, sourceType: game.sourceType, approvedOpsId: game.approvedOpsId,
     playerIds: game.players.map(player => player.resultKey ?? player.id),
     players: game.players.map(player => ({ id: player.resultKey ?? player.id, userId: player.userId ?? (player.isProxy ? null : player.id),
       name: player.name, isProxy: Boolean(player.isProxy), faction: player.faction || '', factions: player.factions || (player.faction ? [player.faction] : []) })),
@@ -92,6 +93,11 @@ function compact(game) {
 function assertPermission(game, mode) {
   if (!(mode === 'submit' ? game.resultPermissions?.canSubmit : game.resultPermissions?.canReview)) {
     throw failure(409, 'GAME_DRAFT_PERMISSION', 'This result action is no longer available.');
+  }
+}
+function requireRevealed(view, gameId) {
+  if (view.phase === 'choosing' || view.phase === 'ready') {
+    throw Object.assign(failure(409, 'GAME_PRE_MATCH_REQUIRED', 'Complete the pre-match in Companion.'), { gameId });
   }
 }
 function assertUnchanged(row, current) {
@@ -133,9 +139,12 @@ async function startDraft(client, { user, link, gameId, mode }) {
     const before = await context(client, gameId, actor.user.id);
     const detail = (await results.gameDetail({ client, user: actor.user, params: { id: String(gameId) }, compactTournament: true })).game;
     assertPermission(detail, mode);
+    const preGame = mode === 'submit' ? await preMatch.viewForGame(client, detail, actor.user) : null;
+    if (preGame) requireRevealed(preGame, gameId);
     const fresh = await context(client, gameId, actor.user.id);
     if (before.contextRevision !== fresh.contextRevision || before.resultRevision !== fresh.resultRevision || detail.revision !== fresh.resultRevision) throw conflict();
     const canonical = compact(detail);
+    if (preGame?.phase === 'revealed') canonical.revealedChoices = preGame.choices;
     const token = crypto.randomBytes(12).toString('base64url');
     const state = { context: canonical, workflow: steps.createState(canonical, mode) };
     const { rows: [row] } = await client.query(`INSERT INTO telegram_game_drafts(token,link_id,user_id,chat_id,game_id,mode,result_revision,context_revision,state)
@@ -201,6 +210,12 @@ async function transitionDraft(client, { user, link, token, version, event }) {
       assertUnchanged(row, fresh);
       const detail = (await results.gameDetail({ client, user: actor.user, params: { id: String(row.game_id) }, compactTournament: true })).game;
       assertPermission(detail, row.mode);
+      if (row.mode === 'submit') {
+        const currentChoices = await preMatch.viewForGame(client, detail, actor.user);
+        requireRevealed(currentChoices, row.game_id);
+        if (currentChoices.phase === 'revealed' && !row.state.context.revealedChoices &&
+            Object.values(currentChoices.choices).some(choice => !choice.passed)) throw conflict();
+      }
       const body = row.mode === 'submit' ? steps.resultBody(row.state.context, row.state.workflow) : {};
       const action = { submit: 'result', confirm: 'confirm-result', reject: 'reject-result' }[row.mode];
       const saved = (await results.changeResult({ client, user: actor.user, params: { id: String(row.game_id), action }, body: { ...body, revision: row.result_revision }, compactTournament: true })).game;

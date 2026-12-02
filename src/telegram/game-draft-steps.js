@@ -1,8 +1,8 @@
 // Pure button workflow. Values come from the website's dictionaries and scoring.
 const { ValidationError } = require('../http/io');
 const { calculateApprovedOps, calculateSubmittedResult, calculateTieBreakers } = require('../domain/scoring');
-const { KILL_TEAMS, KILLZONES, CRIT_OPS } = require('../domain/kill-teams');
-const { tacOpOptions } = require('../../public/game-data');
+const { KILL_TEAMS, KILLZONES } = require('../domain/kill-teams');
+const { opsForGame } = require('../../public/game-data');
 const { validLayout } = require('../../public/map-catalog');
 const digits = Array.from({ length: 10 }, (_, index) => index);
 const scoreFields = ['crit', 'tac', 'kill', 'primary'];
@@ -17,14 +17,18 @@ const assignedMission = game => game.teamTournamentGame?.mission || game.tournam
 function descriptor(field, id = null, extra = false) {
   return { field, playerId: id, labelKey: `gameDraft.field.${field}`, extra };
 }
+function openField(game, { playerId, field }) {
+  const choice = game.revealedChoices?.[playerId];
+  return !choice || choice.passed || !['primary', 'tacOp', 'faction'].includes(field);
+}
 function baseFields(game, order = scoreFields) {
   return game.players.flatMap(player => [...order.map(field => descriptor(field, playerId(player))),
-    ...(factions(player).length > 1 ? [descriptor('faction', playerId(player))] : [])]);
+    ...(factions(player).length > 1 ? [descriptor('faction', playerId(player))] : [])]).filter(field => openField(game, field));
 }
 function extraFields(game) {
   return [...game.players.flatMap(player => [descriptor('tacOp', playerId(player), true),
     ...(!factions(player).length ? [descriptor('faction', playerId(player), true)] : [])]),
-  ...(!lockedMission(game) ? ['killzone', 'critOp', 'layout'].map(field => descriptor(field, null, true)) : [])];
+  ...(!lockedMission(game) ? ['killzone', 'critOp', 'layout'].map(field => descriptor(field, null, true)) : [])].filter(field => openField(game, field));
 }
 const key = field => `${field.playerId ?? ''}:${field.field}`;
 function valueFor(state, field) {
@@ -63,9 +67,9 @@ function choicesFor(game, state, field) {
   if (['crit', 'kill', 'tac'].includes(field.field)) values = [0, 1, 2, 3, 4, 5, 6];
   else if (field.field === 'primary') values = ['crit', 'kill', 'tac'];
   else if (field.field === 'faction') values = factions(player).length ? factions(player) : ['', ...KILL_TEAMS];
-  else if (field.field === 'tacOp') values = ['', ...tacOpOptions];
+  else if (field.field === 'tacOp') values = ['', ...opsForGame(game).tacOpOptions];
   else if (field.field === 'killzone') values = ['', ...KILLZONES];
-  else if (field.field === 'critOp') values = ['', ...CRIT_OPS];
+  else if (field.field === 'critOp') values = ['', ...opsForGame(game).critOpOptions];
   else if (field.field === 'layout') values = [null, ...Array.from({ length: 13 }, (_, index) => index + 1).filter(value => validLayout(state.answers.killzone?.killzone, value))];
   else if (field.field === 'tie') values = [false, true];
   else if (['aplTens', 'aplOnes'].includes(field.field)) values = digits;
@@ -89,6 +93,10 @@ function createState(game, mode = 'submit') {
     const prior = pending?.scores?.[id] || {};
     answers.scores[id] = Object.fromEntries(['crit', 'kill', 'tac', 'primary', 'faction', 'tacOp'].filter(field => prior[field] !== undefined).map(field => [field, prior[field]]));
     if (factions(player).length === 1) answers.scores[id].faction = factions(player)[0];
+    const choice = game.revealedChoices?.[id];
+    if (choice && !choice.passed) {
+      for (const field of ['primary', 'faction', 'tacOp']) answers.scores[id][field] = choice[field];
+    }
   }
   const state = { mode, screen: mode === 'submit' ? 'choice' : 'review', field: null, answers, answered: {}, history: [] };
   if (mode === 'submit') settle(game, state);
@@ -103,7 +111,7 @@ function resultBody(game, state) {
   const body = { scores: copy(state.answers.scores), killzone: copy(lockedMission(game) ? assignedMission(game) || {} : state.answers.killzone),
     tiebreakers: { enabled, apl, rollOffWinnerId: state.answers.rollOffWinnerId || null } };
   // Shared validators also check optional map values and all result bounds.
-  calculateSubmittedResult(body, a, b);
+  calculateSubmittedResult(body, a, b, opsForGame(game));
   return body;
 }
 function view(game, state) {
@@ -116,7 +124,7 @@ function view(game, state) {
   let result = state.mode === 'submit' ? null : game.pendingResult?.result || null;
   if (state.mode === 'submit' && completeBase(game, state) && !tieFields(game, state).some(field => !state.answered[key(field)])) {
     const [a, b] = game.players.map(playerId);
-    result = calculateSubmittedResult(resultBody(game, state), a, b);
+    result = calculateSubmittedResult(resultBody(game, state), a, b, opsForGame(game));
   }
   return { screen: state.screen, step, choices: step ? choicesFor(game, state, step) : [], editableFields,
     summary: { result, confirmationRequired: game.confirmationRequired ?? true } };

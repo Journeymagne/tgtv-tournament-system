@@ -27,6 +27,7 @@ async function acceptChallenge(client, challenge) {
 
   const game = await gamesRepo.insert(client, {
     challengeId: challenge.id,
+    approvedOpsId: challenge.approvedOpsId,
     playerIds: [challenge.fromUserId, challenge.toUserId]
   });
   const updated = await challengesRepo.attachGame(client, challenge.id, game.id);
@@ -67,6 +68,7 @@ async function create({ client, user, body }) {
   const challenge = await challengesRepo.insert(client, {
     fromUserId: user.id,
     toUserId: target.id,
+    approvedOpsId: require("../domain/scoring").normalizeApprovedOpsId(body.approvedOpsId),
     shareToken: newShareToken()
   });
 

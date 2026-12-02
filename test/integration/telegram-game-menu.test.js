@@ -25,7 +25,7 @@ test.beforeEach(async () => {
   alpha = await users.insert(pool, { name: 'MenuAlpha', passwordHash: 's:h', rating: 1000 });
   bravo = await users.insert(pool, { name: 'MenuBravo', passwordHash: 's:h', rating: 1000 });
   link = (await pool.query("INSERT INTO telegram_links(user_id,telegram_id,chat_id,locale) VALUES($1,870001,870001,'en') RETURNING *", [alpha.id])).rows[0];
-  game = await games.insert(pool, { playerIds: [alpha.id, bravo.id] });
+  game = await games.insert(pool, { approvedOpsId: 'approved-ops-2025', playerIds: [alpha.id, bravo.id] });
 });
 async function tx(fn) { const client = await pool.connect(); try { await client.query('BEGIN'); const value = await fn(client); await client.query('COMMIT'); return value; } catch (err) { await client.query('ROLLBACK'); throw err; } finally { client.release(); } }
 function update(action, messageId = 777) { return { update_id: ++updateId, callback_query: { id: String(updateId), from: { id: 870001, language_code: 'ru' }, data: action, message: { message_id: messageId, chat: { id: 870001, type: 'private' } } } }; }
@@ -325,7 +325,7 @@ test('bounded request admission permits a complete wizard but does not create un
 });
 test('elimination bot flow final-submits APL tie resolution and replays without another result effect', async () => {
   ready(messages, 'renderDraft');
-  const tournament = (await pool.query("INSERT INTO tournaments(slug,name,status,format,single_elimination_size) VALUES('menu-elimination','Elimination','in_progress','single_elimination',8) RETURNING id")).rows[0];
+  const tournament = (await pool.query("INSERT INTO tournaments(slug,name,status,format,single_elimination_size,tac_op_choice) VALUES('menu-elimination','Elimination','in_progress','single_elimination',8,false) RETURNING id")).rows[0];
   const participants = [];
   for (const actor of [alpha, bravo]) participants.push((await pool.query("INSERT INTO tournament_participants(tournament_id,user_id,display_name,display_name_key,faction,status,source) VALUES($1,$2,$3,$4,'Kasrkin','active','admin_manual') RETURNING id", [tournament.id, actor.id, actor.name, actor.name.toLowerCase()])).rows[0]);
   const round = (await pool.query("INSERT INTO tournament_rounds(tournament_id,round_number,status) VALUES($1,1,'active') RETURNING id", [tournament.id])).rows[0];

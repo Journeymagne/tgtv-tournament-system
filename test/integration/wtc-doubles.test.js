@@ -7,7 +7,8 @@ const rosters=require('../../src/db/repositories/team-rosters'),tournaments=requ
 const rounds=require('../../src/db/repositories/tournament-rounds'),matches=require('../../src/db/repositories/team-matches');
 const games=require('../../src/db/repositories/games'),api=require('../../src/api/team-tournaments');
 const {normalizeNewTournament}=require('../../src/domain/tournaments/input');
-const {CRIT_OPS}=require('../../src/domain/kill-teams');
+const { DEFAULT_APPROVED_OPS, approvedOpsPacks } = require('../../public/game-data');
+const CRIT_OPS = approvedOpsPacks[DEFAULT_APPROVED_OPS].critOpOptions;
 let pool,client,owner;
 test.before(async()=>{pool=new Pool(require('../helpers/schema').poolOptions);await require('../helpers/schema').resetSchemas(pool);await migrate(pool)});
 test.after(async()=>pool.end());

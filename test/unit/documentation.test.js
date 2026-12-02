@@ -13,7 +13,7 @@ const book = (locale, id) => ({ pages: pages.filter((page) => page.locale === lo
 test("documentation publishes Changelog, pairing instructions and Handouts in both languages", () => {
   for (const locale of ["ru", "en"]) {
     const data = book(locale);
-    assert.deepEqual(data.pages.map((page) => page.id), ["changelog", "pairing-instructions", "handouts"]);
+    assert.deepEqual(data.pages.map((page) => page.id), ["changelog", "pairing-instructions", "handouts", "approved-ops-2026"]);
     assert.deepEqual(docs.pageIds, PAGE_IDS);
     const index = docs.render(locale, "", false, data);
     assert.equal((index.match(/class="card panel documentation-card"/g) || []).length, 3);

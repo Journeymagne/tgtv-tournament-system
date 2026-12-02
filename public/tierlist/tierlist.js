@@ -22,7 +22,7 @@ import { createTierlistJpeg } from './jpeg.js?v=1.8.3';
     noResults: ['По этому запросу команд нет.', 'No teams match this search.'],
     help: ['Перетащите команду в тир или обратно в пул. Нажмите на команду, чтобы открыть статистику. Ctrl+Z отменяет ход.', 'Drag a team into a tier or back to the pool. Select a team to see its statistics. Ctrl+Z undoes a move.'],
     touchHelp: ['Удержите фигурку и перетащите её в тир или обратно в пул.', 'Hold a miniature and drag it into a tier or back to the pool.'],
-    restoreGuest: ['Открыть гостевой черновик', 'Open guest draft'], filterSeason: ['Фильтр по сезону', 'Filter by season'], allSeasons: ['Все сезоны', 'All seasons'],
+    restoreGuest: ['Открыть гостевой черновик', 'Open guest draft'], filterSeason: ['Фильтр по сезону', 'Filter by season'], allSeasons: ['Все сезоны', 'All seasons'], allApprovedOps: ['Все наборы', 'All packs'],
     refresh: ['Обновить', 'Refresh'], close: ['Закрыть', 'Close'], cancel: ['Отмена', 'Cancel'], continue: ['Продолжить', 'Continue'], delete: ['Удалить', 'Delete'],
     guest: ['Можно распределять команды без входа. Войдите в KT Companion, чтобы сохранить тирлист в профиле.', 'You can rank teams without signing in. Sign in to KT Companion to save this tier list to your profile.'],
     authUnavailable: ['Не удалось проверить вход. Черновик сохраняется в этом браузере; повторите проверку перед сохранением в профиль.', 'Could not verify your session. Your draft is stored in this browser; retry before saving it to your profile.'],
@@ -77,7 +77,7 @@ import { createTierlistJpeg } from './jpeg.js?v=1.8.3';
     csrf: '', savedLists: [], accountGeneration: 0, requestSerial: 0, lastIdentityCheck: 0 };
   const draftKey = user => 'kt-tierlist-draft-v1:' + (user?.id ?? 'guest');
   const preferencesKey = 'kt-tierlist-view-v1';
-  const teamStats = { teamId: null, seasonId: '', status: 'idle', data: null, controller: null, serial: 0, cache: new Map(),
+  const teamStats = { teamId: null, seasonId: '', approvedOpsId: '', status: 'idle', data: null, controller: null, serial: 0, cache: new Map(),
     playerSort: { key: 'wilsonScore', direction: 'desc' }, tacOpSort: { key: 'winRate', direction: 'desc' } };
   const snapshot = () => JSON.stringify({ title: state.record?.title || '', seasonId: state.record?.seasonId || '', rows: state.record?.rows || {} });
   const isDirty = () => Boolean(state.record && snapshot() !== state.baseline);
@@ -281,6 +281,7 @@ import { createTierlistJpeg } from './jpeg.js?v=1.8.3';
       playerSort: teamStats.playerSort.key, playerDirection: teamStats.playerSort.direction,
       tacOpSort: teamStats.tacOpSort.key, tacOpDirection: teamStats.tacOpSort.direction });
     if (teamStats.seasonId) query.set('seasonId', teamStats.seasonId);
+    if (teamStats.approvedOpsId) query.set('approvedOpsId', teamStats.approvedOpsId);
     return query.toString();
   }
   function changeStatsSort(surface, key) {
@@ -369,6 +370,13 @@ import { createTierlistJpeg } from './jpeg.js?v=1.8.3';
       seasonSelect.value = data.season.id;
     }
     $('team-stats-season-field').hidden = team.statsAvailable === false || !seasonSelect.options.length;
+    const packSelect = $('team-stats-pack');
+    if (ready) {
+      packSelect.replaceChildren(new Option(t('allApprovedOps'), ''),
+        ...(data.availableApprovedOps || []).map(pack => new Option(pack.name, pack.id)));
+      packSelect.value = data.approvedOpsId || '';
+    }
+    $('team-stats-pack-field').hidden = team.statsAvailable === false || !packSelect.options?.length;
     $('team-stats-status').textContent = teamStats.status === 'loading' ? t('statsLoading') : teamStats.status === 'error' ? t('statsError') : teamStats.status === 'unavailable' ? t('statsUnavailable') : '';
     $('team-stats-status').dataset.kind = teamStats.status === 'error' ? 'error' : '';
     $('team-stats-retry').hidden = teamStats.status !== 'error';
@@ -593,6 +601,12 @@ import { createTierlistJpeg } from './jpeg.js?v=1.8.3';
   $('team-stats-close').addEventListener('click', () => clearSelection(true));
   $('team-stats-season').addEventListener('change', event => {
     teamStats.seasonId = event.target.value;
+    if (state.selected) void loadTeamStats(state.selected);
+  });
+  $('team-stats-pack').addEventListener('change', event => {
+    teamStats.approvedOpsId = event.target.value;
+    // Move between the two concurrent Q4 periods when the selected deck changes.
+    if (['2026-q4-dataslate', '2026-q4-ao-2026'].includes(teamStats.seasonId)) teamStats.seasonId = '';
     if (state.selected) void loadTeamStats(state.selected);
   });
   $('team-stats-retry').addEventListener('click', () => { if (state.selected) void loadTeamStats(state.selected, true); });

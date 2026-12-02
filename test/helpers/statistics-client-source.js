@@ -9,7 +9,11 @@ const names = ['statisticsSortState', 'sortStatisticsRows', 'statisticsListContr
 module.exports = `
 var FACTION_RANKING_MIN_GAMES = ${require('../../public/game-data').FACTION_RANKING_MIN_GAMES};
 var wilsonScore = ${require('../../public/game-data').wilsonScore.toString()};
-var gameInSeason = ${require('../../public/game-data').gameInSeason.toString()};
+var gameInSeason = (() => {
+  const module = { exports: {} };
+  ${fs.readFileSync(path.join(__dirname, '../../public/game-data.js'), 'utf8')}
+  return module.exports.gameInSeason;
+})();
 var statisticsFixtureState = {};
 function statisticsClientState() { return typeof state === 'undefined' ? statisticsFixtureState : state; }
 function statisticsEscapeHtml(value) { return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;'); }

@@ -1,6 +1,6 @@
 (function (root) {
   "use strict";
-  const pageIds = ["changelog", "pairing-instructions", "handouts"];
+  const pageIds = ["changelog", "pairing-instructions", "handouts", "approved-ops-2026"];
   const labels = {
     ru: {
       title: "Документация", intro: "Обновления Компаньона, инструкции по парингам и памятки для печати.",

@@ -1,11 +1,11 @@
 const { HttpError } = require("../http/io");
 const { KILL_TEAMS, canonicalKillTeam } = require("../domain/kill-teams");
-const { currentSeason, seasons } = require("../../public/game-data");
+const { currentSeason, seasons, approvedOpsPacks, opsForGame } = require("../../public/game-data");
 const { PUBLISHED_STATUSES } = require("../db/repositories/tournaments");
 const gamesApi = require("./games");
 const { TOURNAMENT_SOURCES, eligibleGames, aggregateTeam, orderSummary } = require("../domain/kill-team-statistics");
 
-const availableSeasons = seasons.map(({ id, name }) => ({ id, name })).reverse();
+const availableApprovedOps = Object.values(approvedOpsPacks).map(({ id, name }) => ({ id, name }));
 
 async function publishedIds(client, games) {
   const ids = [...new Set(games.filter(game => TOURNAMENT_SOURCES.has(game.sourceType))
@@ -27,11 +27,12 @@ function nextSeasonBoundary(now, season) {
 function createHandler({ loadCompleted = gamesApi.listCompleted, loadPublishedIds = publishedIds,
   getSeason = currentSeason, clock = Date.now } = {}) {
   const snapshots = new Map();
-  async function loadSummaries(client, season) {
+  async function loadSummaries(client, season, packId) {
     const result = await loadCompleted({ client });
     const visible = await loadPublishedIds(client, result.games);
-    const games = eligibleGames(result.games, season, visible);
-    const allTimeGames = eligibleGames(result.games, null, visible);
+    const packGames = packId ? result.games.filter(game => opsForGame(game).id === packId) : result.games;
+    const games = eligibleGames(packGames, season, visible);
+    const allTimeGames = eligibleGames(packGames, null, visible);
     return new Map(KILL_TEAMS.map(name => {
       const summary = aggregateTeam(name, games, season);
       summary.topPlayers = aggregateTeam(name, allTimeGames, season).topPlayers;
@@ -45,27 +46,37 @@ function createHandler({ loadCompleted = gamesApi.listCompleted, loadPublishedId
     const ordering = Object.fromEntries(['playerSort', 'playerDirection', 'tacOpSort', 'tacOpDirection']
       .map(key => [key, query.get(key)]));
     const now = clock(), seasonId = query.get("seasonId");
-    const season = seasonId === null ? getSeason(now) : seasons.find(item => item.id === seasonId);
+    const requestedPack = query.get("approvedOpsId");
+    if (requestedPack !== null && !Object.hasOwn(approvedOpsPacks, requestedPack)) {
+      throw new HttpError(400, "Choose a valid Approved Ops pack");
+    }
+    const compatible = seasons.filter(item => !requestedPack || !item.approvedOpsId || item.approvedOpsId === requestedPack);
+    const active = getSeason(now);
+    const defaultSeason = compatible.some(item => item.id === active.id) ? active : currentSeason(now, compatible);
+    const season = seasonId === null ? defaultSeason : compatible.find(item => item.id === seasonId);
     if (!season) throw new HttpError(400, "Choose a valid season from the list");
+    const packId = requestedPack || (seasonId && season.approvedOpsId) || null;
+    const cacheKey = [season.id, packId || ""].join(":");
 
-    let snapshot = snapshots.get(season.id);
+    let snapshot = snapshots.get(cacheKey);
     if (!snapshot || now >= snapshot.expiresAt) {
       // A snapshot is fresh for a minute after loading, up to the boundary seen at request start.
       snapshot = { expiresAt: nextSeasonBoundary(now, season) };
-      snapshot.data = loadSummaries(client, season).then(summaries => {
+      snapshot.data = loadSummaries(client, season, packId).then(summaries => {
         snapshot.expiresAt = Math.min(snapshot.expiresAt, clock() + 60_000);
         return summaries;
       });
-      snapshots.set(season.id, snapshot);
+      snapshots.set(cacheKey, snapshot);
     }
     let summaries;
     try { summaries = await snapshot.data; }
     catch (error) {
-      if (snapshots.get(season.id) === snapshot) snapshots.delete(season.id);
+      if (snapshots.get(cacheKey) === snapshot) snapshots.delete(cacheKey);
       throw error;
     }
     const remaining = Math.max(0, Math.floor((snapshot.expiresAt - clock()) / 1000));
-    return { body: { ...orderSummary(summaries.get(team), ordering), availableSeasons },
+    const availableSeasons = compatible.map(({ id, name }) => ({ id, name })).reverse();
+    return { body: { ...orderSummary(summaries.get(team), ordering), availableSeasons, availableApprovedOps, approvedOpsId: packId },
       headers: { "Cache-Control": "public, max-age=" + remaining } };
   };
 }

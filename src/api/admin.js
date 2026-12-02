@@ -1,3 +1,4 @@
+const { opsForGame } = require("../../public/game-data");
 const { HttpError, ValidationError } = require("../http/io");
 const usersRepo = require("../db/repositories/users");
 const sessionsRepo = require("../db/repositories/sessions");
@@ -94,7 +95,8 @@ async function saveGameResult({ client, user, params, body }) {
   }
 
   const { playerA, playerB } = await games.lockPlayers(client, game);
-  const result = calculateSubmittedResult(body, playerA.id, playerB.id);
+  body = await require("./pre-match").resultBody(client, game, body);
+  const result = calculateSubmittedResult(body, playerA.id, playerB.id, opsForGame(game));
 
   // Откатываем прежнее Elo и перечитываем рейтинги, чтобы посчитать дельту заново.
   await games.reverseElo(client, game);

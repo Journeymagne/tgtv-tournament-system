@@ -115,7 +115,7 @@ test("сквозной сценарий: челлендж, результат, �
   const alphaId = alphaRes.body.user.id;
   const bravoId = bravoRes.body.user.id;
 
-  const challenge = await alpha.post("/api/challenges", { toUserId: bravoId });
+  const challenge = await alpha.post("/api/challenges", { toUserId: bravoId, approvedOpsId: "approved-ops-2025" });
   assert.equal(challenge.status, 201);
   assert.equal(challenge.body.challenge.status, "pending");
 
@@ -161,7 +161,7 @@ test("отправитель результата не может подтвер
   const alphaId = (await alpha.post("/api/register", registration("Alpha"))).body.user.id;
   const bravoId = (await bravo.post("/api/register", registration("Bravo"))).body.user.id;
 
-  const challenge = await alpha.post("/api/challenges", { toUserId: bravoId });
+  const challenge = await alpha.post("/api/challenges", { toUserId: bravoId, approvedOpsId: "approved-ops-2025" });
   const accepted = await bravo.post(`/api/challenges/${challenge.body.challenge.id}/accept`);
   const gameId = accepted.body.challenge.gameId;
 
@@ -182,7 +182,7 @@ test("недопустимый Kill Team отклоняется", async () => {
   const alphaId = (await alpha.post("/api/register", registration("Alpha"))).body.user.id;
   const bravoId = (await bravo.post("/api/register", registration("Bravo"))).body.user.id;
 
-  const challenge = await alpha.post("/api/challenges", { toUserId: bravoId });
+  const challenge = await alpha.post("/api/challenges", { toUserId: bravoId, approvedOpsId: "approved-ops-2025" });
   const accepted = await bravo.post(`/api/challenges/${challenge.body.challenge.id}/accept`);
   const gameId = accepted.body.challenge.gameId;
 

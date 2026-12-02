@@ -1,3 +1,4 @@
+const { opsForGame } = require("../../public/game-data");
 const { HttpError, ValidationError } = require("../http/io");
 const { canManageTournament, canFinishTournament, tournamentPermissions } = require("../domain/access");
 const tournamentsRepo = require("../db/repositories/tournaments");
@@ -144,12 +145,12 @@ function normalizeTablePayload(body = {}) {
   };
 }
 
-function normalizeRoundMission(input = {}) {
+function normalizeRoundMission(input, tournament) {
   return parseKillzone({
     killzone: input.killzone || "",
     critOp: input.critOp || "",
     layout: input.deployment || input.layout || ""
-  }) || {};
+  }, opsForGame(tournament).critOpOptions) || {};
 }
 
 function matchParticipantIds(match) {
@@ -199,10 +200,10 @@ function missionForMatch(tournament, table, roundMission = {}) {
       killzone: table?.killzone || "",
       critOp: roundMission.critOp || "",
       layout: table?.deployment || ""
-    });
+    }, opsForGame(tournament).critOpOptions);
     return mission || null;
   }
-  const mission = parseKillzone(roundMission);
+  const mission = parseKillzone(roundMission, opsForGame(tournament).critOpOptions);
   return mission || null;
 }
 
@@ -238,7 +239,7 @@ function applyRoundSetupBody(roundBlueprint, participants, body = {}, tournament
   const participantIds = new Set(participants.map((participant) => participant.id));
   const seen = new Set();
   const setupMatches = Array.isArray(body.matchups) ? body.matchups : [];
-  const roundMission = normalizeRoundMission(body.mission || body);
+  const roundMission = normalizeRoundMission(body.mission || body, tournament);
   const baseMatches = roundBlueprint.matches.map((match) => ({ ...match }));
   if (tournament.format === TOURNAMENT_FORMATS.SWISS && Array.isArray(body.matchups)) {
     if (!setupMatches.length) throw new ValidationError("The round must contain at least one pairing");
@@ -494,12 +495,16 @@ async function updateAdmin({ client, user, params, body }) {
   const seasonOnly = user.isSuperAdmin && Object.keys(body).length > 0 && Object.keys(body).every(key => key === "seasonId");
   if (!seasonOnly) assertEditableSetup(tournament);
   if (tournament.status === TOURNAMENT_STATUSES.IN_PROGRESS) {
-    const allowed = new Set(["description", "rulesSummary", "rulesLink", "logoData", "startsAt", "tournamentRules", "venueAddress", "pairingMode", ...(user.isSuperAdmin ? ["seasonId"] : []), ...(tournament.participantMode === "team" ? ["captainPairingEnabled", "teamTiebreakerOrder"] : [])]);
+    const allowed = new Set(["description", "rulesSummary", "rulesLink", "logoData", "startsAt", "tournamentRules", "venueAddress", "pairingMode", "tacOpChoice", ...(user.isSuperAdmin ? ["seasonId"] : []), ...(tournament.participantMode === "team" ? ["captainPairingEnabled", "teamTiebreakerOrder"] : [])]);
     for (const key of Object.keys(body || {})) {
       if (!allowed.has(key)) throw new HttpError(409, "Tournament setup is locked after start");
     }
   }
   const patch = normalizeTournamentPatch(body, tournament);
+  if (patch.approvedOpsId && patch.approvedOpsId !== tournament.approvedOpsId &&
+      (tournament.roundDraft || (await roundsRepo.listByTournament(client, tournament.id)).length)) {
+    throw new HttpError(409, "Remove the prepared round before changing the Approved Ops pack");
+  }
   const resourceLimits = await require('../resources/quotas').limits(client, tournament.ownerUserId);
   require('../resources/quotas').check('tournamentRounds', resourceLimits.tournamentRounds, tournament.swissRoundCount || 0, patch.swissRoundCount || 0);
   if (require('../resources/audit').unchanged(tournament, patch)) return { tournament: tournamentSummaryView(tournament) };
@@ -529,6 +534,14 @@ async function updateAdmin({ client, user, params, body }) {
     await clearPreparedRounds(client, tournament);
   }
   const updated = await tournamentsRepo.update(client, tournament.id, patch);
+  if (patch.tacOpChoice === false && tournament.tacOpChoice !== false) {
+    await client.query(`DELETE FROM game_pre_match WHERE NOT revealed AND game_id IN (
+      SELECT game_id FROM tournament_matches WHERE tournament_id = $1
+      UNION ALL
+      SELECT link.game_id FROM tournament_team_match_games link
+      JOIN tournament_team_matches tm ON tm.id = link.team_match_id WHERE tm.tournament_id = $1
+    )`, [tournament.id]);
+  }
   if(Object.hasOwn(patch,'startsAt')&&updated.startsAt!==tournament.startsAt)await require('../db/repositories/calendar-events').syncTournament(client,updated,calendarTimeZone);
   if (tournament.participantMode === "team" && Object.hasOwn(patch, "captainPairingEnabled")) {
     await client.query(`UPDATE tournament_team_matches SET captain_pairing_enabled = $2,
@@ -1757,6 +1770,7 @@ async function ensureTournamentGame(client, tournament, match, participantA, par
     playerIds: [participantA.userId, participantB.userId].filter(Number.isInteger),
     sourceType: "tournament_match",
     sourceId: match.id,
+    approvedOpsId: tournament.approvedOpsId,
     venueMode: tournament.venueMode,
     participants: [participantA, participantB].map((participant) => ({
       userId: participant.userId || null,
@@ -2375,6 +2389,11 @@ async function completeMatch(
   return matchesRepo.findById(client, match.id);
 }
 
+function preMatchResultBody(client, tournament, match, body, participants) {
+  const game = { id: match.gameId, approvedOpsId: tournament.approvedOpsId, result: match.result, pendingResult: match.pendingResult };
+  return require("./pre-match").resultBody(client, game, body, tournament, participants);
+}
+
 async function submitResult({ client, user, params, body }) {
   const tournament = await requireTournament(client, params.id, { forUpdate: true });
   if (tournament.status !== TOURNAMENT_STATUSES.IN_PROGRESS) {
@@ -2390,10 +2409,12 @@ async function submitResult({ client, user, params, body }) {
   const { participantA, participantB } = await resolveTournamentResultSides(client, match, participants);
   assertMatchParticipantUser(match, participantA, participantB, user, "submit the result");
   assertTournamentResultContext(body, match, { participantA, participantB });
+  body = await preMatchResultBody(client, tournament, match, body, [participantA, participantB]);
   const result = calculateSubmittedResult(
     body,
     participantResultKey(participantA),
-    participantResultKey(participantB)
+    participantResultKey(participantB),
+    opsForGame(tournament)
   );
   validateResultFactions(tournament, result, [participantA, participantB]);
   const winnerParticipantId = winnerParticipantIdFromResult(result, participantA, participantB);
@@ -2435,13 +2456,16 @@ async function confirmResult({ client, user, params }) {
   const participants = await participantsRepo.lockByTournament(client, tournament.id);
   const { participantA, participantB } = await resolveTournamentResultSides(client, match, participants);
   if (!manager) assertMatchParticipantUser(match, participantA, participantB, user, "confirm the result");
+  const input = await preMatchResultBody(client, tournament, match, match.pendingResult.result, [participantA, participantB]);
+  const confirmedResult = input === match.pendingResult.result ? input :
+    calculateSubmittedResult(input, participantResultKey(participantA), participantResultKey(participantB), opsForGame(tournament));
   const completed = await completeMatch(
     client,
     tournament,
     match,
     participants,
     user,
-    match.pendingResult.result,
+    confirmedResult,
     match.pendingResult.submittedBy
   );
   await audit(client, tournament, user, "match_result_confirm", {
@@ -2499,7 +2523,8 @@ async function saveMatchResultAdmin({ client, user, params, body }) {
   assertTournamentResultContext(body, match, { participantA, participantB });
   const playerAId = participantResultKey(participantA);
   const playerBId = participantResultKey(participantB);
-  const result = calculateSubmittedResult(body, playerAId, playerBId);
+  body = await preMatchResultBody(client, tournament, match, body, [participantA, participantB]);
+  const result = calculateSubmittedResult(body, playerAId, playerBId, opsForGame(tournament));
   validateResultFactions(tournament, result, [participantA, participantB]);
   const completed = await completeMatch(client, tournament, match, participants, user, result, user.id, {
     replaceCompleted

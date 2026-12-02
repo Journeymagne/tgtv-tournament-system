@@ -5,15 +5,15 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Тирлисты Kill Team — KT Companion</title>
   <meta name="description" content="Составляйте тирлисты команд Kill Team и сохраняйте свои оценки по сезонам в профиле KT Companion.">
-  <script src="/theme-boot.js?v=shared-a0a2c67dc1b8" data-companion-only></script>
+  <script src="/theme-boot.js?v=shared-b98fa69e1fa7" data-companion-only></script>
   <link rel="icon" href="/brand/kt-companion/favicon.ico">
-  <link rel="stylesheet" href="/companion-tokens.css?v=shared-a0a2c67dc1b8">
-  <link rel="stylesheet" href="/companion-shell.css?v=shared-a0a2c67dc1b8">
+  <link rel="stylesheet" href="/companion-tokens.css?v=shared-b98fa69e1fa7">
+  <link rel="stylesheet" href="/companion-shell.css?v=shared-b98fa69e1fa7">
   <link rel="stylesheet" href="/tierlist/tierlist.css?v=1.8.6">
-  <script src="/companion-sites.js?v=shared-a0a2c67dc1b8" defer></script>
-  <script src="/companion-i18n.js?v=shared-a0a2c67dc1b8" defer></script>
-  <script src="/companion-shell.js?v=shared-a0a2c67dc1b8" defer></script>
-  <script type="module" src="/tierlist/tierlist.js?v=1.8.6"></script>
+  <script src="/companion-sites.js?v=shared-b98fa69e1fa7" defer></script>
+  <script src="/companion-i18n.js?v=shared-b98fa69e1fa7" defer></script>
+  <script src="/companion-shell.js?v=shared-b98fa69e1fa7" defer></script>
+  <script type="module" src="/tierlist/tierlist.js?v=1.9.0"></script>
 </head>
 <body data-companion-section="tierlist">
   <div data-companion-nav></div>
@@ -51,6 +51,10 @@
           <div class="tl-team-stats-heading"><p class="tl-team-stats-eyebrow" data-copy="statsHeading">Статистика команды</p><h2 id="team-stats-title"></h2></div>
           <button type="button" id="team-stats-close" class="tl-action tl-close" aria-label="Закрыть статистику команды" data-aria-copy="statsClose">×</button>
         </header>
+        <label id="team-stats-pack-field" class="tl-team-stats-season" hidden>
+          <span>Approved Ops</span>
+          <select id="team-stats-pack"></select>
+        </label>
         <label id="team-stats-season-field" class="tl-team-stats-season" hidden>
           <span data-copy="statsSeason">Сезон</span>
           <select id="team-stats-season"></select>

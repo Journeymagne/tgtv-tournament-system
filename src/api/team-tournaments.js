@@ -1,3 +1,4 @@
+const { opsForGame } = require("../../public/game-data");
 const { canManageTournament, canFinishTournament, tournamentPermissions } = require("../domain/access");
 const { freshUser, withProviderWriteAccess } = require("./authorization");
 const crypto = require("node:crypto");
@@ -22,7 +23,6 @@ const { applyTournamentElo } = require("./tournament-elo");
 const { recalculateCompletedGameRatings } = require("./rating-replay");
 const { calculateSubmittedResult, matchScoreFor } = require("../domain/scoring");
 const { calculateElo, ELO_K } = require("../domain/elo");
-const { CRIT_OPS } = require("../domain/kill-teams");
 const { normalizeRosterName, teamNameKey, defaultRosterName } = require("../domain/player-teams");
 const { rosterForViewer } = require("../domain/tournaments/privacy");
 const { teamGamePermissions } = require("../domain/team-game-permissions");
@@ -521,7 +521,7 @@ async function startTournament(client, tournament, user, body = {}) {
   if (first.metadata?.lines) {
     validateTeamLines(tables, tournament.venueMode, teamSizeFor(tournament));
     assignLines(firstMatches, tables, teamSizeFor(tournament));
-    if (usesIndividualTeamPoints(tournament) || tournament.pairingType === 'wtc_doubles') normalizeRoundMissions(first.metadata.missions, tournament.pairingType);
+    if (usesIndividualTeamPoints(tournament) || tournament.pairingType === 'wtc_doubles') normalizeRoundMissions(first.metadata.missions, tournament.pairingType, opsForGame(tournament).critOpOptions);
   } else validateTeamTables(tables, tournament.venueMode, teamSizeFor(tournament));
   for (const roster of competitive) {
     if (activeRosterMembers(roster).length !== teamSizeFor(tournament)) throw new ValidationError("Every active roster must have the correct number of players");
@@ -591,6 +591,7 @@ async function buildRoundPreview(client, tournament, body = {}) {
 }
 
 async function previewNextRound(client, tournament) {
+  const critOps = opsForGame(tournament).critOpOptions;
   const { blueprint, rosters, matches } = await buildRoundPreview(client, tournament);
   const rounds = await roundsRepo.listByTournament(client, tournament.id);
   const defaults = await tablesRepo.listByTournament(client, tournament.id);
@@ -620,8 +621,8 @@ async function previewNextRound(client, tournament) {
     tournament: tournamentSummaryView(tournament),
     round: { ...blueprint, endsAt: tournament.roundDraft?.endsAt || (tournament.status === "registration_closed" ? rounds[0]?.metadata?.endsAt : null) || null,
       matches: pairings, missions: teamSizeFor(tournament) === 2
-      ? normalizeRoundMissions(tournament.roundDraft?.missions || rounds.at(-1)?.metadata?.missions || CRIT_OPS.slice(0, 4), tournament.pairingType)
-      : CRIT_OPS.map((critOp) => ({ critOp })) },
+      ? normalizeRoundMissions(tournament.roundDraft?.missions || rounds.at(-1)?.metadata?.missions || critOps.slice(0, 4), tournament.pairingType, critOps)
+      : critOps.map((critOp) => ({ critOp })) },
     tables: tables.map(tournamentTableView), teamRound: true, reuseLines, lines: !sharedTables,
     pairingHistory: { teams: matches.map(match => pairingWarnings.team(match, rosters)), players: [] },
     restoredDraft: Boolean(tournament.roundDraft), prepared: tournament.status === "registration_closed"
@@ -629,9 +630,10 @@ async function previewNextRound(client, tournament) {
 }
 
 async function generateRound(client, tournament, user, body = {}) {
+  const critOps = opsForGame(tournament).critOpOptions;
   const endsAt = normalizeRoundDeadline(Object.hasOwn(body, "endsAt") ? body.endsAt : tournament.roundDraft?.endsAt);
   const missions = usesIndividualTeamPoints(tournament) || tournament.pairingType === 'wtc_doubles'
-    ? normalizeRoundMissions(body.missions, tournament.pairingType) : CRIT_OPS.map((critOp) => ({ critOp }));
+    ? normalizeRoundMissions(body.missions, tournament.pairingType, critOps) : critOps.map((critOp) => ({ critOp }));
   const { blueprint, rosters, matches } = await buildRoundPreview(client, tournament, body);
   const tables = await nextTeamRoundTables(client, tournament, body.tables);
   const sharedTables = usesSharedTeamTables(tournament);
@@ -1319,6 +1321,7 @@ async function createPersonalGames(client, context, assignments, user, body = {}
       sourceType: "team_match_game",
       sourceId: context.match.id,
       sourceSlot: assignment.slot,
+      approvedOpsId: context.tournament.approvedOpsId,
       venueMode: context.tournament.venueMode,
       participants: [
         { userId: memberA.userId, resultKey: participantResultKey(memberA), displayNameSnapshot: memberA.displayNameSnapshot, factionSnapshot: memberA.factionSnapshot, isProxy: memberA.isProxy },
@@ -1399,6 +1402,7 @@ async function tournamentData(client, tournament, user, { includeAudit = false }
     ];
     return gameView({
       ...link.game,
+      approvedOpsId: tournament.approvedOpsId,
       sourceType: "team_match_game",
       sourceId: matchIdForLink(matches, link),
       players: (link.game.players?.length ? link.game.players : playerMembers.map((member) => ({ id: member ? participantResultKey(member) : null, userId: member?.userId, name: member?.displayNameSnapshot || "Player", faction: member?.factionSnapshot || "", hasProfile: Boolean(member?.userId), isProxy: Boolean(member?.isProxy) })))
@@ -1454,7 +1458,7 @@ async function attachTeamGameDetails(client, games) {
     `SELECT l.*, tm.tournament_id, tm.round_number, tm.phase, tm.roster_a_id, tm.roster_b_id, tm.pairing_version,
             ra.name AS roster_a_name, ra.team_id AS team_a_id, ra.team_name_snapshot AS team_a_name, ra.captain_user_id AS captain_a_id,
             rb.name AS roster_b_name, rb.team_id AS team_b_id, rb.team_name_snapshot AS team_b_name, rb.captain_user_id AS captain_b_id,
-            t.slug AS tournament_slug, t.name AS tournament_name, t.venue_mode, t.season_id, t.faction_count,
+            t.slug AS tournament_slug, t.name AS tournament_name, t.venue_mode, t.season_id, t.faction_count, t.approved_ops_id, t.tac_op_choice,
             t.provider_id, ${tournamentsRepo.providerSummarySql('t.provider_id')}
      FROM tournament_team_match_games l
      JOIN tournament_team_matches tm ON tm.id = l.team_match_id
@@ -1496,9 +1500,11 @@ async function attachTeamGameDetails(client, games) {
         slug: link.tournament_slug,
         name: link.tournament_name,
         seasonId: link.season_id,
+        approvedOpsId: link.approved_ops_id,
         venueMode: link.venue_mode,
         participantMode: "team",
-        factionCount: link.faction_count || 1
+        factionCount: link.faction_count || 1,
+        tacOpChoice: link.tac_op_choice !== false
       },
       teamMatch: {
         id: link.team_match_id,
@@ -1679,7 +1685,8 @@ async function handleGameRequest(context, action) {
   if (action === "submit") {
     if (game.status === "completed") throw new HttpError(409, "This game result has already been saved");
     if (!permissions.canSubmit) throw new HttpError(409, "This result is waiting for confirmation");
-    const result = calculateSubmittedResult(resultBody, game.resultPlayerIds[0], game.resultPlayerIds[1]);
+    const input = await require("./pre-match").resultBody(client, game, resultBody, tournament, participants);
+    const result = calculateSubmittedResult(input, game.resultPlayerIds[0], game.resultPlayerIds[1], opsForGame(tournament));
     validateResultFactions(tournament, result, participants);
     if (tournament.venueMode === "irl" && !permissions.submitsAsCaptain) {
       await applyFinalGameResult(client, tournament, game, result, user.id);
@@ -1695,7 +1702,8 @@ async function handleGameRequest(context, action) {
   } else if (action === "confirm") {
     if (game.status !== "pending_confirmation" || !game.pendingResult?.result) throw new HttpError(409, "There is no submitted result to confirm");
     if (!permissions.canReview) throw new HttpError(403, permissions.requiresCaptainReview ? "The opposing captain must confirm this result" : "The opposing player or captain must confirm this result");
-    const pendingResult = calculateSubmittedResult({ ...game.pendingResult.result, tiebreakers: { enabled: false } }, game.resultPlayerIds[0], game.resultPlayerIds[1]);
+    const input = await require("./pre-match").resultBody(client, game, game.pendingResult.result, tournament, participants);
+    const pendingResult = calculateSubmittedResult({ ...input, tiebreakers: { enabled: false } }, game.resultPlayerIds[0], game.resultPlayerIds[1], opsForGame(tournament));
     await applyFinalGameResult(client, tournament, game, pendingResult, user.id);
     await recomputeTeamMatch(client, match.id);
   } else if (action === "reject") {
@@ -1709,7 +1717,8 @@ async function handleGameRequest(context, action) {
       if (rounds.some(round => round.roundNumber > match.roundNumber)) throw new HttpError(409, "Roll back later rounds before correcting this result");
     }
     if (!["open", "pending_confirmation", "completed"].includes(game.status)) throw new HttpError(409, "This game result cannot be edited");
-    const result = calculateSubmittedResult(resultBody, game.resultPlayerIds[0], game.resultPlayerIds[1]);
+    const input = await require("./pre-match").resultBody(client, game, resultBody, tournament, participants);
+    const result = calculateSubmittedResult(input, game.resultPlayerIds[0], game.resultPlayerIds[1], opsForGame(tournament));
     validateResultFactions(tournament, result, participants);
     await applyFinalGameResult(client, tournament, game, result, user.id, game.status === "completed");
     await recalculateCompletedGameRatings(client);

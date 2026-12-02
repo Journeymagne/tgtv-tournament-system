@@ -52,6 +52,12 @@
       "category": "Материалы",
       "title": "Раскладки",
       "summary": "Печатные памятки по террейну: WTC Open, Volkus, Tomb World и WTC Into the Dark."
+    },
+    {
+      "id": "approved-ops-2026",
+      "category": "Материалы",
+      "title": "Approved Ops 2026",
+      "summary": "Колода для печати и лицевые стороны всех 22 карт."
     }
   ],
   "en": [
@@ -107,6 +113,12 @@
       "category": "Resources",
       "title": "Handouts",
       "summary": "Printable terrain references: WTC Open, Volkus, Tomb World and WTC Into the Dark."
+    },
+    {
+      "id": "approved-ops-2026",
+      "category": "Resources",
+      "title": "Approved Ops 2026",
+      "summary": "Printable deck and all 22 card faces."
     }
   ]
 }

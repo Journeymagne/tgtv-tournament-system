@@ -31,6 +31,27 @@ const critOpOptions = [
   "Reboot"
 ];
 
+const DEFAULT_APPROVED_OPS = "approved-ops-2026";
+const LEGACY_APPROVED_OPS = "approved-ops-2025";
+
+const approvedOpsPacks = {
+  [LEGACY_APPROVED_OPS]: { id: LEGACY_APPROVED_OPS, name: "Approved Ops 2025", tacOpOptions, critOpOptions },
+  [DEFAULT_APPROVED_OPS]: {
+    id: DEFAULT_APPROVED_OPS,
+    name: "Approved Ops 2026",
+    critOpOptions: ["Secure", "Loot", "Transmission", "Align Data-Spirits", "Sacred Ground",
+      "Key Extraction", "Signal Pulse", "Unlock Archeotech", "Sequence Code"],
+    tacOpOptions: ["Scan Enemy Position", "Flare Signal", "Scout Ahead",
+      "Trophies", "Blood Rites", "Targeted for Elimination", "Seekers", "Secure Perimeter",
+      "Ritual", "Sabotage", "Place Devices", "Intercept Enemy Plans"]
+  }
+};
+
+function opsForGame(game) {
+  const id = game?.approvedOpsId || game?.tournament?.approvedOpsId;
+  return Object.prototype.hasOwnProperty.call(approvedOpsPacks, id) ? approvedOpsPacks[id] : approvedOpsPacks[LEGACY_APPROVED_OPS];
+}
+
 const killzoneOptions = [
   "Volkus 2024",
   "Volkus 2025",
@@ -52,6 +73,8 @@ const killzoneOptions = [
 
 const gameSystemOptions = ["Warhammer 40k Kill Team"];
 
+const AO_2026_SEASON_ID = "2026-q4-ao-2026";
+const AO_2026_START = "2026-12-03T00:00:00+03:00";
 const seasons = [
   {
     id: "2026-q2-dataslate",
@@ -70,6 +93,13 @@ const seasons = [
     name: "2026 Q4 Dataslate",
     startsAt: "2026-11-09T00:00:00+04:00",
     endsAt: null
+  },
+  {
+    id: AO_2026_SEASON_ID,
+    name: "Dataslate Q4 AO 2026",
+    startsAt: AO_2026_START,
+    endsAt: null,
+    approvedOpsId: DEFAULT_APPROVED_OPS
   }
 ];
 
@@ -85,8 +115,11 @@ function currentSeason(at = Date.now(), available = seasons) {
 // retain their historical season assignment, including late submitted results.
 function gameInSeason(game, season) {
   if (!season) return true;
-  const timestamp = game.submittedAt || game.result?.confirmedAt || game.createdAt || "";
+  const timestamp = game.playedAt || game.submittedAt || game.result?.confirmedAt || game.createdAt || "";
   const time = timestamp ? Date.parse(timestamp) : NaN;
+  const inAoSeason = time >= Date.parse(AO_2026_START) && opsForGame(game).id === DEFAULT_APPROVED_OPS;
+  if (season.id === AO_2026_SEASON_ID) return inAoSeason && (!season.endsAt || time < Date.parse(season.endsAt));
+  if (season.id === "2026-q4-dataslate" && inAoSeason) return false;
   const cutover = Date.parse("2026-11-09T00:00:00+04:00");
   if (!(time >= cutover) && ["tournament_match", "team_match_game"].includes(game.sourceType) && game.tournament?.seasonId) {
     return game.tournament.seasonId === season.id;
@@ -114,6 +147,10 @@ const venueModeOptions = [
 
 if (typeof module !== "undefined") {
   module.exports = {
+    DEFAULT_APPROVED_OPS,
+    LEGACY_APPROVED_OPS,
+    approvedOpsPacks,
+    opsForGame,
     FACTION_RANKING_MIN_GAMES,
     tacOpOptions,
     critOpOptions,

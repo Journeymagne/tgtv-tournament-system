@@ -52,7 +52,7 @@ const scores = (a, b, draw = false) => ({
 });
 async function guestGame(client, { venueMode = "irl", ratingPolicy = "ranked", draw = false } = {}) {
   const { body: { tournament } } = await cups.createAdmin({ client, user: root, body: {
-    name: "Guest rating cup", description: "Rating regression", startsAt: "2026-09-19T12:00:00Z",
+    tacOpChoice: false, name: "Guest rating cup", description: "Rating regression", startsAt: "2026-09-19T12:00:00Z",
     rulesSummary: "Approved Ops", format: "swiss", swissRoundCount: 1, venueMode, ratingPolicy
   } });
   const ctx = body => ({ client, user: root, params: { id: tournament.id }, body });

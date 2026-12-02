@@ -82,6 +82,8 @@ module.exports = [
     auth: "none", loadUser: true
   },
   { method: "GET", path: "/api/games/:id", handler: games.getOne, auth: "none", loadUser: true },
+  { method: "GET", path: "/api/games/:id/pre-match", handler: require("./pre-match").get, auth: "none", loadUser: true },
+  { method: "POST", path: "/api/games/:id/pre-match", handler: require("./pre-match").change, auth: "user", tx: true },
   { method: "POST", path: "/api/games/:id/result", handler: games.submitResult, auth: "user", tx: true },
   { method: "POST", path: "/api/games/:id/exit", handler: games.exitGame, auth: "user", tx: true },
   {

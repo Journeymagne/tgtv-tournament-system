@@ -1,3 +1,4 @@
+const { approvedOpsPacks, DEFAULT_APPROVED_OPS, LEGACY_APPROVED_OPS } = require("../../public/game-data");
 const { validLayout } = require("../../public/map-catalog");
 const { ValidationError } = require("../http/io");
 const { KILLZONES, CRIT_OPS, optionalKillTeam } = require("./kill-teams");
@@ -8,6 +9,13 @@ const {
   optionalTextInput,
   requireInteger
 } = require("./validation");
+
+function normalizeApprovedOpsId(value = DEFAULT_APPROVED_OPS) {
+  if (typeof value !== "string" || !Object.hasOwn(approvedOpsPacks, value)) {
+    throw new ValidationError("Choose a valid Approved Ops pack");
+  }
+  return value;
+}
 
 function calculateApprovedOps(player = {}) {
   const ops = {
@@ -31,7 +39,7 @@ function calculateApprovedOps(player = {}) {
   };
 }
 
-function parseKillzone(input) {
+function parseKillzone(input, critOps = CRIT_OPS) {
   const source = input || {};
   const killzone = optionalTextInput(source.killzone, "Killzone");
   const critOp = optionalTextInput(source.critOp, "Crit Op");
@@ -49,7 +57,7 @@ function parseKillzone(input) {
   if (killzone && !KILLZONES.includes(killzone)) {
     throw new ValidationError("Choose a valid Killzone");
   }
-  if (critOp && !CRIT_OPS.includes(critOp)) {
+  if (critOp && !critOps.includes(critOp)) {
     throw new ValidationError("Choose a valid Crit Op");
   }
   return killzone || critOp || layout ? { killzone, critOp, layout } : null;
@@ -98,11 +106,16 @@ function calculateTieBreakers(input, playerAId, playerBId, scoreA, scoreB) {
   };
 }
 
-function calculateSubmittedResult(body, playerAId, playerBId) {
+function calculateSubmittedResult(body, playerAId, playerBId, pack = null) {
   const scoresByUser = body.scores || {};
   const scoreA = calculateApprovedOps(scoresByUser[playerAId] || {});
   const scoreB = calculateApprovedOps(scoresByUser[playerBId] || {});
 
+  const invalidTacOp = score => score.tacOp && !pack.tacOpOptions.includes(score.tacOp) &&
+    (pack.id !== LEGACY_APPROVED_OPS || approvedOpsPacks[DEFAULT_APPROVED_OPS].tacOpOptions.includes(score.tacOp));
+  if (pack && [scoreA, scoreB].some(invalidTacOp)) {
+    throw new ValidationError("Choose a Tac Op from this Approved Ops pack");
+  }
   let winnerId = null;
   let tiebreakers = null;
 
@@ -118,7 +131,7 @@ function calculateSubmittedResult(body, playerAId, playerBId) {
   return {
     winnerId,
     scores: { [playerAId]: scoreA, [playerBId]: scoreB },
-    killzone: parseKillzone(body.killzone),
+    killzone: parseKillzone(body.killzone, pack?.critOpOptions),
     tiebreakers
   };
 }
@@ -130,6 +143,7 @@ function matchScoreFor(result, playerAId, playerBId) {
 }
 
 module.exports = {
+  normalizeApprovedOpsId,
   calculateApprovedOps,
   parseKillzone,
   calculateTieBreakers,

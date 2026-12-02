@@ -1,5 +1,5 @@
 const { canonicalKillTeam, teamKey } = require("./kill-teams");
-const { tacOpOptions, gameInSeason, wilsonScore, FACTION_RANKING_MIN_GAMES } = require("../../public/game-data");
+const { opsForGame, gameInSeason, wilsonScore, FACTION_RANKING_MIN_GAMES } = require("../../public/game-data");
 const { compareValues } = require("./statistics-sorting");
 const TOURNAMENT_SOURCES = new Set(["tournament_match", "team_match_game"]);
 
@@ -62,7 +62,7 @@ function aggregateTeam(team, games, season) {
       if (outcome === "wins") row.wins += 1;
       const rawTacOp = String(score.tacOp || "").trim();
       if (!rawTacOp) continue;
-      const name = tacOpOptions.find(option => teamKey(option) === teamKey(rawTacOp)) || rawTacOp;
+      const name = opsForGame(game).tacOpOptions.find(option => teamKey(option) === teamKey(rawTacOp)) || rawTacOp;
       if (!tacOps.has(name)) tacOps.set(name, { name, games: 0, wins: 0, points: 0 });
       const tac = tacOps.get(name), points = Number(score.tac);
       tac.games += 1;

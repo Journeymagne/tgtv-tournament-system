@@ -73,6 +73,8 @@ module.exports = { routes: [
   route("GET", "/summary", summary),
   route("GET", "/tournaments/:slug", async ctx => noStore(await tournaments.getPublic(ctx))),
   route("GET", "/games/:id", async ctx => noStore(await gameDetail(ctx))),
+  route("GET", "/games/:id/pre-match", require("./pre-match").get),
+  route("POST", "/games/:id/pre-match", require("./pre-match").change, true),
   ...["result", "confirm-result", "reject-result"].map(action => route("POST", `/games/:id/${action}`, async ctx => noStore(await changeResult({ ...ctx, params: { ...ctx.params, action } })), true)),
   route("PATCH", "/preferences", preferences, true)
 ] };

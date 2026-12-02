@@ -71,7 +71,7 @@ test("РЕГРЕСС D1: результат для отменённой игры
 
 test("админ может переписать результат завершённой игры, откатив прежнее Elo", async () => {
   const game = await gamesRepo.insert(client, {
-    challengeId: null, playerIds: [root.id, player.id]
+    approvedOpsId: "approved-ops-2025", challengeId: null, playerIds: [root.id, player.id]
   });
   await gamesApi.submitResult({
     client, user: root, params: { id: String(game.id) },
@@ -102,7 +102,7 @@ test("админ может переписать результат заверш
 
 test("подтверждение результата игроком сохраняет исходный submitted_at", async () => {
   const game = await gamesRepo.insert(client, {
-    challengeId: null, playerIds: [root.id, player.id]
+    approvedOpsId: "approved-ops-2025", challengeId: null, playerIds: [root.id, player.id]
   });
   const submitted = await gamesApi.submitResult({
     client, user: root, params: { id: String(game.id) },
@@ -278,7 +278,7 @@ test("список активных игр показывает открытые
 
 test("админ подтверждает ожидающий результат за игрока", async () => {
   const game = await gamesRepo.insert(client, {
-    challengeId: null, playerIds: [root.id, player.id]
+    approvedOpsId: "approved-ops-2025", challengeId: null, playerIds: [root.id, player.id]
   });
   await gamesApi.submitResult({
     client, user: root, params: { id: String(game.id) },

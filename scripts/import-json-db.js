@@ -121,8 +121,8 @@ async function main() {
       if (!userIds.has(challenge.fromUserId) || !userIds.has(challenge.toUserId)) continue;
 
       await client.query(
-        `INSERT INTO challenges (id, from_user_id, to_user_id, status, share_token, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        `INSERT INTO challenges (id, from_user_id, to_user_id, status, share_token, created_at, updated_at, approved_ops_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
         [
           challenge.id,
           challenge.fromUserId,
@@ -130,7 +130,8 @@ async function main() {
           challenge.status,
           challenge.shareToken || null,
           challenge.createdAt || new Date().toISOString(),
-          challenge.updatedAt || null
+          challenge.updatedAt || null,
+          challenge.approvedOpsId || "approved-ops-2025"
         ]
       );
     }
@@ -145,8 +146,8 @@ async function main() {
       await client.query(
         `INSERT INTO games
            (id, challenge_id, player_ids, status, created_at, submitted_by,
-            submitted_at, pending_result, result, elo)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb, $10::jsonb)`,
+            submitted_at, pending_result, result, elo, approved_ops_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb, $10::jsonb, $11)`,
         [
           game.id,
           challengeId,
@@ -157,7 +158,8 @@ async function main() {
           game.submittedAt || null,
           game.pendingResult ? JSON.stringify(game.pendingResult) : null,
           game.result ? JSON.stringify(game.result) : null,
-          game.elo ? JSON.stringify(game.elo) : null
+          game.elo ? JSON.stringify(game.elo) : null,
+          game.approvedOpsId || "approved-ops-2025"
         ]
       );
       if (challengeId !== null) {

@@ -1,5 +1,6 @@
 const { ValidationError } = require("../../http/io");
-const { seasons, currentSeason } = require("../../../public/game-data");
+const { seasons, currentSeason, DEFAULT_APPROVED_OPS } = require("../../../public/game-data");
+const { normalizeApprovedOpsId } = require("../scoring");
 const { normalizeTeamLogo } = require("../player-teams");
 const { normalizeFactionCount } = require("./factions");
 const {
@@ -167,6 +168,10 @@ function normalizeRulesLink(value) {
 function normalizeTournamentPatch(body = {}, current = {}) {
   const patch = {};
   if (Object.hasOwn(body, "factionCount")) patch.factionCount = normalizeFactionCount(body.factionCount);
+  if (Object.hasOwn(body, "tacOpChoice")) {
+    if (typeof body.tacOpChoice !== "boolean") throw new ValidationError("Tac Op choice must be enabled or disabled");
+    patch.tacOpChoice = body.tacOpChoice;
+  }
   if (Object.hasOwn(body, "captainPairingEnabled")) {
     if (typeof body.captainPairingEnabled !== "boolean") throw new ValidationError("Captain pairing must be enabled or disabled");
     patch.captainPairingEnabled = body.captainPairingEnabled;
@@ -266,6 +271,7 @@ function normalizeTournamentPatch(body = {}, current = {}) {
       "challenge credit policy"
     );
   }
+  if (Object.hasOwn(body, "approvedOpsId")) patch.approvedOpsId = normalizeApprovedOpsId(body.approvedOpsId);
   if (Object.prototype.hasOwnProperty.call(body, "seasonId")) {
     patch.seasonId = normalizeSeasonId(body.seasonId);
   }
@@ -333,6 +339,7 @@ function normalizeNewTournament(body = {}, ownerUserId, slug) {
     startsAt: patch.startsAt || null,
     registrationLimit: patch.registrationLimit || null,
     factionCount: patch.factionCount || 1,
+    tacOpChoice: patch.tacOpChoice !== false,
     rulesSummary: patch.rulesSummary || "",
     rulesLink: patch.rulesLink || "",
     logoData: patch.logoData || null,
@@ -350,6 +357,7 @@ function normalizeNewTournament(body = {}, ownerUserId, slug) {
     tiebreakerOrder: patch.tiebreakerOrder || [],
     ratingPolicy: patch.ratingPolicy || "ranked",
     challengeCreditPolicy: patch.challengeCreditPolicy || "count",
+    approvedOpsId: patch.approvedOpsId || DEFAULT_APPROVED_OPS,
     seasonId: patch.seasonId || currentSeason().id,
     venueMode: patch.venueMode || "tts",
     venueAddress: patch.venueAddress || ""

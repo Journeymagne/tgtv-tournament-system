@@ -3,6 +3,7 @@ const messages = require('./game-messages');
 const pages = require('./game-menu-data');
 const drafts = require('./game-drafts');
 const results = require('../api/game-results');
+const preMatch = require('../api/pre-match');
 
 const integer = (value,min=0,max=2147483647) => /^(0|[1-9][0-9]*)$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value)>=min && Number(value)<=max;
 function handles(action) { return typeof action==='string' && (action==='games' || action.startsWith('g:')); }
@@ -69,7 +70,8 @@ async function handle({client,update,person,link,user,action}) {
         OR EXISTS(SELECT 1 FROM tournament_team_match_games l JOIN tournament_team_matches m ON m.id=l.team_match_id
           JOIN tournament_team_rosters r ON r.id IN (m.roster_a_id,m.roster_b_id) WHERE l.game_id=g.id AND r.captain_user_id=$2))`,[game.id,user.id]);
       if(!rows.length) throw error(403,'GAME_DRAFT_PERMISSION');
-      return queue(messages.renderGame({...game,callbackGeneration:update.update_id},locale),game.id);
+      const choiceView = game.status === 'open' ? await preMatch.viewForGame(client, game, user) : null;
+      return queue(messages.renderGame({...game,preMatchPhase:choiceView?.phase,callbackGeneration:update.update_id},locale),game.id);
     }
     const view=parsed.type==='start'?await drafts.startDraft(client,{user,link,gameId:parsed.gameId,mode:parsed.mode}):
       parsed.type==='draft'?await drafts.transitionDraft(client,{user,link,token:parsed.token,version:parsed.version,event:parsed.event}):

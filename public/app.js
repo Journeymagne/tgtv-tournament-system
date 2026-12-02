@@ -86,6 +86,7 @@ const state = {
   statisticsVenue: "combined",
   selectedStatisticsTeam: null,
   selectedSeasonId: "",
+  statisticsApprovedOpsId: "",
   statisticsFilters: { classification: "all", team: "" },
   statisticsSort: { key: "winRate", dir: "desc" },
   statisticsSorts: {},
@@ -326,6 +327,7 @@ const killTeamOptions = [
   "Angels of Death",
   "Deathwatch",
   "Dragon Masters",
+  "Legion Of The Damned",
   "Phobos Strike Team",
   "Scout Squad",
   "Wolf Scouts",
@@ -351,6 +353,7 @@ const killTeamOptions = [
   "Canoptek Circle",
   "Hierotek Circle",
   "Kommandos",
+  "Nobz Mob",
   "Wrecka Krew",
   "Farstalker Kinband",
   "Pathfinders",
@@ -1773,7 +1776,7 @@ function currentNavigationEntry() {
 
 function navigationContextKeys() {
   return ["tournamentInfoTab", "tournamentSetupTab", "tournamentTableViews", "tournamentMatchViews", "teamTournamentStandingsTabs", "teamProfileTab", "teamProfileTabTeamId", "profileTab", "profileTabUserId", "statisticsTab",
-    "selectedStatisticsTeam", "selectedSeasonId", "statisticsTeamQuery", "statisticsFilters", "statisticsSort", "statisticsSorts", "statisticsTableViews",
+    "selectedStatisticsTeam", "selectedSeasonId", "statisticsApprovedOpsId", "statisticsTeamQuery", "statisticsFilters", "statisticsSort", "statisticsSorts", "statisticsTableViews",
     "gameFilters", "leaderboardPage", "teamLeaderboardPage", "adminUsersPage",
     "adminUsersQuery", "adminTeamsPage", "adminTeamsQuery", "teamsQuery", "challengeTab"];
 }
@@ -2637,6 +2640,15 @@ function tournamentParticipantStatusLabel(status) {
   return labels[status] ? t(labels[status]) : status || "";
 }
 
+function approvedOpsOptionsHtml(selected) {
+  return Object.values(approvedOpsPacks).map(pack =>
+    `<option value="${pack.id}" ${pack.id === selected ? "selected" : ""}>${pack.name}</option>`).join("");
+}
+
+function challengePackSelect() {
+  return `<label>Approved Ops <select name="challengeApprovedOps">${approvedOpsOptionsHtml(DEFAULT_APPROVED_OPS)}</select></label>`;
+}
+
 function latestSeason() {
   return currentSeason();
 }
@@ -2781,6 +2793,7 @@ function tournamentCompactHeaderMarkup(data, options = {}) {
       ${metricCard(t("tournaments.field.rounds"), tournamentRoundsLabel(tournament, data))}
       ${metricCard(t("tournaments.field.venue"), venueModeLabel(tournament.venueMode))}
       ${metricCard(t("tournaments.field.season"), seasonLabel(tournament.seasonId))}
+      ${metricCard("Approved Ops", opsForGame(tournament).name)}
     </section>
     <dl class="tournament-format-details">
       ${formatDetails.map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join("")}
@@ -4062,7 +4075,7 @@ function loadAdminUi() {
   if (adminUiPromise) return adminUiPromise;
   adminUiPromise = new Promise((resolve) => {
     const script = document.createElement("script");
-    script.src = "/admin.js?v=1.8.8";
+    script.src = "/admin.js?v=1.9.0";
     // Resolves either way: a failed load leaves the placeholder below in
     // charge, so the rest of the page still renders for the administrator.
     script.onload = () => resolve(window.TGTV_ADMIN || null);
@@ -4422,8 +4435,15 @@ function gameResultSubmissionMessage(game) {
   return t("message.games.resultSubmittedPending");
 }
 
+function resultEntryLabel(game) {
+  if (game.status === "open" && opsForGame(game).id === "approved-ops-2026" && game.tournament?.tacOpChoice !== false) {
+    return t("play.action.preMatchAndScore");
+  }
+  return t(game.status === "pending_confirmation" ? "play.action.editResult" : "play.action.enterResult");
+}
+
 function teamGameResultAction(game, permissions = teamGameResultPermissions(game)) {
-  if (permissions.canSubmit) return `<button class="primary-button" data-game-result="${game.id}">${t(game.status === "pending_confirmation" ? "play.action.editResult" : "play.action.enterResult")}</button>`;
+  if (permissions.canSubmit) return `<button class="primary-button" data-game-result="${game.id}">${resultEntryLabel(game)}</button>`;
   if (permissions.canReview) return `<button class="primary-button" data-game-review="${game.id}">${t("play.action.reviewResult")}</button>`;
   return "";
 }
@@ -4445,9 +4465,9 @@ function gameCard(game) {
       ? pendingResultSummary(game)
       : t("play.game.waitingForResult");
   const mainAction = game.sourceType === "team_match_game" ? teamGameResultAction(game) : isParticipant && game.status === "open"
-    ? `<button class="primary-button" data-game-result="${game.id}">${t("play.action.enterResult")}</button>`
+    ? `<button class="primary-button" data-game-result="${game.id}">${resultEntryLabel(game)}</button>`
     : isTournamentGame && isParticipant && isPending
-      ? `<button class="primary-button" data-game-result="${game.id}">${t("play.action.enterResult")}</button>`
+      ? `<button class="primary-button" data-game-result="${game.id}">${resultEntryLabel(game)}</button>`
     : isParticipant && isPending && game.pendingResult?.submittedBy === state.me?.id
       ? `<button class="small-button" data-game-result="${game.id}">${t("play.action.editResult")}</button>`
       : isParticipant && isPending
@@ -5381,7 +5401,7 @@ function renderPlayerProfile() {
     ? ""
     : activeGame
       ? `<a href="/tournament#/games/game/${activeGame.id}" data-app-link class="primary-button game-challenge-button" data-profile-game="${activeGame.id}">${t("profile.playerProfile.openGame")}</a>`
-      : `<button class="primary-button game-challenge-button" data-profile-challenge="${user.id}" ${pendingChallenge ? "disabled" : ""}>${pendingChallenge ? t("profile.playerProfile.challengePending") : t("profile.playerProfile.challengeToPlay")}</button>`;
+      : `${pendingChallenge ? "" : challengePackSelect()}<button class="primary-button game-challenge-button" data-profile-challenge="${user.id}" ${pendingChallenge ? "disabled" : ""}>${pendingChallenge ? t("profile.playerProfile.challengePending") : t("profile.playerProfile.challengeToPlay")}</button>`;
 
   content.innerHTML = `
     <section class="card panel profile-hero">
@@ -5456,7 +5476,7 @@ function renderPlayerProfile() {
     const button = event.currentTarget;
     button.disabled = true;
     try {
-      await sendChallengeToUser(Number(button.dataset.profileChallenge));
+      await sendChallengeToUser(Number(button.dataset.profileChallenge), button.previousElementSibling?.querySelector("select")?.value);
       await loadPlayerProfile(user.id);
       renderShell();
       setPlayerProfileMessage(t("profile.playerProfile.challengeSent"));
@@ -5670,8 +5690,8 @@ async function openPlayerProfile(userId) {
   renderShell();
 }
 
-async function sendChallengeToUser(userId) {
-  await api("/api/challenges", { method: "POST", body: { toUserId: Number(userId) } });
+async function sendChallengeToUser(userId, approvedOpsId = DEFAULT_APPROVED_OPS) {
+  await api("/api/challenges", { method: "POST", body: { toUserId: Number(userId), approvedOpsId } });
   await refresh();
 }
 
@@ -6016,10 +6036,12 @@ function chooseGamePlayerSuggestion(button) {
 
 function renderStatistics() {
   const content = document.querySelector("[data-content]");
-  const games = state.statisticsVenue === "combined"
+  const venueGames = state.statisticsVenue === "combined"
     ? (state.statisticsGames || [])
     : (state.statisticsGames || []).filter((game) => game.venueMode === state.statisticsVenue);
   const season = activeSeason();
+  const packId = state.statisticsApprovedOpsId || season?.approvedOpsId;
+  const games = state.statisticsApprovedOpsId ? venueGames.filter(game => opsForGame(game).id === packId) : venueGames;
   const seasonGames = filterGamesBySeason(games, season);
   const showSeasonSelector = ["killTeamWinrates", "tacOpWinrates", "teams"].includes(state.statisticsTab);
   const killTeamSummary = killTeamWinrateSummary(seasonGames);
@@ -6048,6 +6070,12 @@ function renderStatistics() {
           <button class="tab ${state.statisticsTab === "teams" ? "active" : ""}" data-statistics-tab="teams">${t("stats.tab.teams")}</button>
         </div>
         ${showSeasonSelector ? seasonSelectorMarkup() : ""}
+        <label>Approved Ops
+          <select data-statistics-approved-ops>
+            <option value="">${t("stats.filter.all")}</option>
+            ${approvedOpsOptionsHtml(packId)}
+          </select>
+        </label>
       </div>
       ${["killTeamWinrates", "tacOpWinrates"].includes(state.statisticsTab) ? statsFiltersMarkup() : ""}
       ${["killTeamWinrates", "tacOpWinrates"].includes(state.statisticsTab) ? statisticsListControls("global:" + state.statisticsTab,
@@ -6066,6 +6094,17 @@ function renderStatistics() {
     });
   });
   wireStatisticsSeasonSelector();
+  document.querySelector("[data-statistics-approved-ops]")?.addEventListener("change", event => {
+    const id = event.target.value;
+    state.statisticsApprovedOpsId = id;
+    if (season?.approvedOpsId && id !== season.approvedOpsId) {
+      state.selectedSeasonId = id === LEGACY_APPROVED_OPS ? "2026-q4-dataslate" : "alltime";
+    } else if (season?.id === "2026-q4-dataslate" && id === DEFAULT_APPROVED_OPS) {
+      state.selectedSeasonId = seasons.find(item => item.approvedOpsId === id).id;
+    }
+    renderStatistics();
+    rememberNavigationContext();
+  });
   wireStatsFilters();
   wireTeamCardSearch(killTeamSummary);
   wireStatsSorting();
@@ -6102,6 +6141,7 @@ function seasonSelectorMarkup() {
 function wireStatisticsSeasonSelector() {
   document.querySelector("[data-season-select]")?.addEventListener("change", (event) => {
     state.selectedSeasonId = event.target.value;
+    if (state.selectedSeasonId !== "alltime") state.statisticsApprovedOpsId = "";
     renderStatistics();
     rememberNavigationContext();
   });
@@ -6653,7 +6693,7 @@ function tacOpWinrateSummary(games, filters = { classification: "all", team: "" 
     for (const entry of entries) {
       const { player, score, team } = entry;
       if (!statsTeamFilterMatchesWithFilters(team, filters)) continue;
-      const tacOp = canonicalTacOpName(score.tacOp);
+      const tacOp = canonicalTacOpName(score.tacOp, game);
       if (!tacOp) continue;
 
       totalPicks += 1;
@@ -6943,11 +6983,11 @@ function comboOptionStartsWithQuery(option, query) {
   return searchTextStartsWith(comboOptionSearchText(option), query);
 }
 
-function canonicalTacOpName(value) {
+function canonicalTacOpName(value, game) {
   const raw = String(value || "").trim();
   if (!raw) return "";
   const key = statKey(raw);
-  return tacOpOptions.find((item) => statKey(item) === key) || raw;
+  return opsForGame(game).tacOpOptions.find((item) => statKey(item) === key) || raw;
 }
 
 function renderChallenge() {
@@ -7126,10 +7166,10 @@ function renderGameDetail(live = false) {
   const isParticipant = game.players?.some((player) => Number("userId" in player ? player.userId : player.id) === state.me?.id);
   const canDeletePending = isParticipant && game.status === "pending_confirmation" && game.pendingResult?.submittedBy === state.me?.id;
   const playerAction = state.administrationContext && canManageGameUi(game) && !isParticipant ? "" : isTeamTournamentGame ? teamGameResultAction(game) : isParticipant && game.status === "open"
-    ? `<button class="primary-button" data-game-result="${game.id}">${t("play.action.enterResult")}</button>
+    ? `<button class="primary-button" data-game-result="${game.id}">${resultEntryLabel(game)}</button>
        ${isTournamentGame || isTeamTournamentGame ? "" : `<button class="danger-button" data-exit-game="${game.id}">${t("play.action.exitGame")}</button>`}`
     : isTournamentGame && isParticipant && game.status === "pending_confirmation"
-      ? `<button class="primary-button" data-game-result="${game.id}">${t("play.action.enterResult")}</button>`
+      ? `<button class="primary-button" data-game-result="${game.id}">${resultEntryLabel(game)}</button>`
     : canDeletePending
       ? `<button class="small-button" data-game-result="${game.id}">${t("play.action.editResult")}</button>
          ${isTournamentGame || isTeamTournamentGame ? "" : `<button class="danger-button" data-exit-game="${game.id}">${t("play.action.deletePending")}</button>`}`
@@ -7180,15 +7220,15 @@ function renderGameDetail(live = false) {
           <div><dt>${t("games.detail.metric.table")}</dt><dd>${match.table?.tableNumber ? escapeHtml(match.table.tableNumber) : t("common.notAssigned")}</dd></div>
         </dl>
       ` : ""}
-      ${!result && game.teamTournamentGame?.mission ? killzoneReview({ killzone: game.teamTournamentGame.mission }) : ""}
+      ${!result && game.teamTournamentGame?.mission ? killzoneReview({ killzone: game.teamTournamentGame.mission }, game) : ""}
       ${teamTableImageMarkup(game.teamTournamentGame?.mission)}
       ${result ? `
         <div class="result-headline">${escapeHtml(resultHeadline(game, result))}</div>
         ${submitter ? `<p class="muted">${t("games.detail.submittedBy", { name: escapeHtml(submitter.name) })}${game.submittedAt ? ` &middot; ${fmtDate(game.submittedAt)}` : ""}</p>` : ""}
-        ${killzoneReview(result)}
+        ${killzoneReview(result, game)}
 
         <div class="score-grid">
-          ${(game.players || []).map((player) => reviewScoreCard(player, result.scores?.[player.id])).join("")}
+          ${(game.players || []).map((player) => reviewScoreCard(player, result.scores?.[player.id], game, result.killzone?.critOp)).join("")}
         </div>
         ${result.tiebreakers?.enabled ? tieBreakerReview(game, result) : ""}
         ${game.elo ? eloReview(game) : ""}
@@ -7275,11 +7315,11 @@ function metricCard(label, value) {
   `;
 }
 
-function metricRow(label, value) {
+function metricRow(label, value, help = "") {
   return `
     <div class="row-card">
       <div class="row-main">
-        <div class="row-title">${escapeHtml(label)}</div>
+        <div class="row-title">${escapeHtml(label)}${help}</div>
       </div>
       <div class="row-actions">
         <span class="status">${escapeHtml(value)}</span>
@@ -7339,6 +7379,7 @@ function renderSearchResults(box) {
         <div class="row-meta">${escapeHtml(searchResultMeta(user))}</div>
       </div>
       <div class="row-actions">
+        ${challengePackSelect()}
         <button class="primary-button" data-challenge-user="${user.id}">${t("play.search.challengeAction")}</button>
       </div>
     </div>
@@ -7347,7 +7388,7 @@ function renderSearchResults(box) {
   document.querySelectorAll("[data-challenge-user]").forEach((button) => {
     button.addEventListener("click", async () => {
       try {
-        await sendChallengeToUser(Number(button.dataset.challengeUser));
+        await sendChallengeToUser(Number(button.dataset.challengeUser), button.previousElementSibling?.querySelector("select")?.value);
         renderShell();
       } catch (err) {
         box.innerHTML = `<div class="empty">${escapeHtml(err.message)}</div>`;
@@ -7441,6 +7482,13 @@ async function exitOpenGame(gameId) {
   }
 }
 
+function attachApprovedOpsMatch(form, game, refresh) {
+  if (opsForGame(game).id !== "approved-ops-2026") return;
+  const path = `/api/games/${encodeURIComponent(game.id)}/pre-match`;
+  AO2026Match.attachForm({ form, game, locale: i18n.getLocale(), refresh,
+    read: () => api(path), write: body => api(path, { method: "POST", body }) });
+}
+
 function renderResultForm(gameId, options = {}) {
   const { adminEdit = false } = options;
   const game = getKnownGame(gameId);
@@ -7459,6 +7507,7 @@ function renderResultForm(gameId, options = {}) {
   const existingResult = adminEdit
     ? game.result || game.pendingResult?.result || null
     : game.pendingResult?.submittedBy === state.me?.id ? game.pendingResult.result : null;
+  const pack = opsForGame(game);
   const missionLocked = Boolean(game.teamTournamentGame?.missionLocked);
   const allowTiebreakers = game.sourceType !== "team_match_game";
   const missionDefaults = missionLocked ? game.teamTournamentGame.mission : existingResult?.killzone || game.teamTournamentGame?.mission || {};
@@ -7477,7 +7526,7 @@ function renderResultForm(gameId, options = {}) {
       </div>
       <form class="result-form" data-result-form>
         <div class="score-grid">
-          ${game.players.map((player) => scoreCard(player, existingResult?.scores?.[player.id])).join("")}
+          ${game.players.map((player) => scoreCard(player, existingResult?.scores?.[player.id], pack)).join("")}
         </div>
         <section class="killzone-panel">
           <h3>${t("games.result.missionTitle")}</h3>
@@ -7495,7 +7544,7 @@ function renderResultForm(gameId, options = {}) {
               <label>${t("games.result.critOp")}</label>
               <select name="critOp" ${missionLocked ? "disabled" : ""}>
                 <option value="">${t("games.result.notSelected")}</option>
-                ${critOpOptions.map((option) => `
+                ${pack.critOpOptions.map((option) => `
                   <option value="${escapeHtml(option)}" ${missionDefaults.critOp === option ? "selected" : ""}>${escapeHtml(option)}</option>
                 `).join("")}
               </select>
@@ -7565,9 +7614,10 @@ function renderResultForm(gameId, options = {}) {
   document.querySelector("[data-tiebreaker-enabled]")?.addEventListener("change", refreshResultPreview);
   wireComboFields();
   const resultForm = document.querySelector("[data-result-form]");
+  attachApprovedOpsMatch(resultForm, game, refreshResultPreview);
   wireLeaderboardProfiles();
   resultForm.querySelector("[data-debug-random-result]")?.addEventListener("click", () => {
-    fillDebugRandomResult(game.players);
+    fillDebugRandomResult(game.players, pack);
     refreshResultPreview();
   });
   resultForm.addEventListener("submit", async (event) => {
@@ -7618,9 +7668,9 @@ function renderResultReview(gameId) {
         <button class="ghost-button" data-back>${t("games.result.back")}</button>
       </div>
       <div class="result-headline">${escapeHtml(reviewSummary)}</div>
-      ${killzoneReview(result)}
+      ${killzoneReview(result, game)}
       <div class="score-grid">
-        ${(game.players || []).map((player) => reviewScoreCard(player, result.scores?.[player.id])).join("")}
+        ${(game.players || []).map((player) => reviewScoreCard(player, result.scores?.[player.id], game, result.killzone?.critOp)).join("")}
       </div>
       ${result.tiebreakers?.enabled ? tieBreakerReview(game, result) : ""}
       <div class="review-actions">
@@ -7700,10 +7750,11 @@ function tournamentScoreForPlayer(existingResult, player) {
 function renderTournamentResultForm(data, match, options = {}) {
   const { admin = false, publicRoute = false, returnTo = "" } = options;
   const tournament = data.tournament || {};
-  const game = tournamentGameLike(match);
+  const game = { ...tournamentGameLike(match), tournament };
   if ((tournament.factionCount || 1) === 1) game.players.forEach(player => delete player.factions);
   if (game.players.length !== 2) return;
   const existingResult = match.result || match.pendingResult?.result || null;
+  const pack = opsForGame(tournament);
   const missionDefaults = existingResult?.killzone || match.mission || {};
   const panel = `
     <section class="card panel">
@@ -7716,7 +7767,7 @@ function renderTournamentResultForm(data, match, options = {}) {
       </div>
       <form class="result-form" data-tournament-result-form>
         <div class="score-grid">
-          ${game.players.map((player) => scoreCard(player, tournamentScoreForPlayer(existingResult, player))).join("")}
+          ${game.players.map((player) => scoreCard(player, tournamentScoreForPlayer(existingResult, player), pack)).join("")}
         </div>
         <section class="killzone-panel">
           <h3>${t("games.result.missionTitle")}</h3>
@@ -7734,7 +7785,7 @@ function renderTournamentResultForm(data, match, options = {}) {
               <label>${t("games.result.critOp")}</label>
               <select name="critOp">
                 <option value="">${t("games.result.notSelected")}</option>
-                ${critOpOptions.map((option) => `
+                ${pack.critOpOptions.map((option) => `
                   <option value="${escapeHtml(option)}" ${missionDefaults.critOp === option ? "selected" : ""}>${escapeHtml(option)}</option>
                 `).join("")}
               </select>
@@ -7803,9 +7854,10 @@ function renderTournamentResultForm(data, match, options = {}) {
   document.querySelector("[data-tiebreaker-enabled]").addEventListener("change", refreshResultPreview);
   wireComboFields();
   const resultForm = document.querySelector("[data-tournament-result-form]");
+  attachApprovedOpsMatch(resultForm, { ...game, id: match.gameId, tournament, mission: match.mission }, refreshResultPreview);
   wireLeaderboardProfiles();
   resultForm.querySelector("[data-debug-random-result]")?.addEventListener("click", () => {
-    fillDebugRandomResult(game.players);
+    fillDebugRandomResult(game.players, pack);
     refreshResultPreview();
   });
   resultForm.addEventListener("submit", async (event) => {
@@ -7833,7 +7885,7 @@ function renderTournamentResultForm(data, match, options = {}) {
 function renderTournamentResultReview(data, match, options = {}) {
   const { publicRoute = false, returnTo = "" } = options;
   const tournament = data.tournament || {};
-  const game = tournamentGameLike(match);
+  const game = { ...tournamentGameLike(match), tournament };
   const result = match.pendingResult?.result;
   if (!result || game.players.length !== 2) return;
   const submitter = game.players.find((player) => player.id === match.pendingResult?.submittedBy);
@@ -7847,9 +7899,9 @@ function renderTournamentResultReview(data, match, options = {}) {
         <button class="ghost-button" data-tournament-review-back>${t("games.result.back")}</button>
       </div>
       <div class="result-headline">${escapeHtml(resultHeadline(game, result))}</div>
-      ${killzoneReview(result)}
+      ${killzoneReview(result, game)}
       <div class="score-grid">
-        ${(game.players || []).map((player) => reviewScoreCard(player, result.scores?.[player.id])).join("")}
+        ${(game.players || []).map((player) => reviewScoreCard(player, result.scores?.[player.id], game, result.killzone?.critOp)).join("")}
       </div>
       ${result.tiebreakers?.enabled ? tieBreakerReview(game, result) : ""}
       <div class="review-actions">
@@ -7916,7 +7968,7 @@ async function returnFromTournamentResult(tournament, publicRoute, returnTo = ""
   renderShell();
 }
 
-function killzoneReview(result = {}) {
+function killzoneReview(result = {}, game) {
   const killzone = result.killzone || {};
   const hasKillzone = Boolean(killzone.killzone);
   const hasCritOp = Boolean(killzone.critOp);
@@ -7927,20 +7979,25 @@ function killzoneReview(result = {}) {
     hasCritOp ? t("tournaments.mission.critOp", { name: killzone.critOp }) : "",
     hasLayout ? t("tournaments.mission.layout", { layout: killzone.layout }) : ""
   ].filter(Boolean).join(" / ");
-  return `<div class="killzone-review">${escapeHtml(text)}</div>`;
+  return `<div class="killzone-review">${escapeHtml(text)} ${hasCritOp && opsForGame(game).id === "approved-ops-2026" ? AO2026Match.cardHelp("crit", killzone.critOp, i18n.getLocale()) : ""}</div>`;
 }
 
-function reviewScoreCard(player, score = {}) {
+function reviewScoreCard(player, score = {}, game, critOp = "") {
+  const ruleRow = (label, value, type) => {
+    if (!type || opsForGame(game).id !== "approved-ops-2026") return metricRow(label, value);
+    const name = type === "tac" ? score.tacOp : type === "crit" ? critOp : "";
+    return metricRow(label, value, " " + AO2026Match.cardHelp(type, name, i18n.getLocale()));
+  };
   return `
     <div class="score-card review-score-card">
       <h4>${playerNameMarkup(player)}</h4>
       <div class="review-lines">
         ${metricRow(t("games.filter.teamLabel"), score.faction ? canonicalKillTeamName(score.faction) : "-")}
-        ${metricRow(t("op.tac"), score.tacOp || "-")}
-        ${metricRow(t("op.crit"), score.crit ?? 0)}
-        ${metricRow(t("tournaments.review.tacOpVp"), score.tac ?? 0)}
-        ${metricRow(t("op.kill"), score.kill ?? 0)}
-        ${metricRow(t("games.result.tiebreaker.primary"), opLabels[score.primary] ? t(opLabels[score.primary]) : t("op.crit"))}
+        ${ruleRow(t("op.tac"), score.tacOp || "-", "tac")}
+        ${ruleRow(t("op.crit"), score.crit ?? 0, "crit")}
+        ${ruleRow(t("tournaments.review.tacOpVp"), score.tac ?? 0, "tac")}
+        ${ruleRow(t("op.kill"), score.kill ?? 0, "kill")}
+        ${ruleRow(t("games.result.tiebreaker.primary"), opLabels[score.primary] ? t(opLabels[score.primary]) : t("op.crit"), score.primary)}
         ${metricRow(t("tournaments.review.primaryBonus"), score.primaryBonus ?? 0)}
       </div>
       <div class="total-line">
@@ -8033,7 +8090,7 @@ function tieValueLine(game, values = {}) {
   return game.players.map((player) => `${player.name}: ${values[player.id] ?? 0}`).join(" / ");
 }
 
-function scoreCard(player, score = {}) {
+function scoreCard(player, score = {}, pack) {
   return `
     <div class="score-card" data-score-card="${player.id}">
       <h4>${playerProfileLink(player)}</h4>
@@ -8041,7 +8098,7 @@ function scoreCard(player, score = {}) {
         ${factionPicker(t("games.filter.teamLabel"), `faction-${player.id}`, player.factions?.length ? player.factions : killTeamOptions,
           player.factions?.length ? (player.factions.includes(score.faction) ? score.faction : player.factions[0]) : score.faction || player.faction,
           t("tournaments.score.searchKillTeam"))}
-        ${comboField(t("op.tac"), `tac-op-${player.id}`, "tacOp", score.tacOp, t("tournaments.score.searchTacOp"))}
+        ${comboField(t("op.tac"), `tac-op-${player.id}`, "tacOp", score.tacOp, t("tournaments.score.searchTacOp"), { items: pack.tacOpOptions, valueMode: "label" })}
       </div>
       <div class="score-fields">
         ${["crit", "tac", "kill"].map((op) => `
@@ -8078,10 +8135,10 @@ function debugRandomResultButtonMarkup() {
   `;
 }
 
-function fillDebugRandomResult(players = []) {
+function fillDebugRandomResult(players, pack) {
   for (const player of players) {
     setFormControlValue(`faction-${player.id}`, player.factions?.length ? randomOption(player.factions) : validKillTeamName(player.faction) || randomOption(killTeamOptions));
-    setFormControlValue(`tac-op-${player.id}`, randomOption(tacOpOptions));
+    setFormControlValue(`tac-op-${player.id}`, randomOption(pack.tacOpOptions));
     setFormControlValue(`crit-${player.id}`, randomInteger(0, 6));
     setFormControlValue(`tac-${player.id}`, randomInteger(0, 6));
     setFormControlValue(`kill-${player.id}`, randomInteger(0, 6));
@@ -8099,7 +8156,7 @@ function fillDebugRandomResult(players = []) {
   }
 
   setFormControlValue("killzone", randomOption(killzoneOptions));
-  setFormControlValue("critOp", randomOption(critOpOptions));
+  setFormControlValue("critOp", randomOption(pack.critOpOptions));
   setFormControlValue("killzoneLayout", randomInteger(1, 6));
 
   const rollOffWinnerId = randomOption(players.map((player) => String(player.id)));
@@ -10826,7 +10883,7 @@ function renderRoundSetupModal(preview) {
             <input id="round-ends-at" name="roundEndsAt" type="datetime-local" value="${escapeHtml(datetimeLocalValue(round.endsAt || round.metadata?.endsAt))}" aria-describedby="round-deadline-hint">
             <span class="field-help" id="round-deadline-hint">${escapeHtml(t("admin.roundSetup.deadlineHint", { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }))}</span>
           </div>` : ""}
-          ${preview.activePairings ? "" : preview.tableOnly ? teamTableSetupFields(tables, tournament.venueMode, preview.lines === false && tournament.venueMode === "tts" && tournament.pairingType !== "sword_shield_classic") : preview.teamRound ? teamRoundMissionFields(tables, round, preview.reuseLines) : roundMissionFields(tournament, round)}
+          ${preview.activePairings ? "" : preview.tableOnly ? teamTableSetupFields(tables, tournament.venueMode, preview.lines === false && tournament.venueMode === "tts" && tournament.pairingType !== "sword_shield_classic") : preview.teamRound ? teamRoundMissionFields(tables, round, preview.reuseLines, tournament) : roundMissionFields(tournament, round)}
           <div class="row-actions">
             <button class="primary-button" type="submit">${t(preview.activePairings || preview.tableOnly ? "common.save" : preview.prepared ? "admin.roundSetup.prepareSubmit" : preview.restoredDraft ? "admin.roundSetup.regenerateSubmit" : "admin.roundSetup.submit")}</button>
           </div>
@@ -10838,17 +10895,17 @@ function renderRoundSetupModal(preview) {
   wireRoundSetupModal(tournament, tables, preview);
 }
 
-function teamRoundMissionFields(tables = [], round = {}, reuseLines = false) {
-  const doubles = teamSizeFor(state.adminTournamentDetail?.tournament) === 2;
-  const classic = state.adminTournamentDetail?.tournament?.pairingType === "sword_shield_classic";
-  const venue = state.adminTournamentDetail?.tournament?.venueMode;
+function teamRoundMissionFields(tables = [], round = {}, reuseLines = false, tournament = state.adminTournamentDetail?.tournament) {
+  const doubles = teamSizeFor(tournament) === 2;
+  const classic = tournament?.pairingType === "sword_shield_classic";
+  const venue = tournament?.venueMode;
   const sharedTables = !classic && venue !== "irl";
   return `<section class="admin-subpanel"><p class="muted">${t(sharedTables ? (doubles ? "wtcDoubles.tablesHint" : "teams.tournament.tablesHint") : venue === "irl" ? "classic.readyIrl" : "classic.readyTts")}</p>
     <p class="muted">${t(doubles ? "doubles.missionsHint" : classic ? "classic.missionsHint" : "teams.tournament.missionPoolHint")}</p>
     ${doubles ? `<div class="grid-2">${Array.from({ length: 4 }, (_, index) => `
       <div class="field">
         <label for="doubles-mission-${index}">${t("classic.mission", { number: index + 1 })}</label>
-        <select id="doubles-mission-${index}" name="doublesMission-${index}" required>${critOpOptions.map(mission => `<option value="${escapeHtml(mission)}" ${round.missions?.[index]?.critOp === mission ? "selected" : ""}>${escapeHtml(mission)}</option>`).join("")}</select>
+        <select id="doubles-mission-${index}" name="doublesMission-${index}" required>${opsForGame(tournament).critOpOptions.map(mission => `<option value="${escapeHtml(mission)}" ${round.missions?.[index]?.critOp === mission ? "selected" : ""}>${escapeHtml(mission)}</option>`).join("")}</select>
       </div>`).join("")}</div>` : ""}
     ${reuseLines && !sharedTables ? savedTeamLinesMarkup(tables) : teamTableSetupFields(tables, venue, sharedTables)}</section>`;
 }
@@ -11031,7 +11088,7 @@ function roundMissionFields(tournament, round) {
           <label>${t("op.crit")}</label>
           <select name="roundCritOp">
             <option value="">${t("games.result.notSelected")}</option>
-            ${optionsHtml(critOpOptions, mission.critOp || "")}
+            ${optionsHtml(opsForGame(tournament).critOpOptions, mission.critOp || "")}
           </select>
         </div>
       </div>

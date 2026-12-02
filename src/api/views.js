@@ -269,6 +269,7 @@ function tournamentSummaryView(tournament) {
     startsAt: tournament.startsAt,
     registrationLimit: tournament.registrationLimit || null,
     factionCount: tournament.factionCount || 1,
+    tacOpChoice: tournament.tacOpChoice !== false,
     rulesSummary: tournament.rulesSummary,
     // An uploaded PDF is served by its own route rather than inlined here: the
     // same summary object rides along with every game of the tournament, so a
@@ -290,6 +291,7 @@ function tournamentSummaryView(tournament) {
     ratingPolicy: tournament.ratingPolicy,
     challengeCreditPolicy: tournament.challengeCreditPolicy,
     seasonId: tournament.seasonId,
+    approvedOpsId: tournament.approvedOpsId,
     venueMode: tournament.venueMode,
     venueAddress: tournament.venueMode === "irl" ? tournament.venueAddress || "" : "",
     finalResults: tournament.finalResults,

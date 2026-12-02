@@ -84,3 +84,5 @@
   .documentation-header { align-items: flex-start; flex-direction: column; }
   .documentation-table-scroll th, .documentation-table-scroll td { padding: 8px; }
 }
+
+[data-documentation-page="approved-ops-2026"] .documentation-markdown p:has(img) { display:inline-block; width:min(45%,200px); margin:6px; vertical-align:top; }

@@ -1,3 +1,4 @@
+const { opsForGame } = require("../../public/game-data");
 const { HttpError } = require("../http/io");
 const usersRepo = require("../db/repositories/users");
 const gamesRepo = require("../db/repositories/games");
@@ -172,9 +173,10 @@ async function finalizeResult(client, game, confirmedBy) {
   const { playerA, playerB } = await lockPlayers(client, game);
   const pending = game.pendingResult.result;
   const normalized = calculateSubmittedResult(
-    { scores: pending.scores, killzone: pending.killzone, tiebreakers: pending.tiebreakers },
+    await require("./pre-match").resultBody(client, game, pending),
     playerA.id,
-    playerB.id
+    playerB.id,
+    opsForGame(game)
   );
   return applyElo(client, game, playerA, playerB, normalized, confirmedBy);
 }
@@ -274,7 +276,8 @@ async function submitResult({ client, user, params, body }) {
   }
 
   const { playerA, playerB } = await lockPlayers(client, game);
-  const result = calculateSubmittedResult(body, playerA.id, playerB.id);
+  body = await require("./pre-match").resultBody(client, game, body);
+  const result = calculateSubmittedResult(body, playerA.id, playerB.id, opsForGame(game));
   const submittedAt = new Date().toISOString();
 
   const updated = await gamesRepo.savePendingResult(client, game.id, {

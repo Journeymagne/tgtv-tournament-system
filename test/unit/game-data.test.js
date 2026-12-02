@@ -24,17 +24,30 @@ function loadKillTeamOptions() {
 
 test("game-data exposes every reference table", () => {
   assert.deepEqual(Object.keys(gameData).sort(), [
+    "DEFAULT_APPROVED_OPS",
     "FACTION_RANKING_MIN_GAMES",
+    "LEGACY_APPROVED_OPS",
+    "approvedOpsPacks",
     "critOpOptions",
     "currentSeason",
     "gameInSeason",
     "gameSystemOptions",
     "killzoneOptions",
+    "opsForGame",
     "seasons",
     "tacOpOptions",
     "venueModeOptions",
     "wilsonScore"
   ]);
+});
+
+test("AO 2026 operations match the documentation and pre-match cards", () => {
+  const cards = require("../../public/approved-ops-2026/manifest");
+  const pack = gameData.approvedOpsPacks["approved-ops-2026"];
+  for (const type of ["crit", "tac"]) {
+    assert.deepEqual(pack[type + "OpOptions"], cards.filter(card => card.type === type).map(card => card.name));
+  }
+  assert.equal(cards.filter(card => card.type === "kill").length, 1);
 });
 
 test("tac ops list is complete", () => {
@@ -89,7 +102,7 @@ test("game systems and seasons carry the protected product names", () => {
   assert.deepEqual(gameData.gameSystemOptions, ["Warhammer 40k Kill Team"]);
   assert.deepEqual(
     gameData.seasons.map((season) => season.name),
-    ["2026 Q2 Dataslate", "2026 Q3 Dataslate", "2026 Q4 Dataslate"]
+    ["2026 Q2 Dataslate", "2026 Q3 Dataslate", "2026 Q4 Dataslate", "Dataslate Q4 AO 2026"]
   );
   assert.equal(gameData.seasons[0].endsAt, "2026-09-26T00:00:00+04:00");
   assert.equal(gameData.seasons[1].startsAt, "2026-09-26T00:00:00+04:00");

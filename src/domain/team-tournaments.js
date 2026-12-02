@@ -337,16 +337,17 @@ function buildNextTeamRound(tournament, rosters, matches, roundNumber, random = 
   return { roundNumber, status: "active", pairings: withBye(pairings) };
 }
 
-function normalizeRoundMissions(values = CRIT_OPS, pairingType = null) {
+function normalizeRoundMissions(values, pairingType = null, critOps = CRIT_OPS) {
+  if (values === undefined) values = critOps;
   if (["doubles", "wtc_doubles"].includes(pairingType) && (!Array.isArray(values) || values.length !== 4)) {
     throw new ValidationError("Choose exactly four different missions for a Doubles round");
   }
-  if (!Array.isArray(values) || values.length < 3 || values.length > CRIT_OPS.length) {
+  if (!Array.isArray(values) || values.length < 3 || values.length > critOps.length) {
     throw new ValidationError("Choose between three and nine missions for a team round");
   }
   const missions = values.map((value) => {
     const critOp = String(typeof value === "string" ? value : value?.critOp || "").trim();
-    if (!CRIT_OPS.includes(critOp)) throw new ValidationError("Choose valid team-round missions");
+    if (!critOps.includes(critOp)) throw new ValidationError("Choose valid team-round missions");
     return { critOp };
   });
   if (new Set(missions.map((mission) => mission.critOp)).size !== missions.length) {

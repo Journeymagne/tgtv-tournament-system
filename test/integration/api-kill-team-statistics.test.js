@@ -26,14 +26,14 @@ function scores(a, b) {
     [b]: { crit: 1, kill: 1, tac: 1, primary: "kill", faction: "Legionaries", tacOp: "Retrieval" } };
 }
 async function completedChallenge(date = "2026-10-01T00:00:00Z") {
-  const game = await games.insert(client, { challengeId: null, playerIds: [alpha.id, beta.id] });
+  const game = await games.insert(client, { approvedOpsId: "approved-ops-2025", challengeId: null, playerIds: [alpha.id, beta.id] });
   await games.saveFinalResult(client, game.id, { result: { winnerId: alpha.id, scores: scores(alpha.id, beta.id) } });
   await client.query("UPDATE games SET submitted_at=$2 WHERE id=$1", [game.id, date]);
   return game;
 }
 async function completedTournament(name, selectedSeason = season.id) {
   const created = await tx(() => tournaments.createAdmin({ client, user: admin, body: {
-    name, description: "Public test tournament.", gameSystem: "Warhammer 40k Kill Team",
+    approvedOpsId: "approved-ops-2025", name, description: "Public test tournament.", gameSystem: "Warhammer 40k Kill Team",
     startsAt: "2026-10-01T10:00:00Z", rulesSummary: "Test rules", rulesLink: "https://example.com/rules",
     format: "swiss", swissRoundCount: 1, ratingPolicy: "unranked", seasonId: selectedSeason, venueMode: "irl"
   } }));

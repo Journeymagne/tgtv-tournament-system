@@ -1,3 +1,4 @@
+const { LEGACY_APPROVED_OPS } = require("../../public/game-data");
 const { avatarUrl } = require("../domain/avatars");
 
 // avatar_version, not avatar_data: the image itself is served by
@@ -9,12 +10,12 @@ const USER_COLUMNS = `
 `;
 
 const CHALLENGE_COLUMNS = `
-  id, from_user_id, to_user_id, status, game_id, share_token, created_at, updated_at
+  id, from_user_id, to_user_id, status, game_id, share_token, approved_ops_id, created_at, updated_at
 `;
 
 const GAME_COLUMNS = `
   id, challenge_id, player_ids, status, created_at,
-  submitted_by, submitted_at, pending_result, result, elo, source_type, source_id, venue_mode
+  submitted_by, submitted_at, pending_result, result, elo, source_type, source_id, venue_mode, approved_ops_id
 `;
 
 const FEEDBACK_COLUMNS = `
@@ -25,9 +26,9 @@ const TOURNAMENT_COLUMNS = `
   id, owner_user_id, provider_id, slug, name, logo_data, description, game_system, starts_at,
   rules_summary, rules_link, status, format, swiss_round_count,
   single_elimination_size, tiebreaker_order, pairing_mode, rating_policy,
-  challenge_credit_policy, season_id, venue_mode, venue_address, final_results, round_draft,
+  challenge_credit_policy, season_id, approved_ops_id, venue_mode, venue_address, final_results, round_draft,
   participant_mode, team_size, pairing_type, team_tables_locked, registration_limit, captain_pairing_enabled, team_tiebreaker_order,
-  faction_count, published_at, started_at,
+  faction_count, tac_op_choice, published_at, started_at,
   completed_at, cancelled_at, created_at, updated_at
 `;
 
@@ -115,6 +116,7 @@ function mapChallenge(row) {
     toUserId: row.to_user_id,
     status: row.status,
     gameId: row.game_id,
+    approvedOpsId: row.approved_ops_id || LEGACY_APPROVED_OPS,
     shareToken: row.share_token || null,
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at)
@@ -125,6 +127,7 @@ function mapGame(row) {
   if (!row) return null;
   return {
     id: row.id,
+    approvedOpsId: row.approved_ops_id || LEGACY_APPROVED_OPS,
     challengeId: row.challenge_id,
     playerIds: row.player_ids || [],
     status: row.status,
@@ -178,6 +181,7 @@ function mapTournament(row) {
     tiebreakerOrder: row.tiebreaker_order || [],
     ratingPolicy: row.rating_policy || "ranked",
     challengeCreditPolicy: row.challenge_credit_policy || "count",
+    approvedOpsId: row.approved_ops_id || LEGACY_APPROVED_OPS,
     seasonId: row.season_id || "2026-q3-dataslate",
     venueMode: row.venue_mode || "tts",
     venueAddress: row.venue_address || "",
@@ -191,6 +195,7 @@ function mapTournament(row) {
     teamTablesLocked: Boolean(row.team_tables_locked),
     registrationLimit: row.registration_limit || null,
     factionCount: row.faction_count || 1,
+    tacOpChoice: row.tac_op_choice !== false,
     participantCount: row.participant_count === undefined ? undefined : Number(row.participant_count || 0),
     roundCount: row.round_count === undefined ? undefined : Number(row.round_count || 0),
     publishedAt: toIso(row.published_at),

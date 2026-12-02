@@ -1,3 +1,4 @@
+const { DEFAULT_APPROVED_OPS } = require("../../../public/game-data");
 const { CHALLENGE_COLUMNS: COLUMNS, mapChallenge } = require("../rows");
 
 async function findById(client, id) {
@@ -44,12 +45,12 @@ async function listForUser(client, userId) {
   return rows.map(mapChallenge);
 }
 
-async function insert(client, { fromUserId, toUserId, shareToken }) {
+async function insert(client, { fromUserId, toUserId, shareToken, approvedOpsId = DEFAULT_APPROVED_OPS }) {
   const { rows } = await client.query(
-    `INSERT INTO challenges (from_user_id, to_user_id, status, share_token)
-     VALUES ($1, $2, 'pending', $3)
+    `INSERT INTO challenges (from_user_id, to_user_id, status, share_token, approved_ops_id)
+     VALUES ($1, $2, 'pending', $3, $4)
      RETURNING ${COLUMNS}`,
-    [fromUserId, toUserId, shareToken]
+    [fromUserId, toUserId, shareToken, approvedOpsId]
   );
   return mapChallenge(rows[0]);
 }

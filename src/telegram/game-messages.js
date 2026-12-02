@@ -81,10 +81,14 @@ function renderMenu(page,locale) {
 function renderGame(game,locale) {
   const rows=[]; const permissions=game.resultPermissions || {};
   const generation=Number.isSafeInteger(game.callbackGeneration)?`:u${game.callbackGeneration}`:'';
-  if(permissions.canSubmit) rows.push([button(t(locale,'Сдать результат','Enter result'),`g:s:${game.id}:submit${generation}`)]);
+  const choosing = ['ready','choosing'].includes(game.preMatchPhase);
+  if(choosing) rows.push([msg.appButton(t(locale,'Предматчевый выбор','Pre-match choices'),`#/games/game/${game.id}`)]);
+  else if(permissions.canSubmit) rows.push([button(t(locale,'Сдать результат','Enter result'),`g:s:${game.id}:submit${generation}`)]);
   if(permissions.canReview) rows.push([button(t(locale,'Подтвердить','Confirm'),`g:s:${game.id}:confirm${generation}`),button(t(locale,'Отклонить','Reject'),`g:s:${game.id}:reject${generation}`)]);
-  rows.push([button(t(locale,'← Мои игры','← My games'),'g:l:active:next:0')],[msg.appButton(t(locale,'Открыть в Companion','Open in Companion'),`#/games/game/${game.id}`)]);
-  return payload([...contextLines(game,locale),'',...resultLines(game,game.result || game.pendingResult?.result,locale)].join('\n'),rows);
+  rows.push([button(t(locale,'← Мои игры','← My games'),'g:l:active:next:0')]);
+  if(!choosing) rows.push([msg.appButton(t(locale,'Открыть в Companion','Open in Companion'),`#/games/game/${game.id}`)]);
+  const guidance=choosing ? [t(locale,'Игроки выбирают операции и открывают выбор в Companion. Затем можно внести счёт.','Players choose and reveal their operations in Companion before entering the score.')] : [];
+  return payload([...contextLines(game,locale),'',...guidance,...resultLines(game,game.result || game.pendingResult?.result,locale)].join('\n'),rows);
 }
 function renderDraft(view,locale) {
   const {game}=view; const lines=contextLines(game,locale); const rows=[];
@@ -135,6 +139,7 @@ function renderDraft(view,locale) {
 }
 function renderError(error,locale) {
   let text;
+  if(error.code==='GAME_PRE_MATCH_REQUIRED') return payload(BRAND+'\n\n'+t(locale,'Сначала откройте предматчевый выбор в Companion. Когда оба игрока готовы, раскройте выбор и вернитесь к счёту.','Open the pre-match choices in Companion. Once both players are ready, reveal their choices and return to score entry.'),[[msg.appButton(t(locale,'Открыть матч','Open match'),`#/games/game/${error.gameId}`)]]);
   if(error.code==='GAME_RATE') text=t(locale,'Слишком много нажатий. Подожди минуту и открой /games.','Too many taps. Wait a minute and open /games.');
   else if(error.code==='GAME_DRAFT_EXPIRED') text=t(locale,'Время ввода истекло. Открой игру и начни снова.','Result entry expired. Open the game and start again.');
   else if(error.code==='GAME_DRAFT_IDENTITY' || error.status===403) text=t(locale,'Игра недоступна этому аккаунту. Проверь привязку в /settings.','This game is unavailable to this account. Check your connection in /settings.');

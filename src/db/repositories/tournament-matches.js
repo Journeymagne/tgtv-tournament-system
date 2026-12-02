@@ -224,9 +224,9 @@ async function writeCanonicalResult(client, match, patch) {
       WHERE p.id=ANY($1::int[]) ORDER BY CASE WHEN p.id=$2 THEN 0 ELSE 1 END`,
     [[patch.participantAId ?? match.participantAId, patch.participantBId ?? match.participantBId].filter(Number.isInteger),
       patch.participantAId ?? match.participantAId]);
-    const { rows: cups } = await client.query('SELECT venue_mode FROM tournaments WHERE id=$1', [match.tournamentId]);
+    const { rows: cups } = await client.query('SELECT venue_mode, approved_ops_id FROM tournaments WHERE id=$1', [match.tournamentId]);
     const game = await require('./games').insert(client, {
-      sourceType: 'tournament_match', sourceId: match.id, venueMode: cups[0].venue_mode,
+      sourceType: 'tournament_match', sourceId: match.id, venueMode: cups[0].venue_mode, approvedOpsId: cups[0].approved_ops_id,
       playerIds: rows.map(p => p.user_id).filter(Number.isInteger),
       participants: rows.map(p => ({ userId: p.user_id, tournamentParticipantId: p.id,
         resultKey: p.user_id ?? -p.id, displayNameSnapshot: p.display_name, factionSnapshot: p.faction || '', isProxy: p.is_proxy }))

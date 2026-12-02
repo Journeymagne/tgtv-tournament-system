@@ -5,8 +5,8 @@
 // Policy and rationale: docs/i18n-glossary.md
 // Enforcement: test/unit/i18n.test.js
 
-const { KILL_TEAMS, KILLZONES, CRIT_OPS } = require("../../src/domain/kill-teams");
-const { tacOpOptions, gameSystemOptions, seasons } = require("../game-data.js");
+const { KILL_TEAMS, KILLZONES } = require("../../src/domain/kill-teams");
+const { approvedOpsPacks, gameSystemOptions, seasons } = require("../game-data.js");
 
 // Rules terminology a player checks against the rulebook. Plural forms are
 // listed explicitly: the word-boundary check treats "Tac Ops" and "Tac Op" as
@@ -80,8 +80,7 @@ const PROTECTED = [
   ...new Set([
     ...RULES_TERMS,
     ...PROPER_NAMES,
-    ...tacOpOptions,
-    ...CRIT_OPS,
+    ...Object.values(approvedOpsPacks).flatMap(pack => [pack.name, ...pack.tacOpOptions, ...pack.critOpOptions]),
     ...KILLZONES,
     ...gameSystemOptions,
     ...seasons.map((season) => season.name),
