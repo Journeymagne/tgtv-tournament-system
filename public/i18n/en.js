@@ -424,6 +424,7 @@ const TGTV_I18N_EN = {
   "profile.rating.mmr": "MMR",
 
   "games.result.title": "Approved Ops result",
+  "games.field.approvedOpsPack": "Approved Ops pack",
   "games.result.editTitle": "Edit Approved Ops result",
   "games.result.hint": "Each op scores 0-6 VP. Primary Op adds half of its VP, rounded up.",
   "games.result.back": "Back",

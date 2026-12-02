@@ -4,7 +4,7 @@ const codes = {
   loyal: {
     "Angels of Death": "AoD", Battleclade: "BC", "Celestian Insidiants": "CI", "Death Korps": "DK",
     Deathwatch: "DW", "Elucidian Starstriders": "ES", "Exaction Squad": "EX", "Hunter Clade": "HC",
-    "Inquisitorial Agents": "IA", Kasrkin: "KS", "Navy Breachers": "NB", Novitiates: "NV",
+    "Inquisitorial Agents": "IA", Kasrkin: "KS", "Legion Of The Damned": "LoD", "Navy Breachers": "NB", Novitiates: "NV",
     "Phobos Strike Team": "PST", Ratlings: "RT", Sanctifiers: "SA", "Scout Squad": "SC",
     "Spectre Squad": "SP", "Tempestus Aquilons": "TA", "Wolf Scouts": "WS"
   },
@@ -15,7 +15,7 @@ const codes = {
   xenos: {
     "Blades of Khaine": "BoK", "Brood Brothers": "BB", "Canoptek Circle": "CaC", "Corsair Voidscarred": "CV",
     "Dragon Masters": "DM", "Farstalker Kinband": "FK", "Hand of the Archon": "HoA", "Hearthkyn Salvagers": "HS",
-    "Hernkyn Yaegirs": "HY", "Hierotek Circle": "HiC", Kommandos: "KM", Mandrakes: "MD", Pathfinders: "PF",
+    "Hernkyn Yaegirs": "HY", "Hierotek Circle": "HiC", Kommandos: "KM", Mandrakes: "MD", "Nobz Mob": "NM", Pathfinders: "PF",
     Raveners: "RV", "Vespid Stingwings": "VS", "Void-Dancer Troupe": "VDT", "Wrecka Krew": "WK",
     Wyrmblade: "WB", "XV26 Stealth Battlesuits": "XV"
   }

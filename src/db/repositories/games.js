@@ -338,8 +338,10 @@ async function cancel(client, id) {
 async function listByIds(client, ids) {
   const gameIds = [...new Set(ids)].filter(Number.isInteger);
   if (!gameIds.length) return [];
+  // Published tournament views also run on historical migration snapshots.
+  // mapGame supplies the legacy pack when the row predates approved_ops_id.
   const { rows } = await client.query(
-    `SELECT ${COLUMNS} FROM games WHERE id = ANY($1::int[]) ORDER BY id`,
+    `SELECT * FROM games WHERE id = ANY($1::int[]) ORDER BY id`,
     [gameIds]
   );
   return rows.map(mapGame);

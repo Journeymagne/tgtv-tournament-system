@@ -184,7 +184,7 @@
     if (!helpStyle) {
       const style = document.createElement('link');
       style.rel = 'stylesheet';
-      style.href = '/portal-help.css?v=shared-b98fa69e1fa7';
+      style.href = '/portal-help.css?v=shared-71991be18eeb';
       style.onload = mountVerifiedHelp;
       style.onerror = () => { style.remove(); helpStyle = null; };
       helpStyle = style;
@@ -192,7 +192,7 @@
     }
     if (!mountHelp && !helpScript) {
       const script = document.createElement('script');
-      script.src = '/portal-help.js?v=shared-b98fa69e1fa7';
+      script.src = '/portal-help.js?v=shared-71991be18eeb';
       script.onerror = () => { script.remove(); helpScript = null; };
       helpScript = script;
       document.head.append(script);
@@ -318,7 +318,7 @@
   });
   window.KTCompanion = { ready, session, setUser, changed, loginUrl, returnAfterLogin, serviceUrl, setTournamentHeader, brandLogoUrl, registerPortalHelp };
   if (active !== 'tournament' && mounts[0]) {
-    const script = document.createElement('script'); script.src='/companion-notifications.js?v=shared-b98fa69e1fa7'; document.head.append(script);
+    const script = document.createElement('script'); script.src='/companion-notifications.js?v=shared-71991be18eeb'; document.head.append(script);
   }
   const exports = document.querySelector(".studio-export-menu");
   if (exports) {

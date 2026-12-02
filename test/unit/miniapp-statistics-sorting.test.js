@@ -91,13 +91,30 @@ test('Mini App only enables matching tagged standings controls', () => {
   }
 });
 
-test('operation breakdown retains participant order and has no sorting controls', () => {
-  const game = { players: [{ id: 1, name: 'Zulu' }, { id: 2, name: 'Alpha' }] };
-  const render = appFunction('operationScores', { scores: () => ({ 1: { crit: 2, primaryBonus: 2 }, 2: { crit: 4, primaryBonus: 0 } }), esc: String, tr: String });
-  const html = render(game);
-  assert.ok(html.indexOf('Zulu') < html.indexOf('Alpha'));
-  assert.ok(html.includes('>2</td>'));
-  assert.doesNotMatch(html, /data-sort-|sort-button|sort-reset|data-statistics-table/);
+test('operation breakdown retains participant order and shows rule cards for AO 2026', () => {
+  const game = { players: [{ id: 1, name: 'Zulu' }, { id: 2, name: 'Alpha' }],
+    result: { killzone: { critOp: 'Sacred Ground' } } };
+  const context = { scores: () => ({ 1: { crit: 2, tacOp: 'Ritual', primary: 'tac', primaryBonus: 2 },
+    2: { crit: 4, tacOp: 'Seekers', primary: 'kill', primaryBonus: 0 } }), esc: String, tr: String, locale: 'en', window: {} };
+  const cardScript = fs.readFileSync(require.resolve('../../public/approved-ops-2026/match.js'), 'utf8');
+  vm.runInNewContext(cardScript, { window: context.window, URL,
+    document: { currentScript: { src: 'https://example.test/approved-ops-2026/match.js' }, addEventListener() {} } });
+  context.uses2026 = appFunction('uses2026', context);
+  context.ruleHelp = appFunction('ruleHelp', context);
+  const render = appFunction('operationScores', context);
+  const legacy = render(game);
+  const current = render({ ...game, tournament: { approvedOpsId: 'approved-ops-2026' } });
+  for (const html of [legacy, current]) {
+    assert.ok(html.indexOf('Zulu') < html.indexOf('Alpha'));
+    assert.match(html, /<td>2\s*(?:<button|<\/td>)/);
+    assert.doesNotMatch(html, /data-sort-|sort-button|sort-reset|data-statistics-table/);
+  }
+  assert.doesNotMatch(legacy, /data-ao-type=/);
+  assert.equal((current.match(/data-ao-type=/g) || []).length, 8);
+  assert.ok(current.includes('data-ao-type="crit" data-ao-name="Sacred Ground"'));
+  assert.ok(current.includes('+2 <button class="ao-help" type="button" data-ao-type="tac" data-ao-name="Ritual"'));
+  assert.ok(current.includes('+0 <button class="ao-help" type="button" data-ao-type="kill" data-ao-name=""'));
+  assert.ok(current.includes('data-ao-type="tac" data-ao-name="Seekers" data-ao-lang="en"'));
 });
 
 test('Mini App captain pairings retain server order and ignore obsolete sort state', () => {

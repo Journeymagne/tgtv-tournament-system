@@ -714,7 +714,7 @@ function adminTournamentSetupForm(data, { active, creating, canApplyTiebreakers 
             ${data.calendarTimeZone ? `<p class="field-help" id="tournament-setup-timezone">${adminLabel('Время показано в вашем часовом поясе. Часовой пояс календаря', 'Time is shown in your local time zone. Calendar time zone')} &middot; ${escapeHtml(data.calendarTimeZone)}</p>` : ""}
           </div>
           <div class="field">
-            <label for="tournament-setup-ops">Approved Ops</label>
+            <label for="tournament-setup-ops">${t("games.field.approvedOpsPack")}</label>
             <select id="tournament-setup-ops" name="approvedOpsId" ${tournament.roundDraft || data.rounds?.length ? "disabled" : lockAttrs}>
               ${approvedOpsOptionsHtml(creating ? DEFAULT_APPROVED_OPS : opsForGame(tournament).id)}
             </select>

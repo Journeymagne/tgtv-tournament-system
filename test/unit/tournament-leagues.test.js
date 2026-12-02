@@ -69,9 +69,11 @@ test("missing required source data quarantines the stage while genuine zero is s
 
 test("pick vocabulary covers every canonical team with a unique code and preserves unknown text", () => {
   const picks = KILL_TEAMS.map(name => leaguePick(name));
-  assert.equal(new Set(picks.map(pick => pick.code)).size, 48);
+  assert.equal(new Set(picks.map(pick => pick.code)).size, KILL_TEAMS.length);
   assert.ok(picks.every(pick => /^[A-Za-z0-9]{2,3}$/.test(pick.code)));
   assert.equal(leaguePick("angel of death").code, "AoD");
+  assert.deepEqual(leaguePick("legion of the damned"), { name: "Legion Of The Damned", code: "LoD", side: "loyal", declared: false });
+  assert.deepEqual(leaguePick("nobz mob"), { name: "Nobz Mob", code: "NM", side: "xenos", declared: false });
   assert.deepEqual(leaguePick("Archived faction"), { name: "Archived faction", code: null, side: "unknown", declared: false });
 });
 

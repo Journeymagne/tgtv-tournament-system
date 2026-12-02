@@ -2646,7 +2646,7 @@ function approvedOpsOptionsHtml(selected) {
 }
 
 function challengePackSelect() {
-  return `<label>Approved Ops <select name="challengeApprovedOps">${approvedOpsOptionsHtml(DEFAULT_APPROVED_OPS)}</select></label>`;
+  return `<label>${t("games.field.approvedOpsPack")} <select name="challengeApprovedOps">${approvedOpsOptionsHtml(DEFAULT_APPROVED_OPS)}</select></label>`;
 }
 
 function latestSeason() {
@@ -2793,7 +2793,7 @@ function tournamentCompactHeaderMarkup(data, options = {}) {
       ${metricCard(t("tournaments.field.rounds"), tournamentRoundsLabel(tournament, data))}
       ${metricCard(t("tournaments.field.venue"), venueModeLabel(tournament.venueMode))}
       ${metricCard(t("tournaments.field.season"), seasonLabel(tournament.seasonId))}
-      ${metricCard("Approved Ops", opsForGame(tournament).name)}
+      ${metricCard(t("games.field.approvedOpsPack"), opsForGame(tournament).name)}
     </section>
     <dl class="tournament-format-details">
       ${formatDetails.map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join("")}
@@ -6070,7 +6070,7 @@ function renderStatistics() {
           <button class="tab ${state.statisticsTab === "teams" ? "active" : ""}" data-statistics-tab="teams">${t("stats.tab.teams")}</button>
         </div>
         ${showSeasonSelector ? seasonSelectorMarkup() : ""}
-        <label>Approved Ops
+        <label>${t("games.field.approvedOpsPack")}
           <select data-statistics-approved-ops>
             <option value="">${t("stats.filter.all")}</option>
             ${approvedOpsOptionsHtml(packId)}

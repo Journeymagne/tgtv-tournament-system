@@ -429,6 +429,7 @@ const TGTV_I18N_RU = {
   "profile.rating.mmr": "MMR",
 
   "games.result.title": "Результат Approved Ops",
+  "games.field.approvedOpsPack": "Набор Approved Ops",
   "games.result.editTitle": "Изменить результат Approved Ops",
   "games.result.hint": "За каждый Op даётся 0-6 VP. Primary Op добавляет половину своих VP с округлением вверх.",
   "games.result.back": "Назад",
