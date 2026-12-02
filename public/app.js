@@ -6041,7 +6041,7 @@ function renderStatistics() {
     : (state.statisticsGames || []).filter((game) => game.venueMode === state.statisticsVenue);
   const season = activeSeason();
   const packId = state.statisticsApprovedOpsId || season?.approvedOpsId;
-  const games = state.statisticsApprovedOpsId ? venueGames.filter(game => opsForGame(game).id === packId) : venueGames;
+  const games = packId ? venueGames.filter(game => opsForGame(game).id === packId) : venueGames;
   const seasonGames = filterGamesBySeason(games, season);
   const showSeasonSelector = ["killTeamWinrates", "tacOpWinrates", "teams"].includes(state.statisticsTab);
   const killTeamSummary = killTeamWinrateSummary(seasonGames);
