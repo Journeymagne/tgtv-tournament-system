@@ -97,6 +97,7 @@
     "Не указан": "Not specified",
     "Команда": "Team",
     "Всего с бонусом Primary Op": "Total including Primary Op bonus",
+    "Найти киллтим": "Search kill teams",
     "Миссия и поле": "Mission and battlefield",
     "Поле назначено организатором": "Battlefield assigned by the organiser",
     "Настройки закреплены за парой.": "These settings are locked for this pairing.",

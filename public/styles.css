@@ -2756,6 +2756,10 @@ tr:last-child td {
   gap: 10px;
 }
 
+@media (min-width: 801px) {
+  .killzone-grid:has(.ao-kill-op) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
 .killzone-review {
   margin: 10px 0 14px;
   padding: 10px 12px;

@@ -7228,7 +7228,7 @@ function renderGameDetail(live = false) {
         ${killzoneReview(result, game)}
 
         <div class="score-grid">
-          ${(game.players || []).map((player) => reviewScoreCard(player, result.scores?.[player.id], game, result.killzone?.critOp)).join("")}
+          ${(game.players || []).map((player) => reviewScoreCard(player, result.scores?.[player.id])).join("")}
         </div>
         ${result.tiebreakers?.enabled ? tieBreakerReview(game, result) : ""}
         ${game.elo ? eloReview(game) : ""}
@@ -7315,11 +7315,11 @@ function metricCard(label, value) {
   `;
 }
 
-function metricRow(label, value, help = "") {
+function metricRow(label, value) {
   return `
     <div class="row-card">
       <div class="row-main">
-        <div class="row-title">${escapeHtml(label)}${help}</div>
+        <div class="row-title">${escapeHtml(label)}</div>
       </div>
       <div class="row-actions">
         <span class="status">${escapeHtml(value)}</span>
@@ -7558,6 +7558,7 @@ function renderResultForm(gameId, options = {}) {
                 `).join("")}
               </select>
             </div>
+            ${pack.id === "approved-ops-2026" ? `<div class="field"><span>${t("op.kill")}</span>${AO2026Match.killOpButton(i18n.getLocale())}</div>` : ""}
           </div>
         </section>
         <section class="tiebreaker-panel">
@@ -7670,7 +7671,7 @@ function renderResultReview(gameId) {
       <div class="result-headline">${escapeHtml(reviewSummary)}</div>
       ${killzoneReview(result, game)}
       <div class="score-grid">
-        ${(game.players || []).map((player) => reviewScoreCard(player, result.scores?.[player.id], game, result.killzone?.critOp)).join("")}
+        ${(game.players || []).map((player) => reviewScoreCard(player, result.scores?.[player.id])).join("")}
       </div>
       ${result.tiebreakers?.enabled ? tieBreakerReview(game, result) : ""}
       <div class="review-actions">
@@ -7799,6 +7800,7 @@ function renderTournamentResultForm(data, match, options = {}) {
                 `).join("")}
               </select>
             </div>
+            ${pack.id === "approved-ops-2026" ? `<div class="field"><span>${t("op.kill")}</span>${AO2026Match.killOpButton(i18n.getLocale())}</div>` : ""}
           </div>
         </section>
         <section class="tiebreaker-panel">
@@ -7901,7 +7903,7 @@ function renderTournamentResultReview(data, match, options = {}) {
       <div class="result-headline">${escapeHtml(resultHeadline(game, result))}</div>
       ${killzoneReview(result, game)}
       <div class="score-grid">
-        ${(game.players || []).map((player) => reviewScoreCard(player, result.scores?.[player.id], game, result.killzone?.critOp)).join("")}
+        ${(game.players || []).map((player) => reviewScoreCard(player, result.scores?.[player.id])).join("")}
       </div>
       ${result.tiebreakers?.enabled ? tieBreakerReview(game, result) : ""}
       <div class="review-actions">
@@ -7973,31 +7975,27 @@ function killzoneReview(result = {}, game) {
   const hasKillzone = Boolean(killzone.killzone);
   const hasCritOp = Boolean(killzone.critOp);
   const hasLayout = Boolean(killzone.layout);
-  if (!hasKillzone && !hasCritOp && !hasLayout) return "";
+  const killOp = opsForGame(game).id === "approved-ops-2026" ? AO2026Match.killOpButton(i18n.getLocale()) : "";
+  if (!hasKillzone && !hasCritOp && !hasLayout && !killOp) return "";
   const text = [
     hasKillzone ? t("tournaments.mission.killzone", { name: killzone.killzone }) : "",
     hasCritOp ? t("tournaments.mission.critOp", { name: killzone.critOp }) : "",
     hasLayout ? t("tournaments.mission.layout", { layout: killzone.layout }) : ""
   ].filter(Boolean).join(" / ");
-  return `<div class="killzone-review">${escapeHtml(text)} ${hasCritOp && opsForGame(game).id === "approved-ops-2026" ? AO2026Match.cardHelp("crit", killzone.critOp, i18n.getLocale()) : ""}</div>`;
+  return `<div class="killzone-review">${escapeHtml(text)} ${killOp}</div>`;
 }
 
-function reviewScoreCard(player, score = {}, game, critOp = "") {
-  const ruleRow = (label, value, type) => {
-    if (!type || opsForGame(game).id !== "approved-ops-2026") return metricRow(label, value);
-    const name = type === "tac" ? score.tacOp : type === "crit" ? critOp : "";
-    return metricRow(label, value, " " + AO2026Match.cardHelp(type, name, i18n.getLocale()));
-  };
+function reviewScoreCard(player, score = {}) {
   return `
     <div class="score-card review-score-card">
       <h4>${playerNameMarkup(player)}</h4>
       <div class="review-lines">
         ${metricRow(t("games.filter.teamLabel"), score.faction ? canonicalKillTeamName(score.faction) : "-")}
-        ${ruleRow(t("op.tac"), score.tacOp || "-", "tac")}
-        ${ruleRow(t("op.crit"), score.crit ?? 0, "crit")}
-        ${ruleRow(t("tournaments.review.tacOpVp"), score.tac ?? 0, "tac")}
-        ${ruleRow(t("op.kill"), score.kill ?? 0, "kill")}
-        ${ruleRow(t("games.result.tiebreaker.primary"), opLabels[score.primary] ? t(opLabels[score.primary]) : t("op.crit"), score.primary)}
+        ${metricRow(t("op.tac"), score.tacOp || "-")}
+        ${metricRow(t("op.crit"), score.crit ?? 0)}
+        ${metricRow(t("tournaments.review.tacOpVp"), score.tac ?? 0)}
+        ${metricRow(t("op.kill"), score.kill ?? 0)}
+        ${metricRow(t("games.result.tiebreaker.primary"), opLabels[score.primary] ? t(opLabels[score.primary]) : t("op.crit"))}
         ${metricRow(t("tournaments.review.primaryBonus"), score.primaryBonus ?? 0)}
       </div>
       <div class="total-line">

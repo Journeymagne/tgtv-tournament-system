@@ -31,3 +31,5 @@ button.ao-help { display:inline-grid; place-items:center; width:32px; min-width:
 .ao-dialog select { width:100%; }
 .ao-primary .ao-rule { flex:1 1 110px; }
 .ao-panel [hidden] { display:none; }
+
+.ao-kill-op { align-self: start; }

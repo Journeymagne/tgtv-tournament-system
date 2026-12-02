@@ -48,14 +48,14 @@
     title.textContent = "Стол 4";
     const face = p => `<article><img alt="" src="../../public/tierlist/images/${p.faction.toLowerCase()}.png"><div><b>${p.name}${role === p.id ? " · вы" : ""}</b><small>${p.faction}</small></div></article>`;
     view.innerHTML = `<div class="versus">${face(players[0])}<b>VS</b>${face(players[1])}</div>
-      <div class="facts"><span>Approved Ops 2026</span><span>Volkus</span><span>Crit Op · ${mission.critOp} ${rules.cardHelp("crit",mission.critOp)}</span></div>
+      <div class="facts"><span>Approved Ops 2026</span><span>Volkus</span><span>Crit Op · ${mission.critOp}</span></div>
       <form><h2>Результат матча</h2><div class="score-grid">${players.map(p => {
         const select = (key, values) => `<select aria-label="${key}" name="${p.id}:${key}"><option value="">—</option>${values.map(v => `<option ${scores[p.id]?.[key] === v ? "selected" : ""}>${v}</option>`).join("")}</select>`;
         return `<div class="result-player"><div class="score-head"><b>${p.name}</b><strong data-total="${p.id}">0 VP</strong></div>
           ${["crit","tac","kill"].map(k => scoreField(p,k)).join("")}
           <label>Tac Op ${select("tacOp",AO2026_CARDS.filter(c => c.type === "tac" && AO2026_ARCHETYPES[p.faction].includes(c.archetype)).map(c => c.name))}</label>
           <label>Primary Op ${select("primary",["crit","tac","kill"])}</label></div>`;
-      }).join("")}</div></form>`;
+      }).join("")}</div><section><h3>Миссия</h3>${rules.killOpButton("ru")}</section></form>`;
     const form = view.querySelector("form");
     form.oninput = totals;
     totals();

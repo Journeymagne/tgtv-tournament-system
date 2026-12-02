@@ -11,6 +11,10 @@
     const label = (locale === "ru" ? "Открыть карту" : "Open card") + " · " + (name || opLabel[type]);
     return `<button class="ao-help" type="button" data-ao-type="${type}" data-ao-name="${escape(name)}" data-ao-lang="${escape(locale)}" aria-label="${escape(label)}" aria-haspopup="dialog">?</button>`;
   }
+  function killOpButton(locale) {
+    const label = locale === "ru" ? "Показать Kill Op" : "Show Kill Op";
+    return `<button type="button" class="ghost-button ao-kill-op" data-ao-type="kill" data-ao-lang="${escape(locale)}" aria-haspopup="dialog">${label}</button>`;
+  }
   function openRules(type, name, locale) {
     const group = cards.filter(card => card.type === type);
     const card = group.find(item => item.name === name);
@@ -36,10 +40,7 @@
   }
   document.addEventListener("click", event => {
     const button = event.target.closest("button[data-ao-type]");
-    if (button) {
-      const input = button.closest("form")?.elements.namedItem(button.dataset.aoField || "");
-      openRules(button.dataset.aoType, input?.value || button.dataset.aoName, button.dataset.aoLang);
-    }
+    if (button) openRules(button.dataset.aoType, button.dataset.aoName, button.dataset.aoLang);
   });
 
   // Only the prototype supplies an in-memory transport. Live clients receive
@@ -72,7 +73,7 @@
           if (!draft.faction && factions.length === 1) draft.faction = factions[0];
           let allowed = archetypes[draft.faction] || [];
           content += `<fieldset class="ao-picker"><legend>${esc(me.name)}</legend>`;
-          if (factions.length > 1) content += `<label>${L("Киллтим", "Kill team")} <select data-ao-faction><option value="">—</option>${factions.map(f => `<option ${f === draft.faction ? "selected" : ""}>${esc(f)}</option>`).join("")}</select></label>`;
+          content += `<label>${L("Киллтим", "Kill team")} <team-picker><select data-ao-faction aria-label="${L("Киллтим", "Kill team")}" required><option value="">${L("Найти киллтим", "Search kill teams")}</option>${factions.map(f => `<option ${f === draft.faction ? "selected" : ""}>${esc(f)}</option>`).join("")}</select></team-picker></label>`;
           if (draft.faction === "Blades of Khaine") {
             const aspects = { Security:"Dire Avenger", Recon:"Howling Banshee", Infiltration:"Striking Scorpion" };
             content += `<label>${L("Самый многочисленный аспект (при равенстве выберите один)", "Most common Aspect (choose one if tied)")} <select data-ao-aspect><option value="">—</option>${Object.entries(aspects).map(([key,name]) => `<option value="${key}" ${draft.aspectArchetype === key ? "selected" : ""}>${name}</option>`).join("")}</select></label>`;
@@ -103,17 +104,16 @@
         }
       } else if (state.phase === "ready") {
         content = `<p>${L("Оба игрока готовы. Tac Op и Primary скрыты.", "Both players are ready. Tac Op and Primary are hidden.")}</p>` +
-          (me ? button("Reveal choices", "data-reveal") : "");
+          (me ? button(L("Показать выбор", "Reveal choices"), "data-reveal") : "");
       } else if (state.phase === "revealed") {
         content = players.map(p => {
           const choice = state.choices[p.id];
           if (!choice) return "";
-          const ruleName = choice.primary === "crit" ? critOp : choice.primary === "tac" ? choice.tacOp : "";
           return `<div class="ao-summary"><b>${esc(p.name)}</b>${choice.passed ? `<span>${L("Пас · ручной ввод", "Pass · manual entry")}</span>` :
-            `<span>${esc(choice.tacOp)} ${cardHelp("tac",choice.tacOp,locale)}</span><span>Primary · ${esc(opLabel[choice.primary])} ${cardHelp(choice.primary,ruleName,locale)}</span>`}</div>`;
+            `<span>${esc(choice.tacOp)}</span><span>Primary · ${esc(opLabel[choice.primary])}</span>`}</div>`;
         }).join("");
       }
-      host.innerHTML = `<section class="ao-panel"><h3>${state.phase === "revealed" ? L("Вскрытые выборы", "Revealed choices") : L("Пре-матч", "Pre-match")}</h3>${content}<p class="ao-error" role="alert">${esc(error)}</p></section>`;
+      host.innerHTML = `<section class="ao-panel"><h3>${state.phase === "revealed" ? L("Выбор игроков", "Player choices") : L("Пре-матч", "Pre-match")}</h3>${content}<p class="ao-error" role="alert">${esc(error)}</p></section>`;
     }
     async function update(body) {
       if (writing || !host.isConnected) return;
@@ -150,6 +150,8 @@
       if (target.hasAttribute("data-reveal")) return update({ action: "reveal" });
       if (target.hasAttribute("data-confirm")) {
         const action = ready(state.mine) ? "pass-opponent" : draft.pass ? "pass" : "confirm";
+        const search = host.querySelector("team-picker > input");
+        if (action === "confirm" && search && !search.reportValidity()) return;
         return update({ action, passOpponent: draft.passOpponent, ...(action === "confirm" ? {
           faction: draft.faction, tacOp: draft.tacOp, primary: draft.primary, aspectArchetype: draft.aspectArchetype
         } : {}) });
@@ -175,23 +177,9 @@
       const name = mini ? id + ":" + key : (key === "tacOp" ? "tac-op" : key) + "-" + id;
       return form.elements.namedItem(name);
     }
-    function addHelp(label, type, source) {
-      if (!label) return;
-      const holder = document.createElement("span");
-      holder.innerHTML = cardHelp(type, type === "crit" ? mission.critOp : "", locale);
-      const button = holder.firstElementChild;
-      if (source?.name) button.dataset.aoField = source.name;
-      label.after(button);
-    }
-    const anchor = control => control?.closest(".field")?.querySelector("label") || control;
-    addHelp(anchor(crit), "crit", crit);
     const privateFields = [];
     for (const player of players) {
       const tac = field(player.id,"tacOp");
-      addHelp(anchor(tac), "tac", tac);
-      for (const key of ["crit","kill","tac"]) {
-        addHelp(anchor(field(player.id,key)), key, key === "crit" ? crit : key === "tac" ? tac : null);
-      }
       const primary = field(player.id,"primary");
       const firstPrimary = primary?.[0]?.tagName === "INPUT" ? primary[0] : primary;
       const parent = firstPrimary?.closest?.("fieldset.primary-op-field") || firstPrimary?.closest?.("label");
@@ -209,7 +197,7 @@
       const visible = combo?.querySelector("[data-combo-input]");
       if (visible) visible.value = value;
       if (combo) {
-        for (const input of combo.querySelectorAll("input, button:not(.ao-help)")) input.inert = true;
+        for (const input of combo.querySelectorAll("input, button")) input.inert = true;
       } else if (control[0]?.type === "radio") {
         for (const input of control) input.disabled = true;
       } else {
@@ -234,5 +222,5 @@
       }
     } });
   }
-  window.AO2026Match = { mount, cardHelp, attachForm };
+  window.AO2026Match = { mount, cardHelp, killOpButton, attachForm };
 })();

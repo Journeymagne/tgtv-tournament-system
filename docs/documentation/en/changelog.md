@@ -2,6 +2,11 @@
 
 KT Companion release history, newest first.
 
+## 1.9.1 — 3 December 2026
+
+- Type part of a kill team name in pre-match or score entry and select a suggestion. Reveal choices opens the Player choices section.
+- In AO 2026, use Show Kill Op in the Mission section to read the card. Score fields and result summaries no longer display “?” buttons.
+
 ## 1.9.0 — 3 December 2026
 
 - New tournaments and challenges default to Approved Ops 2026. The documentation includes the printable PDF and all 22 card faces. Select “?” in a match to read a rule card.
