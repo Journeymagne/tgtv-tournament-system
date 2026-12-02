@@ -28,7 +28,7 @@
       const primary = val("primary");
       const points = ops.reduce((sum,key) => sum + Number(val(key)), 0);
       form.querySelector(`[data-total="${p.id}"]`).textContent = (points + (primary ? Math.ceil(Number(val(primary))/2) : 0)) + " VP";
-      scores[p.id] = Object.fromEntries([...ops,"primary","tacOp"].map(key => [key,val(key)]));
+      scores[p.id] = Object.fromEntries([...ops,"primary","tacOp","faction"].map(key => [key,val(key)]));
     }
   }
   function render() {
@@ -50,12 +50,13 @@
     view.innerHTML = `<div class="versus">${face(players[0])}<b>VS</b>${face(players[1])}</div>
       <div class="facts"><span>Approved Ops 2026</span><span>Volkus</span><span>Crit Op · ${mission.critOp}</span></div>
       <form><h2>Результат матча</h2><div class="score-grid">${players.map(p => {
-        const select = (key, values) => `<select aria-label="${key}" name="${p.id}:${key}"><option value="">—</option>${values.map(v => `<option ${scores[p.id]?.[key] === v ? "selected" : ""}>${v}</option>`).join("")}</select>`;
+        const select = (key, values) => `<select aria-label="${key}" name="${p.id}:${key}"><option value="">—</option>${values.map(v => `<option ${(scores[p.id]?.[key] || (key === "faction" ? p.faction : "")) === v ? "selected" : ""}>${v}</option>`).join("")}</select>`;
         return `<div class="result-player"><div class="score-head"><b>${p.name}</b><strong data-total="${p.id}">0 VP</strong></div>
+          <label>Киллтим <team-picker>${select("faction",[p.faction])}</team-picker></label>
           ${["crit","tac","kill"].map(k => scoreField(p,k)).join("")}
           <label>Tac Op ${select("tacOp",AO2026_CARDS.filter(c => c.type === "tac" && AO2026_ARCHETYPES[p.faction].includes(c.archetype)).map(c => c.name))}</label>
           <label>Primary Op ${select("primary",["crit","tac","kill"])}</label></div>`;
-      }).join("")}</div><section><h3>Миссия</h3>${rules.killOpButton("ru")}</section></form>`;
+      }).join("")}</div><section><h3>Миссия</h3><div class="facts"><span>Киллзона · Volkus</span><span>Crit Op · ${mission.critOp}</span><span>Раскладка · 1</span>${rules.killOpButton("ru")}</div></section></form>`;
     const form = view.querySelector("form");
     form.oninput = totals;
     totals();

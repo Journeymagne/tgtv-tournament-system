@@ -73,10 +73,10 @@
           event.preventDefault();
           if (list.hidden) this.show(this.dirty ? input.value : "");
           const step = event.key === "ArrowDown" ? 1 : -1;
-          this.highlight(Math.min(this.matches.length - 1, Math.max(0, this.active + step)));
+          this.highlight(Math.min(this.filteredOptions.length - 1, Math.max(0, this.active + step)));
         } else if (event.key === "Enter" && !list.hidden) {
           event.preventDefault();
-          const option = this.matches[this.active] || this.exact();
+          const option = this.filteredOptions[this.active] || this.exact();
           if (option || this.validate()) this.commit(option);
           else input.reportValidity();
         }
@@ -84,7 +84,7 @@
       list.addEventListener("mousedown", event => event.preventDefault());
       list.addEventListener("click", event => {
         const item = event.target.closest("[data-index]");
-        if (item) { event.preventDefault(); this.commit(this.matches[item.dataset.index]); }
+        if (item) { event.preventDefault(); this.commit(this.filteredOptions[item.dataset.index]); }
       });
       this.observer = new MutationObserver(() => {
         if (!this.dirty || select.disabled) this.sync();
@@ -130,13 +130,13 @@
     }
     show(query) {
       const text = query.trim().toLocaleLowerCase();
-      this.matches = this.options().filter(option => (!this.select.required || option.value) &&
+      this.filteredOptions = this.options().filter(option => (!this.select.required || option.value) &&
         (option.label.toLocaleLowerCase().includes(text) || option.dataset.aliases?.includes(text))).sort((a, b) =>
         Number(Boolean(a.value)) - Number(Boolean(b.value)) ||
         a.label.localeCompare(b.label, document.documentElement.lang || undefined, { sensitivity: "base", numeric: true }));
       this.active = -1;
       this.input.removeAttribute("aria-activedescendant");
-      this.list.replaceChildren(...this.matches.map((option, index) => {
+      this.list.replaceChildren(...this.filteredOptions.map((option, index) => {
         const item = document.createElement("div");
         item.setAttribute("role", "option");
         item.setAttribute("aria-selected", "false");
@@ -145,7 +145,7 @@
         item.textContent = option.label;
         return item;
       }));
-      if (!this.matches.length) this.list.textContent = document.documentElement.lang.startsWith("en") ? "No matches" : "Совпадений нет";
+      if (!this.filteredOptions.length) this.list.textContent = document.documentElement.lang.startsWith("en") ? "No matches" : "Совпадений нет";
       this.list.hidden = false;
       this.input.setAttribute("aria-expanded", "true");
     }
