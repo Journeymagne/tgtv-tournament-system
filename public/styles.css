@@ -2394,7 +2394,6 @@ input[type="file"]::file-selector-button {
 }
 
 .game-challenge-actions .challenge-pack-field { flex: 1 1 11.5rem; }
-:root body .game-challenge-actions > .primary-button { min-height: 44px; }
 
 .challenge-pack-field {
   min-width: 0;
@@ -2408,7 +2407,7 @@ input[type="file"]::file-selector-button {
   font-weight: 800;
 }
 
-.challenge-pack-field select { cursor: pointer; }
+.challenge-pack-field select { min-height: var(--button-height); cursor: pointer; }
 
 @supports (appearance: base-select) {
   .challenge-pack-field select,
