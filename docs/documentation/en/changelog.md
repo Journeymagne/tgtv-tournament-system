@@ -2,6 +2,10 @@
 
 KT Companion release history, newest first.
 
+## 1.9.2 — 3 December 2026
+
+- The Game Challenges card now places the emblem beside the heading. The Approved Ops selector and challenge button share a row and stack on narrow screens.
+
 ## 1.9.1 — 3 December 2026
 
 - Type part of a kill team name in pre-match or score entry and select a suggestion. Reveal choices opens the Player choices section.

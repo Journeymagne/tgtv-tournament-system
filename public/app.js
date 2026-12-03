@@ -931,21 +931,6 @@ function avatarMarkup(user) {
   return `<span>${escapeHtml(userInitials(user))}</span>`;
 }
 
-function crossedSwordsIcon() {
-  return `
-    <svg class="inline-icon swords-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d="M14.5 4.5 19 9l-2 2-4.5-4.5z"></path>
-      <path d="m4 20 7.6-7.6"></path>
-      <path d="m12.4 11.6 1.4-1.4"></path>
-      <path d="M9.5 4.5 5 9l2 2 4.5-4.5z"></path>
-      <path d="m20 20-7.6-7.6"></path>
-      <path d="m11.6 11.6-1.4-1.4"></path>
-      <path d="M3.5 18.5 5.5 20.5"></path>
-      <path d="M18.5 20.5 20.5 18.5"></path>
-    </svg>
-  `;
-}
-
 function profileInfoMarkup(user) {
   const rows = [
     [t("auth.field.registerNickname"), user?.registerNickname],
@@ -2646,7 +2631,7 @@ function approvedOpsOptionsHtml(selected) {
 }
 
 function challengePackSelect() {
-  return `<label>${t("games.field.approvedOpsPack")} <select name="challengeApprovedOps">${approvedOpsOptionsHtml(DEFAULT_APPROVED_OPS)}</select></label>`;
+  return `<label class="field challenge-pack-field"><span>${t("games.field.approvedOpsPack")}</span><select name="challengeApprovedOps">${approvedOpsOptionsHtml(DEFAULT_APPROVED_OPS)}</select></label>`;
 }
 
 function latestSeason() {
@@ -5427,16 +5412,11 @@ function renderPlayerProfile() {
 
     ${profileSectionsMarkup(user, {
       activity: `    <section class="grid-2">
-      <div class="card panel">
+      <div class="card panel game-challenge-card">
         <div class="panel-header">
-          <h3 class="icon-heading">${crossedSwordsIcon()}<span>${t("profile.playerProfile.gameChallengesTitle")}</span></h3>
+          <h3 class="icon-heading"><span class="game-challenge-emblem" aria-hidden="true"></span><span>${t("profile.playerProfile.gameChallengesTitle")}</span></h3>
         </div>
-        <div class="game-challenge-card-body">
-          <img class="game-challenge-logo" src="/game-challenge-logo.png?v=20260706-large-logo-1" alt="${t("profile.playerProfile.gameChallengeLogoAlt")}">
-          <div class="row-actions game-challenge-actions">
-            ${challengeButton}
-          </div>
-        </div>
+        <div class="game-challenge-actions">${challengeButton}</div>
       </div>
       ${state.administrationContext && state.me?.isAdmin ? adminUi().adminPendingGamesCard(profile) : ""}
       <div class="card panel">

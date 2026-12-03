@@ -2373,27 +2373,73 @@ input[type="file"]::file-selector-button {
   margin-top: 12px;
 }
 
-.game-challenge-card-body {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  min-height: 150px;
-  margin-top: 8px;
+.game-challenge-card {
+  align-self: start;
+  container-type: inline-size;
 }
 
-.game-challenge-logo {
-  flex: 0 0 168px;
-  width: 168px;
-  height: 168px;
-  object-fit: contain;
-  filter: drop-shadow(0 0 16px rgb(var(--accent-rgb) / 0.28));
+.game-challenge-emblem {
+  flex: none;
+  width: 44px;
+  height: 36px;
+  /* Center the artwork within the transparent margins of the original crest. */
+  background: url("/game-challenge-logo.png?v=20260706-large-logo-1") 44% 42% / 120% auto no-repeat;
 }
 
 .game-challenge-actions {
-  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
 }
 
+.game-challenge-actions .challenge-pack-field { flex: 1 1 11.5rem; }
+:root body .game-challenge-actions > .primary-button { min-height: 44px; }
+
+.challenge-pack-field {
+  min-width: 0;
+  margin: 0;
+  text-align: start;
+}
+
+.challenge-pack-field > span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.challenge-pack-field select { cursor: pointer; }
+
+@supports (appearance: base-select) {
+  .challenge-pack-field select,
+  .challenge-pack-field select::picker(select) { appearance: base-select; }
+
+  .challenge-pack-field select { align-items: center; gap: 12px; }
+  .challenge-pack-field select::picker-icon {
+    content: "";
+    width: 7px;
+    height: 7px;
+    margin-inline-end: 3px;
+    border: solid var(--muted);
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-2px) rotate(45deg);
+  }
+  .challenge-pack-field select::picker(select) {
+    margin-block-start: 4px;
+    padding: 4px;
+    border: 1px solid var(--line-strong);
+    border-radius: 7px;
+    background: var(--panel);
+    color: var(--ink);
+  }
+  .challenge-pack-field option { padding: 9px 10px; border-radius: 4px; }
+  .challenge-pack-field option:is(:checked, :focus-visible, :hover) { background: var(--panel-2); }
+  .challenge-pack-field option::checkmark { color: var(--accent); }
+}
+
+@container (max-width: 22rem) {
+  .game-challenge-actions { display: grid; }
+}
 .row-main {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -4492,15 +4538,6 @@ tr:last-child td {
     align-items: flex-start;
     flex-direction: column;
     overflow-wrap: anywhere;
-  }
-
-  .game-challenge-card-body {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .game-challenge-actions {
-    margin-left: 0;
   }
 
   .layout {

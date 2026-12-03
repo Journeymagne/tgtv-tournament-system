@@ -277,7 +277,7 @@ window.KTCompanion?.registerPortalHelp?.(function mountPortalHelp(accountId, ses
   function callProvider(op, details = {}) {
     if (sessionSignal.aborted) return Promise.reject(Error('providerChanged'));
     if (!worker) {
-      try { worker = new Worker('/portal-help-provider.js?v=shared-ea69a74baaea'); }
+      try { worker = new Worker('/portal-help-provider.js?v=shared-e472d9014bc9'); }
       catch { return Promise.reject(Error('providerUnavailable')); }
       const current = worker;
       current.onmessage = ({ data }) => {
