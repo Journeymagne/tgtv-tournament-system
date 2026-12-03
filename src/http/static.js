@@ -54,6 +54,7 @@ function resolveStaticPath(pathname) {
   if (/^\/leagues(?:\/[^/\\]+)?\/?$/.test(requested)) requested = "/index.html";
   if (requested === "/miniapp" || requested === "/miniapp/") requested = "/miniapp/index.html";
   if (requested === "/studio" || requested === "/studio/") requested = "/studio/index.html";
+  if (requested === "/killzone-studio/") requested = "/killzone-studio/index.html";
   if (requested === "/dice" || requested === "/dice/") requested = "/dice/index.html";
   if (requested === "/training" || requested === "/training/") requested = "/training/index.html";
   if (["/faq", "/faq/", "/community-faq", "/community-faq/", "/faq/conduct", "/faq/conduct/", "/community-faq/conduct", "/community-faq/conduct/", "/faq/info", "/faq/info/", "/community-faq/info", "/community-faq/info/"].includes(requested)) requested = "/faq/index.html";
@@ -130,7 +131,7 @@ function sendStatic(req, res) {
         ? "no-store, max-age=0"
         : url.searchParams.has("v")
           ? "public, max-age=604800, immutable"
-          : url.pathname.startsWith("/companion/") || url.pathname.startsWith("/studio/")
+          : url.pathname.startsWith("/companion/") || url.pathname.startsWith("/studio/") || url.pathname.startsWith("/killzone-studio/")
             ? "public, max-age=0, must-revalidate"
             : "public, max-age=604800";
 

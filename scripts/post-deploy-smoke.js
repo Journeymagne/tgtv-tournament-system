@@ -6,6 +6,8 @@ function createChecks(version = '') {
     ['Home', '/', 'gateway', 'home'], ['Tournaments and calendar', '/tournament', 'tournaments', 'tournament'],
     ['Combat Lab', '/combat', 'calculators', 'combat'], ['Initiative', '/initiative', 'calculators', 'initiative'],
     ['Activation tracker', '/tracker', 'calculators', 'tracker'], ['Studio', '/studio', 'studio', 'studio'],
+    ['Killzone Studio', '/killzone-studio/', 'studio', 'killzoneStudio'], ['Killzone atlas', '/killzone-studio/atlas.html', 'studio', 'killzoneStudio'],
+    ['Killzone map library', '/killzone-studio/library.html', 'studio', 'killzoneStudio'],
     ['Dice Generator', '/dice', 'studio', 'dice'], ['FAQ', '/faq', 'faq', 'faq'],
     ['Know Thy Kill Team', '/knowthykt', 'knowthykt', 'training'], ['Tierlists', '/tierlist', 'tierlists', 'tierlist'],
     ['Account', '/account', 'accounts', 'account'], ['Maps', '/maps/index.html', 'gateway', null]
@@ -14,6 +16,8 @@ function createChecks(version = '') {
     ['Account session', '/api/session', 'accounts', 'anonymous'], ['Tournament session', '/api/me', 'tournaments', 'anonymous'],
     ['Tournament list', '/api/tournaments', 'tournaments', 'tournaments'], ['Calendar events', '/api/calendar-events', 'tournaments', 'events'],
     ['Studio library', '/api/studio/library', 'studio', 'teams'], ['FAQ entries', '/api/faq', 'faq', 'entries'],
+    ['Published killzone maps', '/api/studio/killzone-maps', 'studio', 'maps'],
+    ['Personal killzone maps', '/api/studio/killzone-maps?scope=mine', 'studio', 'unauthorized'],
     ['Training question bank', '/api/training/questions', 'knowthykt', 'questions'],
     ['Tierlist catalog', '/api/tierlists/catalog', 'tierlists', 'catalog'], ['Tierlist seasons', '/api/tierlists/seasons', 'tierlists', 'seasons'],
     ['Combat build', '/combat/api/health', 'calculators', 'combat'],

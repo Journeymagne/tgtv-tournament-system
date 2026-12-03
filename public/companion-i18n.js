@@ -121,6 +121,7 @@
     ["Расчёт инициативы с Re-roll, модификаторами и способностями команд.", "Calculate initiative with re-rolls, modifiers and team abilities."],
     ["Порядок активаций в фазе Firefight, окна Counteract и наглядный трек ходов.", "Firefight activation order, counteract windows and a visual turn tracker."],
     ["Создавайте команды и карточки, сохраняйте черновики и публикуйте их в библиотеке.", "Create teams and cards, save drafts and publish them in the library."],
+    ["Создайте карту с нуля или откройте расстановку из атласа. Разместите террейн, зоны высадки и маркеры целей.", "Build a map from scratch or open a layout from the atlas. Place terrain, drop zones and objective markers."],
     ["Ответы GW и сообщества, поиск по командам и Code of Conduct.", "GW and community rulings, team search and the Code of Conduct."],
     ["Инструменты для Warhammer Kill Team: инициатива, активации, турниры и создание собственных команд. Проект сообщества", "Tools for Warhammer Kill Team: initiative, activations, tournaments and custom teams. A community project by"],
     ["Инструменты для Warhammer Kill Team: инициатива, активации, турниры, создание собственных команд и FAQ. Проект сообщества", "Tools for Warhammer Kill Team: initiative, activations, tournaments, custom teams and FAQ. A community project by"],

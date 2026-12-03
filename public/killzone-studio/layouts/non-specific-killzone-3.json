@@ -1,0 +1,1 @@
+{"boardId":"open","objects":[{"kind":"zoneA","x":15.0,"y":20.5,"w":30,"h":3,"angle":0},{"kind":"zoneB","x":15.0,"y":1.5,"w":30,"h":3,"angle":0},{"kind":"objective","number":1,"x":8.25,"y":7.25,"angle":0},{"kind":"objective","number":2,"x":8.25,"y":14.75,"angle":0},{"kind":"objective","number":3,"x":21.75,"y":11.0,"angle":0}]}

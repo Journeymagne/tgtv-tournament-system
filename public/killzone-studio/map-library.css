@@ -1,0 +1,9 @@
+.map-library { max-width: 900px; margin: 0 auto; padding: clamp(16px, 4vw, 44px); }
+.map-library h1 { margin: 0 0 18px; font-size: clamp(24px, 4vw, 36px); }
+.library-scopes { display: flex; flex-wrap: wrap; gap: 8px; }
+.library-scopes a[aria-current="page"] { border-color: var(--accent); color: var(--accent-text); }
+#libraryStatus { color: var(--muted); }
+#mapList { padding: 0; list-style: none; }
+#mapList li { display: grid; gap: 3px; border-bottom: 1px solid var(--line); padding: 12px 0; }
+#mapList a { width: fit-content; color: var(--accent-text); font-size: 17px; overflow-wrap: anywhere; }
+#mapList small { color: var(--muted); overflow-wrap: anywhere; }

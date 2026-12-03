@@ -4,8 +4,15 @@ const studio = require("./studio");
 const studioTts = require("./studio-tts");
 const studioReviews = require("./studio-reviews");
 const studioComments = require("./studio-comments");
+const killzoneMaps = require("./studio-killzone-maps");
 
 module.exports = [
+  { method: "GET", path: "/api/studio/killzone-maps", handler: killzoneMaps.list, loadUser: true },
+  { method: "GET", path: "/api/studio/killzone-maps/:id", handler: killzoneMaps.get, loadUser: true },
+  { method: "POST", path: "/api/studio/killzone-maps", handler: killzoneMaps.create, auth: "user", tx: true, maxBodyBytes: killzoneMaps.MAX_BODY },
+  { method: "PUT", path: "/api/studio/killzone-maps/:id", handler: killzoneMaps.save, auth: "user", tx: true, maxBodyBytes: killzoneMaps.MAX_BODY },
+  { method: "PATCH", path: "/api/studio/killzone-maps/:id", handler: killzoneMaps.publish, auth: "user", tx: true, maxBodyBytes: 1024 },
+  { method: "DELETE", path: "/api/studio/killzone-maps/:id", handler: killzoneMaps.remove, auth: "user", tx: true, maxBodyBytes: 1024 },
   { method:"GET", path:"/api/studio/library/:id/comments", handler:studioComments.list, loadUser:true },
   { method:"GET", path:"/api/studio/library/:id/comments/:commentId/context", handler:studioComments.context, loadUser:true },
   { method:"GET", path:"/api/studio/library/:id/comments/:commentId/replies", handler:studioComments.replies, loadUser:true },

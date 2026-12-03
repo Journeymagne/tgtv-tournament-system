@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru"><head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#050505">
+    <title>Атлас карт · Killzone Studio</title>
+    <link rel="icon" href="icon-32.png">
+    <script src="theme-boot.js" data-companion-only></script>
+    <link rel="stylesheet" href="companion-tokens.css">
+    <link rel="stylesheet" href="components.css">
+    <link rel="stylesheet" href="companion-tabs.css">
+    <link rel="stylesheet" href="/companion-shell.css?v=shared-7c4098fc0405">
+    <link rel="stylesheet" href="studio-shell.css">
+    <link rel="stylesheet" href="atlas.css">
+    <script src="components.js" defer></script>
+    <script src="/companion-sites.js?v=shared-7c4098fc0405" defer></script>
+    <script src="/companion-i18n.js?v=shared-7c4098fc0405" defer></script>
+    <script src="/companion-shell.js?v=shared-7c4098fc0405" defer></script>
+    <script src="studio-shell.js" defer></script>
+    <script src="atlas.js" defer></script>
+  </head>
+<body data-companion-section="killzoneStudio"><a class="skip-link" href="#workspace">К содержимому</a>
+    <div data-companion-nav></div>
+    <header class="studio-header">
+      <div class="studio-identity"><a class="studio-brand" href="/" aria-label="KT Companion — главная">
+        <img class="on-dark" src="mark-dark.png" alt=""><img class="on-light" src="mark-light.png" alt="">
+        <span>KT COMPANION</span>
+      </a>
+      <span class="studio-name">Killzone Studio</span></div>
+      <nav class="studio-nav" aria-label="Разделы Killzone Studio"><a href="./">Редактор</a><a href="atlas.html" aria-current="page">Атлас карт</a><a href="library.html">Библиотека карт</a></nav>
+      <div class="kt-theme-switch" role="group" aria-label="Тема оформления"></div>
+    </header>
+<main id="workspace" class="atlas">
+  <section class="heading" aria-labelledby="atlas-heading">
+    <div>
+      <h1 id="atlas-heading">Атлас карт</h1>
+      <p>Выберите метку на схеме, чтобы увидеть соответствующий террейн в Tabletop Simulator.</p>
+    </div>
+    <span id="total"></span>
+  </section>
+  <div class="controls">
+    <label>Набор карт<select id="zone" disabled></select></label>
+    <label>Раскладка<select id="map" disabled></select></label>
+    <a id="open-layout" class="kt-control kt-control--primary" hidden>Открыть карту в редакторе</a>
+    <label class="toggle"><input id="highlight" type="checkbox" checked disabled> Подсветить метки</label>
+  </div>
+  <article class="atlas-layout">
+    <section aria-label="Схема раскладки">
+      <div class="plate">
+        <div id="diagram"><div id="hotspots"></div></div>
+      </div>
+      <div class="caption">
+        <span id="status" role="status">Загрузка карт…</span>
+        <a id="source-map" target="_blank" rel="noopener" hidden>Карта Компаньона ↗</a>
+      </div>
+      <label class="marker-picker" hidden>Метка на схеме<select id="marker"></select></label>
+    </section>
+    <aside class="atlas-detail" aria-labelledby="title">
+      <h2 id="title" tabindex="-1">Террейн</h2>
+      <div id="detail" aria-live="polite"></div>
+    </aside>
+  </article>
+  <section id="inventory" hidden></section>
+  <footer>
+    <a href="https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/">Легенда Approved Ops 2025 ↗</a>
+    <a href="https://www.squad-games.net/downloads">Карты Squad-Games ↗</a>
+    <a href="https://ktcompanion.ru/maps/">Каталог Компаньона ↗</a>
+  </footer>
+</main></body></html>

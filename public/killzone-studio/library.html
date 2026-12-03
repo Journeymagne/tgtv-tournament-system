@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ru"><head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#050505">
+    <title>Библиотека карт · Killzone Studio</title>
+    <link rel="icon" href="icon-32.png">
+    <script src="theme-boot.js" data-companion-only></script>
+    <link rel="stylesheet" href="companion-tokens.css">
+    <link rel="stylesheet" href="components.css">
+    <link rel="stylesheet" href="companion-tabs.css">
+    <link rel="stylesheet" href="/companion-shell.css?v=shared-7c4098fc0405">
+    <link rel="stylesheet" href="studio-shell.css">
+    <link rel="stylesheet" href="map-library.css">
+    <script src="components.js" defer></script>
+    <script src="/companion-sites.js?v=shared-7c4098fc0405" defer></script>
+    <script src="/companion-i18n.js?v=shared-7c4098fc0405" defer></script>
+    <script src="/companion-shell.js?v=shared-7c4098fc0405" defer></script>
+    <script src="studio-shell.js" defer></script>
+    <script src="map-library.js" defer></script>
+  </head>
+<body data-companion-section="killzoneStudio"><a class="skip-link" href="#workspace">К содержимому</a>
+    <div data-companion-nav></div>
+    <header class="studio-header">
+      <div class="studio-identity"><a class="studio-brand" href="/" aria-label="KT Companion — главная">
+        <img class="on-dark" src="mark-dark.png" alt=""><img class="on-light" src="mark-light.png" alt="">
+        <span>KT COMPANION</span>
+      </a>
+      <span class="studio-name">Killzone Studio</span></div>
+      <nav class="studio-nav" aria-label="Разделы Killzone Studio"><a href="./">Редактор</a><a href="atlas.html">Атлас карт</a><a href="library.html" aria-current="page">Библиотека карт</a></nav>
+      <div class="kt-theme-switch" role="group" aria-label="Тема оформления"></div>
+    </header>
+<main id="workspace" class="map-library">
+  <h1>Библиотека карт</h1>
+  <nav class="library-scopes" aria-label="Разделы библиотеки">
+    <a class="kt-control" id="publicMaps" href="library.html?scope=public">Общие карты</a>
+    <a class="kt-control" id="myMaps" href="library.html?scope=mine">Мои карты</a>
+  </nav>
+  <p id="libraryStatus" role="status">Загрузка карт…</p>
+  <a class="kt-control" id="libraryLogin" hidden>Войти в Компаньон</a>
+  <ul id="mapList" aria-label="Карты"></ul>
+  <button class="kt-control" id="moreMaps" type="button" hidden>Показать ещё</button>
+</main></body></html>

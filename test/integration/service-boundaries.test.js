@@ -115,6 +115,16 @@ test('scoped services share sessions, save prepared rounds and survive a tournam
   await ok(players[0].post('/api/miniapp/session'), 403);
   await ok(players[0].get('/api/miniapp/summary'), 403);
   headers['X-CSRF-Token'] = (await ok(admin.get('/api/studio/session'))).csrfToken;
+  await t.test('the Studio role saves and publishes a Killzone map through the gateway', async () => {
+    const path = '/api/studio/killzone-maps', guest = createClient(origin);
+    const document = { version: 1, title: 'Gateway layout', boardId: 'volkus', grid: true, texture: false, objects: [] };
+    const { map } = await ok(admin.post(path, { document }), 201);
+    await ok(guest.get(path + '/' + map.id), 404);
+    const own = await ok(admin.get(path + '?scope=mine'));
+    assert.ok(own.maps.some(item => item.id === map.id));
+    await ok(admin.patch(path + '/' + map.id, { published: true, revision: map.revision }));
+    assert.deepEqual((await ok(guest.get(path + '/' + map.id))).map.document, document);
+  });
   const project = require('../../public/studio/model').newProject('service-project', 'Service project');
   await ok(admin.put(`/api/studio/drafts/${project.team.id}`, { project, revision: 0 }));
   const cup = (await ok(admin.post('/api/admin/tournaments', { name: 'Service Cup', startsAt: '2027-01-01T12:00:00Z', format: 'swiss', swissRoundCount: 3 }), 201)).tournament;

@@ -31,10 +31,7 @@ async function spend(client, userId, key, seconds, suffix = '', effective = null
   await spendKey(client, `user:${userId}:${key}:${suffix}`, effective[key], seconds, CATALOG.find(item => item.key === key).ru);
 }
 async function studioUsage(client, owner) {
-  const { rows: [row] } = await client.query(`SELECT
-    (SELECT count(*)::int FROM studio.studio_projects WHERE owner_id=$1 AND deleted_at IS NULL) AS projects,
-    COALESCE((SELECT sum(storage_bytes) FROM studio.studio_projects WHERE owner_id=$1),0)::text AS project_bytes,
-    COALESCE((SELECT sum(byte_size + octet_length(manifest::text)) FROM studio.studio_tts_exports WHERE owner_id=$1),0)::text AS tts_bytes`, [owner]);
-  return { projects: row.projects, bytes: Number(row.project_bytes) + Number(row.tts_bytes), ttsBytes: Number(row.tts_bytes) };
+  const { rows: [row] } = await client.query('SELECT projects, bytes, tts_storage FROM studio.project_usage($1)', [owner]);
+  return { projects: row.projects, bytes: Number(row.bytes), ttsBytes: Number(row.tts_storage) };
 }
 module.exports = { limits, lock, check, exceeded, spend, spendKey, studioUsage };

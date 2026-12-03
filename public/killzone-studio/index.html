@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#050505">
+    <title>Редактор карт · Killzone Studio</title>
+    <link rel="icon" href="icon-32.png">
+    <script src="theme-boot.js" data-companion-only></script>
+    <link rel="stylesheet" href="companion-tokens.css">
+    <link rel="stylesheet" href="components.css">
+    <link rel="stylesheet" href="companion-tabs.css">
+    <link rel="stylesheet" href="/companion-shell.css?v=shared-7c4098fc0405">
+    <link rel="stylesheet" href="studio-shell.css">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="distance-panel.css">
+    <script src="components.js" defer></script>
+    <script src="/companion-sites.js?v=shared-7c4098fc0405" defer></script>
+    <script src="/companion-i18n.js?v=shared-7c4098fc0405" defer></script>
+    <script src="/companion-shell.js?v=shared-7c4098fc0405" defer></script>
+    <script src="studio-shell.js" defer></script>
+    <script src="terrain-guides.js" defer></script>
+    <script src="wall-snap.js" defer></script>
+    <script src="room-selection.js" defer></script>
+    <script src="distance-panel.js" defer></script>
+    <script src="cursor-ruler.js" defer></script>
+    <script src="zone-resize.js" defer></script>
+    <script src="wall-migration.js" defer></script>
+    <script src="map-library-editor.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body data-companion-section="killzoneStudio">
+    <a class="skip-link" href="#workspace">К содержимому</a>
+    <div data-companion-nav></div>
+    <header class="studio-header">
+      <div class="studio-identity"><a class="studio-brand" href="/" aria-label="KT Companion — главная">
+        <img class="on-dark" src="mark-dark.png" alt=""><img class="on-light" src="mark-light.png" alt="">
+        <span>KT COMPANION</span>
+      </a>
+      <span class="studio-name">Killzone Studio</span></div>
+      <nav class="studio-nav" aria-label="Разделы Killzone Studio"><a href="./" aria-current="page">Редактор</a><a href="atlas.html">Атлас карт</a><a href="library.html">Библиотека карт</a></nav>
+      <div class="kt-theme-switch" role="group" aria-label="Тема оформления"></div>
+    </header>
+    <div class="layout">
+      <aside id="library" class="library">
+        <div class="library-title">
+          <span class="title-icon" data-icon="layers"></span>
+          <h2>Библиотека</h2>
+          <span id="total" class="count">…</span>
+        </div>
+        <nav class="tabs kt-tabs" aria-label="Инструменты">
+          <button class="kt-tab" data-tab="terrain" aria-pressed="true">Террейн</button
+          ><button class="kt-tab" data-tab="marks" aria-pressed="false">Разметка</button>
+        </nav>
+        <section id="terrainTab" class="library-body">
+          <label class="sr" for="filter">Набор террейна</label
+          ><select id="filter">
+            <option value="">Все наборы</option>
+          </select>
+          <label class="search"
+            ><span data-icon="search"></span
+            ><input
+              id="search"
+              type="search"
+              placeholder="Поиск элемента"
+              aria-label="Поиск элемента"
+          /></label>
+          <div id="pieces" class="list" aria-label="Каталог террейна"></div>
+          <article id="comparison" hidden>
+            <h3 id="pieceName"></h3>
+            <p id="pieceMeta" class="meta"></p>
+            <label id="variantRow" hidden
+              >Обозначение на карте
+              <select id="variant"></select
+            ></label>
+            <div class="pair">
+              <figure>
+                <div><img id="pairSymbol" alt="Вид сверху" /></div>
+                <figcaption id="symbolCaption">Схема</figcaption>
+              </figure>
+              <figure>
+                <div><img id="pairPreview" alt="Миниатюра TTS" /></div>
+                <figcaption id="ttsCaption">Миниатюра TTS</figcaption>
+              </figure>
+            </div>
+            <details id="pieceInfo" hidden>
+              <summary>Данные элемента</summary>
+              <p id="pieceNotes"></p>
+            </details>
+            <button id="addPiece" class="kt-control kt-control--primary add">
+              <span data-icon="plus"></span>Добавить на поле
+            </button>
+          </article>
+        </section>
+        <section id="marksTab" class="library-body" hidden>
+          <h3>Маркеры миссии</h3>
+          <button class="kt-control mark-button" data-mark="objective">
+            <canvas id="objectiveSample" width="96" height="96" aria-hidden="true"></canvas>Маркер цели
+          </button>
+          <h3>Зоны высадки</h3>
+          <button class="kt-control mark-button" data-mark="zoneA">
+            <i class="sample zone-a">A</i>Сторона A</button
+          ><button class="kt-control mark-button" data-mark="zoneB">
+            <i class="sample zone-b">B</i>Сторона B
+          </button>
+        </section>
+        <a class="mobile-jump" href="#workspace">К полю ↑</a>
+      </aside>
+      <main id="workspace"><h1 class="sr">Редактор карт</h1>
+        <div class="workspace-heading">
+          <div class="map-title">
+            <label for="mapTitle">Название карты</label>
+            <div>
+              <input id="mapTitle" maxlength="70" value="Новая карта" /><span
+                data-icon="pencil"
+              ></span>
+            </div>
+          </div>
+          <div class="map-actions">
+            <button id="newMap" class="kt-control" disabled>Новая карта</button>
+            <button id="export" class="kt-control kt-control--primary" disabled><span data-icon="download"></span>Скачать PNG</button>
+          </div>
+        </div>
+        <section id="cloudActions" class="cloud-actions" aria-label="Сохранение в библиотеке" hidden>
+          <span id="mapAccess"></span>
+          <button type="button" class="kt-control" id="cloudSave">Сохранить в мои карты</button>
+          <button type="button" class="kt-control" id="cloudCopy" hidden>Сохранить личную копию</button>
+          <button type="button" class="kt-control" id="cloudPublish" hidden>Опубликовать</button>
+          <button type="button" class="kt-control" id="cloudReload" hidden>Загрузить версию из библиотеки</button>
+          <button type="button" class="kt-control" id="cloudDelete" hidden>Удалить карту</button>
+          <p id="cloudFeedback" role="status"></p>
+        </section>
+        <div id="layoutSource" hidden>
+          <a id="sourceLayout">Раскладка в атласе</a>
+          <button id="resetLayout" class="kt-control" disabled>Вернуть исходную раскладку</button>
+        </div>
+        <section class="board-panel" aria-label="Рабочее поле">
+          <div class="board-tools">
+            <label class="board-select"
+              ><span data-icon="board"></span><span class="sr">Игровое поле</span
+              ><select id="board"></select
+            ></label>
+            <span id="boardSize" class="size"></span>
+            <div class="view-options">
+              <button id="frameWalls" type="button" class="kt-control" aria-pressed="false" aria-describedby="frameHint" title="Shift + перетаскивание. Слева направо — стены целиком, справа налево — все пересечённые.">Выделить рамкой</button>
+              <label title="При перетаскивании совмещать ближайшие торцы и колонны стен"><input type="checkbox" id="snapWalls" checked /> Привязка стен</label>
+              <label><input type="checkbox" id="grid" checked /> Сетка</label
+              ><label id="textureLabel" hidden
+                ><input type="checkbox" id="texture" /> Текстура</label
+              >
+            </div>
+          </div>
+          <p id="frameHint" hidden>Тяните слева направо, чтобы выбрать стены целиком, или справа налево, чтобы выбрать все пересечённые стены.</p>
+          <div class="canvas-stage">
+            <canvas
+              id="map"
+              width="1320"
+              height="1000"
+              tabindex="0"
+              aria-label="Игровое поле. Shift и перетаскивание выделяют стены рамкой. Q и E поворачивают выделение. Удерживайте Tab над полем для измерения расстояния. Потяните за край зоны высадки, чтобы изменить её размер."
+            ></canvas>
+          </div>
+          <div class="canvas-foot">
+            <span><i class="key-line"></i> 1 деление = 1″</span
+            ><span><kbd>Tab</kbd> Линейка</span><a class="mobile-jump" href="#library">К библиотеке ↓</a><span id="objectCount">0 объектов</span>
+          </div>
+        </section>
+        <section id="distancePanel" class="distance-panel" aria-label="Расстояния"></section>
+        <section class="inspector" aria-label="Свойства выбранного объекта">
+          <div class="selection">
+            <span class="title-icon" data-icon="cursor"></span>
+            <label class="object-picker"><span>Объект на поле</span><select id="objectPick" disabled></select></label>
+          </div>
+          <div id="objectTools" hidden>
+            <label>X <input id="posX" type="number" step="0.1" aria-label="Координата X" /></label
+            ><label>Y <input id="posY" type="number" step="0.1" aria-label="Координата Y" /></label>
+            <label
+              ><span data-icon="rotate"></span
+              ><input id="angle" type="number" step="1" aria-label="Угол поворота" />°</label
+            >
+            <button id="turnLeft" class="kt-control rotation" aria-keyshortcuts="Q" aria-label="Повернуть на 45° против часовой стрелки" title="На 45° против часовой стрелки (Q)">
+              <span data-icon="rotate"></span><kbd>Q</kbd>
+            </button>
+            <button
+              id="turn"
+              class="kt-control rotation" aria-keyshortcuts="E R"
+              aria-label="Повернуть на 45° по часовой стрелке"
+              title="На 45° по часовой стрелке (E или R)"
+            >
+              <span data-icon="rotate"></span><kbd>E</kbd>
+            </button>
+            <button
+              id="duplicate"
+              class="kt-control kt-control--icon"
+              aria-label="Создать копию"
+              title="Создать копию"
+            >
+              <span data-icon="copy"></span>
+            </button>
+            <button
+              id="remove"
+              class="kt-control kt-control--icon"
+              aria-label="Удалить объект"
+              title="Удалить (Delete)"
+            >
+              <span data-icon="trash"></span>
+            </button>
+          </div>
+          <div id="columnTools" hidden aria-label="Торцевые колонны">
+            <button type="button" class="kt-control" data-column="left" hidden></button>
+            <button type="button" class="kt-control" data-column="right" hidden></button>
+          </div>
+          <div id="zoneTools" hidden>
+            <label>Ширина, ″ <input id="zoneW" type="number" min="0.25" step="0.25" /></label
+            ><label>Глубина, ″ <input id="zoneH" type="number" min="0.25" step="0.25" /></label>
+          </div>
+        </section>
+        <div class="work-foot">
+          <span id="saveState" role="status">Загрузка…</span>
+          <div>
+            <button id="undo" class="kt-control" disabled>↶ Отменить</button
+            ><button id="redo" class="kt-control" disabled>↷ Повторить</button>
+          </div>
+        </div>
+        <p id="notice" role="status" hidden></p>
+      </main>
+    </div>
+    <dialog id="newDialog">
+      <header>
+        <h2>Новая карта</h2>
+        <button class="kt-control kt-control--icon" aria-label="Закрыть" data-close="newDialog">✕</button>
+      </header>
+      <p id="newDescription">Открыть пустое поле? Текущую расстановку можно вернуть кнопкой «Отменить».</p>
+      <div class="dialog-actions">
+        <button class="kt-control" data-close="newDialog">Отмена</button
+        ><button class="kt-control kt-control--primary" id="confirmNew">Создать карту</button>
+      </div>
+    </dialog>
+  </body>
+</html>

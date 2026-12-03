@@ -1,0 +1,3030 @@
+{
+  "zones": [
+    {
+      "name": "Volkus 2024",
+      "id": "volkus-2024",
+      "terrainZone": "Volkus",
+      "board": "volkus",
+      "maps": [
+        {
+          "id": "volkus-2024-1",
+          "name": "Карта 1",
+          "number": "1",
+          "image": "reference/maps/volkus-2024/Map-01.png",
+          "width": 842,
+          "height": 679,
+          "sha256": "f81708fa2a61c73f2d66a203bd5a5600988690b68381b8145ea6a21b028a04ba",
+          "sourceUrl": null,
+          "sourcePage": null,
+          "sourcePageUrl": null,
+          "source": "Изображение пользователя в KT Companion"
+        },
+        {
+          "id": "volkus-2024-2",
+          "name": "Карта 2",
+          "number": "2",
+          "image": "reference/maps/volkus-2024/Map-02.png",
+          "width": 845,
+          "height": 680,
+          "sha256": "c7f5f17ca9439d65d49c24547ef8a637921fd0d57a772b888e69cdaf39ff8109",
+          "sourceUrl": null,
+          "sourcePage": null,
+          "sourcePageUrl": null,
+          "source": "Изображение пользователя в KT Companion"
+        },
+        {
+          "id": "volkus-2024-3",
+          "name": "Карта 3",
+          "number": "3",
+          "image": "reference/maps/volkus-2024/Map-03.png",
+          "width": 841,
+          "height": 686,
+          "sha256": "9e4b5d14f3cf6114e5a32a59dfabc27ea7fc4abffa1f7ae8c693f50d6ad2c2df",
+          "sourceUrl": null,
+          "sourcePage": null,
+          "sourcePageUrl": null,
+          "source": "Изображение пользователя в KT Companion"
+        },
+        {
+          "id": "volkus-2024-4",
+          "name": "Карта 4",
+          "number": "4",
+          "image": "reference/maps/volkus-2024/Map-04.png",
+          "width": 836,
+          "height": 689,
+          "sha256": "52eb1af2870d962c899920dcd173e0bba8fc4a7753cd21764d04d2d45037b213",
+          "sourceUrl": null,
+          "sourcePage": null,
+          "sourcePageUrl": null,
+          "source": "Изображение пользователя в KT Companion"
+        },
+        {
+          "id": "volkus-2024-5",
+          "name": "Карта 5",
+          "number": "5",
+          "image": "reference/maps/volkus-2024/Map-05.png",
+          "width": 840,
+          "height": 689,
+          "sha256": "19cec693155ffbca7dc93977150651401cc1fdbc81341d6091740930261f83a7",
+          "sourceUrl": null,
+          "sourcePage": null,
+          "sourcePageUrl": null,
+          "source": "Изображение пользователя в KT Companion"
+        },
+        {
+          "id": "volkus-2024-6",
+          "name": "Карта 6",
+          "number": "6",
+          "image": "reference/maps/volkus-2024/Map-06.png",
+          "width": 847,
+          "height": 687,
+          "sha256": "60162429e5890ffda332d72bcb8440a9c0715bb4c944dd518cea092288531944",
+          "sourceUrl": null,
+          "sourcePage": null,
+          "sourcePageUrl": null,
+          "source": "Изображение пользователя в KT Companion"
+        }
+      ],
+      "legends": [
+        "reference/originals/VS1.png",
+        "reference/originals/VS2.png"
+      ]
+    },
+    {
+      "name": "Volkus 2025",
+      "id": "volkus-2025",
+      "terrainZone": "Volkus",
+      "board": "volkus",
+      "maps": [
+        {
+          "id": "volkus-2025-1",
+          "name": "Карта 1",
+          "number": "1",
+          "image": "reference/maps/volkus-2025/Map-01.png",
+          "width": 743,
+          "height": 550,
+          "sha256": "fd95d9f062e57f1160c72caa687fe72b5cb27478b0ebb22c65f1d9506bbcd637",
+          "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Volkus2025-1.png",
+          "sourcePage": null,
+          "sourcePageUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+          "source": "https://wahapedia.ru/kill-team3/img/maps/cards/Volkus2025-1.png"
+        },
+        {
+          "id": "volkus-2025-2",
+          "name": "Карта 2",
+          "number": "2",
+          "image": "reference/maps/volkus-2025/Map-02.png",
+          "width": 743,
+          "height": 550,
+          "sha256": "28e24fd8233919245eb62f9d474937fdb69cee69ce12d317dab73f06c49c2145",
+          "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Volkus2025-2.png",
+          "sourcePage": null,
+          "sourcePageUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+          "source": "https://wahapedia.ru/kill-team3/img/maps/cards/Volkus2025-2.png"
+        },
+        {
+          "id": "volkus-2025-3",
+          "name": "Карта 3",
+          "number": "3",
+          "image": "reference/maps/volkus-2025/Map-03.png",
+          "width": 743,
+          "height": 550,
+          "sha256": "6e8487f7cf89fe9c43001f5823aca7c39b1c969341e557e4b0e53f1c58f2c862",
+          "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Volkus2025-3.png",
+          "sourcePage": null,
+          "sourcePageUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+          "source": "https://wahapedia.ru/kill-team3/img/maps/cards/Volkus2025-3.png"
+        },
+        {
+          "id": "volkus-2025-4",
+          "name": "Карта 4",
+          "number": "4",
+          "image": "reference/maps/volkus-2025/Map-04.png",
+          "width": 743,
+          "height": 550,
+          "sha256": "edc8bb317ef130611f1993bbb090c39a4aa595d987a159336c36c23e8a9abde7",
+          "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Volkus2025-4.png",
+          "sourcePage": null,
+          "sourcePageUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+          "source": "https://wahapedia.ru/kill-team3/img/maps/cards/Volkus2025-4.png"
+        },
+        {
+          "id": "volkus-2025-5",
+          "name": "Карта 5",
+          "number": "5",
+          "image": "reference/maps/volkus-2025/Map-05.png",
+          "width": 743,
+          "height": 550,
+          "sha256": "5834534b6156126b879d6dc9565931511bd8f68c24a79f353759333e43049475",
+          "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Volkus2025-5.png",
+          "sourcePage": null,
+          "sourcePageUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+          "source": "https://wahapedia.ru/kill-team3/img/maps/cards/Volkus2025-5.png"
+        },
+        {
+          "id": "volkus-2025-6",
+          "name": "Карта 6",
+          "number": "6",
+          "image": "reference/maps/volkus-2025/Map-06.png",
+          "width": 743,
+          "height": 550,
+          "sha256": "620df26e0a6302b46fae70cc1be590c9a30156c551edaf8257a30d93f0cf233d",
+          "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Volkus2025-6.png",
+          "sourcePage": null,
+          "sourcePageUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+          "source": "https://wahapedia.ru/kill-team3/img/maps/cards/Volkus2025-6.png"
+        }
+      ],
+      "legends": [
+        "reference/originals/VS1.png",
+        "reference/originals/VS2.png"
+      ]
+    },
+    {
+      "name": "Gallowdark",
+      "id": "gallowdark",
+      "terrainZone": "Gallowdark",
+      "board": "gallowdark",
+      "maps": [
+        {
+          "id": "gallowdark-1",
+          "name": "Карта 1",
+          "number": "1",
+          "image": "reference/maps/gallowdark/Map-01.png",
+          "width": 702,
+          "height": 608,
+          "sha256": "f90fa86cd6344c6a1e5ae75ca96bb49f583a289e362d8722b393ec8084a7fe9e",
+          "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Gallowdark1.png",
+          "sourcePage": null,
+          "sourcePageUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+          "source": "https://wahapedia.ru/kill-team3/img/maps/cards/Gallowdark1.png"
+        },
+        {
+          "id": "gallowdark-2",
+          "name": "Карта 2",
+          "number": "2",
+          "image": "reference/maps/gallowdark/Map-02.png",
+          "width": 702,
+          "height": 608,
+          "sha256": "dc2009acf98f2a55b5ce1cc1b843970c9da997fc3456f53f9296893a17970790",
+          "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Gallowdark2.png",
+          "sourcePage": null,
+          "sourcePageUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+          "source": "https://wahapedia.ru/kill-team3/img/maps/cards/Gallowdark2.png"
+        },
+        {
+          "id": "gallowdark-3",
+          "name": "Карта 3",
+          "number": "3",
+          "image": "reference/maps/gallowdark/Map-03.png",
+          "width": 702,
+          "height": 608,
+          "sha256": "1bf86721075f1f215314dfbd25ff7281ed803fcefb07c367856bcef26ada0acf",
+          "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Gallowdark3.png",
+          "sourcePage": null,
+          "sourcePageUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+          "source": "https://wahapedia.ru/kill-team3/img/maps/cards/Gallowdark3.png"
+        },
+        {
+          "id": "gallowdark-4",
+          "name": "Карта 4",
+          "number": "4",
+          "image": "reference/maps/gallowdark/Map-04.png",
+          "width": 702,
+          "height": 608,
+          "sha256": "45f18859296543044d859c13bb5243283c379c2ec476d4a4d798ea867faa67e9",
+          "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Gallowdark4.png",
+          "sourcePage": null,
+          "sourcePageUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+          "source": "https://wahapedia.ru/kill-team3/img/maps/cards/Gallowdark4.png"
+        },
+        {
+          "id": "gallowdark-5",
+          "name": "Карта 5",
+          "number": "5",
+          "image": "reference/maps/gallowdark/Map-05.png",
+          "width": 702,
+          "height": 608,
+          "sha256": "d50f94bc0d2466d96764adeddeddb66b9be09c56f9afee38e6d7a84f6a1178cb",
+          "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Gallowdark5.png",
+          "sourcePage": null,
+          "sourcePageUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+          "source": "https://wahapedia.ru/kill-team3/img/maps/cards/Gallowdark5.png"
+        },
+        {
+          "id": "gallowdark-6",
+          "name": "Карта 6",
+          "number": "6",
+          "image": "reference/maps/gallowdark/Map-06.png",
+          "width": 702,
+          "height": 608,
+          "sha256": "f9aa76b2cd8e9868db679f5d09a6648403a7fc5710dd76e4862644dd7b823bc9",
+          "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Gallowdark6.png",
+          "sourcePage": null,
+          "sourcePageUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+          "source": "https://wahapedia.ru/kill-team3/img/maps/cards/Gallowdark6.png"
+        }
+      ],
+      "legends": [
+        "reference/originals/CQ_KillzoneGallowdark1.png",
+        "reference/originals/CQ_KillzoneGallowdark2.png"
+      ]
+    },
+    {
+      "name": "Tomb World",
+      "id": "tomb-world",
+      "terrainZone": "Tomb World",
+      "board": "tomb-world",
+      "maps": [
+        {
+          "id": "tomb-world-1",
+          "name": "Карта 1",
+          "number": "1",
+          "image": "reference/maps/tomb-world/Map-01.png",
+          "width": 702,
+          "height": 608,
+          "sha256": "2fdf1dcd0bbecf585cb7c8cb8b236ea7a6f6ba13cd03a23ed985ed72534bab86",
+          "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World1.png",
+          "sourcePage": null,
+          "sourcePageUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+          "source": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World1.png"
+        },
+        {
+          "id": "tomb-world-2",
+          "name": "Карта 2",
+          "number": "2",
+          "image": "reference/maps/tomb-world/Map-02.png",
+          "width": 702,
+          "height": 608,
+          "sha256": "bb88fd9b797278b02e859827dfde610c435da9e9104355d5283feb40d362c23e",
+          "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World2.png",
+          "sourcePage": null,
+          "sourcePageUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+          "source": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World2.png"
+        },
+        {
+          "id": "tomb-world-3",
+          "name": "Карта 3",
+          "number": "3",
+          "image": "reference/maps/tomb-world/Map-03.png",
+          "width": 702,
+          "height": 608,
+          "sha256": "2e306bf8caab1b06cbc2dbfa5a871cc075d8c0775b4f408224b4dbe9405cbf22",
+          "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World3.png",
+          "sourcePage": null,
+          "sourcePageUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+          "source": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World3.png"
+        },
+        {
+          "id": "tomb-world-4",
+          "name": "Карта 4",
+          "number": "4",
+          "image": "reference/maps/tomb-world/Map-04.png",
+          "width": 702,
+          "height": 608,
+          "sha256": "02c2358e6d145779e47b0e4720ea2b1795501be1a7695a1e720c62b6c170c7ac",
+          "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World4.png",
+          "sourcePage": null,
+          "sourcePageUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+          "source": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World4.png"
+        },
+        {
+          "id": "tomb-world-5",
+          "name": "Карта 5",
+          "number": "5",
+          "image": "reference/maps/tomb-world/Map-05.png",
+          "width": 702,
+          "height": 608,
+          "sha256": "0e8da2eb0d9e3663dff61eb505b86ce6848be8c2c42a35c49e7ea63d6f4bec4c",
+          "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World5.png",
+          "sourcePage": null,
+          "sourcePageUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+          "source": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World5.png"
+        },
+        {
+          "id": "tomb-world-6",
+          "name": "Карта 6",
+          "number": "6",
+          "image": "reference/maps/tomb-world/Map-06.png",
+          "width": 702,
+          "height": 608,
+          "sha256": "a791ba10c7f2032978194e0461c3e651d764ca61ca41f2eeed5f9e1092d5a70e",
+          "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World6.png",
+          "sourcePage": null,
+          "sourcePageUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+          "source": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World6.png"
+        }
+      ],
+      "legends": [
+        "reference/originals/TW1.jpg",
+        "reference/originals/TW2.jpg",
+        "reference/originals/TW3.jpg",
+        "reference/originals/TW4.jpg"
+      ]
+    },
+    {
+      "name": "Bheta-Decima 2025",
+      "id": "bheta-decima-2025",
+      "terrainZone": "Bheta-Decima",
+      "board": "bheta-b",
+      "maps": [
+        {
+          "id": "bheta-decima-2025-1",
+          "name": "Карта 1",
+          "number": "1",
+          "image": "reference/maps/bheta-decima-2025/Map-01.png",
+          "width": 743,
+          "height": 550,
+          "sha256": "5361a7874355d5aa388530cc4d0a702183b7308b8688ee905664088837277e07",
+          "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Bheta-Decima2025-1.png",
+          "sourcePage": null,
+          "sourcePageUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+          "source": "https://wahapedia.ru/kill-team3/img/maps/cards/Bheta-Decima2025-1.png",
+          "board": "bheta-b"
+        },
+        {
+          "id": "bheta-decima-2025-2",
+          "name": "Карта 2",
+          "number": "2",
+          "image": "reference/maps/bheta-decima-2025/Map-02.png",
+          "width": 743,
+          "height": 550,
+          "sha256": "08298dfef489cabce2dbc2a4e7f6f3c4d7384b95501b13806dcdbc6636473e5a",
+          "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Bheta-Decima2025-2.png",
+          "sourcePage": null,
+          "sourcePageUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+          "source": "https://wahapedia.ru/kill-team3/img/maps/cards/Bheta-Decima2025-2.png",
+          "board": "bheta-a"
+        },
+        {
+          "id": "bheta-decima-2025-3",
+          "name": "Карта 3",
+          "number": "3",
+          "image": "reference/maps/bheta-decima-2025/Map-03.png",
+          "width": 743,
+          "height": 550,
+          "sha256": "58fd11cb47da276de862f7b4efa4aa0b532ea281be0c69f8867b42deabc46e0f",
+          "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Bheta-Decima2025-3.png",
+          "sourcePage": null,
+          "sourcePageUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+          "source": "https://wahapedia.ru/kill-team3/img/maps/cards/Bheta-Decima2025-3.png",
+          "board": "bheta-a"
+        },
+        {
+          "id": "bheta-decima-2025-4",
+          "name": "Карта 4",
+          "number": "4",
+          "image": "reference/maps/bheta-decima-2025/Map-04.png",
+          "width": 743,
+          "height": 550,
+          "sha256": "1317e54709ea67fdcf96ce69a3b1904e042ce5dfbc03aa6123aecbd938962ed8",
+          "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Bheta-Decima2025-4.png",
+          "sourcePage": null,
+          "sourcePageUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+          "source": "https://wahapedia.ru/kill-team3/img/maps/cards/Bheta-Decima2025-4.png",
+          "board": "bheta-b"
+        },
+        {
+          "id": "bheta-decima-2025-5",
+          "name": "Карта 5",
+          "number": "5",
+          "image": "reference/maps/bheta-decima-2025/Map-05.png",
+          "width": 743,
+          "height": 550,
+          "sha256": "0a35cd4d44f7ed33459a0c09049d2c7d125a4999b1f5dd3530dce69dbfb2deb4",
+          "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Bheta-Decima2025-55.png",
+          "sourcePage": null,
+          "sourcePageUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+          "source": "https://wahapedia.ru/kill-team3/img/maps/cards/Bheta-Decima2025-55.png",
+          "board": "bheta-a"
+        },
+        {
+          "id": "bheta-decima-2025-6",
+          "name": "Карта 6",
+          "number": "6",
+          "image": "reference/maps/bheta-decima-2025/Map-06.png",
+          "width": 743,
+          "height": 550,
+          "sha256": "b09d5fc9f3820a8145b74283887f6781ac868dc48c5b3701e6096ed712a90776",
+          "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Bheta-Decima2025-6.png",
+          "sourcePage": null,
+          "sourcePageUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+          "source": "https://wahapedia.ru/kill-team3/img/maps/cards/Bheta-Decima2025-6.png",
+          "board": "bheta-b"
+        }
+      ],
+      "legends": [
+        "reference/originals/BD_MatchedPlayMapKey2.png",
+        "reference/originals/BD_MatchedPlayMapKey3.png",
+        "reference/originals/BD_MatchedPlayMapKey4.png",
+        "reference/originals/BD_MatchedPlayMapKey5.png"
+      ]
+    },
+    {
+      "name": "Non-Specific Killzone",
+      "id": "non-specific-killzone",
+      "terrainZone": "Non-Specific",
+      "board": "open",
+      "maps": [
+        {
+          "id": "non-specific-killzone-1",
+          "name": "Карта 1",
+          "number": "1",
+          "image": "reference/maps/non-specific-killzone/Map-01.png",
+          "width": 743,
+          "height": 550,
+          "sha256": "7d7f50107f0a04c7f7d3197e5012ecea71a65f156154727f0c1437cbbcf8bb91",
+          "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Non-specific1.png",
+          "sourcePage": null,
+          "sourcePageUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+          "source": "https://wahapedia.ru/kill-team3/img/maps/cards/Non-specific1.png"
+        },
+        {
+          "id": "non-specific-killzone-2",
+          "name": "Карта 2",
+          "number": "2",
+          "image": "reference/maps/non-specific-killzone/Map-02.png",
+          "width": 743,
+          "height": 550,
+          "sha256": "51fcb50b1dcfa8bae08109d6712c10bf827c246ba759d13982cefc20e0e8beff",
+          "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Non-specific2.png",
+          "sourcePage": null,
+          "sourcePageUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+          "source": "https://wahapedia.ru/kill-team3/img/maps/cards/Non-specific2.png"
+        },
+        {
+          "id": "non-specific-killzone-3",
+          "name": "Карта 3",
+          "number": "3",
+          "image": "reference/maps/non-specific-killzone/Map-03.png",
+          "width": 743,
+          "height": 550,
+          "sha256": "be2e35d41d4fcf32c7855c083444ada6725de55487cc6aef0c01f4f96b9d920c",
+          "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Non-specific3.png",
+          "sourcePage": null,
+          "sourcePageUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+          "source": "https://wahapedia.ru/kill-team3/img/maps/cards/Non-specific3.png"
+        },
+        {
+          "id": "non-specific-killzone-4",
+          "name": "Карта 4",
+          "number": "4",
+          "image": "reference/maps/non-specific-killzone/Map-04.png",
+          "width": 743,
+          "height": 550,
+          "sha256": "429aefa81d1d8b943cc852c4470ea8b809822627a4a06010a7e7f1f09aaf3932",
+          "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Non-specific4.png",
+          "sourcePage": null,
+          "sourcePageUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+          "source": "https://wahapedia.ru/kill-team3/img/maps/cards/Non-specific4.png"
+        },
+        {
+          "id": "non-specific-killzone-5",
+          "name": "Карта 5",
+          "number": "5",
+          "image": "reference/maps/non-specific-killzone/Map-05.png",
+          "width": 743,
+          "height": 550,
+          "sha256": "0aef94207756d8ac941a778ae9e2d9fb180ad69f223da91718b9498bca62ba3e",
+          "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Non-specific5.png",
+          "sourcePage": null,
+          "sourcePageUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+          "source": "https://wahapedia.ru/kill-team3/img/maps/cards/Non-specific5.png"
+        },
+        {
+          "id": "non-specific-killzone-6",
+          "name": "Карта 6",
+          "number": "6",
+          "image": "reference/maps/non-specific-killzone/Map-06.png",
+          "width": 743,
+          "height": 550,
+          "sha256": "d6daae72b105da6151e1d6ed645db1137d217208d5091d41e130c19eee55352f",
+          "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Non-specific6.png",
+          "sourcePage": null,
+          "sourcePageUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+          "source": "https://wahapedia.ru/kill-team3/img/maps/cards/Non-specific6.png"
+        }
+      ],
+      "legends": []
+    },
+    {
+      "name": "Octarius 2025",
+      "id": "octarius-2025",
+      "terrainZone": "Octarius",
+      "board": "octarius",
+      "maps": [
+        {
+          "id": "octarius-2025-1",
+          "name": "Карта 1",
+          "number": "1",
+          "image": "reference/maps/octarius-2025/Map-01.png",
+          "width": 880,
+          "height": 690,
+          "sha256": "83862a5ec960db420ccfaacca3e47dd3273244860722c02100f69b216e9cbc8a",
+          "sourceUrl": "https://assets.warhammer-community.com/eng_kt_approved_ops_2025_tournament_companion-fpsaag6ryp-uwnxgflxow.pdf",
+          "sourcePage": 9,
+          "sourcePageUrl": null,
+          "source": "https://assets.warhammer-community.com/eng_kt_approved_ops_2025_tournament_companion-fpsaag6ryp-uwnxgflxow.pdf"
+        },
+        {
+          "id": "octarius-2025-2",
+          "name": "Карта 2",
+          "number": "2",
+          "image": "reference/maps/octarius-2025/Map-02.png",
+          "width": 880,
+          "height": 690,
+          "sha256": "42e037ad7174468f69dcac60acb8ae93ae6a5dea30d4d1413f609e43a206d513",
+          "sourceUrl": "https://assets.warhammer-community.com/eng_kt_approved_ops_2025_tournament_companion-fpsaag6ryp-uwnxgflxow.pdf",
+          "sourcePage": 9,
+          "sourcePageUrl": null,
+          "source": "https://assets.warhammer-community.com/eng_kt_approved_ops_2025_tournament_companion-fpsaag6ryp-uwnxgflxow.pdf"
+        },
+        {
+          "id": "octarius-2025-3",
+          "name": "Карта 3",
+          "number": "3",
+          "image": "reference/maps/octarius-2025/Map-03.png",
+          "width": 880,
+          "height": 690,
+          "sha256": "ce12d72e86215dc5d456e30f2b0fcf21e82a91e15cba0b0d4007639bd6d9a73e",
+          "sourceUrl": "https://assets.warhammer-community.com/eng_kt_approved_ops_2025_tournament_companion-fpsaag6ryp-uwnxgflxow.pdf",
+          "sourcePage": 10,
+          "sourcePageUrl": null,
+          "source": "https://assets.warhammer-community.com/eng_kt_approved_ops_2025_tournament_companion-fpsaag6ryp-uwnxgflxow.pdf"
+        },
+        {
+          "id": "octarius-2025-4",
+          "name": "Карта 4",
+          "number": "4",
+          "image": "reference/maps/octarius-2025/Map-04.png",
+          "width": 880,
+          "height": 690,
+          "sha256": "051b69ee59f30ec6f577375f2cf99bf0fa17001defeb6b876130648b944bfcf8",
+          "sourceUrl": "https://assets.warhammer-community.com/eng_kt_approved_ops_2025_tournament_companion-fpsaag6ryp-uwnxgflxow.pdf",
+          "sourcePage": 10,
+          "sourcePageUrl": null,
+          "source": "https://assets.warhammer-community.com/eng_kt_approved_ops_2025_tournament_companion-fpsaag6ryp-uwnxgflxow.pdf"
+        },
+        {
+          "id": "octarius-2025-5",
+          "name": "Карта 5",
+          "number": "5",
+          "image": "reference/maps/octarius-2025/Map-05.png",
+          "width": 880,
+          "height": 690,
+          "sha256": "dd4d635cbc18d2ecc71594f3146a2296b20b2fe615f0f8c939d0ceaf85e3420a",
+          "sourceUrl": "https://assets.warhammer-community.com/eng_kt_approved_ops_2025_tournament_companion-fpsaag6ryp-uwnxgflxow.pdf",
+          "sourcePage": 11,
+          "sourcePageUrl": null,
+          "source": "https://assets.warhammer-community.com/eng_kt_approved_ops_2025_tournament_companion-fpsaag6ryp-uwnxgflxow.pdf"
+        },
+        {
+          "id": "octarius-2025-6",
+          "name": "Карта 6",
+          "number": "6",
+          "image": "reference/maps/octarius-2025/Map-06.png",
+          "width": 880,
+          "height": 690,
+          "sha256": "3eebcaa39b708e77911630d0e9a3a88aa727082f428084931d395fe83f367385",
+          "sourceUrl": "https://assets.warhammer-community.com/eng_kt_approved_ops_2025_tournament_companion-fpsaag6ryp-uwnxgflxow.pdf",
+          "sourcePage": 11,
+          "sourcePageUrl": null,
+          "source": "https://assets.warhammer-community.com/eng_kt_approved_ops_2025_tournament_companion-fpsaag6ryp-uwnxgflxow.pdf"
+        }
+      ],
+      "legends": [
+        "reference/originals/octarius-legend.webp"
+      ]
+    },
+    {
+      "name": "WTC Open 2025",
+      "id": "wtc-open-2025",
+      "terrainZone": "WTC Open",
+      "board": "open",
+      "maps": [
+        {
+          "id": "wtc-open-2025-1.1",
+          "name": "Карта 1.1",
+          "number": "1.1",
+          "image": "reference/maps/wtc-open-2025/Map-1.1.png",
+          "width": 2667,
+          "height": 1500,
+          "sha256": "73cebcf9cc3fbc969834191cd6852cf71609f1fac4b9e6625f1ef2410171e0c1",
+          "sourceUrl": "https://wtc-belgium.com/wp-content/uploads/2025/08/WTC25-KT3-MapPack.1.6-1.pdf",
+          "sourcePage": 12,
+          "sourcePageUrl": null,
+          "source": "https://wtc-belgium.com/wp-content/uploads/2025/08/WTC25-KT3-MapPack.1.6-1.pdf"
+        },
+        {
+          "id": "wtc-open-2025-1.2",
+          "name": "Карта 1.2",
+          "number": "1.2",
+          "image": "reference/maps/wtc-open-2025/Map-1.2.png",
+          "width": 2667,
+          "height": 1500,
+          "sha256": "4f7613cce41fcca753472e87f488c9281f48867072da8e2cc9c48bfc6f1e63d1",
+          "sourceUrl": "https://wtc-belgium.com/wp-content/uploads/2025/08/WTC25-KT3-MapPack.1.6-1.pdf",
+          "sourcePage": 13,
+          "sourcePageUrl": null,
+          "source": "https://wtc-belgium.com/wp-content/uploads/2025/08/WTC25-KT3-MapPack.1.6-1.pdf"
+        },
+        {
+          "id": "wtc-open-2025-2.1",
+          "name": "Карта 2.1",
+          "number": "2.1",
+          "image": "reference/maps/wtc-open-2025/Map-2.1.png",
+          "width": 2667,
+          "height": 1500,
+          "sha256": "51cb0d9d7b4260b90679c0f6f208b811faedcc0d7c80895c2af2b1ab6fdb917f",
+          "sourceUrl": "https://wtc-belgium.com/wp-content/uploads/2025/08/WTC25-KT3-MapPack.1.6-1.pdf",
+          "sourcePage": 14,
+          "sourcePageUrl": null,
+          "source": "https://wtc-belgium.com/wp-content/uploads/2025/08/WTC25-KT3-MapPack.1.6-1.pdf"
+        },
+        {
+          "id": "wtc-open-2025-5.1",
+          "name": "Карта 5.1",
+          "number": "5.1",
+          "image": "reference/maps/wtc-open-2025/Map-5.1.png",
+          "width": 2667,
+          "height": 1500,
+          "sha256": "47f67cfc02e12c24924a034bd7b6aed025f6e2d6f393573c0fe40cebc0af477b",
+          "sourceUrl": "https://wtc-belgium.com/wp-content/uploads/2025/08/WTC25-KT3-MapPack.1.6-1.pdf",
+          "sourcePage": 15,
+          "sourcePageUrl": null,
+          "source": "https://wtc-belgium.com/wp-content/uploads/2025/08/WTC25-KT3-MapPack.1.6-1.pdf"
+        },
+        {
+          "id": "wtc-open-2025-6.1",
+          "name": "Карта 6.1",
+          "number": "6.1",
+          "image": "reference/maps/wtc-open-2025/Map-6.1.png",
+          "width": 2667,
+          "height": 1500,
+          "sha256": "820d243528d7e653be806211fe7ccf16d8b6929e85c8dbe8013dbdf52171881f",
+          "sourceUrl": "https://wtc-belgium.com/wp-content/uploads/2025/08/WTC25-KT3-MapPack.1.6-1.pdf",
+          "sourcePage": 16,
+          "sourcePageUrl": null,
+          "source": "https://wtc-belgium.com/wp-content/uploads/2025/08/WTC25-KT3-MapPack.1.6-1.pdf"
+        },
+        {
+          "id": "wtc-open-2025-6.2",
+          "name": "Карта 6.2",
+          "number": "6.2",
+          "image": "reference/maps/wtc-open-2025/Map-6.2.png",
+          "width": 2667,
+          "height": 1500,
+          "sha256": "b9f40d5c53b2a9d2c8dc57f64e781fabe13f92a1be3b208f2c45a7a33dd0906b",
+          "sourceUrl": "https://wtc-belgium.com/wp-content/uploads/2025/08/WTC25-KT3-MapPack.1.6-1.pdf",
+          "sourcePage": 17,
+          "sourcePageUrl": null,
+          "source": "https://wtc-belgium.com/wp-content/uploads/2025/08/WTC25-KT3-MapPack.1.6-1.pdf"
+        }
+      ],
+      "legends": [
+        "reference/originals/wtc-open-legend.webp"
+      ]
+    },
+    {
+      "name": "WTC ITD 2026",
+      "id": "wtc-itd-2026",
+      "terrainZone": "WTC ITD",
+      "board": "wtc-itd",
+      "maps": [
+        {
+          "id": "wtc-itd-2026-1",
+          "name": "Карта 1",
+          "number": "1",
+          "image": "reference/maps/wtc-itd-2026/Map-01.png",
+          "width": 1920,
+          "height": 1080,
+          "sha256": "9e542abc079a98a6bca2ff1b243420523a64b3afa7f85c9c92629163014c6c07",
+          "sourceUrl": "https://wtc-belgium.com/wp-content/uploads/2026/07/WTC-ITD-2026-LAYOUT.pdf",
+          "sourcePage": 5,
+          "sourcePageUrl": null,
+          "source": "https://wtc-belgium.com/wp-content/uploads/2026/07/WTC-ITD-2026-LAYOUT.pdf"
+        },
+        {
+          "id": "wtc-itd-2026-2",
+          "name": "Карта 2",
+          "number": "2",
+          "image": "reference/maps/wtc-itd-2026/Map-02.png",
+          "width": 1920,
+          "height": 1080,
+          "sha256": "3b79a4fbc644dc2f2aa4c0c7236427c76e21d809e8522dc13b10b9993b90add9",
+          "sourceUrl": "https://wtc-belgium.com/wp-content/uploads/2026/07/WTC-ITD-2026-LAYOUT.pdf",
+          "sourcePage": 6,
+          "sourcePageUrl": null,
+          "source": "https://wtc-belgium.com/wp-content/uploads/2026/07/WTC-ITD-2026-LAYOUT.pdf"
+        },
+        {
+          "id": "wtc-itd-2026-3",
+          "name": "Карта 3",
+          "number": "3",
+          "image": "reference/maps/wtc-itd-2026/Map-03.png",
+          "width": 1920,
+          "height": 1080,
+          "sha256": "eecae19258ede263e6e30e6132c47d1ab0236dc80fb24241db1de4f1a151ccf8",
+          "sourceUrl": "https://wtc-belgium.com/wp-content/uploads/2026/07/WTC-ITD-2026-LAYOUT.pdf",
+          "sourcePage": 7,
+          "sourcePageUrl": null,
+          "source": "https://wtc-belgium.com/wp-content/uploads/2026/07/WTC-ITD-2026-LAYOUT.pdf"
+        },
+        {
+          "id": "wtc-itd-2026-4",
+          "name": "Карта 4",
+          "number": "4",
+          "image": "reference/maps/wtc-itd-2026/Map-04.png",
+          "width": 1920,
+          "height": 1080,
+          "sha256": "f7e0b6c0af79b470122659e06ab99e8be1a9069e0482339e4e1504adb3e2f68a",
+          "sourceUrl": "https://wtc-belgium.com/wp-content/uploads/2026/07/WTC-ITD-2026-LAYOUT.pdf",
+          "sourcePage": 8,
+          "sourcePageUrl": null,
+          "source": "https://wtc-belgium.com/wp-content/uploads/2026/07/WTC-ITD-2026-LAYOUT.pdf"
+        },
+        {
+          "id": "wtc-itd-2026-5",
+          "name": "Карта 5",
+          "number": "5",
+          "image": "reference/maps/wtc-itd-2026/Map-05.png",
+          "width": 1920,
+          "height": 1080,
+          "sha256": "7da86387858bcad152911e56317ba287a1f9c911cd4b4e0497fc44f4b1568651",
+          "sourceUrl": "https://wtc-belgium.com/wp-content/uploads/2026/07/WTC-ITD-2026-LAYOUT.pdf",
+          "sourcePage": 9,
+          "sourcePageUrl": null,
+          "source": "https://wtc-belgium.com/wp-content/uploads/2026/07/WTC-ITD-2026-LAYOUT.pdf"
+        },
+        {
+          "id": "wtc-itd-2026-6",
+          "name": "Карта 6",
+          "number": "6",
+          "image": "reference/maps/wtc-itd-2026/Map-06.png",
+          "width": 1920,
+          "height": 1080,
+          "sha256": "287455f92b8741ae7cb344258d7f61941ac4e381ef0b3ffef3b26f41c553e78d",
+          "sourceUrl": "https://wtc-belgium.com/wp-content/uploads/2026/07/WTC-ITD-2026-LAYOUT.pdf",
+          "sourcePage": 10,
+          "sourcePageUrl": null,
+          "source": "https://wtc-belgium.com/wp-content/uploads/2026/07/WTC-ITD-2026-LAYOUT.pdf"
+        }
+      ],
+      "legends": [
+        "reference/originals/wtc-itd-legend.webp"
+      ]
+    },
+    {
+      "name": "Squad-Games Gallowdark+",
+      "id": "squad-games-gallowdark",
+      "terrainZone": "Squad-Games Gallowdark+",
+      "board": "gallowdark",
+      "maps": [
+        {
+          "id": "squad-games-gallowdark-1",
+          "name": "Карта 1",
+          "number": "1",
+          "image": "reference/maps/squad-games-gallowdark/Map-01.png",
+          "width": 1440,
+          "height": 810,
+          "sha256": "0501cf04fbd3f5f44339d60a291e32c2afafb39f84e853a6bf274af16b5fb69a",
+          "sourceUrl": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+          "sourcePage": 6,
+          "sourcePageUrl": null,
+          "source": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+          "author": "Squad Games",
+          "license": "CC BY 4.0",
+          "license_url": "https://creativecommons.org/licenses/by/4.0/"
+        },
+        {
+          "id": "squad-games-gallowdark-2",
+          "name": "Карта 2",
+          "number": "2",
+          "image": "reference/maps/squad-games-gallowdark/Map-02.png",
+          "width": 1440,
+          "height": 810,
+          "sha256": "54d424365fb98993714237b39f1e3694911dd26f09a822df3b1f29c1a4b5b821",
+          "sourceUrl": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+          "sourcePage": 7,
+          "sourcePageUrl": null,
+          "source": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+          "author": "Squad Games",
+          "license": "CC BY 4.0",
+          "license_url": "https://creativecommons.org/licenses/by/4.0/"
+        },
+        {
+          "id": "squad-games-gallowdark-3",
+          "name": "Карта 3",
+          "number": "3",
+          "image": "reference/maps/squad-games-gallowdark/Map-03.png",
+          "width": 1440,
+          "height": 810,
+          "sha256": "e161d3b4e25a1278d0662f7cf6afebefa4e19ec980e9606c7e02b6289ad0142b",
+          "sourceUrl": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+          "sourcePage": 8,
+          "sourcePageUrl": null,
+          "source": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+          "author": "Squad Games",
+          "license": "CC BY 4.0",
+          "license_url": "https://creativecommons.org/licenses/by/4.0/"
+        },
+        {
+          "id": "squad-games-gallowdark-4",
+          "name": "Карта 4",
+          "number": "4",
+          "image": "reference/maps/squad-games-gallowdark/Map-04.png",
+          "width": 1440,
+          "height": 810,
+          "sha256": "d1a3ff0b620642ec082ec408136b4f4efef6a2dcceecf70e1d1436b3cfb35fd0",
+          "sourceUrl": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+          "sourcePage": 9,
+          "sourcePageUrl": null,
+          "source": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+          "author": "Squad Games",
+          "license": "CC BY 4.0",
+          "license_url": "https://creativecommons.org/licenses/by/4.0/"
+        },
+        {
+          "id": "squad-games-gallowdark-5",
+          "name": "Карта 5",
+          "number": "5",
+          "image": "reference/maps/squad-games-gallowdark/Map-05.png",
+          "width": 1440,
+          "height": 810,
+          "sha256": "04e39674f9675e5da79cf03dab8621f3a82231c62658b8ad2fb9ddd63e98b3f0",
+          "sourceUrl": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+          "sourcePage": 10,
+          "sourcePageUrl": null,
+          "source": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+          "author": "Squad Games",
+          "license": "CC BY 4.0",
+          "license_url": "https://creativecommons.org/licenses/by/4.0/"
+        },
+        {
+          "id": "squad-games-gallowdark-6",
+          "name": "Карта 6",
+          "number": "6",
+          "image": "reference/maps/squad-games-gallowdark/Map-06.png",
+          "width": 1440,
+          "height": 810,
+          "sha256": "dda5c093f9980e3e6e37dde1a810022500fb7a787f842d3498157aa8b91c5014",
+          "sourceUrl": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+          "sourcePage": 11,
+          "sourcePageUrl": null,
+          "source": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+          "author": "Squad Games",
+          "license": "CC BY 4.0",
+          "license_url": "https://creativecommons.org/licenses/by/4.0/"
+        },
+        {
+          "id": "squad-games-gallowdark-7",
+          "name": "Карта 7",
+          "number": "7",
+          "image": "reference/maps/squad-games-gallowdark/Map-07.png",
+          "width": 1440,
+          "height": 810,
+          "sha256": "6b564b0c198e1b4bd9218d4df9651ddf8c39a9a41d84b906036f86ea8110ee3b",
+          "sourceUrl": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+          "sourcePage": 12,
+          "sourcePageUrl": null,
+          "source": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+          "author": "Squad Games",
+          "license": "CC BY 4.0",
+          "license_url": "https://creativecommons.org/licenses/by/4.0/"
+        },
+        {
+          "id": "squad-games-gallowdark-8",
+          "name": "Карта 8",
+          "number": "8",
+          "image": "reference/maps/squad-games-gallowdark/Map-08.png",
+          "width": 1440,
+          "height": 810,
+          "sha256": "f0c0ff0ae56584520bd4a4b0b3566a39223c7864529e6ebcc80b672fafa6ec68",
+          "sourceUrl": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+          "sourcePage": 13,
+          "sourcePageUrl": null,
+          "source": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+          "author": "Squad Games",
+          "license": "CC BY 4.0",
+          "license_url": "https://creativecommons.org/licenses/by/4.0/"
+        },
+        {
+          "id": "squad-games-gallowdark-9",
+          "name": "Карта 9",
+          "number": "9",
+          "image": "reference/maps/squad-games-gallowdark/Map-09.png",
+          "width": 1440,
+          "height": 810,
+          "sha256": "aac7bd239c5454575b58103333a703ea91b2fd7576bb2ed23973720dcca15916",
+          "sourceUrl": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+          "sourcePage": 14,
+          "sourcePageUrl": null,
+          "source": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+          "author": "Squad Games",
+          "license": "CC BY 4.0",
+          "license_url": "https://creativecommons.org/licenses/by/4.0/"
+        },
+        {
+          "id": "squad-games-gallowdark-10",
+          "name": "Карта 10",
+          "number": "10",
+          "image": "reference/maps/squad-games-gallowdark/Map-10.png",
+          "width": 1440,
+          "height": 810,
+          "sha256": "36c2812a3ae5b00b7ee5cf283700e8fb75a714e36c757ee6b3c8e60ce8149c56",
+          "sourceUrl": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+          "sourcePage": 15,
+          "sourcePageUrl": null,
+          "source": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+          "author": "Squad Games",
+          "license": "CC BY 4.0",
+          "license_url": "https://creativecommons.org/licenses/by/4.0/"
+        },
+        {
+          "id": "squad-games-gallowdark-11",
+          "name": "Карта 11",
+          "number": "11",
+          "image": "reference/maps/squad-games-gallowdark/Map-11.png",
+          "width": 1440,
+          "height": 810,
+          "sha256": "7caf6b30e7f6340eb1b8750055102a1b4df7d21b19fe5da4732fd4909aa69d71",
+          "sourceUrl": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+          "sourcePage": 16,
+          "sourcePageUrl": null,
+          "source": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+          "author": "Squad Games",
+          "license": "CC BY 4.0",
+          "license_url": "https://creativecommons.org/licenses/by/4.0/"
+        },
+        {
+          "id": "squad-games-gallowdark-12",
+          "name": "Карта 12",
+          "number": "12",
+          "image": "reference/maps/squad-games-gallowdark/Map-12.png",
+          "width": 1440,
+          "height": 810,
+          "sha256": "8a6533ea8b8046892aca1d3e62840aaa59e2b0ee6fa82c15a4048bc62bab5589",
+          "sourceUrl": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+          "sourcePage": 17,
+          "sourcePageUrl": null,
+          "source": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+          "author": "Squad Games",
+          "license": "CC BY 4.0",
+          "license_url": "https://creativecommons.org/licenses/by/4.0/"
+        },
+        {
+          "id": "squad-games-gallowdark-13",
+          "name": "Карта 13",
+          "number": "13",
+          "image": "reference/maps/squad-games-gallowdark/Map-13.png",
+          "width": 1440,
+          "height": 810,
+          "sha256": "2bf8027a6b2ad6dedfced9f24d0fff121a39dd2f38f29ed9fd80b9c8d59419b3",
+          "sourceUrl": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+          "sourcePage": 18,
+          "sourcePageUrl": null,
+          "source": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+          "author": "Squad Games",
+          "license": "CC BY 4.0",
+          "license_url": "https://creativecommons.org/licenses/by/4.0/"
+        }
+      ],
+      "legends": [
+        "reference/originals/squad-games-legend.webp"
+      ]
+    }
+  ],
+  "keys": [
+    {
+      "zone": "Volkus",
+      "code": "A",
+      "name": "Опорный пункт",
+      "symbol": "reference/keys/volkus-a.png",
+      "aliases": [
+        "Stronghold 02"
+      ],
+      "assetIds": [
+        "kt_ff0de5022656"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Volkus2025-2.png",
+      "mapNumber": 2,
+      "sourceCrop": [
+        396,
+        275,
+        588,
+        419
+      ],
+      "photo": "reference/originals/VS1.png",
+      "sets": [
+        "Volkus 2024",
+        "Volkus 2025"
+      ]
+    },
+    {
+      "zone": "Volkus",
+      "code": "B",
+      "name": "Опорный пункт",
+      "symbol": "reference/keys/volkus-b.png",
+      "aliases": [
+        "Stronghold 01"
+      ],
+      "assetIds": [
+        "kt_00adb4312329"
+      ],
+      "sourceType": "Фрагмент схемы сверху. Участок пола под маркером и обломками восстановлен по видимому контуру.",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Volkus2025-2.png",
+      "mapNumber": 2,
+      "sourceCrop": [
+        156,
+        59,
+        348,
+        251
+      ],
+      "photo": "reference/originals/VS1.png",
+      "sets": [
+        "Volkus 2024",
+        "Volkus 2025"
+      ]
+    },
+    {
+      "zone": "Volkus",
+      "code": "C",
+      "name": "Большие руины",
+      "symbol": "reference/keys/volkus-c.png",
+      "aliases": [
+        "Large Ruin 01"
+      ],
+      "assetIds": [
+        "kt_9f33f59177bc"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Volkus2025-3.png",
+      "mapNumber": 3,
+      "sourceCrop": [
+        267,
+        95,
+        372,
+        250
+      ],
+      "photo": "reference/originals/VS1.png",
+      "sets": [
+        "Volkus 2024",
+        "Volkus 2025"
+      ]
+    },
+    {
+      "zone": "Volkus",
+      "code": "D",
+      "name": "Большие руины",
+      "symbol": "reference/keys/volkus-d.png",
+      "aliases": [
+        "Large Ruin 02"
+      ],
+      "assetIds": [
+        "kt_1d3a63ddaf11"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Volkus2025-2.png",
+      "mapNumber": 2,
+      "sourceCrop": [
+        497,
+        87,
+        589,
+        229
+      ],
+      "photo": "reference/originals/VS1.png",
+      "sets": [
+        "Volkus 2024",
+        "Volkus 2025"
+      ]
+    },
+    {
+      "zone": "Volkus",
+      "code": "E",
+      "name": "Малые руины",
+      "symbol": "reference/keys/volkus-e.png",
+      "aliases": [
+        "Small Ruin 02"
+      ],
+      "assetIds": [
+        "kt_1fb73e15ae27"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Volkus2025-1.png",
+      "mapNumber": 1,
+      "sourceCrop": [
+        518,
+        297,
+        589,
+        433
+      ],
+      "photo": "reference/originals/VS2.png",
+      "sets": [
+        "Volkus 2024",
+        "Volkus 2025"
+      ]
+    },
+    {
+      "zone": "Volkus",
+      "code": "F",
+      "name": "Малые руины",
+      "symbol": "reference/keys/volkus-f.png",
+      "aliases": [
+        "Small Ruin 01"
+      ],
+      "assetIds": [
+        "kt_62efeb5f767b"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Volkus2025-1.png",
+      "mapNumber": 1,
+      "sourceCrop": [
+        124,
+        66,
+        162,
+        180
+      ],
+      "photo": "reference/originals/VS2.png",
+      "sets": [
+        "Volkus 2024",
+        "Volkus 2025"
+      ]
+    },
+    {
+      "zone": "Volkus",
+      "code": "G",
+      "name": "Тяжёлые обломки",
+      "symbol": "reference/keys/volkus-g.png",
+      "aliases": [
+        "Heavy Rubble 02"
+      ],
+      "assetIds": [
+        "kt_8fb0b549e441"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Volkus2025-3.png",
+      "mapNumber": 3,
+      "sourceCrop": [
+        228,
+        155,
+        252,
+        227
+      ],
+      "photo": "reference/originals/VS2.png",
+      "sets": [
+        "Volkus 2024",
+        "Volkus 2025"
+      ]
+    },
+    {
+      "zone": "Volkus",
+      "code": "H",
+      "name": "Тяжёлые обломки",
+      "symbol": "reference/keys/volkus-h.png",
+      "aliases": [
+        "Heavy Rubble 01"
+      ],
+      "assetIds": [
+        "kt_beb0cd46b26d"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Volkus2025-3.png",
+      "mapNumber": 3,
+      "sourceCrop": [
+        444,
+        299,
+        468,
+        367
+      ],
+      "photo": "reference/originals/VS2.png",
+      "sets": [
+        "Volkus 2024",
+        "Volkus 2025"
+      ]
+    },
+    {
+      "zone": "Volkus",
+      "code": "I",
+      "name": "Лёгкие обломки",
+      "symbol": "reference/keys/volkus-i.png",
+      "aliases": [
+        "Light Rubble 02"
+      ],
+      "assetIds": [
+        "kt_687557d08bdc"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Volkus2025-1.png",
+      "mapNumber": 1,
+      "sourceCrop": [
+        324,
+        251,
+        408,
+        299
+      ],
+      "photo": "reference/originals/VS2.png",
+      "sets": [
+        "Volkus 2024",
+        "Volkus 2025"
+      ]
+    },
+    {
+      "zone": "Volkus",
+      "code": "J",
+      "name": "Лёгкие обломки",
+      "symbol": "reference/keys/volkus-j.png",
+      "aliases": [
+        "Light Rubble 01"
+      ],
+      "assetIds": [
+        "kt_443167b8ece3"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Volkus2025-1.png",
+      "mapNumber": 1,
+      "sourceCrop": [
+        468,
+        433,
+        486,
+        491
+      ],
+      "photo": "reference/originals/VS2.png",
+      "sets": [
+        "Volkus 2024",
+        "Volkus 2025"
+      ]
+    },
+    {
+      "zone": "Volkus",
+      "code": "K",
+      "name": "Лёгкие обломки",
+      "symbol": "reference/keys/volkus-k.png",
+      "aliases": [
+        "Light Rubble 03"
+      ],
+      "assetIds": [
+        "kt_97d4f9cf6abe"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Volkus2025-1.png",
+      "mapNumber": 1,
+      "sourceCrop": [
+        330,
+        107,
+        348,
+        155
+      ],
+      "photo": "reference/originals/VS2.png",
+      "sets": [
+        "Volkus 2024",
+        "Volkus 2025"
+      ]
+    },
+    {
+      "zone": "Volkus",
+      "code": "L",
+      "name": "Ступени опорного пункта",
+      "symbol": "reference/keys/volkus-l.png",
+      "aliases": [
+        "Fire Steps 01"
+      ],
+      "assetIds": [
+        "kt_95bd4dbe2042"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Volkus2025-1.png",
+      "mapNumber": 1,
+      "sourceCrop": [
+        91,
+        282,
+        136,
+        364
+      ],
+      "photo": "reference/originals/VS1.png",
+      "sets": [
+        "Volkus 2024",
+        "Volkus 2025"
+      ]
+    },
+    {
+      "zone": "Volkus",
+      "code": "M",
+      "name": "Ступени опорного пункта",
+      "symbol": "reference/keys/volkus-m.png",
+      "aliases": [
+        "Fire Steps 03"
+      ],
+      "assetIds": [
+        "kt_fbf71f388e55"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Volkus2025-1.png",
+      "mapNumber": 1,
+      "sourceCrop": [
+        374,
+        66,
+        413,
+        126
+      ],
+      "photo": "reference/originals/VS1.png",
+      "sets": [
+        "Volkus 2024",
+        "Volkus 2025"
+      ]
+    },
+    {
+      "zone": "Volkus",
+      "code": "N",
+      "name": "Ступени опорного пункта",
+      "symbol": "reference/keys/volkus-n.png",
+      "aliases": [
+        "Fire Steps 02"
+      ],
+      "assetIds": [
+        "kt_ffc3e8ff664b"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Volkus2025-1.png",
+      "mapNumber": 1,
+      "sourceCrop": [
+        241,
+        282,
+        269,
+        340
+      ],
+      "photo": "reference/originals/VS1.png",
+      "sets": [
+        "Volkus 2024",
+        "Volkus 2025"
+      ]
+    },
+    {
+      "zone": "Bheta-Decima",
+      "code": "A",
+      "name": "Короткий мосток",
+      "symbol": "reference/keys/bheta-decima-a.png",
+      "aliases": [
+        "Short Gantry"
+      ],
+      "assetIds": [
+        "kt_66bcbe765b6e"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Bheta-Decima2025-2.png",
+      "mapNumber": 2,
+      "sourceCrop": [
+        468,
+        83,
+        528,
+        143
+      ],
+      "legendSymbol": "reference/originals/BD_MatchedPlayMapKey2.png",
+      "sets": [
+        "Bheta-Decima 2025"
+      ]
+    },
+    {
+      "zone": "Bheta-Decima",
+      "code": "B",
+      "name": "Средний мосток",
+      "symbol": "reference/keys/bheta-decima-b.png",
+      "aliases": [
+        "Medium Gantry"
+      ],
+      "assetIds": [
+        "kt_ea20b9927d05"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Bheta-Decima2025-2.png",
+      "mapNumber": 2,
+      "sourceCrop": [
+        216,
+        83,
+        276,
+        201
+      ],
+      "legendSymbol": "reference/originals/BD_MatchedPlayMapKey3.png",
+      "sets": [
+        "Bheta-Decima 2025"
+      ]
+    },
+    {
+      "zone": "Bheta-Decima",
+      "code": "C",
+      "name": "Длинный мосток",
+      "symbol": "reference/keys/bheta-decima-c.png",
+      "aliases": [
+        "Long Gantry"
+      ],
+      "assetIds": [
+        "kt_53bb26721365"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Bheta-Decima2025-2.png",
+      "mapNumber": 2,
+      "sourceCrop": [
+        108,
+        155,
+        168,
+        384
+      ],
+      "legendSymbol": "reference/originals/BD_MatchedPlayMapKey4.png",
+      "sets": [
+        "Bheta-Decima 2025"
+      ]
+    },
+    {
+      "zone": "Bheta-Decima",
+      "code": "D",
+      "name": "Ферратоническая печь",
+      "symbol": "reference/keys/bheta-decima-d.png",
+      "aliases": [
+        "Furnace"
+      ],
+      "assetIds": [
+        "kt_92a5d39e0522"
+      ],
+      "sourceType": "Схема №3. Центр под маркером взят с той же печи на схеме №6.",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Bheta-Decima2025-3.png",
+      "mapNumber": 3,
+      "sourceCrop": [
+        287,
+        184,
+        457,
+        352
+      ],
+      "legendSymbol": "reference/originals/BD_MatchedPlayMapKey5.png",
+      "sets": [
+        "Bheta-Decima 2025"
+      ]
+    },
+    {
+      "zone": "Octarius",
+      "code": "A",
+      "name": "Ветхие стены",
+      "symbol": "reference/keys/octarius-a.png",
+      "aliases": [
+        "Ork Building 01"
+      ],
+      "assetIds": [
+        "kt_a8ad773d08dd"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://assets.warhammer-community.com/eng_kt_approved_ops_2025_tournament_companion-fpsaag6ryp-uwnxgflxow.pdf",
+      "mapNumber": 1,
+      "sourceCrop": [
+        148,
+        154,
+        255,
+        333
+      ],
+      "photo": "reference/originals/octarius-A.png",
+      "sets": [
+        "Octarius 2025"
+      ]
+    },
+    {
+      "zone": "Octarius",
+      "code": "B",
+      "name": "Ветхие стены",
+      "symbol": "reference/keys/octarius-b.png",
+      "aliases": [
+        "Ork Building 02"
+      ],
+      "assetIds": [
+        "kt_93342e681937"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://assets.warhammer-community.com/eng_kt_approved_ops_2025_tournament_companion-fpsaag6ryp-uwnxgflxow.pdf",
+      "mapNumber": 2,
+      "sourceCrop": [
+        150,
+        124,
+        288,
+        313
+      ],
+      "photo": "reference/originals/octarius-B.png",
+      "sets": [
+        "Octarius 2025"
+      ]
+    },
+    {
+      "zone": "Octarius",
+      "code": "C",
+      "name": "Нефтяной насос",
+      "symbol": "reference/keys/octarius-c.png",
+      "aliases": [
+        "Ork Tower"
+      ],
+      "assetIds": [
+        "kt_8dfe5a3114ac"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://assets.warhammer-community.com/eng_kt_approved_ops_2025_tournament_companion-fpsaag6ryp-uwnxgflxow.pdf",
+      "mapNumber": 3,
+      "sourceCrop": [
+        623,
+        442,
+        741,
+        603
+      ],
+      "photo": "reference/originals/octarius-C.png",
+      "sets": [
+        "Octarius 2025"
+      ]
+    },
+    {
+      "zone": "Octarius",
+      "code": "D",
+      "name": "Самодельная баррикада",
+      "symbol": "reference/keys/octarius-d.png",
+      "aliases": [
+        "Scrap Wall 02"
+      ],
+      "assetIds": [
+        "kt_4c34d4e7367d"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://assets.warhammer-community.com/eng_kt_approved_ops_2025_tournament_companion-fpsaag6ryp-uwnxgflxow.pdf",
+      "mapNumber": 1,
+      "sourceCrop": [
+        145,
+        431,
+        176,
+        606
+      ],
+      "photo": "reference/originals/octarius-D.png",
+      "sets": [
+        "Octarius 2025"
+      ]
+    },
+    {
+      "zone": "Octarius",
+      "code": "E",
+      "name": "Самодельная баррикада",
+      "symbol": "reference/keys/octarius-e.png",
+      "aliases": [
+        "Scrap Wall 01"
+      ],
+      "assetIds": [
+        "kt_254b600c05b9"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://assets.warhammer-community.com/eng_kt_approved_ops_2025_tournament_companion-fpsaag6ryp-uwnxgflxow.pdf",
+      "mapNumber": 1,
+      "sourceCrop": [
+        522,
+        380,
+        542,
+        507
+      ],
+      "photo": "reference/originals/octarius-E.png",
+      "sets": [
+        "Octarius 2025"
+      ]
+    },
+    {
+      "zone": "Octarius",
+      "code": "F",
+      "name": "Самодельная баррикада",
+      "symbol": "reference/keys/octarius-f.png",
+      "aliases": [
+        "Scrap Wall 03"
+      ],
+      "assetIds": [
+        "kt_06ba494d243b"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://assets.warhammer-community.com/eng_kt_approved_ops_2025_tournament_companion-fpsaag6ryp-uwnxgflxow.pdf",
+      "mapNumber": 6,
+      "sourceCrop": [
+        102,
+        289,
+        250,
+        312
+      ],
+      "photo": "reference/originals/octarius-F.png",
+      "sets": [
+        "Octarius 2025"
+      ]
+    },
+    {
+      "zone": "Octarius",
+      "code": "G",
+      "name": "Груда металлолома",
+      "symbol": "reference/keys/octarius-g.png",
+      "aliases": [
+        "Scrap Pile 03"
+      ],
+      "assetIds": [
+        "kt_6e5d745ed8ae"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://assets.warhammer-community.com/eng_kt_approved_ops_2025_tournament_companion-fpsaag6ryp-uwnxgflxow.pdf",
+      "mapNumber": 3,
+      "sourceCrop": [
+        600,
+        347,
+        735,
+        439
+      ],
+      "photo": "reference/originals/octarius-G.png",
+      "sets": [
+        "Octarius 2025"
+      ]
+    },
+    {
+      "zone": "Octarius",
+      "code": "H",
+      "name": "Груда металлолома",
+      "symbol": "reference/keys/octarius-h.png",
+      "aliases": [
+        "Scrap Pile 01"
+      ],
+      "assetIds": [
+        "kt_600c3c495685"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://assets.warhammer-community.com/eng_kt_approved_ops_2025_tournament_companion-fpsaag6ryp-uwnxgflxow.pdf",
+      "mapNumber": 3,
+      "sourceCrop": [
+        490,
+        510,
+        583,
+        617
+      ],
+      "photo": "reference/originals/octarius-H.png",
+      "sets": [
+        "Octarius 2025"
+      ]
+    },
+    {
+      "zone": "Octarius",
+      "code": "I",
+      "name": "Груда металлолома",
+      "symbol": "reference/keys/octarius-i.png",
+      "aliases": [
+        "Scrap Pile 02"
+      ],
+      "assetIds": [
+        "kt_94963743dd32"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://assets.warhammer-community.com/eng_kt_approved_ops_2025_tournament_companion-fpsaag6ryp-uwnxgflxow.pdf",
+      "mapNumber": 3,
+      "sourceCrop": [
+        279,
+        354,
+        347,
+        431
+      ],
+      "photo": "reference/originals/octarius-I.png",
+      "sets": [
+        "Octarius 2025"
+      ]
+    },
+    {
+      "zone": "Octarius",
+      "code": "J",
+      "name": "Соединительный мосток",
+      "symbol": null,
+      "aliases": [],
+      "assetIds": [],
+      "sourceType": "Фотография из легенды, на схемах 1–6 деталь отсутствует",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+      "photo": "reference/originals/octarius-J.png",
+      "sets": [
+        "Octarius 2025"
+      ]
+    },
+    {
+      "zone": "Octarius",
+      "code": "K",
+      "name": "Опоры",
+      "symbol": null,
+      "aliases": [],
+      "assetIds": [],
+      "sourceType": "Фотография из легенды, на схемах 1–6 деталь отсутствует",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+      "photo": "reference/originals/octarius-K.png",
+      "sets": [
+        "Octarius 2025"
+      ]
+    },
+    {
+      "zone": "Gallowdark",
+      "code": "A1",
+      "name": "Длинная стена",
+      "symbol": "reference/keys/gallowdark-a1.png",
+      "aliases": [],
+      "assetIds": [
+        "gd_a1"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Gallowdark1.png",
+      "components": [
+        "Wall",
+        "Wall Column"
+      ],
+      "sourceCrop": [
+        399,
+        487,
+        586,
+        506
+      ],
+      "gridCells": 2,
+      "photo": "reference/originals/CQ_KillzoneGallowdark1.png",
+      "sets": [
+        "Gallowdark",
+        "WTC ITD 2026"
+      ]
+    },
+    {
+      "zone": "Gallowdark",
+      "code": "A2",
+      "name": "Длинная стена с опорами",
+      "symbol": "reference/keys/gallowdark-a2.png",
+      "aliases": [],
+      "assetIds": [
+        "gd_a2"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Gallowdark1.png",
+      "components": [
+        "Wall",
+        "Wall Column"
+      ],
+      "sourceCrop": [
+        22,
+        102,
+        210,
+        130
+      ],
+      "gridCells": 2,
+      "photo": "reference/originals/CQ_KillzoneGallowdark1.png",
+      "sets": [
+        "Gallowdark",
+        "WTC ITD 2026"
+      ]
+    },
+    {
+      "zone": "Gallowdark",
+      "code": "A3",
+      "name": "Длинная стена с люком",
+      "symbol": "reference/keys/gallowdark-a3.png",
+      "aliases": [],
+      "assetIds": [
+        "gd_a3"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Gallowdark1.png",
+      "components": [
+        "Wall",
+        "Closed Hatchway",
+        "Wall Column"
+      ],
+      "sourceCrop": [
+        210,
+        89,
+        398,
+        144
+      ],
+      "gridCells": 2,
+      "photo": "reference/originals/CQ_KillzoneGallowdark1.png",
+      "sets": [
+        "Gallowdark",
+        "WTC ITD 2026"
+      ]
+    },
+    {
+      "zone": "Gallowdark",
+      "code": "A4",
+      "name": "Длинная стена с люком и опорами",
+      "symbol": "reference/keys/gallowdark-a4.png",
+      "aliases": [],
+      "assetIds": [
+        "gd_a4"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Gallowdark1.png",
+      "components": [
+        "Wall",
+        "Closed Hatchway",
+        "Wall Column"
+      ],
+      "sourceCrop": [
+        491,
+        290,
+        679,
+        340
+      ],
+      "gridCells": 2,
+      "photo": "reference/originals/CQ_KillzoneGallowdark1.png",
+      "sets": [
+        "Gallowdark",
+        "WTC ITD 2026"
+      ]
+    },
+    {
+      "zone": "Gallowdark",
+      "code": "B1",
+      "name": "Короткая стена",
+      "symbol": "reference/keys/gallowdark-b1.png",
+      "aliases": [],
+      "assetIds": [
+        "gd_b1"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Gallowdark1.png",
+      "components": [
+        "Wall",
+        "Wall Column"
+      ],
+      "sourceCrop": [
+        290,
+        116,
+        317,
+        210
+      ],
+      "gridCells": 1,
+      "photo": "reference/originals/CQ_KillzoneGallowdark2.png",
+      "sets": [
+        "Gallowdark",
+        "WTC ITD 2026"
+      ]
+    },
+    {
+      "zone": "Gallowdark",
+      "code": "B2",
+      "name": "Короткая стена с люком",
+      "symbol": "reference/keys/gallowdark-b2.png",
+      "aliases": [],
+      "assetIds": [
+        "gd_b2"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Gallowdark1.png",
+      "components": [
+        "Closed Hatchway",
+        "Wall Column"
+      ],
+      "sourceCrop": [
+        398,
+        89,
+        492,
+        130
+      ],
+      "gridCells": 1,
+      "photo": "reference/originals/CQ_KillzoneGallowdark2.png",
+      "sets": [
+        "Gallowdark",
+        "WTC ITD 2026"
+      ]
+    },
+    {
+      "zone": "Gallowdark",
+      "code": "B3",
+      "name": "Короткая стена с люком и опорами",
+      "symbol": "reference/keys/gallowdark-b3.png",
+      "aliases": [],
+      "assetIds": [
+        "gd_b3"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Gallowdark1.png",
+      "components": [
+        "Closed Hatchway",
+        "Wall Column"
+      ],
+      "sourceCrop": [
+        22,
+        274,
+        116,
+        317
+      ],
+      "gridCells": 1,
+      "photo": "reference/originals/CQ_KillzoneGallowdark2.png",
+      "sets": [
+        "Gallowdark",
+        "WTC ITD 2026"
+      ]
+    },
+    {
+      "zone": "Tomb World",
+      "code": "A1",
+      "name": "Длинная стена с местом пролома",
+      "symbol": "reference/keys/tomb-world-a1.png",
+      "aliases": [],
+      "assetIds": [
+        "tw_a1"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World1.png",
+      "components": [
+        "Wall 01",
+        "Breachable Wall 1"
+      ],
+      "sourceCrop": [
+        385,
+        21,
+        429,
+        210
+      ],
+      "gridCells": 2,
+      "photo": "reference/originals/TW1.jpg",
+      "sets": [
+        "Tomb World"
+      ]
+    },
+    {
+      "zone": "Tomb World",
+      "code": "A2",
+      "name": "Длинная стена с опорами",
+      "symbol": "reference/keys/tomb-world-a2.png",
+      "aliases": [],
+      "assetIds": [
+        "tw_a2"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World1.png",
+      "components": [
+        "Wall 07",
+        "Pillar 01"
+      ],
+      "sourceCrop": [
+        257,
+        478,
+        446,
+        508
+      ],
+      "gridCells": 2,
+      "photo": "reference/originals/TW1.jpg",
+      "sets": [
+        "Tomb World"
+      ]
+    },
+    {
+      "zone": "Tomb World",
+      "code": "A3",
+      "name": "Длинная стена с порталом",
+      "symbol": "reference/keys/tomb-world-a3.png",
+      "aliases": [],
+      "assetIds": [
+        "tw_a3"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World1.png",
+      "components": [
+        "Wall 01",
+        "Closed Door 1"
+      ],
+      "sourceCrop": [
+        291,
+        115,
+        333,
+        304
+      ],
+      "gridCells": 2,
+      "photo": "reference/originals/TW1.jpg",
+      "sets": [
+        "Tomb World"
+      ]
+    },
+    {
+      "zone": "Tomb World",
+      "code": "A4",
+      "name": "Длинная стена с порталом и опорами",
+      "symbol": "reference/keys/tomb-world-a4.png",
+      "aliases": [],
+      "assetIds": [
+        "tw_a4"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World1.png",
+      "components": [
+        "Wall 01",
+        "Closed Door 1",
+        "Pillar 01"
+      ],
+      "sourceCrop": [
+        303,
+        289,
+        492,
+        333
+      ],
+      "gridCells": 2,
+      "photo": "reference/originals/TW1.jpg",
+      "sets": [
+        "Tomb World"
+      ]
+    },
+    {
+      "zone": "Tomb World",
+      "code": "B1",
+      "name": "Короткая стена",
+      "symbol": "reference/keys/tomb-world-b1.png",
+      "aliases": [],
+      "assetIds": [
+        "tw_b1"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World1.png",
+      "components": [
+        "Wall 01"
+      ],
+      "sourceCrop": [
+        103,
+        303,
+        130,
+        398
+      ],
+      "gridCells": 1,
+      "photo": "reference/originals/TW2.jpg",
+      "sets": [
+        "Tomb World"
+      ]
+    },
+    {
+      "zone": "Tomb World",
+      "code": "B2",
+      "name": "Короткая стена с местом пролома",
+      "symbol": "reference/keys/tomb-world-b2.png",
+      "aliases": [],
+      "assetIds": [
+        "tw_b2"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World1.png",
+      "components": [
+        "Breachable Wall 1"
+      ],
+      "sourceCrop": [
+        386,
+        209,
+        429,
+        303
+      ],
+      "gridCells": 1,
+      "photo": "reference/originals/TW2.jpg",
+      "sets": [
+        "Tomb World"
+      ]
+    },
+    {
+      "zone": "Tomb World",
+      "code": "B3",
+      "name": "Короткая стена с порталом и опорами",
+      "symbol": "reference/keys/tomb-world-b3.png",
+      "aliases": [],
+      "assetIds": [
+        "tw_b3"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World1.png",
+      "components": [
+        "Closed Door 1",
+        "Pillar 01"
+      ],
+      "sourceCrop": [
+        209,
+        290,
+        304,
+        333
+      ],
+      "gridCells": 1,
+      "photo": "reference/originals/TW2.jpg",
+      "sets": [
+        "Tomb World"
+      ]
+    },
+    {
+      "zone": "Tomb World",
+      "code": "B4",
+      "name": "Короткая стена с опорами",
+      "symbol": "reference/keys/tomb-world-b4.png",
+      "aliases": [],
+      "assetIds": [
+        "tw_b4"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World1.png",
+      "components": [
+        "Wall 01",
+        "Pillar 01"
+      ],
+      "sourceCrop": [
+        116,
+        290,
+        210,
+        317
+      ],
+      "gridCells": 1,
+      "photo": "reference/originals/TW2.jpg",
+      "sets": [
+        "Tomb World"
+      ]
+    },
+    {
+      "zone": "Tomb World",
+      "code": "C1",
+      "name": "Саркофаг",
+      "symbol": "reference/keys/tomb-world-c1.png",
+      "aliases": [
+        "Sarcophagus"
+      ],
+      "assetIds": [
+        "kt_485d553a4b4f"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World1.png",
+      "sourceCrop": [
+        116,
+        130,
+        180,
+        211
+      ],
+      "photo": "reference/originals/TW3.jpg",
+      "sets": [
+        "Tomb World"
+      ]
+    },
+    {
+      "zone": "Tomb World",
+      "code": "C2",
+      "name": "Обломки",
+      "symbol": "reference/keys/tomb-world-c2.png",
+      "aliases": [
+        "Debris 01"
+      ],
+      "assetIds": [
+        "kt_1d5e04d4e3be"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World1.png",
+      "sourceCrop": [
+        470,
+        368,
+        515,
+        427
+      ],
+      "photo": "reference/originals/TW4.jpg",
+      "sets": [
+        "Tomb World"
+      ]
+    },
+    {
+      "zone": "Tomb World",
+      "code": "C3",
+      "name": "Обломки",
+      "symbol": "reference/keys/tomb-world-c3.png",
+      "aliases": [
+        "Debris 02"
+      ],
+      "assetIds": [
+        "kt_913a634fa1de"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World1.png",
+      "sourceCrop": [
+        470,
+        11,
+        515,
+        56
+      ],
+      "photo": "reference/originals/TW4.jpg",
+      "sets": [
+        "Tomb World"
+      ]
+    },
+    {
+      "zone": "Tomb World",
+      "code": "C4",
+      "name": "Обломки",
+      "symbol": "reference/keys/tomb-world-c4.png",
+      "aliases": [
+        "Debris 02"
+      ],
+      "assetIds": [
+        "kt_913a634fa1de"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World1.png",
+      "sourceCrop": [
+        190,
+        377,
+        231,
+        418
+      ],
+      "photo": "reference/originals/TW4.jpg",
+      "sets": [
+        "Tomb World"
+      ]
+    },
+    {
+      "zone": "Tomb World",
+      "code": "C5",
+      "name": "Обломки",
+      "symbol": "reference/keys/tomb-world-c5.png",
+      "aliases": [
+        "Debris 03"
+      ],
+      "assetIds": [
+        "kt_da140dd44b03"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World1.png",
+      "sourceCrop": [
+        211,
+        116,
+        251,
+        156
+      ],
+      "photo": "reference/originals/TW4.jpg",
+      "sets": [
+        "Tomb World"
+      ]
+    },
+    {
+      "zone": "Tomb World",
+      "code": "T",
+      "name": "Телепортационная площадка",
+      "symbol": "reference/keys/tomb-world-t.png",
+      "aliases": [
+        "Teleport pad"
+      ],
+      "assetIds": [
+        "kt_d7eca2314a1f"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World1.png",
+      "sourceCrop": [
+        322,
+        514,
+        381,
+        571
+      ],
+      "photo": "reference/originals/TW3.jpg",
+      "sets": [
+        "Tomb World"
+      ]
+    },
+    {
+      "zone": "Tomb World",
+      "code": "X",
+      "name": "Торец стены",
+      "symbol": "reference/keys/tomb-world-x.png",
+      "aliases": [],
+      "assetIds": [],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World1.png",
+      "sourceCrop": [
+        573,
+        102,
+        600,
+        129
+      ],
+      "photo": "reference/originals/TW3.jpg",
+      "sets": [
+        "Tomb World"
+      ]
+    },
+    {
+      "zone": "Squad-Games Gallowdark+",
+      "code": "A1",
+      "name": "Длинная стена",
+      "symbol": "reference/keys/squad-games-gallowdark-a1.png",
+      "aliases": [],
+      "assetIds": [
+        "sg_a1"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+      "author": "Squad Games",
+      "license": "CC BY 4.0",
+      "sourceCrop": [
+        942,
+        190,
+        1153,
+        232
+      ],
+      "sets": [
+        "Squad-Games Gallowdark+"
+      ]
+    },
+    {
+      "zone": "Squad-Games Gallowdark+",
+      "code": "A2",
+      "name": "Длинная стена с опорами",
+      "symbol": "reference/keys/squad-games-gallowdark-a2.png",
+      "aliases": [],
+      "assetIds": [
+        "sg_a2"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+      "author": "Squad Games",
+      "license": "CC BY 4.0",
+      "sourceCrop": [
+        925,
+        270,
+        1170,
+        323
+      ],
+      "sets": [
+        "Squad-Games Gallowdark+"
+      ]
+    },
+    {
+      "zone": "Squad-Games Gallowdark+",
+      "code": "A3",
+      "name": "Длинная стена с люком",
+      "symbol": "reference/keys/squad-games-gallowdark-a3.png",
+      "aliases": [],
+      "assetIds": [
+        "sg_a3"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+      "author": "Squad Games",
+      "license": "CC BY 4.0",
+      "sourceCrop": [
+        942,
+        361,
+        1153,
+        416
+      ],
+      "sets": [
+        "Squad-Games Gallowdark+"
+      ]
+    },
+    {
+      "zone": "Squad-Games Gallowdark+",
+      "code": "A4",
+      "name": "Длинная стена с люком и опорами",
+      "symbol": "reference/keys/squad-games-gallowdark-a4.png",
+      "aliases": [],
+      "assetIds": [
+        "sg_a4"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+      "author": "Squad Games",
+      "license": "CC BY 4.0",
+      "sourceCrop": [
+        925,
+        454,
+        1170,
+        512
+      ],
+      "sets": [
+        "Squad-Games Gallowdark+"
+      ]
+    },
+    {
+      "zone": "Squad-Games Gallowdark+",
+      "code": "B1",
+      "name": "Короткая стена",
+      "symbol": "reference/keys/squad-games-gallowdark-b1.png",
+      "aliases": [],
+      "assetIds": [
+        "sg_b1"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+      "author": "Squad Games",
+      "license": "CC BY 4.0",
+      "sourceCrop": [
+        1215,
+        188,
+        1326,
+        233
+      ],
+      "sets": [
+        "Squad-Games Gallowdark+"
+      ]
+    },
+    {
+      "zone": "Squad-Games Gallowdark+",
+      "code": "B2",
+      "name": "Короткая стена с люком",
+      "symbol": "reference/keys/squad-games-gallowdark-b2.png",
+      "aliases": [],
+      "assetIds": [
+        "sg_b2"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+      "author": "Squad Games",
+      "license": "CC BY 4.0",
+      "sourceCrop": [
+        1214,
+        267,
+        1326,
+        326
+      ],
+      "sets": [
+        "Squad-Games Gallowdark+"
+      ]
+    },
+    {
+      "zone": "Squad-Games Gallowdark+",
+      "code": "B3",
+      "name": "Короткая стена с люком и опорами",
+      "symbol": "reference/keys/squad-games-gallowdark-b3.png",
+      "aliases": [],
+      "assetIds": [
+        "sg_b3"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+      "author": "Squad Games",
+      "license": "CC BY 4.0",
+      "sourceCrop": [
+        1200,
+        359,
+        1340,
+        418
+      ],
+      "sets": [
+        "Squad-Games Gallowdark+"
+      ]
+    },
+    {
+      "zone": "Squad-Games Gallowdark+",
+      "code": "C1",
+      "name": "Короткая стена с местом пролома",
+      "symbol": "reference/keys/squad-games-gallowdark-c1.png",
+      "aliases": [],
+      "assetIds": [
+        "sg_c1"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+      "author": "Squad Games",
+      "license": "CC BY 4.0",
+      "sourceCrop": [
+        993,
+        550,
+        1104,
+        593
+      ],
+      "sets": [
+        "Squad-Games Gallowdark+"
+      ]
+    },
+    {
+      "zone": "Squad-Games Gallowdark+",
+      "code": "P",
+      "name": "Опора",
+      "symbol": "reference/keys/squad-games-gallowdark-p.png",
+      "aliases": [],
+      "assetIds": [],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+      "author": "Squad Games",
+      "license": "CC BY 4.0",
+      "sourceCrop": [
+        1192,
+        478,
+        1232,
+        516
+      ],
+      "sets": [
+        "Squad-Games Gallowdark+"
+      ]
+    },
+    {
+      "zone": "Squad-Games Gallowdark+",
+      "code": "X",
+      "name": "Торец стены",
+      "symbol": "reference/keys/squad-games-gallowdark-x.png",
+      "aliases": [],
+      "assetIds": [],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+      "author": "Squad Games",
+      "license": "CC BY 4.0",
+      "sourceCrop": [
+        1292,
+        478,
+        1333,
+        516
+      ],
+      "sets": [
+        "Squad-Games Gallowdark+"
+      ]
+    },
+    {
+      "zone": "Squad-Games Gallowdark+",
+      "code": "T",
+      "name": "Телепортационная площадка",
+      "symbol": "reference/keys/squad-games-gallowdark-t.png",
+      "aliases": [],
+      "assetIds": [],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+      "author": "Squad Games",
+      "license": "CC BY 4.0",
+      "sourceCrop": [
+        1012,
+        658,
+        1086,
+        727
+      ],
+      "sets": [
+        "Squad-Games Gallowdark+"
+      ]
+    },
+    {
+      "zone": "Squad-Games Gallowdark+",
+      "code": "LT",
+      "name": "Лёгкий террейн",
+      "symbol": "reference/keys/squad-games-gallowdark-lt.png",
+      "aliases": [],
+      "assetIds": [],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://docs.google.com/presentation/d/1Iy30wBFfDi6YnTs4ELDqr3JgYf4pOszZifUS2vpc67A/edit",
+      "author": "Squad Games",
+      "license": "CC BY 4.0",
+      "sourceCrop": [
+        1178,
+        671,
+        1268,
+        726
+      ],
+      "sets": [
+        "Squad-Games Gallowdark+"
+      ]
+    },
+    {
+      "zone": "WTC Open",
+      "code": "L",
+      "name": "Угловые руины",
+      "symbol": "reference/keys/wtc-open-l.png",
+      "aliases": [
+        "Ruined Building"
+      ],
+      "assetIds": [
+        "kt_fa78264ebbef"
+      ],
+      "sourceType": "Отдельное изображение из турнирной схемы WTC",
+      "sourceUrl": "https://wtc-belgium.com/wp-content/uploads/2025/08/WTC25-KT3-MapPack.1.6-1.pdf",
+      "sourcePage": 4,
+      "pdfObject": 34,
+      "sets": [
+        "WTC Open 2025"
+      ]
+    },
+    {
+      "zone": "WTC Open",
+      "code": "Panel",
+      "name": "Панель",
+      "symbol": "reference/keys/wtc-open-panel.png",
+      "aliases": [
+        "Panels"
+      ],
+      "assetIds": [
+        "kt_d53c0d1c82e9"
+      ],
+      "sourceType": "Отдельное изображение из турнирной схемы WTC",
+      "sourceUrl": "https://wtc-belgium.com/wp-content/uploads/2025/08/WTC25-KT3-MapPack.1.6-1.pdf",
+      "sourcePage": 4,
+      "pdfObject": 38,
+      "sets": [
+        "WTC Open 2025"
+      ]
+    },
+    {
+      "zone": "WTC Open",
+      "code": "Barricade",
+      "name": "Баррикада",
+      "symbol": "reference/keys/wtc-open-barricade.png",
+      "aliases": [
+        "Barricade"
+      ],
+      "assetIds": [
+        "kt_c80aba766efb"
+      ],
+      "sourceType": "Отдельное изображение из турнирной схемы WTC",
+      "sourceUrl": "https://wtc-belgium.com/wp-content/uploads/2025/08/WTC25-KT3-MapPack.1.6-1.pdf",
+      "sourcePage": 4,
+      "pdfObject": 42,
+      "sets": [
+        "WTC Open 2025"
+      ]
+    },
+    {
+      "zone": "WTC Open",
+      "code": "Crates",
+      "name": "Ящики",
+      "symbol": "reference/keys/wtc-open-crates.png",
+      "aliases": [
+        "Crates"
+      ],
+      "assetIds": [
+        "kt_312e1c46f3f1"
+      ],
+      "sourceType": "Отдельное изображение из турнирной схемы WTC",
+      "sourceUrl": "https://wtc-belgium.com/wp-content/uploads/2025/08/WTC25-KT3-MapPack.1.6-1.pdf",
+      "sourcePage": 4,
+      "pdfObject": 46,
+      "sets": [
+        "WTC Open 2025"
+      ]
+    },
+    {
+      "zone": "WTC Open",
+      "code": "Pillar",
+      "name": "Опора стены",
+      "symbol": "reference/keys/wtc-open-pillar.png",
+      "aliases": [],
+      "assetIds": [],
+      "sourceType": "Отдельное изображение из турнирной схемы WTC",
+      "sourceUrl": "https://wtc-belgium.com/wp-content/uploads/2025/08/WTC25-KT3-MapPack.1.6-1.pdf",
+      "sourcePage": 4,
+      "pdfObject": 54,
+      "componentsOf": [
+        "kt_153f3244ca4f",
+        "kt_abcd53c4b030",
+        "kt_c8c56990c914"
+      ],
+      "note": "На схеме WTC опора обозначена отдельно. В TTS каждая готовая секция уже включает две опоры.",
+      "sets": [
+        "WTC Open 2025"
+      ]
+    },
+    {
+      "zone": "WTC Open",
+      "code": "Wall-3",
+      "name": "Стена с зелёной отметкой",
+      "symbol": "reference/keys/wtc-open-wall-3.png",
+      "aliases": [
+        "Ruined Wall 03"
+      ],
+      "assetIds": [
+        "kt_c8c56990c914"
+      ],
+      "sourceType": "Секция и две опоры из PDF WTC. Соответствие проверено на шести схемах.",
+      "sourceUrl": "https://wtc-belgium.com/wp-content/uploads/2025/08/WTC25-KT3-MapPack.1.6-1.pdf",
+      "sourcePage": 12,
+      "pdfObjects": [
+        237,
+        241
+      ],
+      "sets": [
+        "WTC Open 2025"
+      ]
+    },
+    {
+      "zone": "WTC Open",
+      "code": "Wall-2",
+      "name": "Узкая секция стены",
+      "symbol": "reference/keys/wtc-open-wall-2.png",
+      "aliases": [
+        "Ruined Wall 02"
+      ],
+      "assetIds": [
+        "kt_abcd53c4b030"
+      ],
+      "sourceType": "Секция и две опоры из PDF WTC. Соответствие проверено на шести схемах.",
+      "sourceUrl": "https://wtc-belgium.com/wp-content/uploads/2025/08/WTC25-KT3-MapPack.1.6-1.pdf",
+      "sourcePage": 12,
+      "pdfObjects": [
+        58,
+        241
+      ],
+      "sets": [
+        "WTC Open 2025"
+      ]
+    },
+    {
+      "zone": "WTC Open",
+      "code": "Wall-1",
+      "name": "Широкая секция стены",
+      "symbol": "reference/keys/wtc-open-wall-1.png",
+      "aliases": [
+        "Ruined Wall 01"
+      ],
+      "assetIds": [
+        "kt_153f3244ca4f"
+      ],
+      "sourceType": "Секция и две опоры из PDF WTC. Соответствие проверено на шести схемах.",
+      "sourceUrl": "https://wtc-belgium.com/wp-content/uploads/2025/08/WTC25-KT3-MapPack.1.6-1.pdf",
+      "sourcePage": 12,
+      "pdfObjects": [
+        237,
+        241
+      ],
+      "sets": [
+        "WTC Open 2025"
+      ]
+    },
+    {
+      "zone": "WTC ITD",
+      "code": "C1",
+      "name": "Настенный модуль C1",
+      "symbol": "reference/keys/wtc-itd-c1.png",
+      "aliases": [
+        "Wall Detail C1"
+      ],
+      "assetIds": [
+        "kt_0f8f10f8c9e3"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wtc-belgium.com/wp-content/uploads/2026/07/WTC-ITD-2026-LAYOUT.pdf",
+      "sourcePage": 4,
+      "photo": "reference/originals/wtc-itd-C1.png",
+      "sets": [
+        "WTC ITD 2026"
+      ]
+    },
+    {
+      "zone": "WTC ITD",
+      "code": "C2",
+      "name": "Настенный модуль C2",
+      "symbol": "reference/keys/wtc-itd-c2.png",
+      "aliases": [
+        "Wall Detail C2"
+      ],
+      "assetIds": [
+        "kt_53b2b9ecb4ce"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wtc-belgium.com/wp-content/uploads/2026/07/WTC-ITD-2026-LAYOUT.pdf",
+      "sourcePage": 4,
+      "photo": "reference/originals/wtc-itd-C2.png",
+      "sets": [
+        "WTC ITD 2026"
+      ]
+    },
+    {
+      "zone": "WTC ITD",
+      "code": "C3",
+      "name": "Настенный модуль C3",
+      "symbol": "reference/keys/wtc-itd-c3.png",
+      "aliases": [
+        "Wall Detail C3"
+      ],
+      "assetIds": [
+        "kt_3cd1da655452"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wtc-belgium.com/wp-content/uploads/2026/07/WTC-ITD-2026-LAYOUT.pdf",
+      "sourcePage": 4,
+      "photo": "reference/originals/wtc-itd-C3.png",
+      "sets": [
+        "WTC ITD 2026"
+      ]
+    },
+    {
+      "zone": "WTC ITD",
+      "code": "C4",
+      "name": "Настенный модуль C4",
+      "symbol": "reference/keys/wtc-itd-c4.png",
+      "aliases": [
+        "Wall Detail C4"
+      ],
+      "assetIds": [
+        "kt_2b1bec5c12d8"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wtc-belgium.com/wp-content/uploads/2026/07/WTC-ITD-2026-LAYOUT.pdf",
+      "sourcePage": 4,
+      "photo": "reference/originals/wtc-itd-C4.png",
+      "sets": [
+        "WTC ITD 2026"
+      ]
+    },
+    {
+      "zone": "WTC ITD",
+      "code": "C5",
+      "name": "Настенный модуль C5",
+      "symbol": "reference/keys/wtc-itd-c5.png",
+      "aliases": [
+        "Wall Detail C5"
+      ],
+      "assetIds": [
+        "kt_8f7ced70ab19"
+      ],
+      "sourceType": "Фрагмент схемы сверху",
+      "sourceUrl": "https://wtc-belgium.com/wp-content/uploads/2026/07/WTC-ITD-2026-LAYOUT.pdf",
+      "sourcePage": 4,
+      "photo": "reference/originals/wtc-itd-C5.png",
+      "sets": [
+        "WTC ITD 2026"
+      ]
+    },
+    {
+      "zone": "WTC ITD",
+      "code": "Pipe",
+      "name": "Разбитая труба",
+      "symbol": "reference/keys/wtc-itd-pipe.png",
+      "aliases": [
+        "Broken Pipe"
+      ],
+      "assetIds": [
+        "kt_6d6e6a5a2d37"
+      ],
+      "sourceType": "Знак из легенды WTC",
+      "sourceUrl": "https://wtc-belgium.com/wp-content/uploads/2026/07/WTC-ITD-2026-LAYOUT.pdf",
+      "sourcePage": 5,
+      "photo": "reference/originals/wtc-itd-pipe.png",
+      "sets": [
+        "WTC ITD 2026"
+      ]
+    },
+    {
+      "zone": "WTC ITD",
+      "code": "Overhead",
+      "name": "Навесная труба",
+      "symbol": "reference/keys/wtc-itd-overhead.png",
+      "aliases": [
+        "Overhead Pipe"
+      ],
+      "assetIds": [
+        "kt_308d1efe0b39"
+      ],
+      "sourceType": "Знак из легенды WTC",
+      "sourceUrl": "https://wtc-belgium.com/wp-content/uploads/2026/07/WTC-ITD-2026-LAYOUT.pdf",
+      "sourcePage": 5,
+      "photo": "reference/originals/wtc-itd-overhead.png",
+      "sets": [
+        "WTC ITD 2026"
+      ]
+    },
+    {
+      "zone": "WTC ITD",
+      "code": "Barricade",
+      "name": "Баррикада",
+      "symbol": "reference/keys/wtc-itd-barricade.png",
+      "aliases": [
+        "Barricade"
+      ],
+      "assetIds": [
+        "kt_1ebf327ab0cd"
+      ],
+      "sourceType": "Знак из легенды WTC",
+      "sourceUrl": "https://wtc-belgium.com/wp-content/uploads/2026/07/WTC-ITD-2026-LAYOUT.pdf",
+      "sourcePage": 5,
+      "photo": "reference/originals/wtc-itd-barricade.png",
+      "sets": [
+        "WTC ITD 2026"
+      ]
+    }
+  ],
+  "boards": [
+    {
+      "id": "open",
+      "name": "Чистое поле",
+      "width": 30,
+      "height": 22,
+      "units": "in",
+      "sourceUrl": "https://wahapedia.ru/kill-team3/the-rules/killzones/"
+    },
+    {
+      "id": "tomb-world",
+      "name": "Tomb World",
+      "width": 27.67716535433071,
+      "height": 23.858267716535433,
+      "units": "in",
+      "grid": [
+        7,
+        6
+      ],
+      "image": "reference/boards/tomb-world.webp",
+      "sourceUrl": "https://steamcommunity.com/sharedfiles/filedetails/?id=3573927734",
+      "imageSourceUrl": "https://steamusercontent-a.akamaihd.net/ugc/10035606352062405659/1ED5060CC99062467DCA1FCA8E6E60CA7E659D69/",
+      "sourceObject": "Hidden bag Close Quarters Killzones / Killzone Tomb World / Tomb World / Tomb World 05 / matObjSurface",
+      "sizeSourceUrl": "https://assets.warhammer-community.com/eng_29-04_kt_mission_pack_killzone_tomb_world-jgm5ebvcoy-fu3lfpskgq.pdf"
+    },
+    {
+      "id": "gallowdark",
+      "name": "Gallowdark",
+      "width": 27.67716535433071,
+      "height": 23.858267716535433,
+      "units": "in",
+      "grid": [
+        7,
+        6
+      ],
+      "image": "reference/boards/gallowdark.webp",
+      "sourceUrl": "https://steamcommunity.com/sharedfiles/filedetails/?id=3573927734",
+      "imageSourceUrl": "https://steamusercontent-a.akamaihd.net/ugc/1800898887648113801/7726C0DEEA1DEBB387B232D17B54A95638B0347C/",
+      "sourceObject": "Hidden bag Close Quarters Killzones / Killzone Gallowdark / Gallowdark Approved Ops 2024 / Gallowdark 03 / matObjSurface",
+      "sizeSourceUrl": "https://wahapedia.ru/kill-team3/the-rules/killzones/"
+    },
+    {
+      "id": "bheta-a",
+      "name": "Bheta-Decima · центральная платформа",
+      "width": 30,
+      "height": 22,
+      "units": "in",
+      "grid": null,
+      "image": "reference/boards/bheta-a.webp",
+      "sourceUrl": "https://steamcommunity.com/sharedfiles/filedetails/?id=3573927734",
+      "imageSourceUrl": "https://steamusercontent-a.akamaihd.net/ugc/2261434545721720305/8B85A18EFC619F0D7D6657AA040CAD82446A0CF0/",
+      "sourceObject": "Hidden bag Open Killzones / Killzone Bheta-Decima / Bheta-Decima Approved Ops 2024 / Bheta-Decima 04 / matObjSurface",
+      "sizeSourceUrl": "https://wahapedia.ru/kill-team3/the-rules/killzones/"
+    },
+    {
+      "id": "bheta-b",
+      "name": "Bheta-Decima · открытая вода",
+      "width": 30,
+      "height": 22,
+      "units": "in",
+      "grid": null,
+      "image": "reference/boards/bheta-b.webp",
+      "sourceUrl": "https://steamcommunity.com/sharedfiles/filedetails/?id=3573927734",
+      "imageSourceUrl": "https://steamusercontent-a.akamaihd.net/ugc/2098173347196595748/09BB12B2EAD0D94A681E7830DAB7A02FF9291083/",
+      "sourceObject": "Hidden bag Open Killzones / Killzone Bheta-Decima / Bheta-Decima Approved Ops 2024 / Bheta-Decima 01 / matObjSurface",
+      "sizeSourceUrl": "https://wahapedia.ru/kill-team3/the-rules/killzones/"
+    },
+    {
+      "id": "octarius",
+      "name": "Octarius",
+      "width": 30,
+      "height": 22,
+      "units": "in",
+      "grid": null,
+      "image": "reference/boards/octarius.webp",
+      "sourceUrl": "https://steamcommunity.com/sharedfiles/filedetails/?id=3573927734",
+      "imageSourceUrl": "https://steamusercontent-a.akamaihd.net/ugc/15218983622907364394/2A386BD44DD5C9076A3824B1E94B936ABEA5A8AE/",
+      "sourceObject": "Hidden bag Open Killzones / Killzone Octarius / Octarius 01 / matObjSurface",
+      "sizeSourceUrl": "https://wahapedia.ru/kill-team3/the-rules/killzones/"
+    },
+    {
+      "id": "volkus",
+      "name": "Volkus",
+      "width": 30,
+      "height": 22,
+      "units": "in",
+      "grid": null,
+      "image": "reference/boards/volkus.webp",
+      "sourceUrl": "https://steamcommunity.com/sharedfiles/filedetails/?id=3573927734",
+      "imageSourceUrl": "https://steamusercontent-a.akamaihd.net/ugc/2444971698887797175/EEC5909D13A27D967F84C0F77509D813F817B195/",
+      "sourceObject": "Hidden bag Open Killzones / Killzone Volkus / Volkus Approved Ops 2025 / Volkus 25 06 / matObjSurface",
+      "sizeSourceUrl": "https://wahapedia.ru/kill-team3/the-rules/killzones/"
+    },
+    {
+      "id": "wtc-itd",
+      "name": "Gallowdark · WTC 2026",
+      "width": 27.8,
+      "height": 24,
+      "units": "in",
+      "grid": [
+        7,
+        6
+      ],
+      "image": "reference/boards/gallowdark.webp",
+      "sourceUrl": "https://wtc-belgium.com/wp-content/uploads/2026/02/WTC26-KT-TeamEvent-Pack-v1.pdf",
+      "imageSourceUrl": "https://steamcommunity.com/sharedfiles/filedetails/?id=3573927734"
+    }
+  ],
+  "sources": {
+    "maps": "KT Companion, public/maps/catalog.json",
+    "wahapedia": "https://wahapedia.ru/kill-team3/the-rules/approved-ops-2025/#Mission-Generator",
+    "tts": "https://steamcommunity.com/sharedfiles/filedetails/?id=3573927734"
+  },
+  "units": "in"
+}

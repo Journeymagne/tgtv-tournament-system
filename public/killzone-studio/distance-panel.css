@@ -1,0 +1,55 @@
+.distance-panel {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  container-type: inline-size;
+}
+.board-panel .distance-panel {
+  margin: 0;
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+.distance-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 16px;
+}
+.layout .distance-heading h2 { font-size: 16px; }
+.distance-ruler { color: var(--accent-text); font-weight: 650; font-variant-numeric: tabular-nums; }
+.distance-form {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px 16px;
+}
+.distance-form fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
+.distance-form legend { padding: 0; margin: 0 0 4px; font-size: 13px; font-weight: 650; }
+.distance-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.distance-field, .distance-target {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.distance-target { grid-column: 2; }
+.distance-form :is(input, select) { width: 100%; font-variant-numeric: tabular-nums; }
+.layout .distance-field input[aria-invalid="true"] { border-color: var(--danger); }
+.distance-offsets { grid-row: 2; grid-column: 1 / -1; }
+.distance-offsets .distance-fields { grid-template-columns: repeat(2, minmax(0, 7rem)); }
+.distance-offsets small { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
+.distance-save { grid-row: 1; grid-column: 3; }
+.layout .distance-status { margin: 7px 0 0; color: var(--muted); font-size: 13px; }
+.distance-panel:has([aria-invalid="true"]) .distance-status { color: var(--danger); }
+
+@container (max-width: 540px) {
+  .distance-form { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+  .distance-edges, .distance-offsets { grid-column: 1 / -1; }
+  .distance-target { grid-column: 1; }
+  .distance-offsets { grid-row: auto; }
+  .distance-save { grid-row: auto; grid-column: 2; }
+}

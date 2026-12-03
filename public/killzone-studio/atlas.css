@@ -1,0 +1,179 @@
+.atlas {
+  width: min(100%, 1500px);
+  margin-inline: auto;
+  padding: clamp(20px, 3vw, 40px) clamp(16px, 4vw, 56px);
+  color: var(--ink);
+  font: 15px/1.5 var(--font-ui);
+}
+
+.atlas *, .atlas { box-sizing: border-box; }
+.atlas :is(h1, h2, p, figure) { margin: 0; }
+.atlas :is(h1, h2) { line-height: 1.12; text-wrap: balance; }
+.atlas h1 { font-size: clamp(28px, 3.4vw, 44px); letter-spacing: -.035em; }
+.atlas h2 { font-size: clamp(20px, 2vw, 26px); letter-spacing: -.025em; }
+.atlas a { color: var(--accent-text); text-underline-offset: .18em; }
+.atlas a:hover { text-decoration: underline; }
+.atlas :is(a, button, select, input):focus-visible, .atlas #title:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 3px;
+}
+
+.atlas .heading, .atlas .caption, .atlas footer {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+.atlas .heading p { max-width: 70ch; margin-top: 8px; color: var(--muted); }
+.atlas :is(#total, .caption, figcaption, .note, footer) { color: var(--muted); font-size: 14px; }
+.atlas #total { font-variant-numeric: tabular-nums; }
+
+.atlas .controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 16px;
+  margin: 20px 0;
+  padding-block: 16px;
+  border-block: 1px solid var(--line);
+}
+@media (max-width: 600px) {
+  #open-layout { grid-column: 1 / -1; margin-top: 6px; }
+}
+.atlas label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.atlas select {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--button-height);
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--button-radius);
+  background: var(--surface-input);
+  color: var(--ink);
+  font: 600 15px/1.3 var(--font-ui);
+  cursor: pointer;
+}
+.atlas select:not(:disabled):hover { border-color: var(--accent); }
+.atlas .toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--button-height);
+  margin-left: auto;
+  color: var(--ink);
+  cursor: pointer;
+}
+.atlas .toggle input { margin: 0; width: 18px; height: 18px; accent-color: var(--accent); }
+.atlas .marker-picker { display: none; }
+
+.atlas-layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr); gap: 24px; align-items: start; }
+.atlas .plate, .atlas-detail, .atlas #inventory {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.atlas .plate { padding: clamp(4px, .7vw, 10px); background: var(--surface-well); }
+.atlas #diagram { position: relative; }
+.atlas #map-img { display: block; width: 100%; height: auto; }
+.atlas #hotspots { position: absolute; inset: 0; pointer-events: none; }
+.atlas .dot {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: clamp(24px, 2.2vw, 34px);
+  height: clamp(24px, 2.2vw, 34px);
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.atlas .dot::before {
+  content: "";
+  width: 76%;
+  height: 76%;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+.atlas .visible .dot::before {
+  border-color: rgba(255, 255, 255, .8);
+  outline: 1px solid rgba(0, 0, 0, .65);
+}
+.atlas .dot:is(:hover, :focus-visible, [aria-pressed="true"]) { z-index: 1; }
+.atlas .dot:is(:hover, :focus-visible, [aria-pressed="true"])::before {
+  border: 3px solid var(--accent);
+  outline: 2px solid var(--on-accent);
+}
+.atlas .dot:focus-visible { outline: 2px dashed var(--on-accent); outline-offset: 1px; }
+.atlas .caption { margin-block-start: 6px; }
+.atlas .caption a, .atlas footer a { display: inline-flex; align-items: center; min-height: 32px; }
+
+.atlas-detail, .atlas #inventory { padding: clamp(16px, 2vw, 24px); }
+.atlas .pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.atlas .pair figure > div {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--line);
+  border-radius: var(--button-radius);
+  background: var(--panel-2);
+  overflow: hidden;
+}
+.atlas .pair :is(img, canvas) { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.atlas .pair img { padding: 6px; }
+/* Preserve the black outlines in transparent map symbols in both themes. */
+.atlas .pair .atlas-symbol > div { background: color-mix(in srgb, white 85%, var(--surface-input)); }
+.atlas .pair figcaption { margin-top: 5px; }
+.atlas .note { margin: 10px 0; overflow-wrap: anywhere; }
+.atlas .action { margin: 4px 0; }
+.atlas .choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.atlas .choices .kt-control { height: auto; max-width: 100%; padding-block: 8px; white-space: normal; line-height: 1.3; }
+.atlas #inventory { margin-top: 24px; }
+.atlas .inventory-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 8px; margin-top: 16px; }
+.atlas .inventory-grid .item {
+  display: flex;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  height: auto;
+  padding: 6px 9px;
+  white-space: normal;
+  text-align: left;
+  line-height: 1.3;
+}
+.atlas .item img { flex: none; width: 40px; height: 40px; object-fit: contain; }
+.atlas .item span { overflow-wrap: anywhere; }
+.atlas footer { justify-content: flex-start; gap: 0 24px; margin-top: 20px; }
+.atlas footer a { color: var(--muted); }
+
+@media (max-width: 800px) {
+  .atlas-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .atlas .marker-picker { display: grid; margin-top: 6px; }
+}
+
+@media (max-width: 600px) {
+  .atlas { padding: 18px 12px 24px; }
+  .atlas .heading { gap: 8px; }
+  .atlas .controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; margin: 12px 0; padding: 10px 0 4px; }
+  .atlas .toggle { grid-column: 1 / -1; justify-self: start; margin-left: 0; }
+  .atlas select { font-size: 16px; }
+  .atlas :is(.caption, footer) a { min-height: var(--button-height); }
+  .atlas .inventory-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); }
+  .atlas .pair { gap: 8px; }
+}

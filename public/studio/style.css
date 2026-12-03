@@ -893,6 +893,13 @@ input[type=color] {
   white-space: nowrap;
 }
 
+.studio-map-link {
+  color: var(--ink);
+  font-size: 14px;
+  padding: 8px 0;
+  text-underline-offset: 3px;
+}
+
 .cloud-indicator {
   display: flex;
   align-items: center;

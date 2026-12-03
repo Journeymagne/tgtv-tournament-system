@@ -27,6 +27,7 @@ async function provision() {
         GRANT SELECT(${publicColumns}) ON accounts.users TO ${role}`);
     }
     await client.query('GRANT EXECUTE ON FUNCTION accounts.resource_usage(INTEGER) TO kt_accounts');
+    await client.query('GRANT EXECUTE ON FUNCTION studio.project_usage(INTEGER) TO kt_studio');
     await client.query(`
       REVOKE ALL ON accounts.telegram_miniapp_link_flows,accounts.telegram_miniapp_link_budgets FROM kt_tournaments;
       GRANT EXECUTE ON FUNCTION accounts.miniapp_link_budget(TEXT,TEXT),accounts.miniapp_link_account_linked(INTEGER) TO kt_accounts;

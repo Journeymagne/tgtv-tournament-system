@@ -53,6 +53,71 @@ const save = (user, project, revision = 0, publish = false, headers = {}) => req
 
 const reviewBody = (overrides = {}) => ({ body: "Thoughtful review", themeScore: 4, balanceScore: 3,
   loreScore: 5, clientRequestId: randomUUID(), ...overrides });
+
+test('Killzone maps use Companion identity, private ownership and revision-safe publication', async () => {
+  const owner = await account('Mapper'), other = await account('Visitor');
+  const base = '/api/studio/killzone-maps';
+  const document = { version: 1, title: 'My map', boardId: 'open', grid: true, texture: false, objects: [] };
+  const creationId = randomUUID();
+  const create = (actor, headers = {}) => request(base, actor, { method: 'POST', body: { document, creationId }, headers });
+  assert.equal((await create(null)).status, 401);
+  assert.equal((await create(owner, { 'X-CSRF-Token': 'bad' })).status, 403);
+  assert.equal((await create(owner, { 'X-Studio-Account': String(other.id) })).status, 401);
+  assert.equal((await create(owner, { Origin: 'https://other.invalid' })).status, 403);
+  const duplicates = await Promise.all([create(owner), create(owner)]);
+  assert.deepEqual(duplicates.map(result => result.status).sort(), [200, 201]);
+  const { map } = duplicates[0].body;
+  assert.equal(duplicates[1].body.map.id, map.id);
+  assert.deepEqual(map.author, { id: owner.id, name: 'Mapper' });
+  assert.equal(map.owned, true);
+  assert.equal(map.published, false);
+  assert.equal(map.revision, 1);
+  const url = base + '/' + map.id;
+  const change = (actor, method, body) => request(url, actor, { method, body });
+  assert.equal((await request(base + '?scope=mine')).status, 401);
+  assert.deepEqual((await request(base + '?scope=mine', owner)).body.maps.map(item => item.id), [map.id]);
+  assert.deepEqual((await request(base + '?scope=mine', other)).body.maps, []);
+  assert.deepEqual((await request(base)).body.maps, []);
+  for (const actor of [null, other]) assert.equal((await request(url, actor)).status, 404);
+  assert.equal((await change(other, 'PUT', { document, revision: 1 })).status, 404);
+  assert.equal((await change(other, 'PATCH', { published: true, revision: 1 })).status, 404);
+  assert.equal((await change(other, 'DELETE', { revision: 1 })).status, 404);
+  const published = await change(owner, 'PATCH', { published: true, revision: 1 });
+  assert.equal(published.body.map.revision, 2);
+  assert.equal((await request(base)).body.maps[0].title, document.title);
+  assert.equal((await request(url, other)).body.map.owned, false);
+  assert.deepEqual((await request(url)).body.map.document, document);
+  const updates = await Promise.all(['First revision', 'Second revision'].map(title =>
+    change(owner, 'PUT', { document: { ...document, title }, revision: 2 })));
+  assert.deepEqual(updates.map(result => result.status).sort(), [200, 409]);
+  const updated = updates.find(result => result.status === 200).body.map;
+  assert.equal((await change(owner, 'PATCH', { published: false, revision: 2 })).status, 409);
+  assert.deepEqual((await request(url)).body.map.document, updated.document);
+  assert.equal((await create(owner)).body.map.title, updated.title);
+  assert.equal((await change(owner, 'PATCH', { published: false, revision: 3 })).body.map.revision, 4);
+  assert.equal((await request(url)).status, 404);
+  assert.equal((await change(owner, 'DELETE', { revision: 3 })).status, 409);
+  assert.deepEqual((await change(owner, 'DELETE', { revision: 4 })).body, { id: map.id, deleted: true });
+  assert.equal((await request(url, owner)).status, 404);
+  assert.equal((await create(owner)).status, 410);
+  assert.equal((await create(other)).status, 201);
+});
+
+test('Studio project quotas count private Killzone maps and release the slot on deletion', async () => {
+  const owner = await account('Mapper'), base = '/api/studio/killzone-maps';
+  await pool.query('INSERT INTO accounts.resource_quotas(user_id,limits,reason) VALUES ($1,$2,$3)',
+    [owner.id, { studioProjects: 1 }, 'Test shared project limit']);
+  const document = { version: 1, title: 'Map', boardId: 'volkus', grid: true, texture: false, objects: [] };
+  const { map } = (await request(base, owner, { method: 'POST', body: { document } })).body;
+  const project = model.newProject('project', 'Team');
+  assert.equal((await save(owner, project)).body.quota.key, 'studioProjects');
+  const accountUsage = await pool.query('SELECT accounts.resource_usage($1) AS usage', [owner.id]);
+  assert.equal(accountUsage.rows[0].usage.studioProjects, 1);
+  assert.ok(accountUsage.rows[0].usage.studioStorageBytes > 0);
+  await request(base + '/' + map.id, owner, { method: 'DELETE', body: { revision: 1 } });
+  assert.equal((await save(owner, project)).status, 200);
+  assert.equal((await request(base, owner, { method: 'POST', body: { document } })).body.quota.key, 'studioProjects');
+});
 async function ageReviewWrites(user) {
   await pool.query("UPDATE studio_review_audit SET created_at=NOW()-INTERVAL '20 seconds' WHERE actor_id=$1", [user.id]);
 }

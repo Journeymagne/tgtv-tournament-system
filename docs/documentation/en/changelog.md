@@ -2,6 +2,11 @@
 
 KT Companion release history, newest first.
 
+## 1.10.0 — 4 December 2026
+
+- Open an atlas layout in Killzone Studio to move its walls and objectives, or build a map with terrain from several sets.
+- Sign in with your KT Companion account to save maps in your personal library. Publish a map so other players can open it and save their own copy. The author can unpublish it at any time.
+
 ## 1.9.2 — 3 December 2026
 
 - The Game Challenges card now places the emblem beside the heading. The Approved Ops selector and challenge button share a row and stack on narrow screens.
