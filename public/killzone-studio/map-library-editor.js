@@ -213,8 +213,20 @@ const MapLibraryEditor = (() => {
         feedbackForConflict();
       } else if ([400,413].includes(error.status)) {
         feedback(error.message);
+      } else if (error.status === 410 && pendingCreation) {
+        pendingCreation = null;
+        try { sessionStorage.removeItem(scopedKey("create." + (remoteKey || localKey))); } catch {}
+        feedback("Предыдущая копия уже удалена. Чтобы создать новую карту, нажмите кнопку сохранения ещё раз.");
       } else if (error.quota) {
-        feedback("В личной библиотеке закончилось место. Удалите ненужную карту и повторите сохранение.");
+        const quotaMessages = {
+          studioStorageBytes: "В личной библиотеке закончилось место. Удалите ненужную карту и повторите сохранение.",
+          studioProjects: "Достигнут лимит личных проектов. Удалите ненужный проект, чтобы сохранить новый.",
+          studioCreateDay: "Достигнут суточный лимит новых проектов. Сохраните карту позже.",
+          studioSaveMinute: "Слишком много сохранений подряд. Повторите через минуту.",
+          studioSaveHour: "Достигнут часовой лимит сохранений. Повторите позже.",
+          studioPublishHour: "Достигнут часовой лимит публикаций. Повторите позже."
+        };
+        feedback(quotaMessages[error.quota.key] || error.message);
       } else if (error.status === 404 && remote) {
         conflict = true;
         feedback("Карта больше недоступна. Правки можно сохранить личной копией.");
