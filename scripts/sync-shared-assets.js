@@ -6,7 +6,7 @@ const root = path.join(__dirname, '..');
 const readSource = filename => fs.readFileSync(filename, 'utf8').replace(/\r\n/g, '\n');
 // Include the shared shell's dynamically loaded scripts and styles.
 const assets = [
-  'theme-boot.js', 'companion-tokens.css', 'companion-tabs.css', 'companion-shell.css', 'companion-shell.js',
+  'miniapp/app.js', 'training/app.js', 'theme-boot.js', 'companion-metrics.css', 'companion-tokens.css', 'companion-tabs.css', 'companion-shell.css', 'companion-shell.js',
   'companion-i18n.js', 'companion-auth.js', 'companion-notifications.js',
   'portal-help.js', 'portal-help.css', 'portal-help-provider.js',
   'companion-notifications.css', 'companion/css/common.css', 'companion/css/base.css',
@@ -35,6 +35,7 @@ function walk(directory) {
 }
 function outputs() {
   const result = new Map();
+  result.set(path.join(root, 'design/ui-kit/metrics.css'), readSource(path.join(root, 'public/companion-metrics.css')));
   result.set(path.join(root, 'design/ui-kit/tabs.css'), readSource(path.join(root, 'public/companion-tabs.css')));
   for (const kind of ['account', 'studio']) {
     const filename = path.join(root, 'public', kind, 'index.html');

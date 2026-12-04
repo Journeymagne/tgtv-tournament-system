@@ -37,8 +37,7 @@ body[data-companion-section="tierlist"]{margin:0;min-width:320px}
 .tl-team-stats-season{margin:12px 0 0;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
 .tl-team-stats-season:not([hidden]){display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:12px}.tl-team-stats-season select{min-width:0}
 .tl-team-stats-status{margin:14px 0;color:var(--muted);font-size:13px}.tl-team-stats-status:empty{display:none}.tl-team-stats-status[data-kind="error"]{color:var(--danger)}
-.tl-team-stats-metrics{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}.tl-team-stats-metrics>div{border-bottom:1px solid var(--line);padding-bottom:12px}
-.tl-team-stats-metrics dt{font-size:12px;color:var(--muted)}.tl-team-stats-metrics dd{margin:4px 0 0;font-size:26px;line-height:1.15;font-weight:750;font-variant-numeric:tabular-nums}
+#team-stats-content .kt-metric-strip{margin:18px 0}
 .tl-team-stats-group+.tl-team-stats-group{margin-top:20px}.tl-team-stats-group h3{margin:0 0 6px;font-size:13px;font-weight:750}
 .tl-team-stats-group ol{list-style:none;margin:0;padding:0}.tl-team-stats-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:12px}
 .tl-team-stats-name{min-width:0;color:var(--ink);overflow-wrap:anywhere}.tl-team-stats-name:is(a){text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:3px}.tl-team-stats-name:is(a):hover{color:var(--accent-text);text-decoration-color:currentColor}

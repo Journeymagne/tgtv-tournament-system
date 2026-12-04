@@ -1,0 +1,54 @@
+/* Read-only label/value groups. Breakpoints follow the available panel width. */
+dl.kt-metric-strip {
+  container: metric-strip / inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 12px 0;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 0;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.kt-metric-strip > div {
+  box-sizing: border-box;
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 12px;
+  border-inline-start: 1px solid var(--line);
+}
+
+.kt-metric-strip > div:first-child { border-inline-start-color: transparent; }
+.kt-metric-strip > .kt-metric-wide { flex-grow: 1.6; }
+.kt-metric-strip dt {
+  margin: 0;
+  color: var(--muted);
+  font: 500 13px/1.35 var(--font-ui);
+  overflow-wrap: anywhere;
+}
+.kt-metric-strip dd {
+  margin: 3px 0 0;
+  color: var(--ink);
+  font: 650 24px/1.25 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.kt-metric-strip .kt-metric-wide dd,
+.kt-metric-strip--text dd { font-size: 16px; }
+.kt-metric-strip dd small { font-size: .65em; }
+.kt-metric-strip .kt-metric-note { display: block; margin-top: 4px; color: var(--muted); font: 400 12px/1.4 var(--font-ui); }
+.kt-metric-strip dd.accent { color: var(--accent-text); }
+
+@container metric-strip (max-width: 650px) {
+  .kt-metric-strip > div { flex: 1 1 33.333%; }
+  .kt-metric-strip > div:nth-child(3n + 1) { border-inline-start-color: transparent; }
+  .kt-metric-strip > .kt-metric-wide:last-child { flex-basis: 100%; border-inline-start-color: transparent; }
+}
+@container metric-strip (max-width: 300px) {
+  .kt-metric-strip > div { flex-basis: 50%; }
+  .kt-metric-strip > div:nth-child(n) { border-inline-start-color: var(--line); }
+  .kt-metric-strip > div:nth-child(odd),
+  .kt-metric-strip > .kt-metric-wide:last-child { border-inline-start-color: transparent; }
+}

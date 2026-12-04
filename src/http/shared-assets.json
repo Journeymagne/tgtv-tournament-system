@@ -1,7 +1,10 @@
 {
-  "version": "shared-7c4098fc0405",
+  "version": "shared-763da01cfca0",
   "assets": [
+    "miniapp/app.js",
+    "training/app.js",
     "theme-boot.js",
+    "companion-metrics.css",
     "companion-tokens.css",
     "companion-tabs.css",
     "companion-shell.css",

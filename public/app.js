@@ -2771,7 +2771,7 @@ function tournamentCompactHeaderMarkup(data, options = {}) {
       </div>
       ${options.actions || ""}
     </div>
-    <section class="profile-grid tournament-metrics">
+    <dl class="kt-metric-strip tournament-metrics kt-metric-strip--text">
       ${metricCard(t("tournaments.field.date"), tournamentDateLabel(tournament))}
       ${metricCard(t("tournaments.field.format"), formatLabel(tournament.format))}
       ${metricCard(t(isTeam ? "teams.tournament.rosters" : "tournaments.field.participants"), tournamentParticipantCountLabel({ ...tournament, participantCount: count }))}
@@ -2779,7 +2779,7 @@ function tournamentCompactHeaderMarkup(data, options = {}) {
       ${metricCard(t("tournaments.field.venue"), venueModeLabel(tournament.venueMode))}
       ${metricCard(t("tournaments.field.season"), seasonLabel(tournament.seasonId))}
       ${metricCard(t("games.field.approvedOpsPack"), opsForGame(tournament).name)}
-    </section>
+    </dl>
     <dl class="tournament-format-details">
       ${formatDetails.map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join("")}
     </dl>
@@ -5179,14 +5179,14 @@ function renderProfile() {
       ${profileRatingsMarkup(state.me)}
     </header>
 
-    <div class="profile-grid profile-dashboard-metrics profile-metrics-row">
+    <dl class="kt-metric-strip">
       ${metricCard(t("profile.metric.matches"), stats.completedGames.length)}
       ${metricCard(t("stats.column.wins"), stats.wins)}
       ${metricCard(t("stats.column.draws"), stats.draws)}
       ${metricCard(t("stats.column.losses"), stats.losses)}
       ${metricCard(t("profile.metric.eloChange"), signed(stats.eloDelta))}
       ${metricCard(t("profile.metric.winRate"), `${stats.winRate}%`)}
-    </div>
+    </dl>
 
       ${profileSectionsMarkup(state.me, {
         activity: `      <div class="profile-dashboard-grid">
@@ -5401,14 +5401,14 @@ function renderPlayerProfile() {
       ${profileRatingsMarkup(user)}
     </section>
 
-    <section class="profile-grid profile-metrics-row">
+    <dl class="kt-metric-strip">
       ${metricCard(t("profile.metric.matches"), stats.matches || 0)}
       ${metricCard(t("stats.column.wins"), stats.wins || 0)}
       ${metricCard(t("stats.column.draws"), stats.draws || 0)}
       ${metricCard(t("stats.column.losses"), stats.losses || 0)}
       ${metricCard(t("profile.metric.eloChange"), signed(stats.eloDelta || 0))}
       ${metricCard(t("profile.metric.winRate"), `${stats.winRate || 0}%`)}
-    </section>
+    </dl>
 
     ${profileSectionsMarkup(user, {
       activity: `    <section class="grid-2">
@@ -7286,11 +7286,11 @@ function eloReview(game) {
   `;
 }
 
-function metricCard(label, value) {
+function metricCard(label, value, wide = false) {
   return `
-    <div class="card metric-card">
-      <span>${escapeHtml(label)}</span>
-      <strong>${escapeHtml(value)}</strong>
+    <div${wide ? ' class="kt-metric-wide"' : ""}>
+      <dt>${escapeHtml(label)}</dt>
+      <dd>${escapeHtml(value)}</dd>
     </div>
   `;
 }
@@ -9049,12 +9049,12 @@ function tournamentStatsContent(data) {
   const tacOps = tournamentTacOpStats(games);
   return `
     <div class="tournament-stats">
-      <section class="profile-grid">
+      <dl class="kt-metric-strip">
         ${metricCard(t("tournaments.stats.completedGames"), games.length)}
         ${metricCard(t("tournaments.stats.tacOpsCount"), tacOps.length)}
         ${metricCard(t("tournaments.stats.killTeamsCount"), teams.length)}
-        ${metricCard(t("tournaments.field.season"), seasonLabel(data.tournament?.seasonId))}
-      </section>
+        ${metricCard(t("tournaments.field.season"), seasonLabel(data.tournament?.seasonId), true)}
+      </dl>
       <div class="tournament-stats-grid">
         ${games.length ? `
           ${tournamentTacOpStatsTable(tacOps)}
@@ -9441,7 +9441,7 @@ function renderRosterProfile() {
         ${canEditTeamRosterDetails(data, roster) ? `<button class="small-button" data-roster-details-edit="${roster.id}">${t("teams.roster.editDetails")}</button>` : ""}
         ${roster.team?.slug ? `<a href="/teams/${escapeHtml(roster.team.slug)}" data-app-link class="small-button" data-team-profile-link="${escapeHtml(roster.team.slug)}">${t("teams.roster.openTeam")}</a>` : ""}
       </div></div>
-      <div class="roster-summary-metrics">${metrics.map(([label, value]) => `<div class="card metric-card"><span>${escapeHtml(label)}</span><strong>${escapeHtml(String(value))}</strong></div>`).join("")}</div>
+      <dl class="kt-metric-strip">${metrics.map(([label, value]) => metricCard(label, value)).join("")}</dl>
     </section>
     <section class="card panel"><h3>${t("teams.roster.players")}</h3><div class="list">${members.map((member) => `<div class="row-card"><div class="row-main">
       <div class="row-title">${tournamentParticipantProfileLink({ userId: member.userId, displayName: member.displayNameSnapshot })}${member.userId && member.userId === roster.captainUserId && !member.endedAt ? ` · ${t("teams.role.captain")}` : ""}</div>
@@ -12032,7 +12032,7 @@ function renderPlayerTeamProfile(data) {
           <div class="row-actions"><button class="small-button" data-team-back>${t("common.back")}</button>${!state.me ? `<button class="primary-button" data-team-login>${t("auth.tab.signIn")}</button>` : ""}</div>
         </div>
         ${team.description ? `<div class="markdown-content team-description">${markdownToHtml(team.description)}</div>` : ""}
-        <div class="profile-grid">${metricCard(t("teams.rating.tts"), team.ratings?.tts ?? 1000)}${metricCard(t("teams.rating.irl"), team.ratings?.irl ?? 1000)}${metricCard(t("teams.metric.tournaments"), data.stats?.tournaments ?? 0)}${metricCard(t("teams.metric.rosters"), data.stats?.rosters ?? 0)}${metricCard(t("teams.metric.record"), `${data.stats?.wins ?? 0}-${data.stats?.draws ?? 0}-${Math.max(0, Number(data.stats?.team_matches || 0) - Number(data.stats?.wins || 0) - Number(data.stats?.draws || 0))}`)}</div>
+        <dl class="kt-metric-strip">${metricCard(t("teams.rating.tts"), team.ratings?.tts ?? 1000)}${metricCard(t("teams.rating.irl"), team.ratings?.irl ?? 1000)}${metricCard(t("teams.metric.tournaments"), data.stats?.tournaments ?? 0)}${metricCard(t("teams.metric.rosters"), data.stats?.rosters ?? 0)}${metricCard(t("teams.metric.record"), `${data.stats?.wins ?? 0}-${data.stats?.draws ?? 0}-${Math.max(0, Number(data.stats?.team_matches || 0) - Number(data.stats?.wins || 0) - Number(data.stats?.draws || 0))}`)}</dl>
       </section>
       <div class="tabs page-tabs team-profile-tabs" role="tablist" aria-label="${t("teams.profile.tabsAria")}">
         ${tabs.map((tab) => `<button type="button" class="tab ${activeTab === tab.id ? "active" : ""}" role="tab"
