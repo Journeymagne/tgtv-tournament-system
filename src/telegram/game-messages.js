@@ -1,5 +1,6 @@
 const msg = require('./messages');
 const { scoreFields } = require('./game-draft-steps');
+const catalog = require('../../public/map-catalog');
 const PAGE_SIZE = 12;
 const BRAND = '🔶 <b>KT COMPANION</b>';
 const clean = value => msg.short(value, 100);
@@ -32,7 +33,7 @@ function contextLines(game,locale) {
   const table=game.tournamentMatch?.table;
   if(table) lines.push(t(locale,'Стол: ','Table: ')+esc(table.name || table.number));
   const mission=game.teamTournamentGame?.mission || game.tournamentMatch?.mission;
-  if(mission) lines.push([mission.killzone,mission.critOp,mission.layout?t(locale,'Раскладка ','Layout ')+mission.layout:null].filter(Boolean).map(esc).join(' · '));
+  if(mission) lines.push([mission.killzone,mission.critOp,mission.layout?t(locale,'Раскладка ','Layout ')+ (catalog.find(mission)?.label || mission.layout):null].filter(Boolean).map(esc).join(' · '));
   return lines.filter(Boolean);
 }
 function resultLines(game,result,locale) {
@@ -55,7 +56,7 @@ function resultLines(game,result,locale) {
   }
   const assigned=game.teamTournamentGame?.mission || game.tournamentMatch?.mission;
   const missionKey=value=>JSON.stringify([value?.killzone || '',value?.critOp || '',value?.layout || null]);
-  if(result.killzone && missionKey(result.killzone)!==missionKey(assigned)) lines.push([result.killzone.killzone,result.killzone.critOp,result.killzone.layout?t(locale,'Раскладка ','Layout ')+result.killzone.layout:null].filter(Boolean).map(esc).join(' · '));
+  if(result.killzone && missionKey(result.killzone)!==missionKey(assigned)) lines.push([result.killzone.killzone,result.killzone.critOp,result.killzone.layout?t(locale,'Раскладка ','Layout ')+ (catalog.find(result.killzone)?.label || result.killzone.layout):null].filter(Boolean).map(esc).join(' · '));
   return lines;
 }
 function renderMenu(page,locale) {

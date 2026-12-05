@@ -21,6 +21,8 @@ sources = {
 }
 maps = json.loads((local / 'catalog.json').read_text(encoding='utf-8'))['maps']
 for m in maps:
+    if m['set'] == 'Tomb World':
+        m['set'] = 'Tomb World 2025'
     src = local / m['file']
     assert hashlib.sha256(src.read_bytes()).hexdigest() == m['sha256'], src
     dest = root / m['file']
@@ -59,12 +61,18 @@ for slot in range(1, 14): render('Squad-Games Gallowdark+', doc, slot+4, slot)
 for slot in range(2, 6):
     dest = root / 'Squad-Games Gallowdark+' / f'Reference-{slot}.png'
     doc[slot-1].get_pixmap(matrix=fitz.Matrix(2, 2)).save(dest)
+# The supplied 2026 diagrams already live in the repository. Keep their provenance
+# when refreshing the older local catalog and PDF sources.
+existing_catalog = json.loads((root / 'catalog.json').read_text(encoding='utf-8'))
+supplied_sets = {'Volkus 2026', 'Tomb World 2026', 'Armageddon 2026'}
+imported = {(m['set'], m['slot']) for m in maps}
+maps.extend(m for m in existing_catalog['maps'] if m['set'] in supplied_sets and (m['set'], m['slot']) not in imported)
 for m in maps:
     data = (root / m['file']).read_bytes()
     pix = fitz.Pixmap(data)
     m.update(width=pix.width, height=pix.height, sha256=hashlib.sha256(data).hexdigest())
     m['imageUrl'] = '/maps/' + '/'.join(__import__('urllib.parse', fromlist=['quote']).quote(p) for p in m['file'].split('/'))
-catalog = {'updatedAt': '2026-10-28', 'sets': list(dict.fromkeys(m['set'] for m in maps)), 'maps': maps}
+catalog = {'updatedAt': existing_catalog['updatedAt'], 'sets': list(dict.fromkeys(m['set'] for m in maps)), 'maps': maps}
 (root / 'catalog.json').write_text(json.dumps(catalog, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
 (root / 'catalog-data.js').write_text('globalThis.TGTVMapCatalogData = '+json.dumps(catalog, ensure_ascii=False)+';\n', encoding='utf-8')
 print(f'Imported {len(maps)} maps in {len(catalog["sets"])} sets')

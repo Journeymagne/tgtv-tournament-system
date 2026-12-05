@@ -7960,7 +7960,7 @@ function killzoneReview(result = {}, game) {
   const text = [
     hasKillzone ? t("tournaments.mission.killzone", { name: killzone.killzone }) : "",
     hasCritOp ? t("tournaments.mission.critOp", { name: killzone.critOp }) : "",
-    hasLayout ? t("tournaments.mission.layout", { layout: killzone.layout }) : ""
+    hasLayout ? t("tournaments.mission.layout", { layout: mapLayoutLabel(killzone) }) : ""
   ].filter(Boolean).join(" / ");
   return `<div class="killzone-review">${escapeHtml(text)} ${killOp}</div>`;
 }
