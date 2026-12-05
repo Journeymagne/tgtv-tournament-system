@@ -2,6 +2,11 @@
 
 KT Companion release history, newest first.
 
+## 1.10.1 — 5 December 2026
+
+- Tournament summaries, the Mini App and game tools now group their metrics in a single row that wraps on narrow screens.
+- Experienced, Connoisseur and Master faction achievements now require at least 10 eligible games with the same faction. Their Wilson score thresholds are unchanged.
+
 ## 1.10.0 — 4 December 2026
 
 - Open an atlas layout in Killzone Studio to move its walls and objectives, or build a map with terrain from several sets.

@@ -142,7 +142,8 @@ const MIGRATIONS = [
   require("./migrations/142_post_match_release_notes"),
   require("./migrations/143_challenge_card_release_notes"),
   require("./migrations/144_studio_killzone_maps"),
-  require("./migrations/145_killzone_studio_release_notes")
+  require("./migrations/145_killzone_studio_release_notes"),
+  require("./migrations/146_metrics_mastery_release_notes")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `
