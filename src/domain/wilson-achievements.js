@@ -1,4 +1,4 @@
-const { wilsonScore } = require('../../public/game-data');
+const { FACTION_RANKING_MIN_GAMES, wilsonScore } = require('../../public/game-data');
 const { canonicalKillTeam } = require('./kill-teams');
 const { realUserId, scoreTeam } = require('./kill-team-statistics');
 
@@ -26,6 +26,7 @@ function playerAchievements(games, userId) {
     if (Number(game.result.winnerId) === Number(own.player.id)) row.wins++;
   }
   return [...records.values()].sort((a, b) => a.team.localeCompare(b.team)).flatMap(row => {
+    if (row.games < FACTION_RANKING_MIN_GAMES) return [];
     const score = wilsonScore(row.wins, row.games);
     return TIERS.filter(tier => score >= tier.threshold).map(tier => ({
       ...row, ...tier, wilsonScore: score, automatic: true, kind: 'player', userId

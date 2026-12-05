@@ -41,6 +41,13 @@ test('mastery awards all qualifying faction tiers across all time and revokes th
   assert.deepEqual(playerAchievements(games.map(g => ({ ...g, submittedAt: '2026-01-01' })), 1)
     .map(a => a.threshold), [50]);
 });
+test('mastery requires ten eligible games on the same faction', () => {
+  const nineWins = record(9, 9, { faction: 'Deathwatch' });
+  assert.deepEqual(playerAchievements([...nineWins, game(10)], 1), []);
+  const tenthWin = game(10, { faction: 'Deathwatch' });
+  assert.deepEqual(playerAchievements([...nineWins, tenthWin], 1).map(a => a.threshold), [50, 60, 70]);
+  assert.deepEqual(playerAchievements(record(7, 10, { faction: 'Deathwatch' }), 1), []);
+});
 test('a score displayed as 50.0 but below the raw threshold does not earn Experienced', () => {
   const score = wilsonScore(74, 126);
   assert.equal(score.toFixed(1), '50.0');

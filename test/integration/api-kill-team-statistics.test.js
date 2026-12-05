@@ -145,9 +145,10 @@ test('all-time faction qualifications are revoked by corrected results and resto
 
 test('unpublishing a tournament revokes a qualification supported by its result', async () => {
   const { forUser } = require('../../src/api/wilson-achievements');
-  for (let i = 0; i < 3; i++) await completedChallenge();
+  for (let i = 0; i < 9; i++) await completedChallenge();
+  assert.deepEqual(await forUser(client, alpha.id), []);
   const eventId = await completedTournament('Wilson qualification');
-  assert.deepEqual((await forUser(client, alpha.id)).map(a => a.threshold), [50]);
+  assert.deepEqual((await forUser(client, alpha.id)).map(a => a.threshold), [50, 60, 70]);
   await client.query("UPDATE tournaments SET status='draft' WHERE id=$1", [eventId]);
   assert.deepEqual(await forUser(client, alpha.id), []);
 });
