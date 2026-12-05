@@ -4060,7 +4060,7 @@ function loadAdminUi() {
   if (adminUiPromise) return adminUiPromise;
   adminUiPromise = new Promise((resolve) => {
     const script = document.createElement("script");
-    script.src = "/admin.js?v=1.9.0";
+    script.src = "/admin.js?v=maps-2026";
     // Resolves either way: a failed load leaves the placeholder below in
     // charge, so the rest of the page still renders for the administrator.
     script.onload = () => resolve(window.TGTV_ADMIN || null);
@@ -7516,7 +7516,7 @@ function renderResultForm(gameId, options = {}) {
               <select name="killzone" ${missionLocked ? "disabled" : ""}>
                 <option value="">${t("games.result.notSelected")}</option>
                 ${killzoneOptions.map((option) => `
-                  <option value="${escapeHtml(option)}" ${missionDefaults.killzone === option ? "selected" : ""}>${escapeHtml(option)}</option>
+                  <option value="${escapeHtml(option)}" ${TGTVMapCatalog.editionName(missionDefaults.killzone) === option ? "selected" : ""}>${escapeHtml(option)}</option>
                 `).join("")}
               </select>
             </div>
@@ -7758,7 +7758,7 @@ function renderTournamentResultForm(data, match, options = {}) {
               <select name="killzone">
                 <option value="">${t("games.result.notSelected")}</option>
                 ${killzoneOptions.map((option) => `
-                  <option value="${escapeHtml(option)}" ${missionDefaults.killzone === option ? "selected" : ""}>${escapeHtml(option)}</option>
+                  <option value="${escapeHtml(option)}" ${TGTVMapCatalog.editionName(missionDefaults.killzone) === option ? "selected" : ""}>${escapeHtml(option)}</option>
                 `).join("")}
               </select>
             </div>
@@ -8133,9 +8133,10 @@ function fillDebugRandomResult(players, pack) {
     }
   }
 
-  setFormControlValue("killzone", randomOption(killzoneOptions));
+  const killzone = randomOption(killzoneOptions);
+  setFormControlValue("killzone", killzone);
   setFormControlValue("critOp", randomOption(pack.critOpOptions));
-  setFormControlValue("killzoneLayout", randomInteger(1, 6));
+  setFormControlValue("killzoneLayout", randomOption(mapLayoutNumbers(killzone)));
 
   const rollOffWinnerId = randomOption(players.map((player) => String(player.id)));
   setFormControlValue("rollOffWinnerId", rollOffWinnerId);
@@ -10112,7 +10113,8 @@ function teamEnvironmentChoiceForm(match, name, choices, slot, side) {
 }
 
 function mapLayoutLabel(table) {
-  return TGTVMapCatalog.find(table)?.number || table?.deployment || table?.layout || "";
+  const map = TGTVMapCatalog.find(table);
+  return map?.label || map?.number || table?.deployment || table?.layout || "";
 }
 
 function mapLayoutNumbers(killzone) {
@@ -10915,7 +10917,7 @@ function teamTableSetupFields(tables = [], venueMode = "tts", sharedTables = fal
         </div>
         <div class="field">
           <label for="team-killzone-${index}">${t(optionalKillzone ? "classic.killzoneOptional" : "games.result.killzoneLabel")}</label>
-          <select id="team-killzone-${index}" name="teamKillzone-${index}" ${optionalKillzone ? "" : "required"}><option value="">${t("games.result.notSelected")}</option>${optionsHtml(killzoneOptions, tables[index]?.killzone || "")}</select>
+          <select id="team-killzone-${index}" name="teamKillzone-${index}" ${optionalKillzone ? "" : "required"}><option value="">${t("games.result.notSelected")}</option>${optionsHtml(killzoneOptions, TGTVMapCatalog.editionName(tables[index]?.killzone) || "")}</select>
         </div>
         <div class="field">
           <label for="team-layout-${index}">${t("admin.tournament.tables.field.deployment")}</label>
@@ -11047,7 +11049,7 @@ function roundMissionFields(tournament, round) {
       <label>${t("games.result.killzoneLabel")}</label>
       <select name="roundKillzone">
         <option value="">${t("games.result.notSelected")}</option>
-        ${optionsHtml(killzoneOptions, mission.killzone || "")}
+        ${optionsHtml(killzoneOptions, TGTVMapCatalog.editionName(mission.killzone) || "")}
       </select>
     </div>
     <div class="field">

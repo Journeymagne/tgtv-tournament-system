@@ -1892,6 +1892,22 @@ test("api me replaces an active tournament card with its completed Game after su
   assert.equal(completedCards[0].pendingResult, null);
 });
 
+test("table map pools save their last layout and keep the selected edition on reload", async () => {
+  const tournament = await createPublishedTournament({ venueMode: "irl" });
+  const context = { client, user: root, params: { id: String(tournament.id) } };
+  for (const [killzone, deployment, edition] of [
+    ["Volkus Any", 18, "Volkus 2026"], ["Tomb World Any", 12, "Tomb World 2026"]
+  ]) {
+    const added = await tournamentsApi.addTableAdmin({ ...context, body: { killzone, deployment } });
+    const view = await tournamentsApi.getAdmin(context);
+    const saved = view.tables.find(table => table.id === added.body.table.id);
+    assert.equal(saved.killzone, killzone);
+    const map = require("../../public/map-catalog").find(saved);
+    assert.equal(map.set, edition);
+    assert.equal(map.number, "6");
+  }
+});
+
 test("IRL Swiss tournament stores season, manages tables, and uses round setup payload", async () => {
   const tournament = await createPublishedTournament({
     format: "swiss",

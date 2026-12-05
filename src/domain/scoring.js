@@ -1,13 +1,12 @@
 const { approvedOpsPacks, DEFAULT_APPROVED_OPS, LEGACY_APPROVED_OPS } = require("../../public/game-data");
-const { validLayout } = require("../../public/map-catalog");
+const { validLayout, editionName } = require("../../public/map-catalog");
 const { ValidationError } = require("../http/io");
 const { KILLZONES, CRIT_OPS, optionalKillTeam } = require("./kill-teams");
 const {
   scoreInput,
   primaryInput,
   aplInput,
-  optionalTextInput,
-  requireInteger
+  optionalTextInput
 } = require("./validation");
 
 function normalizeApprovedOpsId(value = DEFAULT_APPROVED_OPS) {
@@ -45,16 +44,9 @@ function parseKillzone(input, critOps = CRIT_OPS) {
   const critOp = optionalTextInput(source.critOp, "Crit Op");
   const layoutText = String(source.layout || "").trim();
 
-  let layout = null;
-  if (layoutText) {
-    layout = requireInteger(layoutText, {
-      min: 1,
-      max: 13,
-      message: "Choose a valid layout for this map set"
-    });
-  }
+  const layout = layoutText ? Number(layoutText) : null;
   if (layout !== null && !validLayout(killzone, layout)) throw new ValidationError("Choose a valid layout for this map set");
-  if (killzone && !KILLZONES.includes(killzone)) {
+  if (killzone && !KILLZONES.includes(editionName(killzone))) {
     throw new ValidationError("Choose a valid Killzone");
   }
   if (critOp && !critOps.includes(critOp)) {

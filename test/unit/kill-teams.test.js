@@ -153,7 +153,7 @@ test("ИНВАРИАНТ: алиасы не перекрывают чужие к
 
 test("справочники killzone и crit op непусты и без дубликатов", () => {
   assert.ok(KILLZONES.includes("Volkus"));
-  assert.ok(KILLZONES.includes("Tomb World"));
+  assert.ok(KILLZONES.includes("Tomb World 2025"));
   assert.ok(CRIT_OPS.includes("Secure"));
   assert.equal(new Set(KILLZONES).size, KILLZONES.length);
   assert.equal(new Set(CRIT_OPS).size, CRIT_OPS.length);

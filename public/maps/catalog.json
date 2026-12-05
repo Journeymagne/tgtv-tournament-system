@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-10-28",
+  "updatedAt": "2026-12-06",
   "sets": [
     "Volkus 2024",
     "Volkus 2025",
+    "Volkus 2026",
     "Gallowdark",
-    "Tomb World",
+    "Tomb World 2025",
+    "Tomb World 2026",
+    "Armageddon 2026",
     "Bheta-Decima 2025",
     "Non-Specific Killzone",
     "Octarius 2025",
@@ -152,6 +155,72 @@
       "imageUrl": "/maps/Volkus%202025/Map-06.png"
     },
     {
+      "set": "Volkus 2026",
+      "number": "1",
+      "slot": 1,
+      "file": "Volkus 2026/Map-01.png",
+      "source_attachment": "codex-clipboard-88db4c16-1d74-4533-88c8-36ad4a0c72ae.png",
+      "width": 1036,
+      "height": 760,
+      "sha256": "93990165321a9ab011be8672e77fbdfb7b40737f0984b466b4ae198850ef15d6",
+      "imageUrl": "/maps/Volkus%202026/Map-01.png"
+    },
+    {
+      "set": "Volkus 2026",
+      "number": "2",
+      "slot": 2,
+      "file": "Volkus 2026/Map-02.png",
+      "source_attachment": "codex-clipboard-c943f2ec-f7bd-49f2-b797-d5aa4a02610d.png",
+      "width": 1036,
+      "height": 760,
+      "sha256": "8e490a67557d462421aa494613e3a36430cfcdc96ef19cafd104343c47816155",
+      "imageUrl": "/maps/Volkus%202026/Map-02.png"
+    },
+    {
+      "set": "Volkus 2026",
+      "number": "3",
+      "slot": 3,
+      "file": "Volkus 2026/Map-03.png",
+      "source_attachment": "codex-clipboard-9589e42e-18f4-455c-8cf9-8a1d69eecbfe.png",
+      "width": 1036,
+      "height": 760,
+      "sha256": "122f03670badeab9515bbb17864612cb16896ab1614bf7b47df066bb189cb95f",
+      "imageUrl": "/maps/Volkus%202026/Map-03.png"
+    },
+    {
+      "set": "Volkus 2026",
+      "number": "4",
+      "slot": 4,
+      "file": "Volkus 2026/Map-04.png",
+      "source_attachment": "codex-clipboard-462bb793-cd75-4ae7-878a-1dc4812587ce.png",
+      "width": 1036,
+      "height": 760,
+      "sha256": "dd378e9375d74e257a3f50f9e8b07cc96171d82c88a43a8916df286d2cff05b9",
+      "imageUrl": "/maps/Volkus%202026/Map-04.png"
+    },
+    {
+      "set": "Volkus 2026",
+      "number": "5",
+      "slot": 5,
+      "file": "Volkus 2026/Map-05.png",
+      "source_attachment": "codex-clipboard-d5f53a54-cc12-4319-a2ee-f97eb08f4dd3.png",
+      "width": 1036,
+      "height": 760,
+      "sha256": "e6807fc86d1d9b0a940a736b40954274d4eeb6989456c59a19957ddd855f831d",
+      "imageUrl": "/maps/Volkus%202026/Map-05.png"
+    },
+    {
+      "set": "Volkus 2026",
+      "number": "6",
+      "slot": 6,
+      "file": "Volkus 2026/Map-06.png",
+      "source_attachment": "codex-clipboard-200bd285-8c5b-4844-85f7-a1106f245c4b.png",
+      "width": 1036,
+      "height": 760,
+      "sha256": "def8a3c6730f566ab59a406f464eb7eb8b05da7364ccf4f2d54672b26bc4b4e1",
+      "imageUrl": "/maps/Volkus%202026/Map-06.png"
+    },
+    {
       "set": "Gallowdark",
       "number": "1",
       "file": "Gallowdark/Map-01.png",
@@ -224,7 +293,7 @@
       "imageUrl": "/maps/Gallowdark/Map-06.png"
     },
     {
-      "set": "Tomb World",
+      "set": "Tomb World 2025",
       "number": "1",
       "file": "Tomb World/Map-01.png",
       "source_url": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World1.png",
@@ -236,7 +305,7 @@
       "imageUrl": "/maps/Tomb%20World/Map-01.png"
     },
     {
-      "set": "Tomb World",
+      "set": "Tomb World 2025",
       "number": "2",
       "file": "Tomb World/Map-02.png",
       "source_url": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World2.png",
@@ -248,7 +317,7 @@
       "imageUrl": "/maps/Tomb%20World/Map-02.png"
     },
     {
-      "set": "Tomb World",
+      "set": "Tomb World 2025",
       "number": "3",
       "file": "Tomb World/Map-03.png",
       "source_url": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World3.png",
@@ -260,7 +329,7 @@
       "imageUrl": "/maps/Tomb%20World/Map-03.png"
     },
     {
-      "set": "Tomb World",
+      "set": "Tomb World 2025",
       "number": "4",
       "file": "Tomb World/Map-04.png",
       "source_url": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World4.png",
@@ -272,7 +341,7 @@
       "imageUrl": "/maps/Tomb%20World/Map-04.png"
     },
     {
-      "set": "Tomb World",
+      "set": "Tomb World 2025",
       "number": "5",
       "file": "Tomb World/Map-05.png",
       "source_url": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World5.png",
@@ -284,7 +353,7 @@
       "imageUrl": "/maps/Tomb%20World/Map-05.png"
     },
     {
-      "set": "Tomb World",
+      "set": "Tomb World 2025",
       "number": "6",
       "file": "Tomb World/Map-06.png",
       "source_url": "https://wahapedia.ru/kill-team3/img/maps/cards/Tomb-World6.png",
@@ -294,6 +363,138 @@
       "sha256": "a791ba10c7f2032978194e0461c3e651d764ca61ca41f2eeed5f9e1092d5a70e",
       "slot": 6,
       "imageUrl": "/maps/Tomb%20World/Map-06.png"
+    },
+    {
+      "set": "Tomb World 2026",
+      "number": "1",
+      "slot": 1,
+      "file": "Tomb World 2026/Map-01.png",
+      "source_attachment": "codex-clipboard-e1571403-35b1-4cdd-a312-0e308880b1cd.png",
+      "width": 1036,
+      "height": 897,
+      "sha256": "47629c8335e31dc00eab6b56f25a19e38b99b0e542c725eb4ff22ec29be64028",
+      "imageUrl": "/maps/Tomb%20World%202026/Map-01.png"
+    },
+    {
+      "set": "Tomb World 2026",
+      "number": "2",
+      "slot": 2,
+      "file": "Tomb World 2026/Map-02.png",
+      "source_attachment": "codex-clipboard-0fe458c2-b823-4ab1-a613-4fa55b1e8cfe.png",
+      "width": 1036,
+      "height": 897,
+      "sha256": "66d88c782e432a9e425d160f4e5e98fad5052a68c91c65d8ab7dfa5c5139c7c2",
+      "imageUrl": "/maps/Tomb%20World%202026/Map-02.png"
+    },
+    {
+      "set": "Tomb World 2026",
+      "number": "3",
+      "slot": 3,
+      "file": "Tomb World 2026/Map-03.png",
+      "source_attachment": "codex-clipboard-08fdc366-b901-4238-b87d-0178530cf10a.png",
+      "width": 1036,
+      "height": 897,
+      "sha256": "52fb2c440c06dfde0168659cd1490a8c9b11a30ebd5b58369f7f3e0fb37c7916",
+      "imageUrl": "/maps/Tomb%20World%202026/Map-03.png"
+    },
+    {
+      "set": "Tomb World 2026",
+      "number": "4",
+      "slot": 4,
+      "file": "Tomb World 2026/Map-04.png",
+      "source_attachment": "codex-clipboard-08621939-b095-4df0-9c4f-6b8f81b8db0e.png",
+      "width": 1036,
+      "height": 897,
+      "sha256": "03754f279267b0515f2015287c19ea6a7d25eb42a482dec7093d4f9545be417e",
+      "imageUrl": "/maps/Tomb%20World%202026/Map-04.png"
+    },
+    {
+      "set": "Tomb World 2026",
+      "number": "5",
+      "slot": 5,
+      "file": "Tomb World 2026/Map-05.png",
+      "source_attachment": "codex-clipboard-a50057ae-ecd4-4bbd-b054-0c1f5bda870f.png",
+      "width": 1036,
+      "height": 897,
+      "sha256": "7401120c07db994427eedb7ffef0c59fbf8aaf3850945233219deba0e8c3e8a1",
+      "imageUrl": "/maps/Tomb%20World%202026/Map-05.png"
+    },
+    {
+      "set": "Tomb World 2026",
+      "number": "6",
+      "slot": 6,
+      "file": "Tomb World 2026/Map-06.png",
+      "source_attachment": "codex-clipboard-3fff84e0-8926-4df5-a1dc-f70d65b4fa33.png",
+      "width": 1036,
+      "height": 897,
+      "sha256": "1886473c54fbfe3b6c12ba5cd1b64f6fc50ee5fd59f69d2bd853aa76bdfbc6bb",
+      "imageUrl": "/maps/Tomb%20World%202026/Map-06.png"
+    },
+    {
+      "set": "Armageddon 2026",
+      "number": "1",
+      "slot": 1,
+      "file": "Armageddon 2026/Map-01.png",
+      "source_attachment": "codex-clipboard-ac837106-33dc-4a16-a802-cd83a43d105a.png",
+      "width": 1036,
+      "height": 760,
+      "sha256": "b021e39533092d05f65f39da759562c5be8f6e43d7228ce74b83c1659381e468",
+      "imageUrl": "/maps/Armageddon%202026/Map-01.png"
+    },
+    {
+      "set": "Armageddon 2026",
+      "number": "2",
+      "slot": 2,
+      "file": "Armageddon 2026/Map-02.png",
+      "source_attachment": "codex-clipboard-e02b9d2c-ef89-499f-93f5-2a8b2247f409.png",
+      "width": 1036,
+      "height": 760,
+      "sha256": "7009c0c2e25a5c98037babdf5498fb08769c072029e7c0a13aed746a8dbd526e",
+      "imageUrl": "/maps/Armageddon%202026/Map-02.png"
+    },
+    {
+      "set": "Armageddon 2026",
+      "number": "3",
+      "slot": 3,
+      "file": "Armageddon 2026/Map-03.png",
+      "source_attachment": "codex-clipboard-e98ac336-21ac-41e6-99a5-37b59ba9a373.png",
+      "width": 1036,
+      "height": 760,
+      "sha256": "333bc29eb34bb1d6aacd86926eda57befe7fd2391a372c716db0ecb5d25c013e",
+      "imageUrl": "/maps/Armageddon%202026/Map-03.png"
+    },
+    {
+      "set": "Armageddon 2026",
+      "number": "4",
+      "slot": 4,
+      "file": "Armageddon 2026/Map-04.png",
+      "source_attachment": "codex-clipboard-3001fc2f-7c1d-4857-aba8-20b24aa309a3.png",
+      "width": 1036,
+      "height": 760,
+      "sha256": "2bf4bafb86de92912579b40719496b5b160063e4ec9ba7db1c85f2c209b528e7",
+      "imageUrl": "/maps/Armageddon%202026/Map-04.png"
+    },
+    {
+      "set": "Armageddon 2026",
+      "number": "5",
+      "slot": 5,
+      "file": "Armageddon 2026/Map-05.png",
+      "source_attachment": "codex-clipboard-16bece25-bee7-459a-aa00-a50af1031e71.png",
+      "width": 1036,
+      "height": 760,
+      "sha256": "bfdc883a54fe88ac4225d84bbbe732abe12f99fcf9dcacb6e559f1834483a74b",
+      "imageUrl": "/maps/Armageddon%202026/Map-05.png"
+    },
+    {
+      "set": "Armageddon 2026",
+      "number": "6",
+      "slot": 6,
+      "file": "Armageddon 2026/Map-06.png",
+      "source_attachment": "codex-clipboard-85ea82d0-2d38-4ed7-85ab-fc55c32169fc.png",
+      "width": 1036,
+      "height": 760,
+      "sha256": "0da6d7cf9dcf5d1d08b1c35a5fc0c62fe26b6cd5080ccd09240b0a0ee74e18b5",
+      "imageUrl": "/maps/Armageddon%202026/Map-06.png"
     },
     {
       "set": "Bheta-Decima 2025",

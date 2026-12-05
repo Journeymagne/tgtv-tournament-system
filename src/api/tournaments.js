@@ -123,25 +123,15 @@ function participantHasGeneratedMatch(participantId, matches) {
   return matches.some((match) => match.participantAId === id || match.participantBId === id);
 }
 
-function normalizeOptionalDeployment(value) {
-  if (value === undefined || value === null || value === "") return null;
-  const deployment = Number(value);
-  if (!Number.isSafeInteger(deployment) || deployment < 1 || deployment > 13) {
-    throw new ValidationError("Deployment must be between 1 and 13");
-  }
-  return deployment;
-}
-
 function normalizeTablePayload(body = {}) {
   const tableNumber = body.tableNumber === undefined || body.tableNumber === ""
     ? null
     : requirePositiveIntId(body.tableNumber, 400, "Table number must be 1 or greater");
-  const deployment = normalizeOptionalDeployment(body.deployment);
-  const mission = parseKillzone({ killzone: body.killzone || "", layout: deployment || "" });
+  const mission = parseKillzone({ killzone: body.killzone || "", layout: String(body.deployment ?? "") });
   return {
     tableNumber,
     killzone: mission?.killzone || "",
-    deployment
+    deployment: mission?.layout ?? null
   };
 }
 

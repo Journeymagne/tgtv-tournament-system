@@ -1,4 +1,4 @@
-const { validLayout } = require("../../public/map-catalog");
+const { validLayout, editionName } = require("../../public/map-catalog");
 const { ValidationError } = require("../http/io");
 const { CRIT_OPS, KILLZONES } = require("./kill-teams");
 const { pairScoreBrackets, pairByTP } = require("./tournaments/swiss");
@@ -15,7 +15,7 @@ function usesIndividualTeamPoints(value) {
 }
 
 function validTableKillzone(table, venueMode) {
-  return KILLZONES.includes(table.killzone) || (venueMode === "irl" && (table.killzone == null || table.killzone === ""));
+  return KILLZONES.includes(editionName(table.killzone)) || (venueMode === "irl" && (table.killzone == null || table.killzone === ""));
 }
 
 function usesSharedTeamTables(tournament) {

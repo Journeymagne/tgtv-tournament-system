@@ -3,7 +3,7 @@ const { ValidationError } = require('../http/io');
 const { calculateApprovedOps, calculateSubmittedResult, calculateTieBreakers } = require('../domain/scoring');
 const { KILL_TEAMS, KILLZONES } = require('../domain/kill-teams');
 const { opsForGame } = require('../../public/game-data');
-const { validLayout } = require('../../public/map-catalog');
+const { validLayout, layoutChoices } = require('../../public/map-catalog');
 const digits = Array.from({ length: 10 }, (_, index) => index);
 const scoreFields = ['crit', 'tac', 'kill', 'primary'];
 // Telegram keyboards already sent to players address edit fields by position.
@@ -70,7 +70,10 @@ function choicesFor(game, state, field) {
   else if (field.field === 'tacOp') values = ['', ...opsForGame(game).tacOpOptions];
   else if (field.field === 'killzone') values = ['', ...KILLZONES];
   else if (field.field === 'critOp') values = ['', ...opsForGame(game).critOpOptions];
-  else if (field.field === 'layout') values = [null, ...Array.from({ length: 13 }, (_, index) => index + 1).filter(value => validLayout(state.answers.killzone?.killzone, value))];
+  else if (field.field === 'layout') return [
+    { value: null, labelKey: 'gameDraft.unset' },
+    ...layoutChoices(state.answers.killzone?.killzone).map(map => ({ value: map.slot, labelKey: null, label: map.label || map.number }))
+  ];
   else if (field.field === 'tie') values = [false, true];
   else if (['aplTens', 'aplOnes'].includes(field.field)) values = digits;
   else if (field.field === 'rollOffWinnerId') values = game.players.map(playerId);

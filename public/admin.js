@@ -890,7 +890,7 @@ function adminTournamentTablesContent(data) {
   if (tournament.venueMode !== "irl" && tournament.participantMode !== "team") return `<div class="empty">${t("admin.tournament.tables.irlOnly", { venue: t("venue.irl") })}</div>`;
   return `
     <div class="tournament-table-admin" ${soloIrl ? "data-admin-solo-tables" : ""}>
-      <p><a href="/maps/index.html" target="_blank" rel="noopener">Каталог расстановок · 67 карт</a></p>
+      <p><a href="/maps/index.html" target="_blank" rel="noopener">Каталог расстановок</a></p>
       <form class="admin-table-form" data-admin-tournament-table-add>
         <div class="grid-3">
           <div class="field">
@@ -937,7 +937,7 @@ function adminTournamentTableRow(table, readOnly, soloIrl) {
             <label for="table-killzone-${table.id}">${t("games.result.killzoneLabel")}</label>
             <select id="table-killzone-${table.id}" name="table-killzone-${table.id}" ${disabled}>
               <option value="">${t("games.result.notSelected")}</option>
-              ${optionsHtml(killzoneOptions, selection.killzone || "")}
+              ${optionsHtml(killzoneOptions, TGTVMapCatalog.editionName(selection.killzone) || "")}
             </select>
           </div>
           <div class="field">
@@ -1770,15 +1770,15 @@ function wireAdminSoloTableRow(row) {
 function suggestedTableLayouts(killzone, currentSlot, otherTables) {
   const choices = TGTVMapCatalog.mapsFor(killzone).filter(map => map.slot !== Number(currentSlot));
   if (!choices.length) return [];
-  const usage = new Map(choices.map(map => [map.slot, 0]));
+  const usage = new Map(choices.map(map => [map.imageUrl, 0]));
   for (const table of otherTables) {
     const map = TGTVMapCatalog.find(table);
-    if (map?.set === choices[0].set && usage.has(map.slot)) {
-      usage.set(map.slot, usage.get(map.slot) + 1);
+    if (map && usage.has(map.imageUrl)) {
+      usage.set(map.imageUrl, usage.get(map.imageUrl) + 1);
     }
   }
   const leastUsed = Math.min(...usage.values());
-  return choices.filter(map => usage.get(map.slot) === leastUsed);
+  return choices.filter(map => usage.get(map.imageUrl) === leastUsed);
 }
 
 function syncAdminSoloTableRow(row) {
@@ -1792,7 +1792,7 @@ function syncAdminSoloTableRow(row) {
   const readOnly = row.hasAttribute("data-table-read-only");
   const saving = adminSoloTableSaves.has(id);
   const locked = readOnly || saving;
-  const dirty = !readOnly && (killzone.value !== (table.killzone || "") || deployment.value !== String(table.deployment ?? ""));
+  const dirty = !readOnly && (killzone.value !== (TGTVMapCatalog.editionName(table.killzone) || "") || deployment.value !== String(table.deployment ?? ""));
   if (dirty) adminSoloTableDrafts.set(id, { killzone: killzone.value, deployment: deployment.value });
   else adminSoloTableDrafts.delete(id);
 

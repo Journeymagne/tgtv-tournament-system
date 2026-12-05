@@ -22,7 +22,7 @@ function choiceName(choice,field,game,locale) {
   if(field==='tie') return choice.value?t(locale,'Определить победителя','Resolve winner'):t(locale,'Сохранить ничью','Keep draw');
   if(field==='primary') return fieldName(choice.value,locale);
   if(field==='rollOffWinnerId') return clean(game.players.find(player=>player.id===choice.value)?.name || choice.value);
-  return String(choice.value??t(locale,'Не указано','Not set'));
+  return choice.label || String(choice.value??t(locale,'Не указано','Not set'));
 }
 function contextLines(game,locale) {
   const lines=[BRAND,'',`<b>${names(game)}</b>`,`#${game.id} · ${status(game.status,locale)}`];

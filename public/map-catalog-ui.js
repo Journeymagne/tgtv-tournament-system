@@ -27,14 +27,28 @@
     const box = document.createElement('div'); box.className = 'map-catalog-preview';
     if (killzone.closest('[data-admin-solo-table]')) box.setAttribute('aria-live', 'polite');
     layout.closest('.field')?.after(box);
+    const roll = document.createElement('button');
+    roll.type = 'button';
+    roll.className = 'small-button';
+    const hasGenerate = Boolean(killzone.closest('[data-admin-solo-table]'));
+    if (!hasGenerate) layout.after(roll);
+    roll.addEventListener('click', () => {
+      if (layout.disabled) return;
+      const choices = catalog.mapsFor(killzone.value).filter(map => String(map.slot) !== layout.value);
+      if (!choices.length) return;
+      layout.value = String(choices[Math.floor(Math.random() * choices.length)].slot);
+      layout.dispatchEvent(new Event('change', { bubbles: true }));
+    });
     const update = () => {
-      const maps = catalog.mapsFor(killzone.value), selected = layout.value;
-      const entries = maps.length ? maps : Array.from({ length: 6 }, (_, i) => ({ slot: i+1, number: String(i+1) }));
-      const signature = entries.map(m => `${m.slot}:${m.number}`).join(',');
+      roll.hidden = !catalog.isPool(killzone.value) || layout.disabled;
+      roll.textContent = document.documentElement.lang === 'en' ? 'Roll layout' : 'Разыграть карту';
+      const selected = layout.value;
+      const entries = catalog.layoutChoices(killzone.value);
+      const signature = entries.map(m => `${m.slot}:${m.label || m.number}`).join(',');
       if (layout.dataset.mapOptions !== signature) {
         layout.dataset.mapOptions = signature;
         const empty = new Option(layout.options[0]?.value === '' ? layout.options[0].text : '—', '');
-        layout.replaceChildren(empty, ...entries.map(m => new Option(m.number, String(m.slot))));
+        layout.replaceChildren(empty, ...entries.map(m => new Option(m.label || m.number, String(m.slot))));
         layout.value = entries.some(m => String(m.slot) === selected) ? selected : '';
       }
       const card = killzone.closest('[data-team-table-setup]');
