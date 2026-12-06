@@ -1,4 +1,19 @@
-# Local previews for user testing
+# Рабочие правила KT Companion
+
+Применяй эти договорённости в каждом чате этого репозитория. Выбирай проверки по затронутому сценарию.
+
+- Перед фиксом или релизом проверь текущую ветку, рабочие изменения и целевую версию. Последние выпуски сверяй по тегам и [публичному журналу в целевой ветке](docs/documentation/ru/changelog.md). Переноси в релиз только согласованные изменения.
+- Доводи задачу до результата, который пользователь может открыть, запустить или проверить. Обратимые решения в пределах задачи принимай самостоятельно. Если неоднозначность влияет на результат, изучи код и доступные материалы. Если выбора всё ещё нет, задай один конкретный вопрос.
+- Применяй `anti-defensive-writing` к ответам в чате, текстам интерфейса, документации и заметкам о релизе. Начинай итог с результата, указывай, чем он проверен, и прямо называй существенную непроверенную часть. Убирай оправдания и повторные оговорки.
+
+## Проверка исправления
+
+- Для изменений прав проследи действие от кнопки до серверного обработчика. Выбери разрешение для конкретной операции в [модели доступа](src/domain/access.js) и проверь его применение в [API](src/api/authorization.js). Например, управление турниром, назначение судей и завершение турнира имеют отдельные проверки. Проверь доступ администратора и затронутой роли, а также отказ для пользователя без этого права.
+- При изменении турнирных списков проверяй порядок до пагинации, в том числе на границе страниц. Учитывай отдельные правила публичного списка, управления и раздела «Мои турниры».
+- При изменении наборов карт, террейна или колод проверь создание новой записи и открытие старой. Сохраняй ранее назначенное значение при редактировании других полей и при поддерживаемом импорте. Для случайной карты проверь, что в матче видны фактически выпавшие выпуск и номер.
+- При изменении общих ресурсов турнирной страницы открой её через сайт и по прямой ссылке. Сверь версии ресурсов в [HTML приложения](public/index.html) и [странице, которую формирует сервер](src/http/seo.js). Для общего компонента проверь затронутые клиенты, включая узкий экран.
+
+## Local previews for user testing
 
 Whenever deploying or starting this project locally for the user to test, complete
 administrator autologin before handing over the preview. This is the user's standing
@@ -18,10 +33,10 @@ instruction; do not ask again whether to create a local test administrator or si
 - If the user explicitly requests anonymous access or testing another role, follow
   that request for the relevant preview.
 
-# Automated tests
+## Automated tests
 
 GitHub Actions CI (`.github/workflows/ci.yml`) selects affected service tests on
-pushes and pull requests to `main`. Shared guards always accompany selected root
+pushes to `main` and `release/**`, and on pull requests to `main`. Shared guards always accompany selected root
 tests; shared backend changes select all root tests. Combat Lab runs separately
 when its sources, build tooling, CI workflow or Node.js runtime requirements change.
 The manual workflow dispatch runs the full suite. Integration checks use a dedicated
@@ -35,7 +50,13 @@ successful run as validation of newer changes.
 Visual inspection and local page/API availability checks remain part of the
 preview workflow.
 
-# Public changelog after production deploys
+## Выпуск в production
+
+- Перед созданием релизного тега сверь состав коммитов, версию в `package.json` и `package-lock.json`, запись в `CHANGELOG.md` и обе публичные записи ниже.
+- Тег `vMAJOR.MINOR.PATCH` запускает [деплой](.github/workflows/deploy.yml). Проверь CI для SHA тега, затем результат деплоя, проверок приложений и серверной резервной копии для того же SHA.
+- После успешной серверной копии один раз запусти `C:\Backups\KTCompanion\Sync-Backups.ps1 -BackupRoot C:\Backups\KTCompanion` на рабочем Windows-ПК. Проверь успешный код выхода, полный SHA релиза в `last-sync.json` и наличие не более двух полных локальных снимков. При ошибке сохрани имеющиеся копии. Если ПК недоступен, отметь локальную копию как ожидающую. Периодические задания, опрос и запуск при входе для этой операции отключены по договорённости с пользователем.
+
+### Public changelog after production deploys
 
 - For each production release, write matching public release notes in
   `docs/documentation/ru/changelog.md` and `docs/documentation/en/changelog.md`.
@@ -48,21 +69,7 @@ preview workflow.
 - Treat the release as complete only after the deployed version is visible in
   both `/api/documentation/ru/changelog` and `/api/documentation/en/changelog`.
 
-# Local backups only at release completion
-
-- Standing user instruction (2026-11-18): do not create periodic Windows tasks,
-  polling loops or logon triggers for backups. The old KTCompanion-BackupSync task
-  was removed because its recurring console window interrupted the user.
-- After a production release and its CI smoke checks/server backup job succeed,
-  run C:\Backups\KTCompanion\Sync-Backups.ps1 once on this Windows PC, with
-  -BackupRoot C:\Backups\KTCompanion. This is the local-copy step of the release.
-- Verify successful exit, at most two complete local snapshots, and the deployed
-  full commit SHA in C:\Backups\KTCompanion\last-sync.json before claiming that
-  release backups are copied. Preserve current backups on errors.
-- If this PC is unavailable, report the local copy as pending and perform it
-  explicitly when available; do not restore automatic polling as a workaround.
-
-# Shared services and clients
+## Shared services and clients
 
 - For mobile work, identify the affected client. This repository owns the mobile
   website, Telegram Mini App (`/miniapp`), bot and shared backend API. Native
@@ -82,7 +89,7 @@ preview workflow.
   and run `npm run assets:sync` to refresh the generated files and cache keys.
   [The sync script](scripts/sync-shared-assets.js) lists its inputs.
 
-# Kill Team rules in training content
+## Kill Team rules in training content
 
 - For a Know Thy Kill Team question or answer correction, check the course
   scope and source records in the [question bank guide](src/training-data/README.md).
