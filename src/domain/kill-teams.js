@@ -1,3 +1,5 @@
+const { killzoneOptions } = require("../../public/game-data");
+const { retiredSets } = require("../../public/map-catalog");
 const { ValidationError } = require("../http/io");
 
 const CLASSIFIED_TRACK = [
@@ -65,29 +67,8 @@ const WILDCARDS = ["Navy Breachers", "XV26 Stealth Battlesuits"];
 // module exists to eliminate.
 const KILL_TEAMS = [...ALL_KILL_TEAM_TRACK, ...WILDCARDS];
 
-const KILLZONES = [
-  "Volkus 2024",
-  "Volkus 2025",
-  "Volkus 2026",
-  "Volkus Any",
-  "Gallowdark",
-  "Tomb World 2025",
-  "Tomb World 2026",
-  "Tomb World Any",
-  "Armageddon 2026",
-  "Bheta-Decima 2025",
-  "Non-Specific Killzone",
-  "Octarius 2025",
-  "WTC Open 2025",
-  "WTC ITD 2026",
-  "Squad-Games Gallowdark+",
-  "Volkus",
-  "Bheta-Decima",
-  "Octarius",
-  "WTC ITD",
-  "WTC Open",
-  "Non-specific"
-];
+// Stored games and tables can still contain retired terrain sets.
+const KILLZONES = [...killzoneOptions, ...retiredSets];
 
 const CRIT_OPS = [
   "Secure",

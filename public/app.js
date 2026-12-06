@@ -4060,7 +4060,7 @@ function loadAdminUi() {
   if (adminUiPromise) return adminUiPromise;
   adminUiPromise = new Promise((resolve) => {
     const script = document.createElement("script");
-    script.src = "/admin.js?v=maps-2026";
+    script.src = "/admin.js?v=terrain-1.10.3";
     // Resolves either way: a failed load leaves the placeholder below in
     // charge, so the rest of the page still renders for the administrator.
     script.onload = () => resolve(window.TGTV_ADMIN || null);
@@ -7515,9 +7515,7 @@ function renderResultForm(gameId, options = {}) {
               <label>${t("games.result.killzoneLabel")}</label>
               <select name="killzone" ${missionLocked ? "disabled" : ""}>
                 <option value="">${t("games.result.notSelected")}</option>
-                ${killzoneOptions.map((option) => `
-                  <option value="${escapeHtml(option)}" ${TGTVMapCatalog.editionName(missionDefaults.killzone) === option ? "selected" : ""}>${escapeHtml(option)}</option>
-                `).join("")}
+                ${killzoneOptionsHtml(missionDefaults.killzone)}
               </select>
             </div>
             <div class="field">
@@ -7757,9 +7755,7 @@ function renderTournamentResultForm(data, match, options = {}) {
               <label>${t("games.result.killzoneLabel")}</label>
               <select name="killzone">
                 <option value="">${t("games.result.notSelected")}</option>
-                ${killzoneOptions.map((option) => `
-                  <option value="${escapeHtml(option)}" ${TGTVMapCatalog.editionName(missionDefaults.killzone) === option ? "selected" : ""}>${escapeHtml(option)}</option>
-                `).join("")}
+                ${killzoneOptionsHtml(missionDefaults.killzone)}
               </select>
             </div>
             <div class="field">
@@ -8539,6 +8535,10 @@ function wireComboFields(root = document) {
     });
     wireComboFields.bound = true;
   }
+}
+
+function killzoneOptionsHtml(set) {
+  return TGTVMapCatalog.savedSetOption(set) + optionsHtml(killzoneOptions, TGTVMapCatalog.editionName(set));
 }
 
 function optionsHtml(options, selected) {
@@ -10917,7 +10917,7 @@ function teamTableSetupFields(tables = [], venueMode = "tts", sharedTables = fal
         </div>
         <div class="field">
           <label for="team-killzone-${index}">${t(optionalKillzone ? "classic.killzoneOptional" : "games.result.killzoneLabel")}</label>
-          <select id="team-killzone-${index}" name="teamKillzone-${index}" ${optionalKillzone ? "" : "required"}><option value="">${t("games.result.notSelected")}</option>${optionsHtml(killzoneOptions, TGTVMapCatalog.editionName(tables[index]?.killzone) || "")}</select>
+          <select id="team-killzone-${index}" name="teamKillzone-${index}" ${optionalKillzone ? "" : "required"}><option value="">${t("games.result.notSelected")}</option>${killzoneOptionsHtml(tables[index]?.killzone)}</select>
         </div>
         <div class="field">
           <label for="team-layout-${index}">${t("admin.tournament.tables.field.deployment")}</label>
@@ -11049,7 +11049,7 @@ function roundMissionFields(tournament, round) {
       <label>${t("games.result.killzoneLabel")}</label>
       <select name="roundKillzone">
         <option value="">${t("games.result.notSelected")}</option>
-        ${optionsHtml(killzoneOptions, TGTVMapCatalog.editionName(mission.killzone) || "")}
+        ${killzoneOptionsHtml(mission.killzone)}
       </select>
     </div>
     <div class="field">

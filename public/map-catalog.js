@@ -7,6 +7,11 @@
   // Unversioned Volkus is deliberately not resolved: its historical edition is unknown.
   const aliases = { 'Bheta-Decima': 'Bheta-Decima 2025', Octarius: 'Octarius 2025',
     'WTC ITD': 'WTC ITD 2026', 'WTC Open': 'WTC Open 2025', 'Non-specific': 'Non-Specific Killzone' };
+  const retiredSets = ['Volkus', 'Squad-Games Gallowdark+', ...Object.keys(aliases)];
+  // Only an existing assignment gets a hidden, selected option so saving the form preserves it.
+  function savedSetOption(set) {
+    return retiredSets.includes(set) ? '<option hidden selected value="' + set + '">' + set + '</option>' : '';
+  }
   // Saved pool slots follow edition order and printed layout order. Append new editions at the end.
   const pools = {
     'Volkus Any': ['Volkus 2024', 'Volkus 2025', 'Volkus 2026'],
@@ -30,5 +35,5 @@
     const number = Number(value), maps = mapsFor(set);
     return Number.isInteger(number) && (maps.length ? maps.some(map => map.slot === number) : number >= 1 && number <= 6);
   }
-  return { ...data, editionName, mapsFor, layoutChoices, find, validLayout, isPool: set => Object.hasOwn(pools, set) };
+  return { ...data, retiredSets, savedSetOption, editionName, mapsFor, layoutChoices, find, validLayout, isPool: set => Object.hasOwn(pools, set) };
 });

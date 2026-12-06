@@ -1,8 +1,8 @@
 // Pure button workflow. Values come from the website's dictionaries and scoring.
 const { ValidationError } = require('../http/io');
 const { calculateApprovedOps, calculateSubmittedResult, calculateTieBreakers } = require('../domain/scoring');
-const { KILL_TEAMS, KILLZONES } = require('../domain/kill-teams');
-const { opsForGame } = require('../../public/game-data');
+const { KILL_TEAMS } = require('../domain/kill-teams');
+const { opsForGame, killzoneOptions } = require('../../public/game-data');
 const { validLayout, layoutChoices } = require('../../public/map-catalog');
 const digits = Array.from({ length: 10 }, (_, index) => index);
 const scoreFields = ['crit', 'tac', 'kill', 'primary'];
@@ -68,7 +68,7 @@ function choicesFor(game, state, field) {
   else if (field.field === 'primary') values = ['crit', 'kill', 'tac'];
   else if (field.field === 'faction') values = factions(player).length ? factions(player) : ['', ...KILL_TEAMS];
   else if (field.field === 'tacOp') values = ['', ...opsForGame(game).tacOpOptions];
-  else if (field.field === 'killzone') values = ['', ...KILLZONES];
+  else if (field.field === 'killzone') values = ['', ...killzoneOptions];
   else if (field.field === 'critOp') values = ['', ...opsForGame(game).critOpOptions];
   else if (field.field === 'layout') return [
     { value: null, labelKey: 'gameDraft.unset' },

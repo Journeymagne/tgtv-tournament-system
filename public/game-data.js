@@ -66,14 +66,7 @@ const killzoneOptions = [
   "Non-Specific Killzone",
   "Octarius 2025",
   "WTC Open 2025",
-  "WTC ITD 2026",
-  "Squad-Games Gallowdark+",
-  "Volkus",
-  "Bheta-Decima",
-  "Octarius",
-  "WTC ITD",
-  "WTC Open",
-  "Non-specific"
+  "WTC ITD 2026"
 ];
 
 const gameSystemOptions = ["Warhammer 40k Kill Team"];

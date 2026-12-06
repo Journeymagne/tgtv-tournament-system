@@ -667,6 +667,22 @@ test("rating replay and result correction commit without a game-user lock invers
   } finally { workers.forEach(c => c.release()); }
 });
 
+test("upcoming tournaments are ordered by start across public and admin pages", async () => {
+  const early = await createPublishedTournament({ name: "December Cup", startsAt: "2026-12-06T10:00:00Z" });
+  const late = await createPublishedTournament({ name: "June Cup", startsAt: "2027-06-24T10:00:00Z" });
+  const undated = await createPublishedTournament({ name: "Undated Cup" });
+  await client.query("UPDATE tournaments SET starts_at=NULL WHERE id=$1", [undated.id]);
+  await client.query("UPDATE tournaments SET status='registration_closed' WHERE id=$1", [early.id]);
+  for (const list of [tournamentsApi.listPublic, tournamentsApi.listAdmin]) {
+    const ids = [];
+    for (const page of ["1", "2", "3"]) {
+      const result = await list({ client, user: root, query: new URLSearchParams({ page, limit: "1" }) });
+      ids.push(result.tournaments[0].id);
+    }
+    assert.deepEqual(ids, [early.id, late.id, undated.id]);
+  }
+});
+
 test("my tournaments includes ownership, assigned management and participation with independent pagination", async () => {
   const player = await createUser("My Cup Player");
   const played = await createPublishedTournament({ name: "Played Cup" });

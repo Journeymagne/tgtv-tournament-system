@@ -2,6 +2,11 @@
 
 KT Companion release history, newest first.
 
+## 1.10.3 — 6 December 2026
+
+- Upcoming tournaments are ordered by start date and time, with the earliest first. Events without a start date appear at the end of the section.
+- The terrain picker no longer offers Squad-Games Gallowdark+, Volkus, Bheta-Decima, Octarius, WTC ITD, WTC Open or Non-specific. Year-specific sets, including Octarius 2025, are available for new tables.
+
 ## 1.10.2 — 6 December 2026
 
 - Tournament tables now offer Volkus 2026, Tomb World 2026 and Armageddon 2026, with six layouts per set. The previous Tomb World set is listed as Tomb World 2025.

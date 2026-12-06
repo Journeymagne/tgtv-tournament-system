@@ -67,11 +67,17 @@ test("tac ops list is complete", () => {
   ]);
 });
 
-// The client and the domain module each carry their own copy of these two
-// lists. Neither can require the other (one is a browser script, one is
-// server-side), so this test is what keeps the copies honest.
-test("killzones match the domain module", () => {
-  assert.deepEqual(gameData.killzoneOptions, KILLZONES);
+test("retired terrain is only shown as the saved value of an existing assignment", () => {
+  const { savedSetOption } = require("../../public/map-catalog");
+  const retired = ["Squad-Games Gallowdark+", "Volkus", "Bheta-Decima", "Octarius", "WTC ITD", "WTC Open", "Non-specific"];
+  assert.deepEqual(KILLZONES.filter(set => !retired.includes(set)), gameData.killzoneOptions);
+  for (const set of retired) {
+    assert.ok(KILLZONES.includes(set));
+    assert.equal(savedSetOption(set), '<option hidden selected value="' + set + '">' + set + '</option>');
+  }
+  assert.ok(gameData.killzoneOptions.includes("Octarius 2025"));
+  assert.equal(savedSetOption("Octarius 2025"), "");
+  assert.equal(savedSetOption(undefined), "");
 });
 
 test("crit ops match the domain module", () => {

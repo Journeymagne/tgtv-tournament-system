@@ -937,7 +937,7 @@ function adminTournamentTableRow(table, readOnly, soloIrl) {
             <label for="table-killzone-${table.id}">${t("games.result.killzoneLabel")}</label>
             <select id="table-killzone-${table.id}" name="table-killzone-${table.id}" ${disabled}>
               <option value="">${t("games.result.notSelected")}</option>
-              ${optionsHtml(killzoneOptions, TGTVMapCatalog.editionName(selection.killzone) || "")}
+              ${killzoneOptionsHtml(selection.killzone)}
             </select>
           </div>
           <div class="field">

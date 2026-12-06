@@ -272,6 +272,9 @@ module.exports = {
 async function listPage(client, query, user = null, { mine = false } = {}) {
   const {TOURNAMENT_COLUMNS} = require('../rows');
   const columns=TOURNAMENT_COLUMNS.split(',').map(s=>s.trim()).filter(s=>s&&!['logo_data','rules_link','round_draft','final_results'].includes(s)).map(s=>'t.'+s).join(',');
+  const upcoming = "t.status IN ('registration_open', 'registration_closed', 'draft')";
+  const sectionOrder = mine ? "" : `CASE WHEN t.status = 'in_progress' THEN 0 WHEN ${upcoming} THEN 1 ELSE 2 END,
+    CASE WHEN ${upcoming} THEN t.starts_at END ASC NULLS LAST, `;
   const result=await require('../../resources/pages').select(client, `SELECT ${columns}, ${providerSummarySql('t.provider_id')},
     CASE WHEN t.logo_data IS NOT NULL THEN '/api/tournament-logos/'||t.id||'?v='||left(encode(sha256(convert_to(t.logo_data,'UTF8')),'hex'),16) END AS logo_data,
     CASE WHEN t.rules_link LIKE 'data:%' THEN '/api/tournaments/'||t.slug||'/rules?v='||left(encode(sha256(convert_to(t.rules_link,'UTF8')),'hex'),16) ELSE t.rules_link END AS rules_link,
@@ -296,7 +299,7 @@ async function listPage(client, query, user = null, { mine = false } = {}) {
         )
       )
     ` : `($1::boolean AND ((t.provider_id IS NULL AND t.owner_user_id=$2) OR $3 OR t.id=ANY($4::int[])))
-      OR (NOT $1 AND t.status=ANY($5::text[]))`} ORDER BY t.created_at DESC,t.id DESC`,
+      OR (NOT $1 AND t.status=ANY($5::text[]))`} ORDER BY ${sectionOrder}t.created_at DESC, t.id DESC`,
     mine ? [user?.id || null, user?.managedTournamentIds || [], ["registration_open", "registration_closed", "in_progress"]]
       : [!!user,user?.id||null,!!(user?.isAdmin||user?.isSuperAdmin),user?.managedTournamentIds||[],PUBLISHED_STATUSES],query);
   return {tournaments:result.rows.map(mapTournament),pagination:result.pagination};
