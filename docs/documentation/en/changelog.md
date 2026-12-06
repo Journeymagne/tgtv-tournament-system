@@ -2,6 +2,11 @@
 
 KT Companion release history, newest first.
 
+## 1.10.2 — 6 December 2026
+
+- Tournament tables now offer Volkus 2026, Tomb World 2026 and Armageddon 2026, with six layouts per set. The previous Tomb World set is listed as Tomb World 2025.
+- Organizers can roll one of 18 layouts with Volkus Any or one of 12 with Tomb World Any. The match shows the edition and number of the selected layout.
+
 ## 1.10.1 — 5 December 2026
 
 - Tournament summaries, the Mini App and game tools now group their metrics in a single row that wraps on narrow screens.
