@@ -149,7 +149,8 @@ const MIGRATIONS = [
   require("./migrations/149_tournament_list_terrain_release_notes"),
   require("./migrations/150_tournament_prematch_release_notes"),
   require("./migrations/151_manual_score_tac_op_release_notes"),
-  require("./migrations/152_tournament_pre_match_default")
+  require("./migrations/152_tournament_pre_match_default"),
+  require("./migrations/153_captain_matchups_release_notes")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `
