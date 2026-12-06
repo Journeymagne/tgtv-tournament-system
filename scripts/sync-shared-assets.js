@@ -12,7 +12,7 @@ const assets = [
   'companion-notifications.css', 'companion/css/common.css', 'companion/css/base.css',
   'companion/css/components.css', 'companion/css/nav.css', 'training/journey-shared.css',
   'exodite-runner.css', 'styles.css', 'dice/dice.css', 'miniapp/app.css',
-  'team-picker.js', 'team-picker.css', 'account-email.css', 'faq/faq.css', 'studio/style.css', 'account/account.js',
+  'score-stepper.js', 'score-stepper.css', 'team-picker.js', 'team-picker.css', 'account-email.css', 'faq/faq.css', 'studio/style.css', 'account/account.js',
   'studio/login.js', 'studio/account.js', 'i18n/ru.js', 'i18n/en.js',
   'approved-ops-2026/match.css', 'approved-ops-2026/match.js', 'approved-ops-2026/manifest.js', 'approved-ops-2026/archetypes.js',
   'documentation.js', 'documentation.css', 'tournament-results.js', 'tournament-results.css', 'table-layout.js'

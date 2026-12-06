@@ -1,0 +1,36 @@
+score-stepper {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: stretch;
+}
+score-stepper button {
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: inherit;
+  font: inherit;
+  font-size: 20px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+score-stepper button:disabled {
+  opacity: .45;
+  cursor: default;
+}
+score-stepper input[type="number"] {
+  min-width: 0;
+  width: 100%;
+  padding-inline: 2px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+}
+score-stepper input::-webkit-inner-spin-button,
+score-stepper input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+}
+.score-fields:has(score-stepper) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 138px), 1fr));
+}

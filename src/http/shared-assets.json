@@ -1,5 +1,5 @@
 {
-  "version": "shared-52b190265864",
+  "version": "shared-1fc2327edb6a",
   "assets": [
     "miniapp/app.js",
     "training/app.js",
@@ -25,6 +25,8 @@
     "styles.css",
     "dice/dice.css",
     "miniapp/app.css",
+    "score-stepper.js",
+    "score-stepper.css",
     "team-picker.js",
     "team-picker.css",
     "account-email.css",

@@ -62,6 +62,13 @@ test("new tournaments default to the current season and retain an explicitly sel
   assert.throws(() => normalizeNewTournament({ seasonId: "unknown-season" }, 1, "invalid-season"), /valid season/);
 });
 
+test("new tournaments use pre-match choices only when explicitly enabled", () => {
+  for (const participantMode of ["individual", "team"]) {
+    assert.equal(normalizeNewTournament({ format: "swiss", participantMode }, 1, "default").tacOpChoice, false);
+    assert.equal(normalizeNewTournament({ format: "swiss", participantMode, tacOpChoice: true }, 1, "opt-in").tacOpChoice, true);
+  }
+});
+
 test("tournaments can be published without a scheduled start date in either venue", () => {
   for (const venueMode of ["tts", "irl"]) {
     const tournament = normalizeNewTournament({ name: "Unscheduled Cup", venueMode }, 1, "unscheduled-cup");

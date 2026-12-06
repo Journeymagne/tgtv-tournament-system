@@ -1934,6 +1934,7 @@ function preserveTeamPairingDrafts() {
         const select = form.elements.namedItem(name);
         if (select && (!select.options || [...select.options].some((option) => option.value === value))) {
           select.value = value;
+          if (select.dataset?.swapGroup) select.dataset.previousValue = value;
           if (select.options) syncUserSelect(select, true);
         }
       }
@@ -4060,7 +4061,7 @@ function loadAdminUi() {
   if (adminUiPromise) return adminUiPromise;
   adminUiPromise = new Promise((resolve) => {
     const script = document.createElement("script");
-    script.src = "/admin.js?v=terrain-1.10.3";
+    script.src = "/admin.js?v=team-table-scoring";
     // Resolves either way: a failed load leaves the placeholder below in
     // charge, so the rest of the page still renders for the administrator.
     script.onload = () => resolve(window.TGTV_ADMIN || null);
@@ -7555,8 +7556,8 @@ function renderResultForm(gameId, options = {}) {
             <div class="tiebreaker-grid">
               ${game.players.map((player) => `
                 <div class="field">
-                  <label>${t("games.result.tiebreaker.aplPlayerLabel", { name: escapeHtml(player.name) })}</label>
-                  <input data-tiebreaker-input name="apl-${player.id}" type="number" min="0" max="99" value="${existingResult?.tiebreakers?.apl?.[player.id] ?? 0}">
+                  <label for="score-apl-${player.id}">${t("games.result.tiebreaker.aplPlayerLabel", { name: escapeHtml(player.name) })}</label>
+                  <score-stepper><input id="score-apl-${player.id}" inputmode="numeric" data-tiebreaker-input name="apl-${player.id}" type="number" min="0" max="99" value="${existingResult?.tiebreakers?.apl?.[player.id] ?? 0}"></score-stepper>
                 </div>
               `).join("")}
               <div class="field">
@@ -7795,8 +7796,8 @@ function renderTournamentResultForm(data, match, options = {}) {
             <div class="tiebreaker-grid">
               ${game.players.map((player) => `
                 <div class="field">
-                  <label>${t("games.result.tiebreaker.aplPlayerLabel", { name: escapeHtml(player.name) })}</label>
-                  <input data-tiebreaker-input name="apl-${player.id}" type="number" min="0" max="99" value="${existingResult?.tiebreakers?.apl?.[player.id] ?? 0}">
+                  <label for="score-apl-${player.id}">${t("games.result.tiebreaker.aplPlayerLabel", { name: escapeHtml(player.name) })}</label>
+                  <score-stepper><input id="score-apl-${player.id}" inputmode="numeric" data-tiebreaker-input name="apl-${player.id}" type="number" min="0" max="99" value="${existingResult?.tiebreakers?.apl?.[player.id] ?? 0}"></score-stepper>
                 </div>
               `).join("")}
               <div class="field">
@@ -8078,8 +8079,8 @@ function scoreCard(player, score = {}, pack, manualTournamentResult = false) {
       <div class="score-fields">
         ${["crit", "tac", "kill"].map((op) => `
           <div class="field">
-            <label>${t(opLabels[op])}</label>
-            <input data-score-input name="${op}-${player.id}" type="number" min="0" max="6" value="${score[op] ?? 0}">
+            <label for="score-${op}-${player.id}">${t(opLabels[op])}</label>
+            <score-stepper><input id="score-${op}-${player.id}" inputmode="numeric" data-score-input name="${op}-${player.id}" type="number" min="0" max="6" value="${score[op] ?? 0}"></score-stepper>
           </div>
         `).join("")}
       </div>
@@ -9696,7 +9697,7 @@ function teamMatchScoreLabel(match) {
 
 function teamManualPairingForm(match) {
   const members = roster => (roster?.members || []).filter(member => !member.endedAt && (member.userId || member.isProxy));
-  const select = (name, values, label, selectedIndex) => `<label>${escapeHtml(label)}<select name="${name}" required>${teamSizeFor(match) === 2 ? `<option value="">${t("games.result.notSelected")}</option>` : ""}${values.map((value,index) => `<option value="${escapeHtml(value.value)}" ${index === selectedIndex ? "selected" : ""}>${escapeHtml(value.label)}</option>`).join("")}</select></label>`;
+  const select = (name, values, label, selectedIndex) => `<label>${escapeHtml(label)}<select name="${name}" data-swap-group="${name.replace(/-\d+$/, "")}" required>${teamSizeFor(match) === 2 ? `<option value="">${t("games.result.notSelected")}</option>` : ""}${values.map((value,index) => `<option value="${escapeHtml(value.value)}" ${index === selectedIndex ? "selected" : ""}>${escapeHtml(value.label)}</option>`).join("")}</select></label>`;
   const players = roster => members(roster).map(member => ({ value: member.id, label: teamPairingMemberLabel(member) }));
   const tables = (match.tables || teamTournamentTables(match.tournamentId)).filter(table => match.tableIds.includes(table.id)).map(table => ({ value: table.id, label: tableLabel(table) }));
   return `<form data-team-pairing-form="manual" data-pairing-size="${teamSizeFor(match)}" data-team-match-id="${match.id}" class="team-manual-pairing"><h4>${t(match.pairingType === "wtc_doubles" ? "wtcDoubles.manual" : match.pairingType === "doubles" ? "doubles.manual" : "classic.manual")}</h4>
@@ -10031,7 +10032,7 @@ function teamCaptainPairingControl(match, tournament) {
 function wtcDoublesChoiceForm(match, side) {
   const action = match.nextAction;
   if (!action || action.side !== side) return `<span class="muted">${t('teams.pairing.waitingTurn')}</span>`;
-  const select = (name,label,items) => `<label>${escapeHtml(label)}<select name="${name}" required><option value="">${t('games.result.notSelected')}</option>${items.map(item=>`<option value="${escapeHtml(item.value)}">${escapeHtml(item.label)}</option>`).join('')}</select></label>`;
+  const select = (name,label,items) => `<label>${escapeHtml(label)}<select name="${name}" data-swap-group="${name.replace(/-\d+$/, "")}" required><option value="">${t('games.result.notSelected')}</option>${items.map(item=>`<option value="${escapeHtml(item.value)}">${escapeHtml(item.label)}</option>`).join('')}</select></label>`;
   let fields = '';
   const players = roster => activeRosterMembersForUi(roster).map(member=>({value:member.id,label:teamPairingMemberLabel(member)}));
   if (action.kind === 'right') fields = select('right',t('wtcDoubles.right'),['pairings','tables'].map(value=>({value,label:t('wtcDoubles.'+value)})));
@@ -11036,13 +11037,13 @@ function teamRoundSetupMatchRow(match = {}, tables = []) {
   const tournament = state.adminTournamentDetail?.tournament || {};
   const size = teamSizeFor(tournament);
   const sharedTables = tournament.venueMode === "tts" && tournament.pairingType !== "sword_shield_classic";
-  return `<div class="row-card compact-row-card round-setup-match-row"><div class="row-main"><div class="round-setup-match-grid">${teamRoundSetupRosterSelect("rosterAId", match.rosterAId)}${teamRoundSetupRosterSelect("rosterBId", match.rosterBId)}${sharedTables ? "" : `<label>${t("classic.line", { number: "" })}<select name="lineNumber">${Array.from({ length: tables.length / size }, (_, index) => `<option value="${index+1}" ${Number(match.lineNumber || match.bracketPosition) === index+1 ? "selected" : ""}>${t("classic.line", { number: index+1 })} · ${tables.slice(index*size,index*size+size).map(table => table.tableNumber).join(", ")}</option>`).join("")}</select></label>`}</div><div data-pairing-warnings></div></div></div>`;
+  return `<div class="row-card compact-row-card round-setup-match-row"><div class="row-main"><div class="round-setup-match-grid">${teamRoundSetupRosterSelect("rosterAId", match.rosterAId)}${teamRoundSetupRosterSelect("rosterBId", match.rosterBId)}${sharedTables ? "" : `<label>${t("classic.line", { number: "" })}<select name="lineNumber" data-swap-group="line">${Array.from({ length: tables.length / size }, (_, index) => `<option value="${index+1}" ${Number(match.lineNumber || match.bracketPosition) === index+1 ? "selected" : ""}>${t("classic.line", { number: index+1 })} · ${tables.slice(index*size,index*size+size).map(table => table.tableNumber).join(", ")}</option>`).join("")}</select></label>`}</div><div data-pairing-warnings></div></div></div>`;
 }
 
 function teamRoundSetupRosterSelect(name, selectedId = "") {
   const rosters = (state.adminTournamentDetail?.rosters || []).filter((roster) => ["registered", "active"].includes(roster.status));
   const allowBye = teamSizeFor(state.adminTournamentDetail?.tournament) !== 2 && name === "rosterBId" && rosters.length % 2 === 1;
-  return `<div class="field"><label>${name === "rosterAId" ? t("teams.tournament.rosterA") : t("teams.tournament.rosterB")}</label><team-picker><select name="${name}" ${allowBye ? "" : "required"}><option value="" ${!selectedId ? "selected" : ""}>${t(allowBye ? "teams.pairing.bye" : "games.result.notSelected")}</option>${rosters.map((roster) => `<option value="${roster.id}" ${Number(selectedId) === roster.id ? "selected" : ""}>${escapeHtml(roster.name)}</option>`).join("")}</select></team-picker></div>`;
+  return `<div class="field"><label>${name === "rosterAId" ? t("teams.tournament.rosterA") : t("teams.tournament.rosterB")}</label><team-picker><select name="${name}" data-swap-group="roster" ${allowBye ? "" : "required"}><option value="" ${!selectedId ? "selected" : ""}>${t(allowBye ? "teams.pairing.bye" : "games.result.notSelected")}</option>${rosters.map((roster) => `<option value="${roster.id}" ${Number(selectedId) === roster.id ? "selected" : ""}>${escapeHtml(roster.name)}</option>`).join("")}</select></team-picker></div>`;
 }
 
 function roundMissionFields(tournament, round) {
@@ -11142,6 +11143,28 @@ function tableLabel(table = {}) {
   ].filter(Boolean).join(" / ");
 }
 
+function rememberPairingSelections(form) {
+  for (const field of form.querySelectorAll("select[data-swap-group]")) field.dataset.previousValue = field.value;
+}
+
+function swapPairingSelection(form, field) {
+  const group = field.dataset.swapGroup;
+  if (!group) return;
+  const other = [...form.querySelectorAll("select[data-swap-group]")].find(candidate =>
+    candidate !== field && candidate.dataset.swapGroup === group && field.value && candidate.value === field.value
+  );
+  if (other) {
+    other.value = field.dataset.previousValue || "";
+    // A team bye occupies the B slot. Keep the remaining team in A.
+    if (other.name === "rosterAId" && !other.value) {
+      const partner = other.closest(".round-setup-match-row").querySelector('[name="rosterBId"]');
+      other.value = partner.value;
+      partner.value = "";
+    }
+  }
+  rememberPairingSelections(form);
+}
+
 function roundSetupShuffleFields(form) {
   return [...form.querySelectorAll(".round-setup-match-row select")].filter(select =>
     ["participantAId", "participantBId", "rosterAId", "rosterBId"].includes(select.name) &&
@@ -11185,6 +11208,7 @@ function updateRoundSetupSummary(summary, form, preview) {
 function wireRoundSetupModal(tournament, tables, preview = {}) {
   const form = document.querySelector("[data-round-setup-form]");
   const updatePlayers = () => {
+    if (preview.teamRound && !preview.tableOnly) rememberPairingSelections(form);
     updateRoundSetupPlayerSelects();
     if (!preview.tableOnly) updateRoundSetupWarnings(tournament, tables, preview);
     const shuffle = form.querySelector("[data-round-setup-shuffle]");
@@ -11239,6 +11263,7 @@ function wireRoundSetupModal(tournament, tables, preview = {}) {
     updatePlayers();
   });
   document.querySelector("[data-round-setup-list]")?.addEventListener("change", (event) => {
+    if (event.target.dataset.swapGroup) swapPairingSelection(form, event.target);
     if (["participantAId", "participantBId", "rosterAId", "rosterBId"].includes(event.target?.name)) {
       updatePlayers();
       return;
@@ -11335,6 +11360,11 @@ function updateRoundSetupPlayerSelects() {
     if (input.value) assigned.add(input.value);
   });
   selects.forEach((select) => {
+    if (select.name === "rosterAId" || select.name === "rosterBId") {
+      const picker = select.closest("team-picker");
+      if (picker?.input) picker.sync();
+      return;
+    }
     select.querySelectorAll("option").forEach((option) => {
       option.disabled = Boolean(option.value && option.value !== select.value && assigned.has(option.value));
     });
@@ -11705,18 +11735,12 @@ function wireTeamTournamentControls(data, options = {}) {
       if (!form.querySelector("[data-team-form-warnings]")) {
         form.querySelector('[type="submit"]')?.insertAdjacentHTML("beforebegin", '<div data-team-form-warnings aria-live="polite"></div>');
       }
-      onLive(form, "change", () => updateTeamPairingFormWarnings(form, data));
+      rememberPairingSelections(form);
+      onLive(form, "change", event => {
+        swapPairingSelection(form, event.target);
+        updateTeamPairingFormWarnings(form, data);
+      });
       updateTeamPairingFormWarnings(form, data);
-    }
-    if ((form.dataset.teamPairingForm === "manual" && Number(form.dataset.pairingSize) === 2) || form.dataset.wtcDoubles) {
-      const updateChoices = () => {
-        for (const prefix of ["player-a-", "player-b-", "table-", "mission-"]) {
-          const selects = [...form.querySelectorAll(`select[name^="${prefix}"]`)];
-          for (const select of selects) for (const option of select.options) option.disabled = Boolean(option.value && selects.some(other => other !== select && other.value === option.value));
-        }
-      };
-      onLive(form, "change", updateChoices);
-      updateChoices();
     }
     onLive(form, "submit", async (event) => {
       event.preventDefault();
