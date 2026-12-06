@@ -118,7 +118,7 @@ async function insert(client, tournament) {
       tournament.pairingMode || "backet_random",
       tournament.providerId ?? null,
       tournament.approvedOpsId || DEFAULT_APPROVED_OPS,
-      tournament.tacOpChoice !== false
+      tournament.tacOpChoice === true
     ]
   );
   return mapTournament(rows[0]);

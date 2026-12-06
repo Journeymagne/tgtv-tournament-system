@@ -731,7 +731,7 @@ function adminTournamentSetupForm(data, { active, creating, canApplyTiebreakers 
               ${venueModeOptions.map((option) => `<option value="${escapeHtml(option.key)}" ${(tournament.venueMode || "tts") === option.key ? "selected" : ""}>${escapeHtml(t(option.labelKey))}</option>`).join("")}
             </select>
           </div>
-          <label class="checkbox-line"><input type="checkbox" name="tacOpChoice" data-read-only="${readOnly}" ${tournament.tacOpChoice === false ? "" : "checked"} ${textLockAttrs}>
+          <label class="checkbox-line"><input type="checkbox" name="tacOpChoice" data-read-only="${readOnly}" ${tournament.tacOpChoice === true ? "checked" : ""} ${textLockAttrs}>
             <span>${t("admin.tournament.field.tacOpChoice")}</span></label>
           ${adminTournamentVenueAddressField(tournament, textLockAttrs)}
         </div>

@@ -22,3 +22,21 @@ test('editing a running WTC Doubles tournament does not submit locked faction se
   const form={dataset:{},elements:{name:{value:'Renamed'},participantMode:{value:'team',disabled:true},pairingType:{value:'wtc_doubles',disabled:true},factionCount:{value:'1',disabled:true}},querySelectorAll:()=>[]};
   const body=collect(form);assert.equal(body.name,'Renamed');assert.equal(Object.hasOwn(body,'factionCount'),false);
 });
+
+test("captain swaps assigned players on one side, including moves into empty matchups", () => {
+  const makeSlot = value => ({ value, dataset: {} });
+  const a = ["1", "2", ""].map(makeSlot), b = ["4", "5", "6"].map(makeSlot);
+  const form = { dataset: { pairingSize: "3" }, querySelectorAll: selector => selector.includes("player-a-") ? a : b };
+  const sync = new Function(fn("syncCaptainMatchupChoices") + ";return syncCaptainMatchupChoices;")();
+  sync(form);
+  a[0].value = "2";
+  sync(form, a[0]);
+  assert.deepEqual(a.map(slot => slot.value), ["2", "1", ""]);
+  a[2].value = "2";
+  sync(form, a[2]);
+  assert.deepEqual(a.map(slot => slot.value), ["", "1", "2"]);
+  assert.deepEqual(b.map(slot => slot.value), ["4", "5", "6"]);
+  b[1].value = "6";
+  sync(form, b[1]);
+  assert.deepEqual(b.map(slot => slot.value), ["4", "6", "5"]);
+});

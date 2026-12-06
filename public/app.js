@@ -1937,6 +1937,7 @@ function preserveTeamPairingDrafts() {
           if (select.options) syncUserSelect(select, true);
         }
       }
+      if (form.dataset.teamPairingForm === "manual" || form.dataset.wtcDoubles) syncCaptainMatchupChoices(form);
     });
   };
 }
@@ -4060,7 +4061,7 @@ function loadAdminUi() {
   if (adminUiPromise) return adminUiPromise;
   adminUiPromise = new Promise((resolve) => {
     const script = document.createElement("script");
-    script.src = "/admin.js?v=terrain-1.10.3";
+    script.src = "/admin.js?v=team-table-scoring";
     // Resolves either way: a failed load leaves the placeholder below in
     // charge, so the rest of the page still renders for the administrator.
     script.onload = () => resolve(window.TGTV_ADMIN || null);
@@ -7555,8 +7556,8 @@ function renderResultForm(gameId, options = {}) {
             <div class="tiebreaker-grid">
               ${game.players.map((player) => `
                 <div class="field">
-                  <label>${t("games.result.tiebreaker.aplPlayerLabel", { name: escapeHtml(player.name) })}</label>
-                  <input data-tiebreaker-input name="apl-${player.id}" type="number" min="0" max="99" value="${existingResult?.tiebreakers?.apl?.[player.id] ?? 0}">
+                  <label for="score-apl-${player.id}">${t("games.result.tiebreaker.aplPlayerLabel", { name: escapeHtml(player.name) })}</label>
+                  <score-stepper><input id="score-apl-${player.id}" inputmode="numeric" data-tiebreaker-input name="apl-${player.id}" type="number" min="0" max="99" value="${existingResult?.tiebreakers?.apl?.[player.id] ?? 0}"></score-stepper>
                 </div>
               `).join("")}
               <div class="field">
@@ -7795,8 +7796,8 @@ function renderTournamentResultForm(data, match, options = {}) {
             <div class="tiebreaker-grid">
               ${game.players.map((player) => `
                 <div class="field">
-                  <label>${t("games.result.tiebreaker.aplPlayerLabel", { name: escapeHtml(player.name) })}</label>
-                  <input data-tiebreaker-input name="apl-${player.id}" type="number" min="0" max="99" value="${existingResult?.tiebreakers?.apl?.[player.id] ?? 0}">
+                  <label for="score-apl-${player.id}">${t("games.result.tiebreaker.aplPlayerLabel", { name: escapeHtml(player.name) })}</label>
+                  <score-stepper><input id="score-apl-${player.id}" inputmode="numeric" data-tiebreaker-input name="apl-${player.id}" type="number" min="0" max="99" value="${existingResult?.tiebreakers?.apl?.[player.id] ?? 0}"></score-stepper>
                 </div>
               `).join("")}
               <div class="field">
@@ -8078,8 +8079,8 @@ function scoreCard(player, score = {}, pack, manualTournamentResult = false) {
       <div class="score-fields">
         ${["crit", "tac", "kill"].map((op) => `
           <div class="field">
-            <label>${t(opLabels[op])}</label>
-            <input data-score-input name="${op}-${player.id}" type="number" min="0" max="6" value="${score[op] ?? 0}">
+            <label for="score-${op}-${player.id}">${t(opLabels[op])}</label>
+            <score-stepper><input id="score-${op}-${player.id}" inputmode="numeric" data-score-input name="${op}-${player.id}" type="number" min="0" max="6" value="${score[op] ?? 0}"></score-stepper>
           </div>
         `).join("")}
       </div>
@@ -9692,6 +9693,28 @@ function teamMatchScoreLabel(match) {
   }
   const points = `${match.teamTournamentPointsA ?? 0}:${match.teamTournamentPointsB ?? 0} TTP`;
   return `${points} · ${match.teamGamePointsA}:${match.teamGamePointsB} GP`;
+}
+
+function syncCaptainMatchupChoices(form, changed) {
+  for (const side of ["a", "b"]) {
+    const players = [...form.querySelectorAll(`select[name^="player-${side}-"]`)];
+    if (changed?.value && players.includes(changed)) {
+      const previousSlot = players.find(slot => slot !== changed && slot.value === changed.value);
+      if (previousSlot) previousSlot.value = changed.dataset.previousPlayer || "";
+    }
+    for (const slot of players) slot.dataset.previousPlayer = slot.value;
+  }
+
+  if (Number(form.dataset.pairingSize) === 2 || form.dataset.wtcDoubles) {
+    for (const prefix of ["table-", "mission-"]) {
+      const fields = [...form.querySelectorAll(`select[name^="${prefix}"]`)];
+      for (const field of fields) {
+        for (const option of field.options) {
+          option.disabled = Boolean(option.value && fields.some(other => other !== field && other.value === option.value));
+        }
+      }
+    }
+  }
 }
 
 function teamManualPairingForm(match) {
@@ -11705,18 +11728,12 @@ function wireTeamTournamentControls(data, options = {}) {
       if (!form.querySelector("[data-team-form-warnings]")) {
         form.querySelector('[type="submit"]')?.insertAdjacentHTML("beforebegin", '<div data-team-form-warnings aria-live="polite"></div>');
       }
-      onLive(form, "change", () => updateTeamPairingFormWarnings(form, data));
+      syncCaptainMatchupChoices(form);
+      onLive(form, "change", event => {
+        syncCaptainMatchupChoices(form, event.target);
+        updateTeamPairingFormWarnings(form, data);
+      });
       updateTeamPairingFormWarnings(form, data);
-    }
-    if ((form.dataset.teamPairingForm === "manual" && Number(form.dataset.pairingSize) === 2) || form.dataset.wtcDoubles) {
-      const updateChoices = () => {
-        for (const prefix of ["player-a-", "player-b-", "table-", "mission-"]) {
-          const selects = [...form.querySelectorAll(`select[name^="${prefix}"]`)];
-          for (const select of selects) for (const option of select.options) option.disabled = Boolean(option.value && selects.some(other => other !== select && other.value === option.value));
-        }
-      };
-      onLive(form, "change", updateChoices);
-      updateChoices();
     }
     onLive(form, "submit", async (event) => {
       event.preventDefault();

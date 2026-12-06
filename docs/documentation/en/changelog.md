@@ -2,6 +2,12 @@
 
 KT Companion release history, newest first.
 
+## 1.10.6 — 7 December 2026
+
+- When setting pairings, a captain can select a player already assigned to another game. The two players on that roster immediately swap places. This also works during the pairing step in WTC Doubles.
+- On the website and in the Telegram Mini App, the − and + buttons adjust the score by one point. Typing a digit replaces the initial zero.
+- Pre-match choices are off by default in new individual and team tournaments. Organizers can enable them in tournament settings.
+
 ## 1.10.5 — 6 December 2026
 
 - Tournament organizers and administrators can leave the Tac Op name blank when entering an Approved Ops 2026 result manually. Each player's Primary is still required to calculate the score.

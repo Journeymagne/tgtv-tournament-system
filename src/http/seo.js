@@ -14,7 +14,7 @@ const dictionaries = {
 const SITE_NAME = "KT Companion";
 const DEFAULT_DESCRIPTION =
   "Kill Team rankings, tournament standings, matchmaking, match results, and All Kill Team Challenge tracking.";
-const ASSET_VERSION = "prematch-1.10.5";
+const ASSET_VERSION = "captain-matchups";
 const { version: SHARED_ASSET_VERSION } = require("./shared-assets.json");
 
 function requestOrigin(req) {
@@ -196,6 +196,8 @@ function baseHead({ title, description, canonical, imageUrl, robots = "index, fo
     <link rel="stylesheet" href="/companion-tabs.css?v=${SHARED_ASSET_VERSION}">
     <link rel="stylesheet" href="/styles.css?v=${SHARED_ASSET_VERSION}">
     <link rel="stylesheet" href="/approved-ops-2026/match.css?v=${SHARED_ASSET_VERSION}">
+  <link rel="stylesheet" href="/score-stepper.css?v=${SHARED_ASSET_VERSION}">
+  <script defer src="/score-stepper.js?v=${SHARED_ASSET_VERSION}"></script>
     <link rel="stylesheet" href="/team-picker.css?v=${SHARED_ASSET_VERSION}">
     <script src="/team-picker.js?v=${SHARED_ASSET_VERSION}" defer></script>
     <link rel="stylesheet" href="/map-catalog-ui.css?v=${ASSET_VERSION}">

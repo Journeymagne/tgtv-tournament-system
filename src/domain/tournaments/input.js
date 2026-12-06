@@ -339,7 +339,7 @@ function normalizeNewTournament(body = {}, ownerUserId, slug) {
     startsAt: patch.startsAt || null,
     registrationLimit: patch.registrationLimit || null,
     factionCount: patch.factionCount || 1,
-    tacOpChoice: patch.tacOpChoice !== false,
+    tacOpChoice: patch.tacOpChoice === true,
     rulesSummary: patch.rulesSummary || "",
     rulesLink: patch.rulesLink || "",
     logoData: patch.logoData || null,
