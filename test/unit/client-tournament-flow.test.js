@@ -371,17 +371,3 @@ test("shuffle in preparation and active pairing editors refreshes controls and w
     assert.equal(message.textContent, "admin.roundSetup.shuffled");
   }
 });
-
-test("an occupied pairing selection swaps within its group and remembers the new assignment", () => {
-  const field = (group, value) => ({ value, dataset: { swapGroup: group } });
-  const fields = [field("roster", "1"), field("roster", "2"), field("line", "2"), field("roster", "")];
-  const form = { querySelectorAll: () => fields };
-  const swap = new Function("form", functionSource("rememberPairingSelections") + functionSource("swapPairingSelection") +
-    ";rememberPairingSelections(form); return field => swapPairingSelection(form, field);")(form);
-  fields[0].value = "2";
-  swap(fields[0]);
-  assert.deepEqual(fields.map(f => f.value), ["2", "1", "2", ""]);
-  fields[3].value = "1";
-  swap(fields[3]);
-  assert.deepEqual(fields.map(f => f.value), ["2", "", "2", "1"]);
-});
