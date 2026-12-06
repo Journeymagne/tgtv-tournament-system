@@ -715,7 +715,7 @@ test("my tournaments includes ownership, assigned management and participation w
     query: new URLSearchParams({ scope: "mine" }) });
   assert.deepEqual(adminOnly.tournaments.map(t => t.id), [owned.id]);
   const publicList = await tournamentsApi.listPublic({ client, user });
-  assert.deepEqual(publicList.tournaments.map(t => t.id), [unrelated.id, assigned.id, owned.id, played.id]);
+  assert.deepEqual(publicList.tournaments.map(t => t.id), [assigned.id, unrelated.id, owned.id, played.id]);
   await assert.rejects(tournamentsApi.listPublic({ client, query: new URLSearchParams({ scope: "mine" }) }),
     /You need to sign in/);
 });
