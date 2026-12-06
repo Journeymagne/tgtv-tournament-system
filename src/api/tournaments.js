@@ -2379,9 +2379,9 @@ async function completeMatch(
   return matchesRepo.findById(client, match.id);
 }
 
-function preMatchResultBody(client, tournament, match, body, participants) {
+function preMatchResultBody(client, tournament, match, body, participants, options) {
   const game = { id: match.gameId, approvedOpsId: tournament.approvedOpsId, result: match.result, pendingResult: match.pendingResult };
-  return require("./pre-match").resultBody(client, game, body, tournament, participants);
+  return require("./pre-match").resultBody(client, game, body, tournament, participants, options);
 }
 
 async function submitResult({ client, user, params, body }) {
@@ -2499,6 +2499,7 @@ async function rejectResult({ client, user, params }) {
 
 async function saveMatchResultAdmin({ client, user, params, body }) {
   const tournament = await requireTournament(client, params.id, { forUpdate: true });
+  if (!canManageTournament(user, tournament)) throw new HttpError(403, "Tournament access required");
   if (tournament.status !== TOURNAMENT_STATUSES.IN_PROGRESS) {
     throw new HttpError(409, "Tournament is not in progress");
   }
@@ -2513,7 +2514,7 @@ async function saveMatchResultAdmin({ client, user, params, body }) {
   assertTournamentResultContext(body, match, { participantA, participantB });
   const playerAId = participantResultKey(participantA);
   const playerBId = participantResultKey(participantB);
-  body = await preMatchResultBody(client, tournament, match, body, [participantA, participantB]);
+  body = await preMatchResultBody(client, tournament, match, body, [participantA, participantB], { skipUnrevealed: body.skipPreMatch === true });
   const result = calculateSubmittedResult(body, playerAId, playerBId, opsForGame(tournament));
   validateResultFactions(tournament, result, [participantA, participantB]);
   const completed = await completeMatch(client, tournament, match, participants, user, result, user.id, {

@@ -2,6 +2,11 @@
 
 KT Companion release history, newest first.
 
+## 1.10.4 — 6 December 2026
+
+- Tournament organizers and administrators can skip pre-match and enter the score directly for an individual or team tournament game. Sealed player choices stay private.
+- Nobz Mob can choose from six Seek & Destroy and Security Tac Ops during pre-match.
+
 ## 1.10.3 — 6 December 2026
 
 - Upcoming tournaments are ordered by start date and time, with the earliest first. Events without a start date appear at the end of the section.

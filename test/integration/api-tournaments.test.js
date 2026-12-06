@@ -177,6 +177,31 @@ test("tournament pre-match checks registered factions and guards both match resu
   assert.equal(saved.scores[a.id].primary, "kill");
 });
 
+test("a tournament manager can record a manual result while pre-match choices are sealed", async () => {
+  const { tournament, started } = await reviewSoloCup(4, { tacOpChoice: true });
+  const owner = await createUser("Tournament organizer");
+  await client.query("UPDATE tournaments SET owner_user_id=$2 WHERE id=$1", [tournament.id, owner.id]);
+  const preMatch = require("../../src/api/pre-match");
+  for (const [index, match] of started.rounds[0].matches.entries()) {
+    const player = await usersRepo.findById(client, match.participantA.userId);
+    const params = { id: tournament.id, matchId: match.id };
+    const gameParams = { id: match.gameId };
+    const body = { scores: scores(player.id, match.participantB.userId), skipPreMatch: true };
+    await inTransaction(client, () => preMatch.change({ client, user: player, params: gameParams,
+      body: { action: "confirm", faction: "Nobz Mob", tacOp: "Trophies", primary: "kill", passOpponent: index === 1 } }));
+    await assert.rejects(tournamentsApi.submitResult({ client, user: player, params, body }), { status: 409 });
+    await assert.rejects(tournamentsApi.saveMatchResultAdmin({ client, user: player, params, body }), { status: 403 });
+    const manager = index === 0 ? owner : root;
+    assert.deepEqual((await preMatch.get({ client, user: manager, params: gameParams })).body.choices, {});
+    await tournamentsApi.saveMatchResultAdmin({ client, user: manager, params, body });
+    const saved = await gamesRepo.findById(client, match.gameId);
+    assert.equal(saved.status, "completed");
+    assert.equal(saved.result.scores[player.id].primary, "crit");
+    assert.equal(saved.result.scores[player.id].tacOp, "");
+    assert.deepEqual((await preMatch.get({ client, user: manager, params: gameParams })).body.choices, {});
+  }
+});
+
 test("IRL preparation rejects shared physical tables and reserves later explicit assignments", async () => {
   const tournament = await createPublishedTournament({ format: "swiss", swissRoundCount: 3, venueMode: "irl" });
   for (const name of ["Table One", "Table Two", "Table Three", "Table Four"]) {
@@ -519,6 +544,7 @@ test("Swiss generation uses the displayed standings after opponents leave", asyn
 for (const pairingType of ["shield_sword", "sword_shield_classic"]) {
   test(`reset cannot invalidate an earlier ${pairingType} round`, async () => {
     const { tournament, params, started, tables } = await reviewTeamCup(pairingType, false);
+    await tournamentsApi.updateAdmin({ client, user: root, params, body: { tacOpChoice: true } });
     for (const match of started.teamMatches) {
       const paired = await inTransaction(client, () => teamTournamentsApi.manualPairings({ client, user: root,
         params: { ...params, matchId: String(match.id) }, body: { pairings: match.rosterA.members.map((a, index) => ({
@@ -526,7 +552,7 @@ for (const pairingType of ["shield_sword", "sword_shield_classic"]) {
           tableId: match.tableIds[index], mission: match.missions[index].critOp
         })) } }));
       for (const link of paired.teamMatch.games) await inTransaction(client, () => teamTournamentsApi.handleGameRequest({ client, user: root,
-        params: { id: String(link.gameId) }, body: { scores: scores(...link.game.playerIds) } }, "admin-save"));
+        params: { id: String(link.gameId) }, body: { scores: scores(...link.game.playerIds), skipPreMatch: true } }, "admin-save"));
     }
     await tournamentsApi.generateNextRoundAdmin({ client, user: root, params, body: { tables } });
     const before = await tournamentsApi.getAdmin({ client, user: root, params });

@@ -7462,10 +7462,10 @@ async function exitOpenGame(gameId) {
   }
 }
 
-function attachApprovedOpsMatch(form, game, refresh) {
+function attachApprovedOpsMatch(form, game, refresh, allowManualResult = false) {
   if (opsForGame(game).id !== "approved-ops-2026") return;
   const path = `/api/games/${encodeURIComponent(game.id)}/pre-match`;
-  AO2026Match.attachForm({ form, game, locale: i18n.getLocale(), refresh,
+  AO2026Match.attachForm({ form, game, locale: i18n.getLocale(), refresh, allowManualResult,
     read: () => api(path), write: body => api(path, { method: "POST", body }) });
 }
 
@@ -7593,7 +7593,7 @@ function renderResultForm(gameId, options = {}) {
   document.querySelector("[data-tiebreaker-enabled]")?.addEventListener("change", refreshResultPreview);
   wireComboFields();
   const resultForm = document.querySelector("[data-result-form]");
-  attachApprovedOpsMatch(resultForm, game, refreshResultPreview);
+  attachApprovedOpsMatch(resultForm, game, refreshResultPreview, adminEdit && ["tournament_match", "team_match_game"].includes(game.sourceType));
   wireLeaderboardProfiles();
   resultForm.querySelector("[data-debug-random-result]")?.addEventListener("click", () => {
     fillDebugRandomResult(game.players, pack);
@@ -7603,7 +7603,7 @@ function renderResultForm(gameId, options = {}) {
     event.preventDefault();
     try {
       const path = adminEdit ? `/api/admin/games/${game.id}/result` : `/api/games/${game.id}/result`;
-      const submitted = await api(path, { method: "POST", body: approvedOpsPayloadFromForm(game.players) });
+      const submitted = await api(path, { method: "POST", body: { ...approvedOpsPayloadFromForm(game.players), skipPreMatch: resultForm.dataset.skipPreMatch === "true" } });
       if (!adminEdit) {
         window.alert(gameResultSubmissionMessage(submitted.game));
       }
@@ -7832,7 +7832,7 @@ function renderTournamentResultForm(data, match, options = {}) {
   document.querySelector("[data-tiebreaker-enabled]").addEventListener("change", refreshResultPreview);
   wireComboFields();
   const resultForm = document.querySelector("[data-tournament-result-form]");
-  attachApprovedOpsMatch(resultForm, { ...game, id: match.gameId, tournament, mission: match.mission }, refreshResultPreview);
+  attachApprovedOpsMatch(resultForm, { ...game, id: match.gameId, tournament, mission: match.mission }, refreshResultPreview, admin);
   wireLeaderboardProfiles();
   resultForm.querySelector("[data-debug-random-result]")?.addEventListener("click", () => {
     fillDebugRandomResult(game.players, pack);
@@ -7845,7 +7845,7 @@ function renderTournamentResultForm(data, match, options = {}) {
         ? `/api/admin/tournaments/${tournament.id}/matches/${match.id}/result`
         : `/api/tournaments/${tournament.id}/matches/${match.id}/result`;
       await api(path, { method: "POST", body: {
-        ...approvedOpsPayloadFromForm(game.players), expectedGameId: match.gameId
+        ...approvedOpsPayloadFromForm(game.players), expectedGameId: match.gameId, skipPreMatch: resultForm.dataset.skipPreMatch === "true"
       } });
       window.alert(t(admin ? "message.games.matchResultSaved" : "message.games.tournamentMatchSubmitted"));
       await refresh();
@@ -9984,6 +9984,8 @@ function teamMatchGamesMarkup(match, options = {}) {
     const adminReview = options.adminReview && game?.status === "pending_confirmation" && game.pendingResult?.result;
     const resultAction = adminReview
       ? `<button class="primary-button" data-team-game-review="${game.id}" data-team-game-admin-review="1">${t("play.action.reviewResult")}</button>`
+      : options.adminReview && game?.status === "open" && match.phase === "in_progress"
+      ? `<button class="primary-button" data-team-game-result="${game.id}" data-team-game-admin-result="1">${t("play.action.enterResult")}</button>`
       : options.readOnly ? "" : link?.permissions?.canSubmit
       ? `<button class="primary-button" data-team-game-result="${game?.id}">${t(game?.status === "pending_confirmation" ? "play.action.editResult" : "play.action.enterResult")}</button>`
       : link?.permissions?.canReview ? `<button class="primary-button" data-team-game-review="${game?.id}">${t("play.action.reviewResult")}</button>` : "";
@@ -10382,7 +10384,7 @@ function wireTeamGameResultButtons(root = document) {
         const isPlayer = playerIds.includes(state.me?.id);
         const isCaptain = [game.teamMatch?.rosterA, game.teamMatch?.rosterB]
           .some(roster => roster?.captainUserId === state.me?.id);
-        const adminEdit = canManageGameUi(game) && !isPlayer && !isCaptain;
+        const adminEdit = canManageGameUi(game) && (button.dataset.teamGameAdminResult === "1" || (!isPlayer && !isCaptain));
         const adminReview = button.dataset.teamGameAdminReview === "1" && canManageGameUi(game);
         if (adminEdit || adminReview) state.administrationContext = true;
         if (button.dataset.teamGameReview) {

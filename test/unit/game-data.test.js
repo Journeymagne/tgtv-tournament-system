@@ -41,6 +41,14 @@ test("game-data exposes every reference table", () => {
   ]);
 });
 
+test("Nobz Mob can choose all six Seek & Destroy and Security Tac Ops", () => {
+  const archetypes = require("../../public/approved-ops-2026/archetypes")["Nobz Mob"];
+  const cards = require("../../public/approved-ops-2026/manifest");
+  const available = cards.filter(card => card.type === "tac" && archetypes.includes(card.archetype));
+  assert.deepEqual(available.map(card => card.name).sort(),
+    ["Blood Rites", "Ritual", "Secure Perimeter", "Seekers", "Targeted for Elimination", "Trophies"]);
+});
+
 test("AO 2026 operations match the documentation and pre-match cards", () => {
   const cards = require("../../public/approved-ops-2026/manifest");
   const pack = gameData.approvedOpsPacks["approved-ops-2026"];

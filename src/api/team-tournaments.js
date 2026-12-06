@@ -1717,7 +1717,7 @@ async function handleGameRequest(context, action) {
       if (rounds.some(round => round.roundNumber > match.roundNumber)) throw new HttpError(409, "Roll back later rounds before correcting this result");
     }
     if (!["open", "pending_confirmation", "completed"].includes(game.status)) throw new HttpError(409, "This game result cannot be edited");
-    const input = await require("./pre-match").resultBody(client, game, resultBody, tournament, participants);
+    const input = await require("./pre-match").resultBody(client, game, resultBody, tournament, participants, { skipUnrevealed: body.skipPreMatch === true });
     const result = calculateSubmittedResult(input, game.resultPlayerIds[0], game.resultPlayerIds[1], opsForGame(tournament));
     validateResultFactions(tournament, result, participants);
     await applyFinalGameResult(client, tournament, game, result, user.id, game.status === "completed");

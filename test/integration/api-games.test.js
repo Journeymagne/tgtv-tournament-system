@@ -58,7 +58,7 @@ test("Approved Ops 2026 conceals both choices through concurrent confirmations a
   const change = (user, body) => withOwnTransaction(db => preMatch.change({ client: db, user, params, body }));
   const submit = () => withOwnTransaction(db => api.submitResult({ client: db, user: alpha, params,
     body: { scores: scores(alpha.id, bravo.id) } }));
-  const alphaChoice = { action: "confirm", faction: "Kasrkin", tacOp: "Ritual", primary: "kill", passOpponent: true };
+  const alphaChoice = { action: "confirm", faction: "Nobz Mob", tacOp: "Ritual", primary: "kill", passOpponent: true };
   const bravoChoice = { action: "confirm", faction: "Blades of Khaine", tacOp: "Scout Ahead", primary: "tac", aspectArchetype: "Recon" };
   assert.equal((await preMatch.get({ client, user: alpha, params })).body.phase, "choosing");
   await assert.rejects(submit(), { status: 409 });

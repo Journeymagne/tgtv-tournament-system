@@ -167,7 +167,7 @@
     update();
   }
   // The website and Mini App keep their native score entry and validation.
-  function attachForm({ form, game, locale, read, write, mini = false, refresh = () => {} }) {
+  function attachForm({ form, game, locale, read, write, mini = false, allowManualResult = false, refresh = () => {} }) {
     const players = game.players;
     const crit = form.elements.namedItem("critOp");
     const mission = game.teamTournamentGame?.mission || game.tournamentMatch?.mission || game.mission || {};
@@ -206,10 +206,22 @@
         (teamPicker || control).inert = true;
       }
     };
-    form.hidden = true;
-    mount(section, { players, critOp: crit?.value || mission.critOp, locale, read, write, onPhase(state) {
-      form.hidden = state.phase === "choosing";
-      const locked = state.phase === "ready" || state.phase === "choosing";
+    const skip = document.createElement("button");
+    skip.type = "button";
+    skip.className = "ghost-button";
+    skip.textContent = locale === "ru" ? "Пропустить пре-матч и внести результат" : "Skip pre-match and enter result";
+    skip.hidden = true;
+    if (allowManualResult) form.before(skip);
+    let phase;
+    function updateForm(state) {
+      phase = state;
+      const choosing = state.phase === "choosing" || state.phase === "ready";
+      if (!choosing) delete form.dataset.skipPreMatch;
+      const manual = form.dataset.skipPreMatch === "true";
+      const locked = choosing && !manual;
+      section.style.display = manual ? "none" : "";
+      skip.hidden = !locked;
+      form.hidden = locked && state.phase === "choosing";
       for (const f of privateFields) f.hidden = locked;
       if (submit) submit.disabled = Boolean(initialSubmitDisabled || locked);
       if (debug) debug.hidden = state.phase !== "off";
@@ -220,7 +232,14 @@
         }
         refresh();
       }
-    } });
+    }
+    skip.onclick = () => {
+      form.dataset.skipPreMatch = "true";
+      updateForm(phase);
+      form.querySelector("input:not([type=hidden]), select")?.focus();
+    };
+    form.hidden = true;
+    mount(section, { players, critOp: crit?.value || mission.critOp, locale, read, write, onPhase: updateForm });
   }
   window.AO2026Match = { mount, cardHelp, killOpButton, attachForm };
 })();

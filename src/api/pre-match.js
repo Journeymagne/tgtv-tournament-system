@@ -115,15 +115,16 @@ async function change(ctx) {
   return { body: snapshot(game, user, state), headers: cacheHeaders };
 }
 
-async function resultBody(client, game, body, tournament = null, participants = []) {
+async function resultBody(client, game, body, tournament = null, participants = [], { skipUnrevealed = false } = {}) {
   if (!usesDeck(game) || (participants.length === 2 && participants.every(cannotChoose))) return body;
   const state = await readState(client, game.id);
   if (!state.revealed) {
     // Previously recorded results can predate this workflow or come from a
     // round played with it disabled. The persisted result identifies them.
-    if (tournament?.tacOpChoice === false || game.result || game.pendingResult) return body;
+    if (skipUnrevealed || tournament?.tacOpChoice === false || game.result || game.pendingResult) return body;
     throw new HttpError(409, "Reveal pre-match choices before submitting the result");
   }
+  if (skipUnrevealed) throw new HttpError(409, "Players have revealed their choices. Review the result before saving.");
   const scores = { ...body.scores };
   for (const [key, choice] of Object.entries(state.choices)) {
     if (choice.passed) continue;

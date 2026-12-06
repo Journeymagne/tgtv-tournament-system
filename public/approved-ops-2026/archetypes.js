@@ -1,6 +1,5 @@
 // Games Workshop, Kill Team Selection cards, checked 2 December 2026.
 // https://www.warhammer-community.com/en-gb/downloads/kill-team/
-// The Armageddon teams have no published archetypes in the downloads above.
 (() => {
   const teams = {
     "Angels of Death": ["Security", "Seek & Destroy"],
@@ -40,7 +39,7 @@
     "Murderwing": ["Recon", "Seek & Destroy"],
     "Navy Breachers": ["Security", "Seek & Destroy"],
     "Nemesis Claw": ["Infiltration", "Seek & Destroy"],
-    "Nobz Mob": [],
+    "Nobz Mob": ["Seek & Destroy", "Security"],
     "Novitiates": ["Recon", "Security"],
     "Pathfinders": ["Infiltration", "Recon"],
     "Phobos Strike Team": ["Infiltration", "Recon"],

@@ -53,7 +53,7 @@ test("tournament previews show scores and expose pending result review only to t
     assert.match(html, /Orb · Volkus · Layout 6/);
     assert.equal((html.match(/class="team-match-game"/g) || []).length, 3);
     assert.match(html, /data-team-pairing-open="7"/);
-    assert.doesNotMatch(html, /<form|data-team-pair-action|data-team-match-undo|data-team-match-reset|data-team-game-result|shield A|Three games in progress/);
+    assert.doesNotMatch(html, /<form|data-team-pair-action|data-team-match-undo|data-team-match-reset|shield A|Three games in progress/);
     if (me?.isAdmin) assert.match(html, /data-team-game-review="11"[^>]*>Review result/);
     else assert.doesNotMatch(html, /data-team-game-review/);
     const completed = render({ ...matchFixture(), phase: "completed", teamTournamentPointsA: 2, teamTournamentPointsB: 0, teamGamePointsA: 40, teamGamePointsB: 20 }, { status: "in_progress" });
@@ -70,6 +70,7 @@ test("all team formats offer managers review beside Details only for valid pendi
       const canManage = Boolean(me?.isAdmin || me?.managedTournamentIds?.includes(6));
       assert.equal((html.match(/data-team-game-review=/g) || []).length, canManage ? 1 : 0);
       assert.match(html, /href="\/tournament#\/games\/game\/11" data-app-link data-app-route/);
+      assert.equal((html.match(/data-team-game-admin-result="1"/g) || []).length, canManage ? 1 : 0);
       if (canManage) assert.match(html, /data-team-game-admin-review="1"/);
       for (const resolution of ["bye", "forfeit"]) {
         assert.doesNotMatch(render({ ...match, resolution }, { id: 6, status: "in_progress" }), /data-team-game-review/);
