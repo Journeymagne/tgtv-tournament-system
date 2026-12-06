@@ -2,6 +2,10 @@
 
 KT Companion release history, newest first.
 
+## 1.10.5 — 6 December 2026
+
+- Tournament organizers and administrators can leave the Tac Op name blank when entering an Approved Ops 2026 result manually. Each player's Primary is still required to calculate the score.
+
 ## 1.10.4 — 6 December 2026
 
 - Tournament organizers and administrators can skip pre-match and enter the score directly for an individual or team tournament game. Sealed player choices stay private.

@@ -108,3 +108,17 @@ test("typing still filters by nickname or visible label, preserves the filter on
   assert.deepEqual(ui.shown(), ["11"]);
   assert.equal(ui.value.value, "11");
 });
+
+test("manual AO 2026 tournament score cards accept an empty Tac Op", () => {
+  const render = new Function("t", "escapeHtml", "playerProfileLink", "factionPicker", "killTeamOptions", "opLabels",
+    ["normalizeComboOptions", "comboField", "scoreCard"].map(extract).join("\n") + ";return scoreCard;")(
+      String, String, () => "", () => "", [], {});
+  for (const [pack, manual, required] of [
+    ["approved-ops-2026", true, false], ["approved-ops-2026", false, true], ["approved-ops-2025", true, true]
+  ]) {
+    const html = render({ id: 1 }, {}, { id: pack, tacOpOptions: ["Ritual"] }, manual);
+    const input = html.match(/<input\s[^>]*name="tac-op-1"[^>]*>/)?.[0];
+    assert.ok(input);
+    assert.equal(/\brequired\b/.test(input), required);
+  }
+});

@@ -7488,6 +7488,7 @@ function renderResultForm(gameId, options = {}) {
     ? game.result || game.pendingResult?.result || null
     : game.pendingResult?.submittedBy === state.me?.id ? game.pendingResult.result : null;
   const pack = opsForGame(game);
+  const manualTournamentResult = adminEdit && ["tournament_match", "team_match_game"].includes(game.sourceType);
   const missionLocked = Boolean(game.teamTournamentGame?.missionLocked);
   const allowTiebreakers = game.sourceType !== "team_match_game";
   const missionDefaults = missionLocked ? game.teamTournamentGame.mission : existingResult?.killzone || game.teamTournamentGame?.mission || {};
@@ -7506,7 +7507,7 @@ function renderResultForm(gameId, options = {}) {
       </div>
       <form class="result-form" data-result-form>
         <div class="score-grid">
-          ${game.players.map((player) => scoreCard(player, existingResult?.scores?.[player.id], pack)).join("")}
+          ${game.players.map((player) => scoreCard(player, existingResult?.scores?.[player.id], pack, manualTournamentResult)).join("")}
         </div>
         <section class="killzone-panel">
           <h3>${t("games.result.missionTitle")}</h3>
@@ -7593,7 +7594,7 @@ function renderResultForm(gameId, options = {}) {
   document.querySelector("[data-tiebreaker-enabled]")?.addEventListener("change", refreshResultPreview);
   wireComboFields();
   const resultForm = document.querySelector("[data-result-form]");
-  attachApprovedOpsMatch(resultForm, game, refreshResultPreview, adminEdit && ["tournament_match", "team_match_game"].includes(game.sourceType));
+  attachApprovedOpsMatch(resultForm, game, refreshResultPreview, manualTournamentResult);
   wireLeaderboardProfiles();
   resultForm.querySelector("[data-debug-random-result]")?.addEventListener("click", () => {
     fillDebugRandomResult(game.players, pack);
@@ -7746,7 +7747,7 @@ function renderTournamentResultForm(data, match, options = {}) {
       </div>
       <form class="result-form" data-tournament-result-form>
         <div class="score-grid">
-          ${game.players.map((player) => scoreCard(player, tournamentScoreForPlayer(existingResult, player), pack)).join("")}
+          ${game.players.map((player) => scoreCard(player, tournamentScoreForPlayer(existingResult, player), pack, admin)).join("")}
         </div>
         <section class="killzone-panel">
           <h3>${t("games.result.missionTitle")}</h3>
@@ -8064,7 +8065,7 @@ function tieValueLine(game, values = {}) {
   return game.players.map((player) => `${player.name}: ${values[player.id] ?? 0}`).join(" / ");
 }
 
-function scoreCard(player, score = {}, pack) {
+function scoreCard(player, score = {}, pack, manualTournamentResult = false) {
   return `
     <div class="score-card" data-score-card="${player.id}">
       <h4>${playerProfileLink(player)}</h4>
@@ -8072,7 +8073,7 @@ function scoreCard(player, score = {}, pack) {
         ${factionPicker(t("games.filter.teamLabel"), `faction-${player.id}`, player.factions?.length ? player.factions : killTeamOptions,
           player.factions?.length ? (player.factions.includes(score.faction) ? score.faction : player.factions[0]) : score.faction || player.faction,
           t("tournaments.score.searchKillTeam"))}
-        ${comboField(t("op.tac"), `tac-op-${player.id}`, "tacOp", score.tacOp, t("tournaments.score.searchTacOp"), { items: pack.tacOpOptions, valueMode: "label" })}
+        ${comboField(t("op.tac"), `tac-op-${player.id}`, "tacOp", score.tacOp, t("tournaments.score.searchTacOp"), { items: pack.tacOpOptions, valueMode: "label", optional: manualTournamentResult && pack.id === "approved-ops-2026" })}
       </div>
       <div class="score-fields">
         ${["crit", "tac", "kill"].map((op) => `
