@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-11-17",
+  "updatedAt": "2026-12-07",
   "assets": [
     {
       "teamId": "legionaries",
@@ -22,6 +22,22 @@
       "source": "https://www.warhammer-community.com/en-gb/articles/msumipr2/warhammer-heroes-brings-another-elite-team-of-space-marines-to-the-battlefield/",
       "sourceImage": "https://assets.warhammer-community.com/img/carousel1-buflme2lde.png?format=webp&width=1600",
       "preparation": "Background extraction using imagegen from the official miniature photograph, preserving the full model and base."
+    },
+    {
+      "teamId": "legion-of-the-damned",
+      "file": "public/tierlist/images/legionnaire-sergeant.png",
+      "miniature": "Legionnaire Sergeant",
+      "source": "https://www.warhammer-community.com/en-gb/articles/ltbqrokb/the-big-autumn-preview-the-legion-of-the-damned-enter-the-killzone/",
+      "sourceImage": "https://assets.warhammer-community.com/articles/0-2026/september/wc14-09/big-autumn-preview/carousel1a-12-m2utvuyr0w.png",
+      "preparation": "ImageGen cutout from the labelled left panel, resized to 512 px high."
+    },
+    {
+      "teamId": "nobz-mob",
+      "file": "public/tierlist/images/killa-boss.png",
+      "miniature": "Killa Boss",
+      "source": "https://www.warhammer-community.com/en-gb/articles/ltbqrokb/the-big-autumn-preview-the-legion-of-the-damned-enter-the-killzone/",
+      "sourceImage": "https://assets.warhammer-community.com/articles/0-2026/september/wc14-09/big-autumn-preview/carousel2a-12-xlpmrdknf9.png",
+      "preparation": "ImageGen cutout from the labelled left panel, resized to 512 px high."
     }
   ]
 }

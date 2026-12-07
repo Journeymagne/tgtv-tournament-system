@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "teams": [
     {
       "id": "angels-of-death",
@@ -193,7 +193,7 @@
     {
       "id": "legion-of-the-damned",
       "name": "Legion Of The Damned",
-      "image": "/kill-team-logos/Legion%20Of%20The%20Damned.webp",
+      "image": "/tierlist/images/legionnaire-sergeant.png",
       "statsName": "Legion Of The Damned",
       "logo": "/kill-team-logos/Legion%20Of%20The%20Damned.webp"
     },
@@ -228,7 +228,7 @@
     {
       "id": "nobz-mob",
       "name": "Nobz Mob",
-      "image": "/kill-team-logos/Nobz%20Mob.webp",
+      "image": "/tierlist/images/killa-boss.png",
       "statsName": "Nobz Mob",
       "logo": "/kill-team-logos/Nobz%20Mob.webp"
     },

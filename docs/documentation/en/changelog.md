@@ -2,6 +2,10 @@
 
 KT Companion release history, newest first.
 
+## 1.10.8 — 7 December 2026
+
+- The Legion Of The Damned tier list card now shows the Legionnaire Sergeant, and the Nobz Mob card shows the Killa Boss.
+
 ## 1.10.7 — 7 December 2026
 
 - KnowThyKT adds 23 questions covering all 12 Approved Ops 2026 Tac Ops in Russian and English. Answer every question correctly once to earn the Approved Ops 2026 expert title.

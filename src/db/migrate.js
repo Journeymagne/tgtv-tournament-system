@@ -152,7 +152,8 @@ const MIGRATIONS = [
   require("./migrations/152_tournament_pre_match_default"),
   require("./migrations/153_captain_matchups_release_notes"),
   require("./migrations/154_training_approved_ops_2026"),
-  require("./migrations/155_knowthykt_ao2026_release_notes")
+  require("./migrations/155_knowthykt_ao2026_release_notes"),
+  require("./migrations/156_tierlist_armageddon_release_notes")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `

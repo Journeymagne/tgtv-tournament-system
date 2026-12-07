@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.8 — 7 декабря 2026
+
+- В тирлисте на карточке Legion Of The Damned теперь изображён Legionnaire Sergeant, а на карточке Nobz Mob — Killa Boss.
+
 ## 1.10.7 — 7 декабря 2026
 
 - В KnowThyKT добавлены 23 вопроса по всем 12 Tac Ops Approved Ops 2026 на русском и английском. Курс «Знаток Approved Ops 2026» выдаёт звание за один верный ответ на каждый вопрос.
