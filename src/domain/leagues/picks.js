@@ -6,7 +6,7 @@ const codes = {
     Deathwatch: "DW", "Elucidian Starstriders": "ES", "Exaction Squad": "EX", "Hunter Clade": "HC",
     "Inquisitorial Agents": "IA", Kasrkin: "KS", "Legion Of The Damned": "LoD", "Navy Breachers": "NB", Novitiates: "NV",
     "Phobos Strike Team": "PST", Ratlings: "RT", Sanctifiers: "SA", "Scout Squad": "SC",
-    "Spectre Squad": "SP", "Tempestus Aquilons": "TA", "Wolf Scouts": "WS"
+    "Spectre Squad": "SP", "Strike Force Variel": "SFV", "Tempestus Aquilons": "TA", "Wolf Scouts": "WS"
   },
   chaos: {
     Blooded: "BL", "Chaos Cult": "CC", "Fellgor Ravagers": "FR", "Gellerpox Infected": "GI",

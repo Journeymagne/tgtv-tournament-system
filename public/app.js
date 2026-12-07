@@ -330,6 +330,7 @@ const killTeamOptions = [
   "Legion Of The Damned",
   "Phobos Strike Team",
   "Scout Squad",
+  "Strike Force Variel",
   "Wolf Scouts",
   "Gellerpox Infected",
   "Legionaries",
@@ -376,7 +377,8 @@ const nonClassifiedKillTeams = new Set([
   "Wyrmblade",
   "Void-Dancer Troupe",
   "Kommandos",
-  "Pathfinders"
+  "Pathfinders",
+  "Strike Force Variel"
 ]);
 
 const killTeamAliases = new Map([

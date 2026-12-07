@@ -118,10 +118,16 @@ test("треки и wildcards без дубликатов внутри себя 
   }
 });
 
-test("ИНВАРИАНТ: 50 канонических имён дают 50 различных ключей", () => {
+test("Strike Force Variel appends a non-classified step to the all-team challenge", () => {
+  assert.equal(ALL_KILL_TEAM_TRACK.at(-1), "Strike Force Variel");
+  assert.ok(!CLASSIFIED_TRACK.includes("Strike Force Variel"));
+  assert.ok(!WILDCARDS.includes("Strike Force Variel"));
+});
+
+test("ИНВАРИАНТ: 51 каноническое имя даёт 51 различный ключ", () => {
   // BY_KEY заполняется циклом по KILL_TEAMS: коллизия ключей молча
   // перезаписывает одно каноническое имя другим, без единой ошибки.
-  assert.equal(KILL_TEAMS.length, 50, "ожидалось ровно 50 канонических имён в реестре");
+  assert.equal(KILL_TEAMS.length, 51, "ожидалось ровно 51 каноническое имя в реестре");
   const keys = new Set(KILL_TEAMS.map(teamKey));
   assert.equal(
     keys.size,

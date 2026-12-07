@@ -33,16 +33,16 @@ test('tierlist-only teams show unavailable statistics without calling the tourna
   const teamStats = { serial: 0, cache: new Map() };
   let renders = 0;
   const context = { teamStats,
-    state: { selected: 'strike-force-variel', teamsById: new Map([
-      ['strike-force-variel', { name: 'Strike Force Variel', statsAvailable: false }]
+    state: { selected: 'tierlist-only', teamsById: new Map([
+      ['tierlist-only', { name: 'Tierlist only', statsAvailable: false }]
     ]) },
     cancelTeamStats() { teamStats.serial++; teamStats.data = null; },
     renderTeamStats() { renders++; },
     statsQuery() { assert.fail('Unsupported teams must not request tournament statistics'); },
     fetch() { assert.fail('Unsupported teams must not call the statistics API'); }
   };
-  await loadFunction('loadTeamStats', context)('strike-force-variel');
-  assert.equal(teamStats.teamId, 'strike-force-variel');
+  await loadFunction('loadTeamStats', context)('tierlist-only');
+  assert.equal(teamStats.teamId, 'tierlist-only');
   assert.equal(teamStats.status, 'unavailable');
   assert.equal(teamStats.data, null);
   assert.equal(renders, 1);

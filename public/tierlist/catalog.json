@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "teams": [
     {
       "id": "angels-of-death",
@@ -299,7 +299,8 @@
       "id": "strike-force-variel",
       "name": "Strike Force Variel",
       "image": "/tierlist/images/strike-force-variel.png",
-      "statsAvailable": false
+      "statsName": "Strike Force Variel",
+      "logo": "/kill-team-logos/Strike%20Force%20Variel.webp"
     },
     {
       "id": "tempestus-aquilons",

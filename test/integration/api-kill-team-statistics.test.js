@@ -21,8 +21,8 @@ async function user(name, isAdmin = false) {
   return users.insert(client, { name, passwordHash: "test-only", registerNickname: "", telegramContact: "@test",
     rating: 1000, isAdmin });
 }
-function scores(a, b) {
-  return { [a]: { crit: 6, kill: 5, tac: 4, primary: "crit", faction: "Kasrkin", tacOp: "Plant Banner" },
+function scores(a, b, faction = "Kasrkin") {
+  return { [a]: { crit: 6, kill: 5, tac: 4, primary: "crit", faction, tacOp: "Plant Banner" },
     [b]: { crit: 1, kill: 1, tac: 1, primary: "kill", faction: "Legionaries", tacOp: "Retrieval" } };
 }
 async function completedChallenge(date = "2026-10-01T00:00:00Z") {
@@ -31,7 +31,7 @@ async function completedChallenge(date = "2026-10-01T00:00:00Z") {
   await client.query("UPDATE games SET submitted_at=$2 WHERE id=$1", [game.id, date]);
   return game;
 }
-async function completedTournament(name, selectedSeason = season.id) {
+async function completedTournament(name, selectedSeason = season.id, faction = "Kasrkin") {
   const created = await tx(() => tournaments.createAdmin({ client, user: admin, body: {
     approvedOpsId: "approved-ops-2025", name, description: "Public test tournament.", gameSystem: "Warhammer 40k Kill Team",
     startsAt: "2026-10-01T10:00:00Z", rulesSummary: "Test rules", rulesLink: "https://example.com/rules",
@@ -42,7 +42,7 @@ async function completedTournament(name, selectedSeason = season.id) {
   // Swiss needs four active participants; only one match is completed.
   const extras = [await user(name + " Extra A"), await user(name + " Extra B")];
   for (const person of [alpha, beta, ...extras]) {
-    await tx(() => tournaments.addParticipant({ client, user: admin, params, body: { userId: person.id } }));
+    await tx(() => tournaments.addParticipant({ client, user: admin, params, body: { userId: person.id, faction: person.id === alpha.id ? faction : "Legionaries" } }));
   }
   await tx(() => tournaments.closeRegistration({ client, user: admin, params }));
   await tx(() => tournaments.generateNextRoundAdmin({ client, user: admin, params }));
@@ -52,7 +52,7 @@ async function completedTournament(name, selectedSeason = season.id) {
   const a = alpha.id;
   const b = match.participantA.userId === a ? match.participantB.userId : match.participantA.userId;
   await tx(() => tournaments.saveMatchResultAdmin({ client, user: admin,
-    params: { ...params, matchId: String(match.id) }, body: { scores: scores(a, b) } }));
+    params: { ...params, matchId: String(match.id) }, body: { scores: scores(a, b, faction) } }));
   await client.query(`UPDATE games SET submitted_at='2026-10-01T12:00:00Z'
     WHERE source_type='tournament_match' AND source_id IN (SELECT id FROM tournament_matches WHERE tournament_id=$1)`, [id]);
   return id;
@@ -90,6 +90,18 @@ test("guest endpoint aggregates real completed games, restricts tournament resul
   await client.query("UPDATE games SET submitted_at='2026-08-01T00:00:00Z' WHERE source_id IN (SELECT id FROM tournament_matches WHERE tournament_id=$1) AND source_type='tournament_match'", [visible]);
   assert.equal((await request(historicalHandler())).body.games, 2);
 });
+test("Strike Force Variel tier list statistics include its registered tournament result", async () => {
+  const team = require("../../public/tierlist/catalog.json").teams.find(team => team.id === "strike-force-variel");
+  assert.ok(team.statsAvailable !== false);
+  assert.equal(team.statsName, "Strike Force Variel");
+  assert.equal((await request(historicalHandler(), team.statsName)).body.games, 0);
+  await completedTournament("Variel Open", season.id, team.statsName);
+  const { body } = await request(historicalHandler(), team.statsName);
+  assert.equal(body.team, team.statsName);
+  assert.equal(body.games, 1);
+  assert.equal(body.wins, 1);
+});
+
 test("zero-game canonical team is valid and private account fields never enter the response", async () => {
   const response = await request(historicalHandler(), "Dragon Masters");
   assert.equal(response.body.games, 0); assert.equal(response.body.winRate, null);

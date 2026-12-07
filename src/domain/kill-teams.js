@@ -56,7 +56,8 @@ const EXTRA_TRACK_TEAMS = [
   "Pathfinders"
 ];
 
-const ALL_KILL_TEAM_TRACK = [...EXTRA_TRACK_TEAMS, ...CLASSIFIED_TRACK];
+// Append new non-classified teams after existing steps to preserve challenge progress.
+const ALL_KILL_TEAM_TRACK = [...EXTRA_TRACK_TEAMS, ...CLASSIFIED_TRACK, "Strike Force Variel"];
 
 const WILDCARDS = ["Navy Breachers", "XV26 Stealth Battlesuits"];
 

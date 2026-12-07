@@ -49,6 +49,7 @@
     "Sanctifiers": ["Security", "Seek & Destroy"],
     "Scout Squad": ["Infiltration", "Recon"],
     "Spectre Squad": ["Infiltration", "Recon"],
+    "Strike Force Variel": ["Infiltration", "Seek & Destroy"],
     "Tempestus Aquilons": ["Recon", "Seek & Destroy"],
     "Vespid Stingwings": ["Recon", "Seek & Destroy"],
     "Void-Dancer Troupe": ["Infiltration", "Recon"],
