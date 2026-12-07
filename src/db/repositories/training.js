@@ -116,8 +116,9 @@ async function state(client, user, profile, bankVersion, catalog) {
 async function publicJourney(client, userId) {
   let stats = {}, retainedTier = 1, curriculum = teams.CURRENT_CURRICULUM;
   if (userId) {
-    const { rows: [row] } = await client.query(`SELECT p.stats,r.rank_tier,p.curriculum,u.created_at FROM users u
+    const { rows: [row] } = await client.query(`SELECT p.stats,r.rank_tier,c.curriculum,u.created_at FROM users u
       LEFT JOIN knowthykt.public_progress p ON p.user_id=u.id
+      LEFT JOIN knowthykt.public_course_cohorts c ON c.user_id=u.id
       LEFT JOIN knowthykt.public_ranks r ON r.user_id=u.id WHERE u.id=$1`, [userId]);
     if (!row) return null;
     stats = row.stats;

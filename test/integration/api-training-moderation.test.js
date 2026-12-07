@@ -140,6 +140,24 @@ test('moderation edits preserve AO2026 course membership and shared credit', asy
   assert.equal(updated.version, q.version + 1);
 });
 
+test('AO2026 migration rejects grading-only changes in both reviewed legacy IDs and new-ID collisions', async () => {
+  const migration = require('../../src/db/migrations/154_training_approved_ops_2026');
+  const archive = require('../../src/training-data/approved-ops-2025-tac-archive');
+  for (const id of ['kt-074', 'ao26-001']) {
+    const { rows: [row] } = await pool.query('SELECT content FROM knowthykt.training_questions WHERE id=$1', [id]);
+    const expected = archive.find(q => q.id === id);
+    const allowed = expected ? [expected.reviewedContent.answer, expected.seedContent.answer] : [row.content.answer];
+    const wrong = [0,1,2,3].find(answer => !allowed.includes(answer));
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query("UPDATE knowthykt.training_questions SET content=jsonb_set(content,'{answer}',$2::jsonb) WHERE id=$1", [id, JSON.stringify(wrong)]);
+      await assert.rejects(migration.up(client), id.startsWith('ao26-') ? /new question ID is already in use/ : /reviewed legacy question changed/);
+    } finally { await client.query('ROLLBACK'); client.release(); }
+    assert.deepEqual((await pool.query('SELECT content FROM knowthykt.training_questions WHERE id=$1', [id])).rows[0].content, row.content);
+  }
+});
+
 test('existing accounts gain first-correct ranks and profile achievements without losing history or sending notices', async () => {
   const user = await actor();
   const stats = Object.fromEntries(bank.questions.filter(q => !q.team).map(q => [q.id,
@@ -275,7 +293,8 @@ test('core selection starts a short session containing only new questions and mi
 
 for (const team of ['core', 'hand-of-the-archon']) test(`${team} mistakes return in short sessions until corrected, then the pool is exhausted`, async () => {
   const user = await actor();
-  const questions = (await request('questions')).questions.filter(q => (q.team || 'core') === team && q.status === 'active');
+  const questions = (await request('questions')).questions.filter(q =>
+    require('../../public/training/team-courses').matches(q, team, 'mixed', 'legacy') && q.status === 'active');
   const [fresh, wrong] = questions;
   // Team courses retain solved credit even after an error in manual practice.
   const stats = Object.fromEntries(questions.map(q => [q.id, { attempts: 2, correct: 1, lastCorrect: team === 'core' }]));
@@ -444,7 +463,8 @@ test('editing/restoring is revision guarded, preserves checked snapshots and doe
   assert.equal(commented.question.status, 'active');
   const removed = await request(`moderation/${q.id}`, admin, decision(commented.question, 'delete'));
   assert.equal(removed.question.status, 'deleted');
-  assert.equal((await request('questions')).journey.total, bank.questions.length - 1);
+  assert.equal((await request('questions')).journey.total, bank.questions.length + bank.courseQuestions.length - 1);
+  assert.equal((await request('progress', user)).state.journey.total, bank.questions.length - 1);
   assert.equal((await request('progress', user)).state.active.items[0].question.question, q.question);
 });
 

@@ -48,6 +48,7 @@ async function provision() {
       GRANT SELECT ON knowthykt.public_ranks TO kt_tournaments;
       GRANT SELECT ON knowthykt.public_team_awards TO kt_tournaments;
       GRANT SELECT ON knowthykt.public_curriculum TO kt_tournaments;
+      GRANT SELECT ON knowthykt.public_course_cohorts TO kt_tournaments;
     `);
     await client.query('COMMIT');
     console.log('Provisioned seven service roles; application processes do not own schemas.');

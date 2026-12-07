@@ -28,6 +28,14 @@
       <div class="kt-xp-track" role="progressbar" aria-label="${progressLabel}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${journey.percent}"><span style="width:${journey.percent}%"></span></div>
       <small>${esc(note)}</small></div><span class="kt-achievement-arrow" aria-hidden="true">↗</span></a>`;
   }
+  function courseTitle(course, locale = 'ru') {
+    if (course.kind === 'missions') return locale === 'en' ? course.titleEn : course.title;
+    return (locale === 'en' ? 'Team expert: ' : 'Знаток команды: ') + course.name;
+  }
+  function courseImageUrl(course) {
+    return course.kind === 'missions' ? '/training/approved-ops-2026.svg'
+      : '/kill-team-logos/' + encodeURIComponent(course.name) + '.webp';
+  }
   function teamAchievement(course, { locale = 'ru', compact = false, href } = {}) {
     if (!course || !course.total && !course.earned) return '';
     const en = locale === 'en';
@@ -38,10 +46,10 @@
       : missionCourse ? (en ? 'Answer each Tac Op question correctly once. Answers from the general course count here too.' : 'Ответьте верно на каждый вопрос по Tac Ops. Ответы из общего курса засчитываются здесь.')
       : (en ? 'Answer every active team question correctly at least once, across any sessions.' : 'Ответьте верно хотя бы один раз на каждый действующий вопрос команды за любые сессии.');
     return `<a class="kt-training-achievement ${compact ? 'is-compact' : ''}" href="${esc(href || '/training?team=' + encodeURIComponent(course.id) + '#training')}" data-ui-skip>
-      <div class="kt-achievement-seal">${missionCourse ? '<svg class="kt-rank-emblem" viewBox="0 0 120 132" aria-hidden="true"><path class="kt-emblem-fill" d="M60 5 109 23v44c0 28-23 45-49 60C34 112 11 95 11 67V23Z"/><text x="60" y="79" text-anchor="middle" fill="currentColor" stroke="none" font-size="42" font-weight="800">26</text></svg>' : `<img class="kt-team-emblem" src="/kill-team-logos/${esc(encodeURIComponent(course.name))}.webp" alt="" width="92" height="102" loading="lazy" decoding="async">`}</div>
+      <div class="kt-achievement-seal"><img class="kt-team-emblem" src="${esc(courseImageUrl(course))}" alt="" width="92" height="102" loading="lazy" decoding="async"></div>
       <div class="kt-achievement-copy"><span class="kt-achievement-label">${missionCourse ? (en ? 'MISSION COURSE' : 'КУРС МИССИЙ') : en ? 'TEAM ACHIEVEMENT' : 'АЧИВКА КОМАНДЫ'}</span><strong>${esc(course.name)}</strong><span class="kt-achievement-rank">${esc(title)}</span>
       <div class="kt-achievement-progress"><span>${course.solved} / ${course.total}</span><span>${course.earned ? (en ? 'EARNED' : 'ПОЛУЧЕНА') : course.percent + '%'}</span></div>
       <div class="kt-xp-track" role="progressbar" aria-label="${title}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${course.percent}"><span style="width:${course.percent}%"></span></div><small>${note}</small></div><span class="kt-achievement-arrow" aria-hidden="true">↗</span></a>`;
   }
-  window.KTTrainingJourneyUI = { emblem, achievement, teamAchievement };
+  window.KTTrainingJourneyUI = { emblem, achievement, teamAchievement, courseTitle, courseImageUrl };
 })();

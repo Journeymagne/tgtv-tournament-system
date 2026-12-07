@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 132" fill="none">
+  <path d="M60 5 109 23v44c0 28-23 45-49 60C34 112 11 95 11 67V23Z" fill="#182433" stroke="#f59e42" stroke-width="3"/>
+  <path d="M60 14 100 29v37c0 22-18 37-40 51-22-14-40-29-40-51V29Z" stroke="#f59e42" stroke-width="2"/>
+  <text x="60" y="80" text-anchor="middle" fill="#ffb45c" font-family="Arial,sans-serif" font-size="42" font-weight="700">26</text>
+</svg>

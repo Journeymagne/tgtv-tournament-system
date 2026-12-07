@@ -2,7 +2,8 @@ const questions = require('../../training-data/approved-ops-2026.json');
 const archived = require('../../training-data/approved-ops-2025-tac-archive.json');
 const catalog = require('../repositories/training-catalog');
 const training = require('../repositories/training');
-const { signature } = require('../../../public/training/question-language');
+const { content } = require('../../domain/training-moderation');
+const { isDeepStrictEqual } = require('node:util');
 
 module.exports = {
   version: 154,
@@ -19,23 +20,24 @@ module.exports = {
       ALTER TABLE knowthykt.training_sessions DROP CONSTRAINT IF EXISTS training_sessions_team_check;
       ALTER TABLE knowthykt.training_sessions ADD CONSTRAINT training_sessions_team_check
         CHECK(team IN ('core','hand-of-the-archon','approved-ops-2026'));
-      CREATE OR REPLACE VIEW knowthykt.public_progress AS
-        SELECT user_id,stats,curriculum FROM knowthykt.training_profiles;
+      CREATE OR REPLACE VIEW knowthykt.public_course_cohorts AS
+        SELECT user_id,curriculum FROM knowthykt.training_profiles;
       CREATE OR REPLACE VIEW knowthykt.public_curriculum AS
         SELECT approved_ops_2026_at FROM knowthykt.training_bank_state;
       DO $$ BEGIN
         IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='kt_tournaments') THEN
-          GRANT SELECT ON knowthykt.public_curriculum TO kt_tournaments;
+          GRANT SELECT ON knowthykt.public_curriculum,knowthykt.public_course_cohorts TO kt_tournaments;
         END IF;
         IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='kt_knowthykt') THEN
-          GRANT SELECT ON knowthykt.public_curriculum TO kt_knowthykt;
+          GRANT SELECT ON knowthykt.public_curriculum,knowthykt.public_course_cohorts TO kt_knowthykt;
         END IF;
       END $$;
     `);
     const before = await catalog.load(client);
     for (const expected of archived) {
       const question = before.byId.get(expected.id);
-      if (!question || ![expected.signature, expected.seedSignature].includes(signature(question))) {
+      if (!question || ![expected.reviewedContent, expected.seedContent].some(value =>
+        isDeepStrictEqual(content(question, question.id), value))) {
         throw new Error('Approved Ops 2026: reviewed legacy question changed: ' + expected.id);
       }
     }
@@ -55,7 +57,7 @@ module.exports = {
     }
     for (const question of questions) {
       const current = before.byId.get(question.id);
-      if (current && (current.course !== question.course || signature(current) !== signature(question))) {
+      if (current && !isDeepStrictEqual(content(current, current.id), content(question, question.id))) {
         throw new Error('Approved Ops 2026: new question ID is already in use: ' + question.id);
       }
       const result = await client.query(`INSERT INTO knowthykt.training_questions(id,content)

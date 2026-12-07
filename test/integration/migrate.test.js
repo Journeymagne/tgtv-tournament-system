@@ -200,7 +200,7 @@ test('retained ranks migration restores legacy titles from dated history without
   assert.deepEqual(await migrate(pool), MIGRATIONS.filter(m => m.version >= 64).map(m => m.version));
   const { rows } = await pool.query('SELECT * FROM training_profiles ORDER BY user_id');
   assert.equal(rows[0].rank_tier, 6);
-  assert.equal(rows[1].rank_tier, 3);
+  assert.equal(rows[1].rank_tier, 4, 'retiring 2025 questions lowers the legacy course threshold without granting the historical top title');
   for (const profile of rows) {
     assert.equal(Object.values(profile.stats).reduce((n, s) => n + s.xp, 0), 5000);
     assert.equal(profile.completed_count, 10);
@@ -218,6 +218,7 @@ test('training scope withdraws excluded killzones while preserving earned progre
   const training = require('../../src/db/repositories/training');
   const scope = require('../../src/training-data/approved-ops-scope.json');
   const excludedIds = scope.excluded.map(q => q.id);
+  const retiredTacIds = require('../../src/training-data/approved-ops-2025-tac-archive.json').map(q => q.id);
   await pool.query('CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY,name TEXT NOT NULL,applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())');
   for (const migration of MIGRATIONS.filter(m => m.version < 66)) {
     await migration.up(pool);
@@ -242,19 +243,19 @@ test('training scope withdraws excluded killzones while preserving earned progre
 
   assert.deepEqual(await migrate(pool), MIGRATIONS.filter(m => m.version >= 66).map(m => m.version));
   const catalog = await catalogStore.load(pool);
-  assert.equal(catalog.revision, beforeRevision + 2, 'scope withdrawal and team-bank import each publish a revision');
-  assert.equal(catalog.questions.filter(q => !q.team).length, 300, 'archived core IDs remain available for historical answers');
+  assert.equal(catalog.revision, beforeRevision + 3, 'scope withdrawal, team-bank import and Approved Ops 2026 each publish a revision');
+  assert.equal(catalog.questions.filter(q => !q.team && !q.course).length, 300, 'archived core IDs remain available for historical answers');
   assert.equal(catalog.active.filter(q => !q.team).length, 284);
   assert.deepEqual(catalog.active.filter(q => q.team === 'hand-of-the-archon').map(q => q.id), bank.teamQuestions.map(q => q.id));
-  assert.deepEqual(catalog.questions.filter(q => q.status === 'deleted').map(q => q.id), excludedIds);
+  assert.deepEqual(catalog.questions.filter(q => q.status === 'deleted' && !retiredTacIds.includes(q.id)).map(q => q.id), excludedIds);
   const afterQuestions = (await pool.query('SELECT * FROM knowthykt.training_questions ORDER BY id')).rows;
   for (const question of beforeQuestions) {
     const after = afterQuestions.find(q => q.id === question.id);
-    if (!excludedIds.includes(question.id)) assert.deepEqual(after, question, 'unrelated moderation remains intact');
+    if (!excludedIds.includes(question.id) && !retiredTacIds.includes(question.id)) assert.deepEqual(after, question, 'unrelated moderation remains intact');
     assert.deepEqual(after.content, question.content);
     assert.equal(after.version, question.version);
   }
-  const events = (await pool.query("SELECT question_id,actor_id,comment FROM knowthykt.training_question_events WHERE action='delete' ORDER BY question_id")).rows;
+  const events = (await pool.query("SELECT question_id,actor_id,comment FROM knowthykt.training_question_events WHERE action='delete' AND comment=$1 ORDER BY question_id", [scope.reason])).rows;
   assert.deepEqual(events.map(e => e.question_id), excludedIds);
   assert.ok(events.every(e => e.actor_id === null && e.comment === scope.reason));
   const profile = (await pool.query('SELECT stats,rank_tier,revision,completed_count FROM training_profiles WHERE user_id=$1', [user.id])).rows[0];
@@ -265,7 +266,7 @@ test('training scope withdraws excluded killzones while preserving earned progre
   await pool.query('DELETE FROM schema_migrations WHERE version=66');
   assert.deepEqual(await migrate(pool), [66]);
   assert.equal((await catalogStore.load(pool)).revision, catalog.revision);
-  assert.equal((await pool.query("SELECT COUNT(*)::int AS n FROM knowthykt.training_question_events WHERE action='delete'")).rows[0].n, 14);
+  assert.equal((await pool.query("SELECT COUNT(*)::int AS n FROM knowthykt.training_question_events WHERE action='delete' AND comment=$1", [scope.reason])).rows[0].n, 14);
   const client = await pool.connect();
   try {
     await client.query('BEGIN');

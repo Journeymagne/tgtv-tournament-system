@@ -95,7 +95,11 @@
   const itemQuestion = item => displayQuestion(item.question || byId(item.questionId)?.original || byId(item.questionId));
   const formatDate = iso => new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
   const modeName = mode => mode === 'mixed' ? t('Все сложности', 'All difficulties') : t(levelNames[mode], { 1: 'Recruit', 2: 'Fighter', 3: 'Veteran', 4: 'Expert' }[mode]);
-  const courseName = team => teams.teams.find(value => value.id === team)?.name || t('Общие правила', 'Core rules');
+  const courseName = team => {
+    const course = teams.teams.find(value => value.id === team);
+    return course?.kind === 'missions' ? journeyUI.courseTitle(course, window.KTUI.locale())
+      : course?.name || t('Общие правила', 'Core rules');
+  };
   const sessionName = session => courseName(session.team) + ' · ' + (session.items[0]?.targetQuestionId ? t('Выбранный вопрос', 'Selected question') : modeName(session.mode));
   const sessionAccuracy = session => Math.round(score(session) / Math.max(1, answered(session)) * 100);
   const sessionAchievement = session => session.team && session.team !== 'core'
@@ -158,7 +162,7 @@
       if (!await accept(result)) return false;
       if (journey().rank.tier > previousRank) notify('Новый ранг: ' + journey().rank.name + '! Ачивка обновлена.');
       const unlocked = teamAchievements().find(course => course.earned && !earnedTeams.has(course.id));
-      if (unlocked) notify(t('Ачивка получена: Знаток команды · ', 'Achievement earned: Team expert · ') + unlocked.name);
+      if (unlocked) notify(t('Ачивка получена: ', 'Achievement earned: ') + journeyUI.courseTitle(unlocked, window.KTUI.locale()));
       $('#connection-notice').hidden = true;
       status(state.user ? 'Сохранено в аккаунте · ' + state.user.name : state.localPersistence ? 'Сохранено в этом браузере' : 'Прогресс только в этой вкладке');
       return true;
@@ -307,7 +311,7 @@
       const course = teamAchievements().find(value => value.id === session.team);
       const strip = main.querySelector('.session-rank-strip');
       strip.setAttribute('data-ui-skip', '');
-      strip.innerHTML = `<strong>${esc(course.name)}</strong><span>${t('Знаток команды', 'Team expert')} · ${course.solved} / ${course.total}${course.earned ? ' ✓' : ''}</span>`;
+      strip.innerHTML = `<strong>${esc(courseName(session.team))}</strong><span>${course.kind === 'missions' ? t('Верных ответов', 'Correct answers') : t('Знаток команды', 'Team expert')} · ${course.solved} / ${course.total}${course.earned ? ' ✓' : ''}</span>`;
     }
     main.querySelectorAll('[data-option]').forEach(button => button.addEventListener('click', () => {
       selectedAnswer = Number(button.dataset.option);

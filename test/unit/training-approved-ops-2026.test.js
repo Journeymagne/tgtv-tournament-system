@@ -35,6 +35,23 @@ test('account registration, including the exact activation boundary, determines 
   assert.equal(teams.curriculumForRegistration(null, release), legacy);
 });
 
+test('mission course presentation uses the localized expert title and a dedicated existing emblem', () => {
+  const window = {};
+  vm.runInNewContext(fs.readFileSync(require.resolve('../../public/training/journey-ui'), 'utf8'), { window });
+  const ui = window.KTTrainingJourneyUI;
+  const course = { ...teams.teams.find(c => c.id === current), total: 23, solved: 23, earned: true, percent: 100 };
+  assert.equal(ui.courseTitle(course, 'ru'), 'Знаток Approved Ops 2026');
+  assert.equal(ui.courseTitle(course, 'en'), 'Approved Ops 2026 expert');
+  assert.equal(ui.courseImageUrl(course), '/training/approved-ops-2026.svg');
+  assert.ok(fs.existsSync(require.resolve('../../public/training/approved-ops-2026.svg')));
+  for (const locale of ['ru', 'en']) {
+    const html = ui.teamAchievement(course, { locale });
+    assert.ok(html.includes(ui.courseTitle(course, locale)));
+    assert.match(html, /src="\/training\/approved-ops-2026\.svg"/);
+    assert.doesNotMatch(html, /kill-team-logos|Знаток команды|Team expert/);
+  }
+});
+
 test('legacy core excludes the new questions while both cohorts can take the named course', () => {
   const base = make('base'), questions = [base, ...published];
   const shuffle = pool => pool;

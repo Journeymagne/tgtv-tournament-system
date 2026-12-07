@@ -4734,8 +4734,8 @@ function achievementCards(achievements, { compact = false, trainingTeams = [], w
       href: '/tournament#/statistics'
     })),
     ...trainingTeams.filter(course => course.earned).map(course => ({
-      name: `${en ? 'Team expert' : 'Знаток команды'}: ${course.name}`,
-      imageUrl: killTeamLogoSrc(course.name), kind: 'player',
+      name: course.kind === 'missions' ? (en ? course.titleEn : course.title) : `${en ? 'Team expert' : 'Знаток команды'}: ${course.name}`,
+      imageUrl: course.kind === 'missions' ? '/training/approved-ops-2026.svg' : killTeamLogoSrc(course.name), kind: 'player',
       description: en ? 'Achievement earned and retained' : 'Ачивка получена и сохранена',
       href: '/training?team=' + encodeURIComponent(course.id) + '#training'
     })),
