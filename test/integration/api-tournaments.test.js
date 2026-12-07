@@ -2946,6 +2946,7 @@ for (const venueMode of ["tts", "irl"]) test(`team Swiss completes revised Shiel
       const invalidBody = { scores: scores(playerAId, playerBId), tiebreakers: { enabled: true } };
       await assert.rejects(() => gamesApi.submitResult({ client, user: usersById.get(playerAId), params: gameParams, body: invalidBody }), /Individual tiebreakers/);
       await assert.rejects(() => teamTournamentsApi.handleGameRequest({ client, user: root, params: gameParams, body: invalidBody }, "admin-save"), /Individual tiebreakers/);
+      let submitter = usersById.get(playerAId);
       if (link.slot === 3) {
         const onBehalf = playerAId !== captainA.id ? captainA : captainB;
         assert.equal(link.game.playerIds.includes(onBehalf.id), false);
@@ -2954,6 +2955,7 @@ for (const venueMode of ["tts", "irl"]) test(`team Swiss completes revised Shiel
           body: { scores: scores(playerAId, playerBId) } });
         assert.equal(reported.game.status, "pending_confirmation", "reporting a teammate's game needs captain review in TTS and IRL");
         assert.equal(reported.game.pendingResult.submittedAs, "captain");
+        submitter = { ...onBehalf, isAdmin: true };
         const ordinaryOpponent = usersById.get(onBehalf.id === captainA.id ? playerBId : playerAId);
         if (ordinaryOpponent.id !== otherCaptain.id) {
           for (const action of ["confirm-result", "reject-result"]) {
@@ -2970,12 +2972,12 @@ for (const venueMode of ["tts", "irl"]) test(`team Swiss completes revised Shiel
       assert.equal(openListedGame.resultRevision, openDetail.game.resultRevision, "open list/detail revisions agree after any rejected submission");
       const submitted = await gamesApi.submitResult({
         client,
-        user: usersById.get(playerAId),
+        user: submitter,
         params: { id: String(link.gameId) },
         body: { expectedResultRevision: openListedGame.resultRevision, scores: scores(playerAId, playerBId), killzone: { killzone: "Octarius", layout: 4, critOp: CRIT_OPS[8] } }
       });
-      assert.equal(submitted.game.status, venueMode === "tts" ? "pending_confirmation" : "completed");
-      if (venueMode === "tts") assert.equal(submitted.game.pendingResult.submittedAs, "player", "playing captains submit as players");
+      assert.equal(submitted.game.status, venueMode === "tts" && link.slot !== 3 ? "pending_confirmation" : "completed");
+      if (submitted.game.status === "pending_confirmation") assert.equal(submitted.game.pendingResult.submittedAs, "player", "playing captains submit as players");
       if (submitted.game.status === "pending_confirmation") {
         const pendingList = await tournamentsApi.getPublic({ client, user: usersById.get(playerBId), params: { slug: tournament.slug } });
         const pendingListedGame = pendingList.tournamentGames.find((game) => game.id === link.gameId);

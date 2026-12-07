@@ -1,5 +1,6 @@
 const { HttpError } = require('../http/io');
 const { hash } = require('../telegram/security');
+const { teamGameNeedsConfirmation } = require('../domain/team-game-permissions');
 const games = require('./games');
 
 function revision(game) { return hash(JSON.stringify({ status: game.status, result: game.result, pending: game.pendingResult })); }
@@ -20,8 +21,9 @@ async function gameDetail(ctx) {
     permissions.canSubmit = false;
     permissions.canReview = false;
   }
-  const confirmationRequired = game.sourceType === 'tournament_match' ? false :
-    !(game.sourceType === 'team_match_game' && game.tournament?.venueMode === 'irl' && !permissions.submitsAsCaptain);
+  const confirmationRequired = game.sourceType === 'team_match_game'
+    ? teamGameNeedsConfirmation(game.tournament?.venueMode, permissions)
+    : game.sourceType !== 'tournament_match';
   return { game: { ...game, resultPermissions: permissions, confirmationRequired, revision: revision(game) } };
 }
 

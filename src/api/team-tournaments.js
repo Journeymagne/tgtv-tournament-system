@@ -25,7 +25,7 @@ const { calculateSubmittedResult, matchScoreFor } = require("../domain/scoring")
 const { calculateElo, ELO_K } = require("../domain/elo");
 const { normalizeRosterName, teamNameKey, defaultRosterName } = require("../domain/player-teams");
 const { rosterForViewer } = require("../domain/tournaments/privacy");
-const { teamGamePermissions } = require("../domain/team-game-permissions");
+const { teamGamePermissions, teamGameNeedsConfirmation } = require("../domain/team-game-permissions");
 const { participantResultKey } = require("../domain/tournaments/results");
 const { buildTeamIndividualStandings } = require("../domain/team-individual-standings");
 const { normalizeFactions, registeredFactions, validateResultFactions } = require("../domain/tournaments/factions");
@@ -1674,7 +1674,7 @@ async function handleGameRequest(context, action) {
   if (match.resolution || removed.rowCount) throw new HttpError(409, "Results involving a removed roster are preserved and cannot be reopened");
   const isParticipant = game.playerIds.includes(user.id);
   const rosters = await rostersRepo.listByTournament(client, tournament.id, { includeWithdrawn: true });
-  const permissions = teamGamePermissions(game, rosterById(rosters, match.rosterAId), rosterById(rosters, match.rosterBId), user);
+  const permissions = teamGamePermissions(game, rosterById(rosters, match.rosterAId), rosterById(rosters, match.rosterBId), user, tournament);
   if (!canManageTournament(user, tournament) && !isParticipant && !permissions.captainRosterId) throw new HttpError(403, "Only a game participant or roster captain can change this result");
   const link = match.games.find((item) => item.gameId === game.id);
   if (!link || !["in_progress", "completed"].includes(match.phase)) throw new HttpError(409, "Complete captain pairing before reporting results");
@@ -1688,7 +1688,7 @@ async function handleGameRequest(context, action) {
     const input = await require("./pre-match").resultBody(client, game, resultBody, tournament, participants);
     const result = calculateSubmittedResult(input, game.resultPlayerIds[0], game.resultPlayerIds[1], opsForGame(tournament));
     validateResultFactions(tournament, result, participants);
-    if (tournament.venueMode === "irl" && !permissions.submitsAsCaptain) {
+    if (!teamGameNeedsConfirmation(tournament.venueMode, permissions)) {
       await applyFinalGameResult(client, tournament, game, result, user.id);
       await recomputeTeamMatch(client, match.id);
     } else {

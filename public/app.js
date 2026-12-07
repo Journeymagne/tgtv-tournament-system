@@ -4384,6 +4384,7 @@ function teamGameResultPermissions(game) {
   const sameSide = Boolean(ownRoster && ownRoster.id === submittedRosterId);
   const pendingCaptain = !playerIds.includes(pending?.submittedBy) && Boolean(pending?.submittedAs === "captain" || submitterCaptain);
   return {
+    canFinalizeAsCaptain: game.resultPermissions?.canFinalizeAsCaptain ?? Boolean(captain && canManageGameUi(game)),
     captainRosterId: captain?.id || null,
     submitsAsCaptain: Boolean(captain && !participant),
     requiresCaptainReview: pendingCaptain,
@@ -4411,7 +4412,9 @@ function teamGamePendingMessage(game) {
 
 function gameResultFormHint(game, adminEdit = false) {
   if (game.sourceType !== "team_match_game" || adminEdit) return t("games.result.hint");
-  if (teamGameResultPermissions(game).submitsAsCaptain) return t("teams.results.captainHint");
+  const permissions = teamGameResultPermissions(game);
+  if (permissions.canFinalizeAsCaptain) return t("teams.results.adminCaptainHint");
+  if (permissions.submitsAsCaptain) return t("teams.results.captainHint");
   return t((game.venueMode || game.tournament?.venueMode) === "irl" ? "teams.results.playerIrlHint" : "teams.results.playerHint");
 }
 
