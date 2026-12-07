@@ -6,21 +6,22 @@
     return { id: q.id, difficulty: q.difficulty, topic: q.topic, question: q.question,
       options: [...q.options], answer: q.answer, explanation: q.explanation, source: { ...q.source },
       ...(q.team ? { team: q.team } : {}),
+      ...(q.course ? { course: q.course } : {}),
       ...(q.references ? { references: q.references.map(ref => ({ ...ref })) } : {}),
       ...(q.sourceNote ? { sourceNote: q.sourceNote } : {}),
       version: q.version || 1, revision: q.revision || 1 };
   }
-  function reconcile(session, questions, makeItem, pick, stats = {}) {
+  function reconcile(session, questions, makeItem, pick, stats = {}, curriculum = teams.CURRENT_CURRICULUM) {
     if (!session) return false;
     const before = JSON.stringify(session.items);
     const byId = new Map(questions.map(q => [q.id, q]));
     const used = new Set(session.items.map(item => item.questionId));
-    const pool = teams.available(questions.filter(q => q.status === 'active'), stats, session.team || 'core', session.mode);
+    const pool = teams.available(questions.filter(q => q.status === 'active'), stats, session.team || 'core', session.mode, curriculum);
     session.items = session.items.map(item => {
       const q = byId.get(item.questionId);
       if (!item.question && q) item.question = snapshot(q.original || q);
       if (item.selected !== null || item.skipped) return item;
-      if (q?.status === 'active' && teams.matches(q, session.team || 'core', session.mode)) {
+      if (q?.status === 'active' && teams.matches(q, session.team || 'core', session.mode, curriculum)) {
         if (item.question?.version !== q.version) return { ...makeItem(q), ...(item.targetQuestionId ? { targetQuestionId: item.targetQuestionId } : {}) };
         // PostgreSQL JSONB changes object-key order. Do not rebuild an unchanged
         // snapshot: otherwise every read looks like a session edit and rejects answers.

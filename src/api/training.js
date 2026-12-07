@@ -66,9 +66,9 @@ async function start(ctx) {
     return response(ctx, profile);
   }
   checkRevision(profile, ctx.body);
-  const target = questionId && ctx.catalog.active.find(q => q.id === questionId && teams.matches(q, team, mode));
+  const target = questionId && ctx.catalog.active.find(q => q.id === questionId && teams.matches(q, team, mode, profile.curriculum));
   if (questionId && !target) throw new HttpError(409, 'Вопрос недоступен в выбранном курсе. Обновите банк.');
-  const pool = target ? [target] : teams.select(ctx.catalog.active, profile.stats, team, mode, bank.shuffled);
+  const pool = target ? [target] : teams.select(ctx.catalog.active, profile.stats, team, mode, bank.shuffled, profile.curriculum);
   if (!pool.length) throw new HttpError(409, 'В этом курсе и сложности не осталось нерешённых вопросов. Выберите вопрос в банке для повторения.');
   const items = pool.map(q => ({ ...bank.sessionItem(q), ...(target ? { targetQuestionId: questionId } : {}) }));
   const current = await store.activeSession(ctx.client, ctx.user.id);
@@ -109,7 +109,8 @@ async function answer(ctx) {
   if (session.status !== "active" || !bank.COMPATIBLE_VERSIONS.includes(session.bank_version)) throw new HttpError(409, "Эта сессия больше не активна.");
   if (index !== session.cursor || session.items.findIndex(value => value.selected === null && !value.skipped) !== index) throw new HttpError(409, "Сначала завершите текущий вопрос.");
   const question = ctx.catalog.byId.get(questionId);
-  if (item.skipped || question?.status !== 'active' || ctx.body.questionVersion !== question.version) throw new HttpError(409, 'Вопрос снят с выдачи или исправлен. Обновите сессию.');
+  if (item.skipped || question?.status !== 'active' || ctx.body.questionVersion !== question.version ||
+      !teams.matches(question, session.team || 'core', session.mode, profile.curriculum)) throw new HttpError(409, 'Вопрос снят с выдачи или исправлен. Обновите сессию.');
   item.selected = selected;
   item.correct = selected === question.answer;
   item.answeredAt = new Date().toISOString();
@@ -207,7 +208,8 @@ async function moderate(ctx) {
   if (ctx.body.revision !== question.revision) throw new HttpError(409, 'Другой модератор изменил вопрос. Обновите его перед сохранением; ваши правки пока остаются в форме.');
   const comment = validation.comment(ctx.body.comment);
   if (action === 'comment' && !comment) throw new HttpError(400, 'Введите комментарий.');
-  const submitted = { ...ctx.body.question, team: question.team, references: question.references, sourceNote: question.sourceNote };
+  const submitted = { ...ctx.body.question, team: question.team, course: question.course,
+    references: question.references, sourceNote: question.sourceNote };
   const edited = ['save', 'restore'].includes(action) ? validation.content(submitted, question.id) : validation.content(question, question.id);
   const changed = !isDeepStrictEqual(edited, validation.content(question, question.id));
   const status = action === 'delete' ? 'deleted' : action === 'restore' ? 'active' : action === 'save' && question.status !== 'deleted' ? 'review' : question.status;

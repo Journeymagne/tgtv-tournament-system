@@ -35,7 +35,7 @@ test("public games do not use staff result permissions returned by the server", 
 });
 
 test("client and server agree for players, captains, admins and old pending results", () => {
-  for (const me of [null, ...[11, 22, 33, 44, 55].map(id => ({ id })), { id: 55, isAdmin: true }]) {
+  for (const me of [null, ...[11, 22, 33, 44, 55].map(id => ({ id })), { id: 55, isAdmin: true }, { id: 11, isAdmin: true }]) {
     const client = clientRules(me);
     for (const playerIds of [[11, 22], [33, 22]]) {
       for (const submittedAs of [undefined, "player", "captain"]) {
@@ -45,7 +45,7 @@ test("client and server agree for players, captains, admins and old pending resu
           for (const serialized of [game, { ...game, playerIds: undefined,
             players: playerIds.map((userId, index) => ({ id: 1000 + index, userId })) }]) {
             const browser = client.teamGameResultPermissions(serialized);
-            for (const field of ["canSubmit", "canReview", "captainRosterId", "submitsAsCaptain", "requiresCaptainReview"]) {
+            for (const field of ["canSubmit", "canReview", "captainRosterId", "canFinalizeAsCaptain", "submitsAsCaptain", "requiresCaptainReview"]) {
               assert.equal(browser[field], server[field], `${field}: ${JSON.stringify({ me, playerIds, status, submittedAs })}`);
             }
           }

@@ -4,7 +4,8 @@ const teamQuestions = require('../training-data/hand-of-the-archon.json');
 const BANK_VERSION = "2026-10-22.1";
 // This release only appends questions; all original IDs, options and answers are unchanged.
 const COMPATIBLE_VERSIONS = ["2026-10-15.1", BANK_VERSION];
-const byId = new Map([...questions, ...teamQuestions].map(question => [question.id, question]));
+const courseQuestions = require('../training-data/approved-ops-2026.json');
+const byId = new Map([...questions, ...teamQuestions, ...courseQuestions].map(question => [question.id, question]));
 
 function shuffled(values) {
   const result = [...values];
@@ -30,4 +31,4 @@ function sessionItems(mode, questionsInPool = questions.filter(question => !ques
   return shuffled(pool).slice(0, 20).map(sessionItem);
 }
 
-module.exports = { questions, teamQuestions, byId, BANK_VERSION, COMPATIBLE_VERSIONS, sessionItems, sessionItem, shuffled };
+module.exports = { questions, teamQuestions, courseQuestions, byId, BANK_VERSION, COMPATIBLE_VERSIONS, sessionItems, sessionItem, shuffled };

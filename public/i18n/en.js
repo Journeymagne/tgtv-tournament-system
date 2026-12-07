@@ -1305,6 +1305,7 @@ const TGTV_I18N_EN = {
   "teams.pairing.undoResultsConfirm": "Undo the last pairing action? All three personal games and their submitted or confirmed results will be reset. Ratings will be recalculated.",
   "teams.results.awaitingCaptain": "Awaiting confirmation from the opposing captain.",
   "teams.results.awaitingCaptainForTeam": "Awaiting confirmation from the captain of “{team}”.",
+  "teams.results.adminCaptainHint": "You manage this tournament. Saving the result updates the standings immediately.",
   "teams.results.captainHint": "You are reporting a teammate's game. The opposing captain must confirm the result.",
   "teams.results.playerHint": "Your opponent or their roster captain can confirm your game result.",
   "teams.results.playerIrlHint": "Your in-person game result is saved immediately, without confirmation.",

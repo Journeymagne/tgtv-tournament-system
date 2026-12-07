@@ -1,0 +1,462 @@
+[
+  {
+    "id": "ao26-001",
+    "difficulty": 2,
+    "topic": "Миссии",
+    "course": "approved-ops-2026",
+    "question": "Approved Ops 2026, Scan Enemy Position: вы выполняете Scan Enemies. В пределах 4″ от нового Scanner marker находятся ровно три врага с немодифицированными APL 3, 2 и 2. Один из врагов застанен. Сколько Scan points получает маркер?",
+    "options": [
+      "5",
+      "6",
+      "7",
+      "8"
+    ],
+    "explanation": "Scan points равны сумме немодифицированных APL: 3 + 2 + 2 = 7.",
+    "answer": 2,
+    "source": {
+      "title": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+      "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-scan-enemy-position.webp",
+      "section": "Scan Enemy Position — Mission Action: Scan Enemies — unmodified APL"
+    }
+  },
+  {
+    "id": "ao26-002",
+    "difficulty": 3,
+    "topic": "Миссии",
+    "course": "approved-ops-2026",
+    "question": "Approved Ops 2026, Scan Enemy Position: в конце третьего turning point вы снимаете ровно два своих Scanner markers, которые контролируете. На них 3 и 5 Scan points. Сколько VP вы получаете?",
+    "options": [
+      "2 VP",
+      "0 VP",
+      "1 VP",
+      "3 VP"
+    ],
+    "explanation": "Сумма Scan points на снятых маркерах — 3 + 5 = 8. Это порог для 2 VP.",
+    "answer": 0,
+    "source": {
+      "title": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+      "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-scan-enemy-position.webp",
+      "section": "Scan Enemy Position — Victory Points — combine removed markers"
+    }
+  },
+  {
+    "id": "ao26-003",
+    "difficulty": 2,
+    "topic": "Миссии",
+    "course": "approved-ops-2026",
+    "question": "Approved Ops 2026, Flare Signal: вы ставите Flare Site marker стратегическим гамбитом. Все четыре предложенных места полностью на территории противника. В вариантах указаны расстояния от маркера до средней линии / ближайшего нейтрального края / ближайшего другого вашего Flare Site marker. Какое место допустимо?",
+    "options": [
+      "2″ / 3″ / 4″",
+      "3″ / 2″ / 4″",
+      "3″ / 3″ / 3″",
+      "3″ / 3″ / 4″"
+    ],
+    "explanation": "Flare Site marker ставится строго дальше 2″ от средней линии и нейтральных краёв и строго дальше 3″ от других ваших Flare Site markers. Этим условиям отвечает вариант 3″ / 3″ / 4″.",
+    "answer": 3,
+    "source": {
+      "title": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+      "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-flare-signal.webp",
+      "section": "Flare Signal — Additional Rules — placement distances"
+    }
+  },
+  {
+    "id": "ao26-004",
+    "difficulty": 1,
+    "topic": "Миссии",
+    "course": "approved-ops-2026",
+    "question": "Approved Ops 2026, Flare Signal: в третьем turning point три ваших оперативника выполняют по одному действию Flare на трёх разных маркерах. Каждый маркер становится fired впервые; один из них поставлен в предыдущем turning point. Сколько VP дают эти действия?",
+    "options": [
+      "1 VP",
+      "2 VP",
+      "3 VP",
+      "4 VP"
+    ],
+    "explanation": "Каждый fired маркер даёт 1 VP, с общим лимитом 2 VP за turning point. Три действия приносят 2 VP.",
+    "answer": 1,
+    "source": {
+      "title": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+      "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-flare-signal.webp",
+      "section": "Flare Signal — Victory Points — turning-point cap"
+    }
+  },
+  {
+    "id": "ao26-005",
+    "difficulty": 1,
+    "topic": "Миссии",
+    "course": "approved-ops-2026",
+    "question": "Approved Ops 2026, Scout Ahead: в третьем turning point у вас есть как минимум три живых оперативника, учитываемых для Kill Op. Кто определяет двух scouts после применения стратегического гамбита?",
+    "options": [
+      "Вы предлагаете трёх своих оперативников, противник выбирает из них двух scouts.",
+      "Вы сами выбираете любых двух своих scouts.",
+      "Противник предлагает трёх ваших оперативников, а вы выбираете двух scouts.",
+      "Два scouts определяются случайно из всей вашей команды."
+    ],
+    "explanation": "Вы выбираете трёх допустимых дружественных оперативников. Противник назначает двух из них scouts на текущий turning point.",
+    "answer": 0,
+    "source": {
+      "title": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+      "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-scout-ahead.webp",
+      "section": "Scout Ahead — Additional Rules — scout selection"
+    }
+  },
+  {
+    "id": "ao26-006",
+    "difficulty": 3,
+    "topic": "Миссии",
+    "course": "approved-ops-2026",
+    "question": "Approved Ops 2026, Scout Ahead: в конце третьего turning point оба scouts полностью на территории противника, вне control range врагов и в 7″ друг от друга. Один находится в 3″ от вражеской drop zone, другой — в 5″ от неё. Сколько VP за этот turning point?",
+    "options": [
+      "0 VP",
+      "1 VP",
+      "2 VP",
+      "3 VP"
+    ],
+    "explanation": "За двух scouts, выполнивших условие территории, — 1 VP. За одного scout в пределах 4″ от вражеской drop zone — ещё 1 VP. Итого 2 VP.",
+    "answer": 2,
+    "source": {
+      "title": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+      "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-scout-ahead.webp",
+      "section": "Scout Ahead — Victory Points — territory and drop-zone conditions"
+    }
+  },
+  {
+    "id": "ao26-007",
+    "difficulty": 1,
+    "topic": "Миссии",
+    "course": "approved-ops-2026",
+    "question": "Approved Ops 2026, Trophies: в первом turning point враг, учитываемый для Kill Op, incapacitated. Вы хотите поставить первый Trophy marker этой битвы. Как разыгрывается этот трофей?",
+    "options": [
+      "Trophy marker можно поставить только со второго turning point.",
+      "Можно поставить Trophy marker до удаления врага; Claim Trophy станет доступно со второго turning point.",
+      "Можно поставить Trophy marker и сразу выполнить Claim Trophy в первом turning point.",
+      "За incapacitation сразу начисляется 1 VP без Claim Trophy."
+    ],
+    "explanation": "Trophy marker можно поставить перед удалением врага. Claim Trophy доступно со второго turning point и приносит 1 VP.",
+    "answer": 1,
+    "source": {
+      "title": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+      "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-trophies.webp",
+      "section": "Trophies — Additional Rules; Mission Action — first turning point"
+    }
+  },
+  {
+    "id": "ao26-008",
+    "difficulty": 2,
+    "topic": "Миссии",
+    "course": "approved-ops-2026",
+    "question": "Approved Ops 2026, Trophies: во втором turning point ваш оперативник с APL 2 и враг с APL 3 — единственные, кто контестит ваш Trophy marker. Они вне control range друг друга; у вашего оперативника есть 1 AP. Что нужно для выполнения Claim Trophy?",
+    "options": [
+      "Дождаться третьего turning point.",
+      "Сначала поднять Trophy marker действием Pick Up Marker.",
+      "Этому оперативнику самому incapacitate ещё одного врага.",
+      "Получить контроль над Trophy marker."
+    ],
+    "explanation": "Claim Trophy требует контроля над вашим Trophy marker. При APL 2 против APL 3 его сейчас контролирует противник.",
+    "answer": 3,
+    "source": {
+      "title": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+      "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-trophies.webp",
+      "section": "Trophies — Mission Action: Claim Trophy — controlling the marker"
+    }
+  },
+  {
+    "id": "ao26-009",
+    "difficulty": 2,
+    "topic": "Миссии",
+    "course": "approved-ops-2026",
+    "question": "Approved Ops 2026, Blood Rites: враг, учитываемый для Kill Op, incapacitated в пределах 3″ от двух ваших Ceremony markers. Какое максимальное число маркеров правило разрешает сделать blooded за одну такую incapacitation?",
+    "options": [
+      "0",
+      "2",
+      "1",
+      "3"
+    ],
+    "explanation": "За одну подходящую incapacitation вы выбираете один ещё не blooded Ceremony marker в пределах 3″. Blooded становится выбранный маркер.",
+    "answer": 2,
+    "source": {
+      "title": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+      "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-blood-rites.webp",
+      "section": "Blood Rites — Additional Rules — one marker per incapacitation"
+    }
+  },
+  {
+    "id": "ao26-010",
+    "difficulty": 2,
+    "topic": "Миссии",
+    "course": "approved-ops-2026",
+    "question": "Approved Ops 2026, Blood Rites: идёт третий turning point, у оперативника есть 1 AP. Какой набор условий позволяет ему выполнить Blood Ritual по этой карте?",
+    "options": [
+      "Маркер ещё не blooded, оперативник его оспаривает и находится вне control range врагов.",
+      "Маркер blooded, оперативник его оспаривает и находится вне control range врагов.",
+      "Маркер blooded, но оперативник его не оспаривает.",
+      "Маркер blooded, оперативник его оспаривает, но находится в control range врага."
+    ],
+    "explanation": "Для Blood Ritual оперативник должен оспаривать ваш blooded Ceremony marker и находиться вне control range врагов.",
+    "answer": 1,
+    "source": {
+      "title": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+      "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-blood-rites.webp",
+      "section": "Blood Rites — Mission Action: Blood Ritual — legal conditions"
+    }
+  },
+  {
+    "id": "ao26-011",
+    "difficulty": 3,
+    "topic": "Миссии",
+    "course": "approved-ops-2026",
+    "question": "Approved Ops 2026, Targeted for Elimination: во втором turning point вы предлагаете врагов A, B и C, а противник назначает целями A и B. В этом turning point ваши оперативники incapacitate только A и C; B остаётся жив. Сколько VP даёт Tac Op?",
+    "options": [
+      "1 VP",
+      "0 VP",
+      "2 VP",
+      "3 VP"
+    ],
+    "explanation": "Цели этого turning point — A и B. Из них incapacitated один A: это 1 VP.",
+    "answer": 0,
+    "source": {
+      "title": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+      "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-targeted-for-elimination.webp",
+      "section": "Targeted for Elimination — Additional Rules; Victory Points — final targets"
+    }
+  },
+  {
+    "id": "ao26-012",
+    "difficulty": 3,
+    "topic": "Миссии",
+    "course": "approved-ops-2026",
+    "question": "Approved Ops 2026, Seekers: в конце второго turning point оба ваших seekers контестят ровно один общий objective marker и находятся вне control range врагов. Противник контролирует маркер за счёт APL. Сколько VP за Seekers?",
+    "options": [
+      "0 VP",
+      "2 VP",
+      "3 VP",
+      "1 VP"
+    ],
+    "explanation": "Каждый отдельный objective marker, который контестит подходящий seeker, даёт 1 VP. Достаточно contest: два seekers на одном маркере приносят 1 VP.",
+    "answer": 3,
+    "source": {
+      "title": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+      "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-seekers.webp",
+      "section": "Seekers — Victory Points — score objectives, not operatives"
+    }
+  },
+  {
+    "id": "ao26-013",
+    "difficulty": 2,
+    "topic": "Миссии",
+    "course": "approved-ops-2026",
+    "question": "Approved Ops 2026, Seekers: в конце третьего turning point у вас два seekers. A контестит objective marker X и находится в control range врага. B контестит другой objective marker Y и находится вне control range всех врагов. Сколько VP за этот подсчёт?",
+    "options": [
+      "0 VP",
+      "1 VP",
+      "2 VP",
+      "3 VP"
+    ],
+    "explanation": "B выполняет условия у Y и приносит 1 VP. A в control range врага исключается из подсчёта.",
+    "answer": 1,
+    "source": {
+      "title": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+      "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-seekers.webp",
+      "section": "Seekers — Victory Points — enemy control range"
+    }
+  },
+  {
+    "id": "ao26-014",
+    "difficulty": 3,
+    "topic": "Миссии",
+    "course": "approved-ops-2026",
+    "question": "Approved Ops 2026, Secure Perimeter: Tac Op раскрыт. В конце третьего turning point единственный враг, зашедший на вашу территорию, пересекает базой центрлайн. Суммарные APL в пределах 1″ от центрлайна равны: 4 у вас и 4 у противника. Сколько VP вы получаете?",
+    "options": [
+      "0 VP",
+      "2 VP",
+      "1 VP",
+      "4 VP"
+    ],
+    "explanation": "За отсутствие врагов полностью на вашей территории — 1 VP. Условие APL требует превосходства: равенство 4:4 даёт 0 VP. Итого 1 VP.",
+    "answer": 2,
+    "source": {
+      "title": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+      "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-secure-perimeter.webp",
+      "section": "Secure Perimeter — Victory Points — wholly within and strict APL comparison"
+    }
+  },
+  {
+    "id": "ao26-015",
+    "difficulty": 1,
+    "topic": "Миссии",
+    "course": "approved-ops-2026",
+    "question": "Approved Ops 2026, Secure Perimeter: когда вы раскрываете эту Tac Op?",
+    "options": [
+      "Стратегическим гамбитом в первом turning point.",
+      "Сразу после первого уничтоженного врага.",
+      "В конце битвы, перед итоговым подсчётом.",
+      "Стратегическим гамбитом во втором turning point."
+    ],
+    "explanation": "Раскройте Tac Op стратегическим гамбитом во втором turning point.",
+    "answer": 3,
+    "source": {
+      "title": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+      "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-secure-perimeter.webp",
+      "section": "Secure Perimeter — Reveal"
+    }
+  },
+  {
+    "id": "ao26-016",
+    "difficulty": 4,
+    "topic": "Миссии",
+    "course": "approved-ops-2026",
+    "question": "Approved Ops 2026, Ritual: в конце третьего turning point ваш Ritual Site marker оспаривают ровно три оперативника: ваши A (APL 4) и B (APL 2) и враг C (APL 3). A находится в control range C, B — вне control range всех врагов. Сколько VP за Ritual?",
+    "options": [
+      "0 VP",
+      "1 VP",
+      "2 VP",
+      "3 VP"
+    ],
+    "explanation": "A игнорируется при определении вашего контроля из-за control range врага. APL 2 у B сравнивается с APL 3 у C. Маркер контролирует C, поэтому вы получаете 0 VP.",
+    "answer": 0,
+    "source": {
+      "title": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+      "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-ritual.webp",
+      "section": "Ritual — Additional Rules; Victory Points — asymmetric control"
+    }
+  },
+  {
+    "id": "ao26-017",
+    "difficulty": 3,
+    "topic": "Миссии",
+    "course": "approved-ops-2026",
+    "question": "Approved Ops 2026, Ritual: в конце второго turning point Ritual Site marker оспаривают ровно два оперативника: ваш с APL 3 и вражеский с APL 2. Они вне control range друг друга. Сколько VP за Ritual?",
+    "options": [
+      "0 VP",
+      "2 VP",
+      "1 VP",
+      "3 VP"
+    ],
+    "explanation": "Контроль Ritual Site даёт 1 VP. Дополнительный VP начисляется при отсутствии врагов, оспаривающих маркер. Здесь враг его оспаривает: итог — 1 VP.",
+    "answer": 2,
+    "source": {
+      "title": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+      "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-ritual.webp",
+      "section": "Ritual — Victory Points — contested controlled marker"
+    }
+  },
+  {
+    "id": "ao26-018",
+    "difficulty": 2,
+    "topic": "Миссии",
+    "course": "approved-ops-2026",
+    "question": "Approved Ops 2026, Sabotage: ваша команда один раз выполнила Sabotage во втором turning point и один раз в третьем. Оба поставленных маркера сейчас disabled. Сколько ещё раз ваша команда может выполнить Sabotage до конца этой битвы?",
+    "options": [
+      "0",
+      "1",
+      "2",
+      "3"
+    ],
+    "explanation": "Лимит Sabotage — два действия за битву. Оба использованы: остаётся 0 действий.",
+    "answer": 0,
+    "source": {
+      "title": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+      "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-sabotage.webp",
+      "section": "Sabotage — Mission Action: Sabotage — battle limit"
+    }
+  },
+  {
+    "id": "ao26-019",
+    "difficulty": 4,
+    "topic": "Миссии",
+    "course": "approved-ops-2026",
+    "question": "Approved Ops 2026, Sabotage: у вас один Sabotage marker. В конце второго turning point его контролирует противник, в конце третьего — никто, в конце четвёртого — вы. Сколько VP этот маркер даст суммарно за эти три подсчёта?",
+    "options": [
+      "0 VP",
+      "1 VP",
+      "2 VP",
+      "3 VP"
+    ],
+    "explanation": "Во втором turning point вражеский контроль делает маркер disabled: 0 VP. В третьем маркер сохраняет disabled: 0 VP. В четвёртом ваш контроль снимает disabled: 1 VP. Сумма — 1 VP.",
+    "answer": 1,
+    "source": {
+      "title": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+      "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-sabotage.webp",
+      "section": "Sabotage — Additional Rules; Victory Points — disabled persists"
+    }
+  },
+  {
+    "id": "ao26-020",
+    "difficulty": 3,
+    "topic": "Миссии",
+    "course": "approved-ops-2026",
+    "question": "Approved Ops 2026, Place Devices: в конце третьего turning point два ваших Device markers лежат в killzone. Единственный враг, подходящий для подсчёта, оспаривает objective marker и находится в пределах 4″ от обоих Device markers. Сколько VP за Place Devices?",
+    "options": [
+      "0 VP",
+      "2 VP",
+      "3 VP",
+      "1 VP"
+    ],
+    "explanation": "Для каждого засчитываемого Device marker нужен отдельный враг. Один подходящий враг позволяет засчитать один маркер — 1 VP.",
+    "answer": 3,
+    "source": {
+      "title": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+      "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-place-devices.webp",
+      "section": "Place Devices — Victory Points — different enemy for each Device"
+    }
+  },
+  {
+    "id": "ao26-021",
+    "difficulty": 2,
+    "topic": "Миссии",
+    "course": "approved-ops-2026",
+    "question": "Approved Ops 2026, Place Devices: в killzone лежат два ваших Device markers. Ваш оперативник законно выполняет Pick Up Marker на одном из них. Что происходит с этим Device marker и лимитом установки?",
+    "options": [
+      "Он уничтожается; остаётся один Device marker, поэтому при соблюдении остальных условий можно поставить ещё один.",
+      "Он переносится оперативником и продолжает занимать второе место лимита.",
+      "Он остаётся на поле, но перемещается к оперативнику; лимит по-прежнему занят двумя маркерами.",
+      "Он уничтожается, за подбор сразу начисляется 1 VP; новые Device markers больше ставить нельзя."
+    ],
+    "explanation": "Подобранный Device marker уничтожается и удаляется из битвы. Остаётся один из двух допустимых маркеров, поэтому можно поставить ещё один при выполнении условий Place Device. Сам подбор даёт 0 VP.",
+    "answer": 0,
+    "source": {
+      "title": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+      "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-place-devices.webp",
+      "section": "Place Devices — Additional Rules; Mission Action — Pick Up Marker destroys Device"
+    }
+  },
+  {
+    "id": "ao26-022",
+    "difficulty": 2,
+    "topic": "Миссии",
+    "course": "approved-ops-2026",
+    "question": "Approved Ops 2026, Intercept Enemy Plans: ваш оперативник A успешно выполнил Intercept Enemy Plans на враге X в третьем turning point. Когда другой ваш оперативник B сможет снова выбрать X для этого действия, если все остальные условия будут соблюдены?",
+    "options": [
+      "Уже в следующей активации того же третьего turning point.",
+      "Во время Counteract в том же третьем turning point.",
+      "В четвёртом turning point, после окончания текущего статуса intercepted.",
+      "Никогда до конца битвы: врага можно перехватить только один раз за игру."
+    ],
+    "explanation": "X остаётся intercepted до конца третьего turning point. В четвёртом статус заканчивается, и X снова доступен для Intercept Enemy Plans.",
+    "answer": 2,
+    "source": {
+      "title": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+      "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-intercept-enemy-plans.webp",
+      "section": "Intercept Enemy Plans — Mission Action — intercepted until end of turning point"
+    }
+  },
+  {
+    "id": "ao26-023",
+    "difficulty": 3,
+    "topic": "Миссии",
+    "course": "approved-ops-2026",
+    "question": "Approved Ops 2026, Intercept Enemy Plans: в конце третьего turning point у вас ровно два Plan markers. Один несёт и контролирует живой союзник. Второй лежит на поле и контролируется противником. Сколько VP вы получаете и какие маркеры удаляются?",
+    "options": [
+      "2 VP; удаляются оба Plan markers.",
+      "1 VP; удаляются оба Plan markers, включая переносимый.",
+      "1 VP; удаляется только лежащий на поле маркер, переносимый остаётся на следующий turning point.",
+      "0 VP; удаляются оба Plan markers."
+    ],
+    "explanation": "Оба Plan markers удаляются, включая переносимый. За контролируемый союзником маркер вы получаете 1 VP, за контролируемый противником — 0. Итого 1 VP.",
+    "answer": 1,
+    "source": {
+      "title": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+      "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-intercept-enemy-plans.webp",
+      "section": "Intercept Enemy Plans — Victory Points — control and removal of all Plan markers"
+    }
+  }
+]

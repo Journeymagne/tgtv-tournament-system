@@ -17,6 +17,7 @@ function content(body, id) {
   if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) throw new HttpError(400, 'Нужна HTTP(S)-ссылка на правило без данных входа.');
   return { id, difficulty: body.difficulty, topic: text(body.topic, 'Тема', 1, 100),
     ...(body.team ? { team: body.team } : {}),
+    ...(body.course ? { course: body.course } : {}),
     ...(body.references ? { references: body.references } : {}),
     ...(body.sourceNote ? { sourceNote: body.sourceNote } : {}),
     question: text(body.question, 'Вопрос', 5, 4000), options, answer: body.answer,

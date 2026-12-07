@@ -9,12 +9,13 @@ function view(row) {
 async function load(client, exclusive = false) {
   // Always lock the bank BEFORE an account profile. Reports/edits serialize with
   // session creation and answers, so a committed report stops subsequent grading.
-  const { rows: [state] } = await client.query('SELECT revision,legacy_rank_cutoff FROM knowthykt.training_bank_state WHERE id=TRUE FOR ' + (exclusive ? 'UPDATE' : 'SHARE'));
+  const { rows: [state] } = await client.query('SELECT * FROM knowthykt.training_bank_state WHERE id=TRUE FOR ' + (exclusive ? 'UPDATE' : 'SHARE'));
   const { rows } = await client.query('SELECT * FROM knowthykt.public_questions ORDER BY id');
   const questions = rows.map(view);
   const active = questions.filter(q => q.status === 'active');
   const fingerprint = createHash('sha256').update(JSON.stringify(active.map(q => [q.id, q.difficulty]))).digest('hex').slice(0, 24);
-  return { revision: state.revision, legacyRankCutoff: state.legacy_rank_cutoff, fingerprint,
+  return { revision: state.revision, legacyRankCutoff: state.legacy_rank_cutoff,
+    approvedOps2026At: state.approved_ops_2026_at, fingerprint,
     questions, byId: new Map(questions.map(q => [q.id, q])), active, curriculum: active };
 }
 async function changed(client) {

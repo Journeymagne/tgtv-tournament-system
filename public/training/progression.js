@@ -1,11 +1,11 @@
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.KTTrainingProgression = factory();
-})(typeof globalThis === 'object' ? globalThis : this, function () {
-function progression(questions, ranks, stats = {}, retainedTier = 1) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./team-courses'));
+  else root.KTTrainingProgression = factory(root.KTTrainingTeams);
+})(typeof globalThis === 'object' ? globalThis : this, function (teams) {
+function progression(questions, ranks, stats = {}, retainedTier = 1, curriculum = teams.CURRENT_CURRICULUM) {
   const teamIds = new Set(questions.filter(q => q.team).map(q => q.id));
   questions = questions.filter(q => !q.team);
-  const active = questions.filter(q => !q.status || q.status === 'active');
+  const active = questions.filter(q => (!q.status || q.status === 'active') && teams.matches(q, 'core', 'mixed', curriculum));
   const maximum = active.reduce((n, q) => n + q.difficulty * 10, 0);
   const thresholds = [0, .04, .16, .36, .64, 1];
   ranks = ranks.map((rank, i) => ({ ...rank, xp: Math.round(maximum * thresholds[i]) }));
@@ -48,7 +48,7 @@ function progression(questions, ranks, stats = {}, retainedTier = 1) {
     : next ? Math.floor((courseXp - rank.xp) / Math.max(1, next.xp - rank.xp) * 100) : 100;
   const incomplete = levels.filter(level => level.xp < level.maxXp);
   // Recommend the least practiced level, with easier levels winning a tie.
-  const recommended = incomplete.filter(level => questions.filter(q => q.difficulty === level.difficulty && (!q.status || q.status === 'active')).length >= 20)
+  const recommended = incomplete.filter(level => active.filter(q => q.difficulty === level.difficulty).length >= 20)
     .sort((a, b) => a.xp / a.maxXp - b.xp / b.maxXp || a.difficulty - b.difficulty)[0];
   return {
     version: 3, xp, courseXp, rank, qualifiedRank, next, remaining, percent, ranks, levels,

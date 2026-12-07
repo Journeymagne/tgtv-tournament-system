@@ -26,13 +26,13 @@ test.before(async () => {
 test.beforeEach(async () => {
   await pool.query('TRUNCATE users RESTART IDENTITY CASCADE');
   await pool.query(`UPDATE knowthykt.training_questions q SET content=seed.value,status='active',version=1,revision=1
-    FROM jsonb_array_elements($1::jsonb) seed WHERE q.id=seed.value->>'id'`, [JSON.stringify(bank.questions)]);
+    FROM jsonb_array_elements($1::jsonb) seed WHERE q.id=seed.value->>'id'`, [JSON.stringify([...bank.questions, ...bank.courseQuestions])]);
   await pool.query('UPDATE knowthykt.training_bank_state SET revision=revision+1');
 });
 test.after(async () => {
   await pool.query(`UPDATE knowthykt.training_questions q SET content=seed.value,version=1,revision=1,
     status=CASE WHEN q.id IN ('kt-083','kt-086') THEN 'review' ELSE 'active' END
-    FROM jsonb_array_elements($1::jsonb) seed WHERE q.id=seed.value->>'id'`, [JSON.stringify(bank.questions)]);
+    FROM jsonb_array_elements($1::jsonb) seed WHERE q.id=seed.value->>'id'`, [JSON.stringify([...bank.questions, ...bank.courseQuestions])]);
   await new Promise(resolve => server.close(resolve));
   await pool.end();
 });
@@ -44,15 +44,101 @@ async function request(path, actor, body, extraHeaders = {}) {
   });
   return { status: response.status, ...await response.json() };
 }
-async function actor(admin = false) {
+async function actor(admin = false, currentCurriculum = false, initialize = true) {
   const name = randomUUID(), token = randomUUID();
-  const { rows: [user] } = await pool.query('INSERT INTO users(name,name_key,password_hash,rating,is_admin) VALUES($1,$1,$2,1000,$3) RETURNING id', [name, 'test:hash', admin]);
+  const { rows: [user] } = await pool.query(`INSERT INTO users(name,name_key,password_hash,rating,is_admin,created_at)
+    SELECT $1,$1,$2,1000,$3,approved_ops_2026_at + CASE WHEN $4::boolean THEN INTERVAL '1 second' ELSE INTERVAL '-1 day' END
+    FROM knowthykt.training_bank_state WHERE id=TRUE RETURNING id`, [name, 'test:hash', admin, currentCurriculum]);
   await pool.query("INSERT INTO sessions(token,user_id,expires_at) VALUES($1,$2,NOW()+INTERVAL '1 day')", [token, user.id]);
   const value = { id: user.id, cookie: 'sid=' + token };
-  value.csrf = (await request('progress', value)).csrfToken;
+  if (initialize) value.csrf = (await request('progress', value)).csrfToken;
   return value;
 }
 const report = q => ({ requestId: randomUUID(), questionVersion: q.version, questionRevision: q.revision, comment: 'Rule needs review' });
+
+test('AO2026 registration cohorts include dormant accounts and share one answer across courses', async () => {
+  const dormant = await actor(false, false, false), fresh = await actor(false, true);
+  assert.equal((await pool.query('SELECT COUNT(*) FROM knowthykt.training_profiles WHERE user_id=$1', [dormant.id])).rows[0].count, '0');
+  const oldResponse = await request('progress', dormant), newResponse = await request('progress', fresh);
+  dormant.csrf = oldResponse.csrfToken;
+  assert.equal(oldResponse.state.curriculum, 'legacy');
+  assert.equal(newResponse.state.curriculum, 'approved-ops-2026');
+  assert.equal(newResponse.state.journey.total, oldResponse.state.journey.total + 23);
+  const q = (await request('questions')).questions.find(q => q.id === 'ao26-001');
+  const start = (user, state, team) => request('sessions', user, { sessionId: randomUUID(),
+    team, mode: 'mixed', questionId: q.id, revision: state.revision, replaceSessionId: null });
+  assert.equal((await start(dormant, oldResponse.state, 'core')).status, 409);
+  const optional = await start(dormant, oldResponse.state, 'approved-ops-2026');
+  assert.equal(optional.status, 200);
+  const optionalAnswer = await request(`sessions/${optional.state.active.id}/answers`, dormant,
+    { questionId: q.id, questionVersion: q.version, selected: q.answer, revision: optional.state.revision });
+  assert.equal(optionalAnswer.status, 200);
+  assert.equal(optionalAnswer.state.journey.courseXp, oldResponse.state.journey.courseXp);
+  assert.equal(optionalAnswer.state.journey.xp, q.difficulty * 10);
+  assert.equal(optionalAnswer.state.teamAchievements.find(c => c.id === 'approved-ops-2026').solved, 1);
+  const core = await start(fresh, newResponse.state, 'core');
+  assert.equal(core.status, 200);
+  const coreAnswer = await request(`sessions/${core.state.active.id}/answers`, fresh,
+    { questionId: q.id, questionVersion: q.version, selected: q.answer, revision: core.state.revision });
+  assert.equal(coreAnswer.status, 200);
+  assert.equal(coreAnswer.state.journey.courseXp, q.difficulty * 10);
+  assert.equal(coreAnswer.state.journey.xp, q.difficulty * 10);
+  assert.equal(coreAnswer.state.teamAchievements.find(c => c.id === 'approved-ops-2026').solved, 1);
+  const stats = Object.fromEntries(bank.courseQuestions.map(q => [q.id, { attempts: 1, correct: 1, xp: q.difficulty * 10, lastCorrect: true }]));
+  await pool.query('UPDATE knowthykt.training_profiles SET stats=$2 WHERE user_id=$1', [fresh.id, JSON.stringify(stats)]);
+  const earned = (await request('progress', fresh)).state.teamAchievements.find(c => c.id === 'approved-ops-2026');
+  assert.equal(earned.total, 23);
+  assert.equal(earned.solved, 23);
+  assert.equal(earned.earned, true);
+  assert.ok(earned.earnedAt);
+  const publicJourney = await require('../../src/db/repositories/training').publicJourney(pool, dormant.id);
+  assert.equal(publicJourney.total, oldResponse.state.journey.total);
+});
+
+test('AO2026 migration retains XP, checked snapshots and activation on retries while retiring old requirements', async () => {
+  const user = await actor(), catalogue = require('../../src/db/repositories/training-catalog');
+  const before = await catalogue.load(pool), q = before.byId.get('kt-074');
+  const stats = { [q.id]: { attempts: 2, correct: 2, lastCorrect: true, xp: q.difficulty * 20 } };
+  const checked = { ...bank.sessionItem(q), selected: q.answer, correct: true, answeredAt: new Date().toISOString() };
+  const sessionId = randomUUID();
+  await pool.query(`UPDATE knowthykt.training_profiles SET stats=$2,rank_tier=6,completed_count=5 WHERE user_id=$1`, [user.id, JSON.stringify(stats)]);
+  await pool.query(`INSERT INTO knowthykt.training_sessions(id,user_id,bank_version,mode,cursor,items,team)
+    VALUES($1,$2,$3,'mixed',1,$4,'core')`, [sessionId,user.id,bank.BANK_VERSION,
+      JSON.stringify([checked,bank.sessionItem(before.byId.get('kt-075'))])]);
+  const migration = require('../../src/db/migrations/154_training_approved_ops_2026');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await migration.up(client);
+    const first = await catalogue.load(client);
+    await migration.up(client);
+    const second = await catalogue.load(client);
+    assert.equal(second.revision, first.revision);
+    assert.equal(second.approvedOps2026At.toISOString(), before.approvedOps2026At.toISOString());
+    assert.equal(second.byId.get('kt-074').status, 'deleted');
+    assert.equal(second.byId.get('kt-192').status, 'review');
+    assert.equal(second.byId.get('kt-287').status, 'review');
+    assert.equal(second.active.filter(q => q.course === 'approved-ops-2026').length, 23);
+    await client.query('COMMIT');
+  } catch (error) { await client.query('ROLLBACK'); throw error; }
+  finally { client.release(); }
+  const state = (await request('progress', user)).state;
+  assert.deepEqual(state.stats, stats);
+  assert.equal(state.journey.rank.tier, 6);
+  assert.equal(state.completedCount, 5);
+  assert.deepEqual(state.active.items[0], checked);
+  assert.notEqual(state.active.items[1].questionId, 'kt-075');
+  assert.ok(state.active.items.slice(1).every(item => item.skipped || !item.question.course));
+});
+
+test('moderation edits preserve AO2026 course membership and shared credit', async () => {
+  const admin = await actor(true), q = (await request('questions')).questions.find(q => q.id === 'ao26-002');
+  const result = await request(`moderation/${q.id}`, admin, decision(q, 'restore', { question: q.question + ' Revised.' }));
+  assert.equal(result.status, 200);
+  const updated = (await request('questions')).questions.find(value => value.id === q.id);
+  assert.equal(updated.course, 'approved-ops-2026');
+  assert.equal(updated.version, q.version + 1);
+});
 
 test('existing accounts gain first-correct ranks and profile achievements without losing history or sending notices', async () => {
   const user = await actor();

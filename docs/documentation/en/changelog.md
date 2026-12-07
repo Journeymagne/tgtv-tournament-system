@@ -2,6 +2,13 @@
 
 KT Companion release history, newest first.
 
+## 1.10.7 — 7 December 2026
+
+- KnowThyKT adds 23 questions covering all 12 Approved Ops 2026 Tac Ops in Russian and English. Answer every question correctly once to earn the Approved Ops 2026 expert title.
+- New questions join the general course for accounts registered after this update. Existing users can take them in a separate course. Each answer counts in both courses; earned XP and titles are retained.
+- Approved Ops 2025 Tac Op questions are retired from training. Their wording, previous answers and history are retained.
+- In a team tournament, a captain with management rights for that tournament can submit a final result for their own game or a roster member’s game. The result immediately counts towards the round standings.
+
 ## 1.10.6 — 7 December 2026
 
 - When setting pairings, a captain can select a player already assigned to another game. The two players on that roster immediately swap places. This also works during the pairing step in WTC Doubles.

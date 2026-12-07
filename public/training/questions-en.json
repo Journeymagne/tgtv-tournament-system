@@ -4848,5 +4848,304 @@
     ],
     "explanation": "No. A cost of 0 AP only changes the AP spent. The restriction on performing the same action more than once during an activation still applies; repeating it requires specific permission from a rule.",
     "section": "Firefight Phase — Perform Actions; Actions — Free actions: action restrictions"
+  },
+  "ao26-001": {
+    "original": "[\"Миссии\",\"Approved Ops 2026, Scan Enemy Position: вы выполняете Scan Enemies. В пределах 4″ от нового Scanner marker находятся ровно три врага с немодифицированными APL 3, 2 и 2. Один из врагов застанен. Сколько Scan points получает маркер?\",\"5\",\"6\",\"7\",\"8\",\"Scan points равны сумме немодифицированных APL: 3 + 2 + 2 = 7.\",\"Scan Enemy Position — Mission Action: Scan Enemies — unmodified APL\"]",
+    "topic": "Missions",
+    "question": "Approved Ops 2026, Scan Enemy Position: you perform Scan Enemies. Exactly three enemies are within 4″ of the new Scanner marker, with unmodified APL stats of 3, 2 and 2. One of the enemies is affected by Stun. How many Scan points does the marker gain?",
+    "options": [
+      "5",
+      "6",
+      "7",
+      "8"
+    ],
+    "explanation": "Scan points equal the total unmodified APL: 3 + 2 + 2 = 7.",
+    "section": "Scan Enemy Position — Mission Action: Scan Enemies — unmodified APL"
+  },
+  "ao26-002": {
+    "original": "[\"Миссии\",\"Approved Ops 2026, Scan Enemy Position: в конце третьего turning point вы снимаете ровно два своих Scanner markers, которые контролируете. На них 3 и 5 Scan points. Сколько VP вы получаете?\",\"2 VP\",\"0 VP\",\"1 VP\",\"3 VP\",\"Сумма Scan points на снятых маркерах — 3 + 5 = 8. Это порог для 2 VP.\",\"Scan Enemy Position — Victory Points — combine removed markers\"]",
+    "topic": "Missions",
+    "question": "Approved Ops 2026, Scan Enemy Position: at the end of the third turning point, you remove exactly two of your Scanner markers that you control. They have 3 and 5 Scan points. How many VP do you score?",
+    "options": [
+      "2 VP",
+      "0 VP",
+      "1 VP",
+      "3 VP"
+    ],
+    "explanation": "The removed markers have a combined 3 + 5 = 8 Scan points, meeting the threshold for 2 VP.",
+    "section": "Scan Enemy Position — Victory Points — combine removed markers"
+  },
+  "ao26-003": {
+    "original": "[\"Миссии\",\"Approved Ops 2026, Flare Signal: вы ставите Flare Site marker стратегическим гамбитом. Все четыре предложенных места полностью на территории противника. В вариантах указаны расстояния от маркера до средней линии / ближайшего нейтрального края / ближайшего другого вашего Flare Site marker. Какое место допустимо?\",\"2″ / 3″ / 4″\",\"3″ / 2″ / 4″\",\"3″ / 3″ / 3″\",\"3″ / 3″ / 4″\",\"Flare Site marker ставится строго дальше 2″ от средней линии и нейтральных краёв и строго дальше 3″ от других ваших Flare Site markers. Этим условиям отвечает вариант 3″ / 3″ / 4″.\",\"Flare Signal — Additional Rules — placement distances\"]",
+    "topic": "Missions",
+    "question": "Approved Ops 2026, Flare Signal: you place a Flare Site marker using the strategic gambit. All four proposed locations are wholly within enemy territory. Each option gives the distances to the centreline / nearest neutral killzone edge / nearest other friendly Flare Site marker. Which location is legal?",
+    "options": [
+      "2″ / 3″ / 4″",
+      "3″ / 2″ / 4″",
+      "3″ / 3″ / 3″",
+      "3″ / 3″ / 4″"
+    ],
+    "explanation": "A Flare Site marker must be more than 2″ from the centreline and neutral edges, and more than 3″ from your other Flare Site markers. The 3″ / 3″ / 4″ option meets all three requirements.",
+    "section": "Flare Signal — Additional Rules — placement distances"
+  },
+  "ao26-004": {
+    "original": "[\"Миссии\",\"Approved Ops 2026, Flare Signal: в третьем turning point три ваших оперативника выполняют по одному действию Flare на трёх разных маркерах. Каждый маркер становится fired впервые; один из них поставлен в предыдущем turning point. Сколько VP дают эти действия?\",\"1 VP\",\"2 VP\",\"3 VP\",\"4 VP\",\"Каждый fired маркер даёт 1 VP, с общим лимитом 2 VP за turning point. Три действия приносят 2 VP.\",\"Flare Signal — Victory Points — turning-point cap\"]",
+    "topic": "Missions",
+    "question": "Approved Ops 2026, Flare Signal: during the third turning point, three friendly operatives each perform one Flare action on a different marker. Each marker is fired for the first time; one was placed in the previous turning point. How many VP do these actions score?",
+    "options": [
+      "1 VP",
+      "2 VP",
+      "3 VP",
+      "4 VP"
+    ],
+    "explanation": "Each fired marker scores 1 VP, with a total cap of 2 VP per turning point. The three actions score 2 VP.",
+    "section": "Flare Signal — Victory Points — turning-point cap"
+  },
+  "ao26-005": {
+    "original": "[\"Миссии\",\"Approved Ops 2026, Scout Ahead: в третьем turning point у вас есть как минимум три живых оперативника, учитываемых для Kill Op. Кто определяет двух scouts после применения стратегического гамбита?\",\"Вы предлагаете трёх своих оперативников, противник выбирает из них двух scouts.\",\"Вы сами выбираете любых двух своих scouts.\",\"Противник предлагает трёх ваших оперативников, а вы выбираете двух scouts.\",\"Два scouts определяются случайно из всей вашей команды.\",\"Вы выбираете трёх допустимых дружественных оперативников. Противник назначает двух из них scouts на текущий turning point.\",\"Scout Ahead — Additional Rules — scout selection\"]",
+    "topic": "Missions",
+    "question": "Approved Ops 2026, Scout Ahead: in the third turning point, you have at least three surviving operatives that count for the Kill Op. Who determines the two scouts when you use the strategic gambit?",
+    "options": [
+      "You nominate three friendly operatives, then your opponent chooses two of them as scouts.",
+      "You choose any two friendly scouts yourself.",
+      "Your opponent nominates three of your operatives, then you choose two scouts.",
+      "Two scouts are selected randomly from your entire kill team."
+    ],
+    "explanation": "You select three eligible friendly operatives. Your opponent chooses two of them as scouts for the current turning point.",
+    "section": "Scout Ahead — Additional Rules — scout selection"
+  },
+  "ao26-006": {
+    "original": "[\"Миссии\",\"Approved Ops 2026, Scout Ahead: в конце третьего turning point оба scouts полностью на территории противника, вне control range врагов и в 7″ друг от друга. Один находится в 3″ от вражеской drop zone, другой — в 5″ от неё. Сколько VP за этот turning point?\",\"0 VP\",\"1 VP\",\"2 VP\",\"3 VP\",\"За двух scouts, выполнивших условие территории, — 1 VP. За одного scout в пределах 4″ от вражеской drop zone — ещё 1 VP. Итого 2 VP.\",\"Scout Ahead — Victory Points — territory and drop-zone conditions\"]",
+    "topic": "Missions",
+    "question": "Approved Ops 2026, Scout Ahead: at the end of the third turning point, both scouts are wholly within enemy territory, outside enemy control range and 7″ apart. One is within 3″ of the enemy drop zone; the other is 5″ from it. How many VP do you score for this turning point?",
+    "options": [
+      "0 VP",
+      "1 VP",
+      "2 VP",
+      "3 VP"
+    ],
+    "explanation": "Both scouts meet the enemy-territory condition, scoring 1 VP. One is also within 4″ of the enemy drop zone, scoring another 1 VP. Total: 2 VP.",
+    "section": "Scout Ahead — Victory Points — territory and drop-zone conditions"
+  },
+  "ao26-007": {
+    "original": "[\"Миссии\",\"Approved Ops 2026, Trophies: в первом turning point враг, учитываемый для Kill Op, incapacitated. Вы хотите поставить первый Trophy marker этой битвы. Как разыгрывается этот трофей?\",\"Trophy marker можно поставить только со второго turning point.\",\"Можно поставить Trophy marker до удаления врага; Claim Trophy станет доступно со второго turning point.\",\"Можно поставить Trophy marker и сразу выполнить Claim Trophy в первом turning point.\",\"За incapacitation сразу начисляется 1 VP без Claim Trophy.\",\"Trophy marker можно поставить перед удалением врага. Claim Trophy доступно со второго turning point и приносит 1 VP.\",\"Trophies — Additional Rules; Mission Action — first turning point\"]",
+    "topic": "Missions",
+    "question": "Approved Ops 2026, Trophies: in the first turning point, an enemy operative that counts for the Kill Op is incapacitated. You want to place your first Trophy marker of the battle. How is this trophy resolved?",
+    "options": [
+      "A Trophy marker can only be placed from the second turning point.",
+      "You can place a Trophy marker before the enemy is removed; Claim Trophy is available from the second turning point.",
+      "You can place a Trophy marker and perform Claim Trophy during the first turning point.",
+      "The incapacitation immediately scores 1 VP without Claim Trophy."
+    ],
+    "explanation": "You can place the Trophy marker before removing the enemy. Claim Trophy is available from the second turning point and scores 1 VP.",
+    "section": "Trophies — Additional Rules; Mission Action — first turning point"
+  },
+  "ao26-008": {
+    "original": "[\"Миссии\",\"Approved Ops 2026, Trophies: во втором turning point ваш оперативник с APL 2 и враг с APL 3 — единственные, кто контестит ваш Trophy marker. Они вне control range друг друга; у вашего оперативника есть 1 AP. Что нужно для выполнения Claim Trophy?\",\"Дождаться третьего turning point.\",\"Сначала поднять Trophy marker действием Pick Up Marker.\",\"Этому оперативнику самому incapacitate ещё одного врага.\",\"Получить контроль над Trophy marker.\",\"Claim Trophy требует контроля над вашим Trophy marker. При APL 2 против APL 3 его сейчас контролирует противник.\",\"Trophies — Mission Action: Claim Trophy — controlling the marker\"]",
+    "topic": "Missions",
+    "question": "Approved Ops 2026, Trophies: in the second turning point, a friendly APL 2 operative and an enemy APL 3 operative are the only operatives contesting your Trophy marker. They are outside each other’s control range, and the friendly operative has 1 AP. What is needed to perform Claim Trophy?",
+    "options": [
+      "Wait until the third turning point.",
+      "First pick up the Trophy marker with Pick Up Marker.",
+      "Have this operative incapacitate another enemy itself.",
+      "Gain control of the Trophy marker."
+    ],
+    "explanation": "Claim Trophy requires control of your Trophy marker. With APL 2 against APL 3, the opponent currently controls it.",
+    "section": "Trophies — Mission Action: Claim Trophy — controlling the marker"
+  },
+  "ao26-009": {
+    "original": "[\"Миссии\",\"Approved Ops 2026, Blood Rites: враг, учитываемый для Kill Op, incapacitated в пределах 3″ от двух ваших Ceremony markers. Какое максимальное число маркеров правило разрешает сделать blooded за одну такую incapacitation?\",\"0\",\"2\",\"1\",\"3\",\"За одну подходящую incapacitation вы выбираете один ещё не blooded Ceremony marker в пределах 3″. Blooded становится выбранный маркер.\",\"Blood Rites — Additional Rules — one marker per incapacitation\"]",
+    "topic": "Missions",
+    "question": "Approved Ops 2026, Blood Rites: an enemy operative that counts for the Kill Op is incapacitated within 3″ of two of your Ceremony markers. What is the maximum number of markers this rule allows you to make blooded for one such incapacitation?",
+    "options": [
+      "0",
+      "2",
+      "1",
+      "3"
+    ],
+    "explanation": "For one qualifying incapacitation, select one Ceremony marker within 3″ that is not blooded yet. That marker becomes blooded.",
+    "section": "Blood Rites — Additional Rules — one marker per incapacitation"
+  },
+  "ao26-010": {
+    "original": "[\"Миссии\",\"Approved Ops 2026, Blood Rites: идёт третий turning point, у оперативника есть 1 AP. Какой набор условий позволяет ему выполнить Blood Ritual по этой карте?\",\"Маркер ещё не blooded, оперативник его оспаривает и находится вне control range врагов.\",\"Маркер blooded, оперативник его оспаривает и находится вне control range врагов.\",\"Маркер blooded, но оперативник его не оспаривает.\",\"Маркер blooded, оперативник его оспаривает, но находится в control range врага.\",\"Для Blood Ritual оперативник должен оспаривать ваш blooded Ceremony marker и находиться вне control range врагов.\",\"Blood Rites — Mission Action: Blood Ritual — legal conditions\"]",
+    "topic": "Missions",
+    "question": "Approved Ops 2026, Blood Rites: it is the third turning point and the operative has 1 AP. Which set of conditions meets this card’s requirements for Blood Ritual?",
+    "options": [
+      "The marker is not blooded yet, the operative contests it, and the operative is outside enemy control range.",
+      "The marker is blooded, the operative contests it, and the operative is outside enemy control range.",
+      "The marker is blooded, but the operative does not contest it.",
+      "The marker is blooded and contested by the operative, but the operative is within enemy control range."
+    ],
+    "explanation": "Blood Ritual requires the operative to contest one of your blooded Ceremony markers and be outside enemy control range.",
+    "section": "Blood Rites — Mission Action: Blood Ritual — legal conditions"
+  },
+  "ao26-011": {
+    "original": "[\"Миссии\",\"Approved Ops 2026, Targeted for Elimination: во втором turning point вы предлагаете врагов A, B и C, а противник назначает целями A и B. В этом turning point ваши оперативники incapacitate только A и C; B остаётся жив. Сколько VP даёт Tac Op?\",\"1 VP\",\"0 VP\",\"2 VP\",\"3 VP\",\"Цели этого turning point — A и B. Из них incapacitated один A: это 1 VP.\",\"Targeted for Elimination — Additional Rules; Victory Points — final targets\"]",
+    "topic": "Missions",
+    "question": "Approved Ops 2026, Targeted for Elimination: in the second turning point, you nominate enemies A, B and C, and your opponent chooses A and B as targets. Friendly operatives incapacitate only A and C during this turning point; B survives. How many VP does the Tac Op award?",
+    "options": [
+      "1 VP",
+      "0 VP",
+      "2 VP",
+      "3 VP"
+    ],
+    "explanation": "A and B are the targets for this turning point. Only A is incapacitated, scoring 1 VP.",
+    "section": "Targeted for Elimination — Additional Rules; Victory Points — final targets"
+  },
+  "ao26-012": {
+    "original": "[\"Миссии\",\"Approved Ops 2026, Seekers: в конце второго turning point оба ваших seekers контестят ровно один общий objective marker и находятся вне control range врагов. Противник контролирует маркер за счёт APL. Сколько VP за Seekers?\",\"0 VP\",\"2 VP\",\"3 VP\",\"1 VP\",\"Каждый отдельный objective marker, который контестит подходящий seeker, даёт 1 VP. Достаточно contest: два seekers на одном маркере приносят 1 VP.\",\"Seekers — Victory Points — score objectives, not operatives\"]",
+    "topic": "Missions",
+    "question": "Approved Ops 2026, Seekers: at the end of the second turning point, both friendly seekers contest exactly one shared objective marker and are outside enemy control range. Your opponent controls the marker through APL. How many VP does Seekers score?",
+    "options": [
+      "0 VP",
+      "2 VP",
+      "3 VP",
+      "1 VP"
+    ],
+    "explanation": "Each distinct objective marker contested by an eligible seeker scores 1 VP. Contesting is sufficient: two seekers at the same marker score 1 VP.",
+    "section": "Seekers — Victory Points — score objectives, not operatives"
+  },
+  "ao26-013": {
+    "original": "[\"Миссии\",\"Approved Ops 2026, Seekers: в конце третьего turning point у вас два seekers. A контестит objective marker X и находится в control range врага. B контестит другой objective marker Y и находится вне control range всех врагов. Сколько VP за этот подсчёт?\",\"0 VP\",\"1 VP\",\"2 VP\",\"3 VP\",\"B выполняет условия у Y и приносит 1 VP. A в control range врага исключается из подсчёта.\",\"Seekers — Victory Points — enemy control range\"]",
+    "topic": "Missions",
+    "question": "Approved Ops 2026, Seekers: at the end of the third turning point, you have two seekers. A contests objective X and is within enemy control range. B contests a different objective Y and is outside all enemy control ranges. How many VP do you score?",
+    "options": [
+      "0 VP",
+      "1 VP",
+      "2 VP",
+      "3 VP"
+    ],
+    "explanation": "B qualifies at Y, scoring 1 VP. A is excluded from scoring because it is within enemy control range.",
+    "section": "Seekers — Victory Points — enemy control range"
+  },
+  "ao26-014": {
+    "original": "[\"Миссии\",\"Approved Ops 2026, Secure Perimeter: Tac Op раскрыт. В конце третьего turning point единственный враг, зашедший на вашу территорию, пересекает базой центрлайн. Суммарные APL в пределах 1″ от центрлайна равны: 4 у вас и 4 у противника. Сколько VP вы получаете?\",\"0 VP\",\"2 VP\",\"1 VP\",\"4 VP\",\"За отсутствие врагов полностью на вашей территории — 1 VP. Условие APL требует превосходства: равенство 4:4 даёт 0 VP. Итого 1 VP.\",\"Secure Perimeter — Victory Points — wholly within and strict APL comparison\"]",
+    "topic": "Missions",
+    "question": "Approved Ops 2026, Secure Perimeter: the Tac Op has been revealed. At the end of the third turning point, the only enemy that has entered your territory has its base straddling the centreline. Total APL within 1″ of the centreline is tied at 4 to 4. How many VP do you score?",
+    "options": [
+      "0 VP",
+      "2 VP",
+      "1 VP",
+      "4 VP"
+    ],
+    "explanation": "Having no enemy wholly within your territory scores 1 VP. The APL condition requires a greater total: the 4–4 tie scores 0 VP. Total: 1 VP.",
+    "section": "Secure Perimeter — Victory Points — wholly within and strict APL comparison"
+  },
+  "ao26-015": {
+    "original": "[\"Миссии\",\"Approved Ops 2026, Secure Perimeter: когда вы раскрываете эту Tac Op?\",\"Стратегическим гамбитом в первом turning point.\",\"Сразу после первого уничтоженного врага.\",\"В конце битвы, перед итоговым подсчётом.\",\"Стратегическим гамбитом во втором turning point.\",\"Раскройте Tac Op стратегическим гамбитом во втором turning point.\",\"Secure Perimeter — Reveal\"]",
+    "topic": "Missions",
+    "question": "Approved Ops 2026, Secure Perimeter: when do you reveal this Tac Op?",
+    "options": [
+      "As a strategic gambit in the first turning point.",
+      "Immediately after the first enemy is incapacitated.",
+      "At the end of the battle, before final scoring.",
+      "As a strategic gambit in the second turning point."
+    ],
+    "explanation": "Reveal the Tac Op as a strategic gambit in the second turning point.",
+    "section": "Secure Perimeter — Reveal"
+  },
+  "ao26-016": {
+    "original": "[\"Миссии\",\"Approved Ops 2026, Ritual: в конце третьего turning point ваш Ritual Site marker оспаривают ровно три оперативника: ваши A (APL 4) и B (APL 2) и враг C (APL 3). A находится в control range C, B — вне control range всех врагов. Сколько VP за Ritual?\",\"0 VP\",\"1 VP\",\"2 VP\",\"3 VP\",\"A игнорируется при определении вашего контроля из-за control range врага. APL 2 у B сравнивается с APL 3 у C. Маркер контролирует C, поэтому вы получаете 0 VP.\",\"Ritual — Additional Rules; Victory Points — asymmetric control\"]",
+    "topic": "Missions",
+    "question": "Approved Ops 2026, Ritual: at the end of the third turning point, exactly three operatives contest your Ritual Site marker: friendly A (APL 4), friendly B (APL 2) and enemy C (APL 3). A is within C’s control range; B is outside all enemy control ranges. How many VP does Ritual score?",
+    "options": [
+      "0 VP",
+      "1 VP",
+      "2 VP",
+      "3 VP"
+    ],
+    "explanation": "Ignore A when determining your control because it is within enemy control range. Compare B’s APL 2 with C’s APL 3. C controls the marker, so you score 0 VP.",
+    "section": "Ritual — Additional Rules; Victory Points — asymmetric control"
+  },
+  "ao26-017": {
+    "original": "[\"Миссии\",\"Approved Ops 2026, Ritual: в конце второго turning point Ritual Site marker оспаривают ровно два оперативника: ваш с APL 3 и вражеский с APL 2. Они вне control range друг друга. Сколько VP за Ritual?\",\"0 VP\",\"2 VP\",\"1 VP\",\"3 VP\",\"Контроль Ritual Site даёт 1 VP. Дополнительный VP начисляется при отсутствии врагов, оспаривающих маркер. Здесь враг его оспаривает: итог — 1 VP.\",\"Ritual — Victory Points — contested controlled marker\"]",
+    "topic": "Missions",
+    "question": "Approved Ops 2026, Ritual: at the end of the second turning point, exactly two operatives contest the Ritual Site marker: a friendly APL 3 operative and an enemy APL 2 operative. They are outside each other’s control range. How many VP does Ritual score?",
+    "options": [
+      "0 VP",
+      "2 VP",
+      "1 VP",
+      "3 VP"
+    ],
+    "explanation": "Controlling the Ritual Site scores 1 VP. The additional VP requires the marker to be free of contesting enemies. Here an enemy contests it, so the total is 1 VP.",
+    "section": "Ritual — Victory Points — contested controlled marker"
+  },
+  "ao26-018": {
+    "original": "[\"Миссии\",\"Approved Ops 2026, Sabotage: ваша команда один раз выполнила Sabotage во втором turning point и один раз в третьем. Оба поставленных маркера сейчас disabled. Сколько ещё раз ваша команда может выполнить Sabotage до конца этой битвы?\",\"0\",\"1\",\"2\",\"3\",\"Лимит Sabotage — два действия за битву. Оба использованы: остаётся 0 действий.\",\"Sabotage — Mission Action: Sabotage — battle limit\"]",
+    "topic": "Missions",
+    "question": "Approved Ops 2026, Sabotage: your kill team performed Sabotage once in the second turning point and once in the third. Both placed markers are currently disabled. How many more times can your kill team perform Sabotage during this battle?",
+    "options": [
+      "0",
+      "1",
+      "2",
+      "3"
+    ],
+    "explanation": "Sabotage is limited to two actions per battle. Both have been used, leaving 0 actions.",
+    "section": "Sabotage — Mission Action: Sabotage — battle limit"
+  },
+  "ao26-019": {
+    "original": "[\"Миссии\",\"Approved Ops 2026, Sabotage: у вас один Sabotage marker. В конце второго turning point его контролирует противник, в конце третьего — никто, в конце четвёртого — вы. Сколько VP этот маркер даст суммарно за эти три подсчёта?\",\"0 VP\",\"1 VP\",\"2 VP\",\"3 VP\",\"Во втором turning point вражеский контроль делает маркер disabled: 0 VP. В третьем маркер сохраняет disabled: 0 VP. В четвёртом ваш контроль снимает disabled: 1 VP. Сумма — 1 VP.\",\"Sabotage — Additional Rules; Victory Points — disabled persists\"]",
+    "topic": "Missions",
+    "question": "Approved Ops 2026, Sabotage: you have one Sabotage marker. Your opponent controls it at the end of the second turning point, neither player controls it at the end of the third, and you control it at the end of the fourth. How many VP does this marker score across these three checks?",
+    "options": [
+      "0 VP",
+      "1 VP",
+      "2 VP",
+      "3 VP"
+    ],
+    "explanation": "Enemy control disables the marker in the second turning point: 0 VP. It remains disabled in the third: 0 VP. Friendly control removes disabled in the fourth: 1 VP. Total: 1 VP.",
+    "section": "Sabotage — Additional Rules; Victory Points — disabled persists"
+  },
+  "ao26-020": {
+    "original": "[\"Миссии\",\"Approved Ops 2026, Place Devices: в конце третьего turning point два ваших Device markers лежат в killzone. Единственный враг, подходящий для подсчёта, оспаривает objective marker и находится в пределах 4″ от обоих Device markers. Сколько VP за Place Devices?\",\"0 VP\",\"2 VP\",\"3 VP\",\"1 VP\",\"Для каждого засчитываемого Device marker нужен отдельный враг. Один подходящий враг позволяет засчитать один маркер — 1 VP.\",\"Place Devices — Victory Points — different enemy for each Device\"]",
+    "topic": "Missions",
+    "question": "Approved Ops 2026, Place Devices: at the end of the third turning point, two friendly Device markers are in the killzone. The only enemy eligible for scoring contests an objective marker and is within 4″ of both Device markers. How many VP does Place Devices score?",
+    "options": [
+      "0 VP",
+      "2 VP",
+      "3 VP",
+      "1 VP"
+    ],
+    "explanation": "Each scoring Device marker requires a different enemy operative. One eligible enemy lets one marker score, for 1 VP.",
+    "section": "Place Devices — Victory Points — different enemy for each Device"
+  },
+  "ao26-021": {
+    "original": "[\"Миссии\",\"Approved Ops 2026, Place Devices: в killzone лежат два ваших Device markers. Ваш оперативник законно выполняет Pick Up Marker на одном из них. Что происходит с этим Device marker и лимитом установки?\",\"Он уничтожается; остаётся один Device marker, поэтому при соблюдении остальных условий можно поставить ещё один.\",\"Он переносится оперативником и продолжает занимать второе место лимита.\",\"Он остаётся на поле, но перемещается к оперативнику; лимит по-прежнему занят двумя маркерами.\",\"Он уничтожается, за подбор сразу начисляется 1 VP; новые Device markers больше ставить нельзя.\",\"Подобранный Device marker уничтожается и удаляется из битвы. Остаётся один из двух допустимых маркеров, поэтому можно поставить ещё один при выполнении условий Place Device. Сам подбор даёт 0 VP.\",\"Place Devices — Additional Rules; Mission Action — Pick Up Marker destroys Device\"]",
+    "topic": "Missions",
+    "question": "Approved Ops 2026, Place Devices: two of your Device markers are in the killzone. A friendly operative legally performs Pick Up Marker on one of them. What happens to that Device marker and the placement limit?",
+    "options": [
+      "It is destroyed; one Device marker remains, so another can be placed if all other conditions are met.",
+      "The operative carries it, so it continues to occupy the second marker slot.",
+      "It remains in the killzone but moves to the operative; both marker slots remain occupied.",
+      "It is destroyed and the pickup immediately scores 1 VP; no more Device markers can be placed."
+    ],
+    "explanation": "The picked-up Device marker is destroyed and removed from the battle. One of the two allowed markers remains, so another can be placed when the Place Device conditions are met. The pickup scores 0 VP.",
+    "section": "Place Devices — Additional Rules; Mission Action — Pick Up Marker destroys Device"
+  },
+  "ao26-022": {
+    "original": "[\"Миссии\",\"Approved Ops 2026, Intercept Enemy Plans: ваш оперативник A успешно выполнил Intercept Enemy Plans на враге X в третьем turning point. Когда другой ваш оперативник B сможет снова выбрать X для этого действия, если все остальные условия будут соблюдены?\",\"Уже в следующей активации того же третьего turning point.\",\"Во время Counteract в том же третьем turning point.\",\"В четвёртом turning point, после окончания текущего статуса intercepted.\",\"Никогда до конца битвы: врага можно перехватить только один раз за игру.\",\"X остаётся intercepted до конца третьего turning point. В четвёртом статус заканчивается, и X снова доступен для Intercept Enemy Plans.\",\"Intercept Enemy Plans — Mission Action — intercepted until end of turning point\"]",
+    "topic": "Missions",
+    "question": "Approved Ops 2026, Intercept Enemy Plans: friendly operative A successfully performs Intercept Enemy Plans on enemy X during the third turning point. When can another friendly operative B select X for that action again, assuming all other conditions are met?",
+    "options": [
+      "In the next activation of the same third turning point.",
+      "During Counteract in the same third turning point.",
+      "In the fourth turning point, after the current intercepted status ends.",
+      "Never again this battle: an enemy can only be intercepted once per game."
+    ],
+    "explanation": "X remains intercepted until the end of the third turning point. In the fourth, the status ends and X becomes eligible for Intercept Enemy Plans again.",
+    "section": "Intercept Enemy Plans — Mission Action — intercepted until end of turning point"
+  },
+  "ao26-023": {
+    "original": "[\"Миссии\",\"Approved Ops 2026, Intercept Enemy Plans: в конце третьего turning point у вас ровно два Plan markers. Один несёт и контролирует живой союзник. Второй лежит на поле и контролируется противником. Сколько VP вы получаете и какие маркеры удаляются?\",\"2 VP; удаляются оба Plan markers.\",\"1 VP; удаляются оба Plan markers, включая переносимый.\",\"1 VP; удаляется только лежащий на поле маркер, переносимый остаётся на следующий turning point.\",\"0 VP; удаляются оба Plan markers.\",\"Оба Plan markers удаляются, включая переносимый. За контролируемый союзником маркер вы получаете 1 VP, за контролируемый противником — 0. Итого 1 VP.\",\"Intercept Enemy Plans — Victory Points — control and removal of all Plan markers\"]",
+    "topic": "Missions",
+    "question": "Approved Ops 2026, Intercept Enemy Plans: at the end of the third turning point, you have exactly two Plan markers. One is carried and controlled by a surviving friendly operative. The other is on the ground and controlled by your opponent. How many VP do you score, and which markers are removed?",
+    "options": [
+      "2 VP; remove both Plan markers.",
+      "1 VP; remove both Plan markers, including the carried one.",
+      "1 VP; remove only the marker on the ground, keeping the carried one for the next turning point.",
+      "0 VP; remove both Plan markers."
+    ],
+    "explanation": "Remove both Plan markers, including the carried one. The friendly-controlled marker scores 1 VP; the enemy-controlled marker scores 0. Total: 1 VP.",
+    "section": "Intercept Enemy Plans — Victory Points — control and removal of all Plan markers"
   }
 }

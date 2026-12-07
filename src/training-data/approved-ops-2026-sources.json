@@ -1,0 +1,134 @@
+[
+  {
+    "id": "tac-scan-enemy-position",
+    "name": "Scan Enemy Position",
+    "archetype": "Recon",
+    "publication": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+    "readableCopy": "public/approved-ops-2026/cards/tac-scan-enemy-position.webp",
+    "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-scan-enemy-position.webp",
+    "photoSha256": "cbe281b064847a8c303dc1f41375561681334523fd543389faf2390fde112118",
+    "checkedAt": "2026-12-07",
+    "note": null
+  },
+  {
+    "id": "tac-flare-signal",
+    "name": "Flare Signal",
+    "archetype": "Recon",
+    "publication": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+    "readableCopy": "public/approved-ops-2026/cards/tac-flare-signal.webp",
+    "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-flare-signal.webp",
+    "photoSha256": "12840eb1fff6327958cef82cae2ef31c071800497163c2b765ce9a700ecb09a5",
+    "checkedAt": "2026-12-07",
+    "note": null
+  },
+  {
+    "id": "tac-scout-ahead",
+    "name": "Scout Ahead",
+    "archetype": "Recon",
+    "publication": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+    "readableCopy": "public/approved-ops-2026/cards/tac-scout-ahead.webp",
+    "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-scout-ahead.webp",
+    "photoSha256": "faba81138552c8c7bbc7328db5e280910e0909c9b2e6f252fe92dea37fd95c09",
+    "checkedAt": "2026-12-07",
+    "note": null
+  },
+  {
+    "id": "tac-trophies",
+    "name": "Trophies",
+    "archetype": "Seek & Destroy",
+    "publication": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+    "readableCopy": "public/approved-ops-2026/cards/tac-trophies.webp",
+    "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-trophies.webp",
+    "photoSha256": "edac7a8b141ababbbb1ddfbbd63a9f06e406221a57b9bca75e0afcfc79d25cd6",
+    "checkedAt": "2026-12-07",
+    "note": null
+  },
+  {
+    "id": "tac-blood-rites",
+    "name": "Blood Rites",
+    "archetype": "Seek & Destroy",
+    "publication": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+    "readableCopy": "public/approved-ops-2026/cards/tac-blood-rites.webp",
+    "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-blood-rites.webp",
+    "photoSha256": "7e80ebad840186e6d5d29af8a80d48c1bc0c8dac13f705c0f9813fad8430f23d",
+    "checkedAt": "2026-12-07",
+    "note": "The photographed Victory Points paragraph says Ritual markers, while Additional Rules and Blood Ritual say Ceremony markers. Both draft questions use the unambiguous Additional Rules / Mission Action sections."
+  },
+  {
+    "id": "tac-targeted-for-elimination",
+    "name": "Targeted for Elimination",
+    "archetype": "Seek & Destroy",
+    "publication": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+    "readableCopy": "public/approved-ops-2026/cards/tac-targeted-for-elimination.webp",
+    "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-targeted-for-elimination.webp",
+    "photoSha256": "9865155b9179000ba6eecc676999c779e1b9be79261b7b213109aa57acce5cad",
+    "checkedAt": "2026-12-07",
+    "note": null
+  },
+  {
+    "id": "tac-seekers",
+    "name": "Seekers",
+    "archetype": "Security",
+    "publication": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+    "readableCopy": "public/approved-ops-2026/cards/tac-seekers.webp",
+    "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-seekers.webp",
+    "photoSha256": "8d795f2df3dc93eb05ac27e5b8ef862a938c8cb385f8d63e434c4507b9b18bf3",
+    "checkedAt": "2026-12-07",
+    "note": null
+  },
+  {
+    "id": "tac-secure-perimeter",
+    "name": "Secure Perimeter",
+    "archetype": "Security",
+    "publication": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+    "readableCopy": "public/approved-ops-2026/cards/tac-secure-perimeter.webp",
+    "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-secure-perimeter.webp",
+    "photoSha256": "fd5519470d2baf683a73ba2f65b27916bc24948fbe9afd9162b6c0e476e40670",
+    "checkedAt": "2026-12-07",
+    "note": null
+  },
+  {
+    "id": "tac-ritual",
+    "name": "Ritual",
+    "archetype": "Security",
+    "publication": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+    "readableCopy": "public/approved-ops-2026/cards/tac-ritual.webp",
+    "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-ritual.webp",
+    "photoSha256": "378bef6ed399f8bf221987bb0be1b5cccb4adbde57feaade29966ef2275e8b6d",
+    "checkedAt": "2026-12-07",
+    "note": null
+  },
+  {
+    "id": "tac-sabotage",
+    "name": "Sabotage",
+    "archetype": "Infiltration",
+    "publication": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+    "readableCopy": "public/approved-ops-2026/cards/tac-sabotage.webp",
+    "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-sabotage.webp",
+    "photoSha256": "cccb45aef36dd778102d82cf2b663dc1f2c6640dc6c8a66924ca8d72cd9a8937",
+    "checkedAt": "2026-12-07",
+    "note": null
+  },
+  {
+    "id": "tac-place-devices",
+    "name": "Place Devices",
+    "archetype": "Infiltration",
+    "publication": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+    "readableCopy": "public/approved-ops-2026/cards/tac-place-devices.webp",
+    "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-place-devices.webp",
+    "photoSha256": "5a4c5c22b905bb9e9b99410d6962e010c659b08b8a95a1d13faec24c5b5b6054",
+    "checkedAt": "2026-12-07",
+    "note": null
+  },
+  {
+    "id": "tac-intercept-enemy-plans",
+    "name": "Intercept Enemy Plans",
+    "archetype": "Infiltration",
+    "publication": "Games Workshop · Kill Team: Approved Ops 2026 · English Tac Op card",
+    "readableCopy": "public/approved-ops-2026/cards/tac-intercept-enemy-plans.webp",
+    "url": "https://ktcompanion.ru/approved-ops-2026/cards/tac-intercept-enemy-plans.webp",
+    "photoSha256": "b72d24ca83f8cd4ece7927d340ae37e0b33104806e08ef28f08b4d0514705835",
+    "checkedAt": "2026-12-07",
+    "note": null
+  }
+]

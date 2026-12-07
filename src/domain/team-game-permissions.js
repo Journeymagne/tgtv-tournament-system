@@ -1,5 +1,5 @@
 const { canManageTournament } = require("./access");
-function teamGamePermissions(game, rosterA, rosterB, user) {
+function teamGamePermissions(game, rosterA, rosterB, user, tournament = game?.tournament) {
   game = game || {};
   const playerIds = game.playerUserIds || (game.players?.length
     ? game.players.map((player) => Object.hasOwn(player, "userId") ? player.userId : player.id)
@@ -13,16 +13,18 @@ function teamGamePermissions(game, rosterA, rosterB, user) {
   const submittedRoster = [rosterA, rosterB][playerIds.indexOf(pending?.submittedBy)]?.id || pending?.submittedRosterId || submitterCaptain?.id;
   const ownSubmission = pending?.submittedBy === userId;
   const sameSide = Boolean(ownRoster && submittedRoster === ownRoster.id);
-  const canAct = Boolean(canManageTournament(user, rosterA?.tournamentId || rosterB?.tournamentId || game.tournament?.id) || participant || captainRoster);
+  const manager = canManageTournament(user, tournament || rosterA?.tournamentId || rosterB?.tournamentId);
+  const canAct = Boolean(manager || participant || captainRoster);
   // Older results marked a playing captain's own game as a captain submission.
   // Match participation determines the role, so those pending results work too.
   const pendingCaptain = !playerIds.includes(pending?.submittedBy) && Boolean(pending?.submittedAs === "captain" || submitterCaptain);
   return {
-    canView: Boolean(canManageTournament(user, rosterA?.tournamentId || rosterB?.tournamentId || game.tournament?.id) || participant || captainRoster || game.status === "completed"),
+    canView: Boolean(manager || participant || captainRoster || game.status === "completed"),
     canSubmit: canAct && (game.status === "open" || (game.status === "pending_confirmation" && ownSubmission)),
-    canReview: game.status === "pending_confirmation" && Boolean(canManageTournament(user, rosterA?.tournamentId || rosterB?.tournamentId || game.tournament?.id) || (
+    canReview: game.status === "pending_confirmation" && Boolean(manager || (
       !ownSubmission && !sameSide && (captainRoster || (!pendingCaptain && participant))
     )),
+    canFinalizeAsCaptain: Boolean(captainRoster && manager),
     submitsAsCaptain: Boolean(captainRoster && !participant),
     requiresCaptainReview: pendingCaptain,
     captainRosterId: captainRoster?.id || null,
@@ -30,4 +32,8 @@ function teamGamePermissions(game, rosterA, rosterB, user) {
   };
 }
 
-module.exports = { teamGamePermissions };
+function teamGameNeedsConfirmation(venueMode, permissions) {
+  return !permissions.canFinalizeAsCaptain && (venueMode !== "irl" || permissions.submitsAsCaptain);
+}
+
+module.exports = { teamGamePermissions, teamGameNeedsConfirmation };

@@ -15,20 +15,20 @@
     }
     const compatibleVersions = new Set([bank.version, ...(bank.compatibleVersions || [])]);
     const empty = () => ({ bankVersion: bank.version, user: null, guest: true, revision: 0,
-      active: null, history: [], stats: {}, completedCount: 0, historyLimit: 100 });
+      active: null, history: [], stats: {}, completedCount: 0, historyLimit: 100, curriculum: teams.CURRENT_CURRICULUM });
     let memory = empty(), persistent = true;
     function prepare(value) {
       let changed = false;
       if (value.progressionVersion !== 2) {
         const restored = window.KTTrainingProgressHistory.bootstrap(value.stats,
           [...value.history, ...(value.active ? [value.active] : [])], bank.questions, bank.legacyRankCutoff);
-        const previous = window.KTTrainingProgression(bank.questions.filter(q => q.status !== 'deleted').map(q => ({ ...q, status: 'active' })), bank.journey.ranks, value.stats);
+        const previous = window.KTTrainingProgression(bank.questions.filter(q => q.status !== 'deleted').map(q => ({ ...q, status: 'active' })), bank.journey.ranks, value.stats, 1, value.curriculum);
         value.stats = restored.stats;
         value.rankTier = Math.max(value.rankTier || 1, restored.legacyTier, previous.rank.tier);
         value.progressionVersion = 2;
         changed = true;
       }
-      const next = window.KTTrainingProgression(bank.questions, bank.journey.ranks, value.stats, value.rankTier);
+      const next = window.KTTrainingProgression(bank.questions, bank.journey.ranks, value.stats, value.rankTier, value.curriculum);
       if (value.rankTier !== next.rank.tier) { value.rankTier = next.rank.tier; changed = true; }
       value.teamAwards ||= {};
       for (const course of teams.progress(bank.questions, value.stats, value.teamAwards)) {
@@ -48,14 +48,14 @@
           session.items.every(item => questions.has(item.questionId) && Array.isArray(item.optionOrder));
         if (compatibleVersions.has(saved?.bankVersion) && Number.isInteger(saved.revision) && saved.stats &&
             Array.isArray(saved.history) && saved.history.every(validSession) && (!saved.active || validSession(saved.active))) {
-          return { ...saved, bankVersion: bank.version, user: null, guest: true };
+          return { ...saved, bankVersion: bank.version, user: null, guest: true, curriculum: saved.curriculum === teams.CURRENT_CURRICULUM ? teams.CURRENT_CURRICULUM : teams.LEGACY_CURRICULUM };
         }
       } catch { persistent = false; }
       return structuredClone(memory);
     }
     function response(value) {
       const state = structuredClone(value);
-      state.journey = window.KTTrainingProgression(bank.questions, bank.journey.ranks, state.stats, state.rankTier);
+      state.journey = window.KTTrainingProgression(bank.questions, bank.journey.ranks, state.stats, state.rankTier, state.curriculum);
       state.teamAchievements = teams.progress(bank.questions, state.stats, state.teamAwards);
       state.bankRevision = bank.revision;
       state.localPersistence = persistent;
@@ -81,7 +81,7 @@
       const run = async () => {
         await refreshBank();
         const value = read();
-        if (snapshots.reconcile(value.active, bank.questions, makeItem, pool => shuffle(pool)[0], value.stats)) save(value);
+        if (snapshots.reconcile(value.active, bank.questions, makeItem, pool => shuffle(pool)[0], value.stats, value.curriculum)) save(value);
         if (body.revision !== value.revision) conflict();
         prepare(value);
         action(value);
@@ -110,7 +110,7 @@
         await refreshBank();
         const readCurrent = () => {
           const value = read();
-          const repaired = snapshots.reconcile(value.active, bank.questions, makeItem, pool => shuffle(pool)[0], value.stats);
+          const repaired = snapshots.reconcile(value.active, bank.questions, makeItem, pool => shuffle(pool)[0], value.stats, value.curriculum);
           return prepare(value) || repaired ? save(value) : response(value);
         };
         return navigator.locks ? navigator.locks.request(key, readCurrent) : readCurrent();
@@ -120,9 +120,9 @@
         const team = body.team || 'core';
         if (!teams.valid(team)) throw Error('Выберите курс тренировки.');
         if ((value.active?.id || null) !== (body.replaceSessionId || null)) conflict();
-        const target = body.questionId && bank.questions.find(q => q.id === body.questionId && q.status === 'active' && teams.matches(q, team, body.mode));
+        const target = body.questionId && bank.questions.find(q => q.id === body.questionId && q.status === 'active' && teams.matches(q, team, body.mode, value.curriculum));
         if (body.questionId && !target) throw Error('Вопрос недоступен в выбранном курсе. Обновите банк.');
-        const pool = target ? [target] : teams.select(bank.questions, value.stats, team, body.mode, shuffle);
+        const pool = target ? [target] : teams.select(bank.questions, value.stats, team, body.mode, shuffle, value.curriculum);
         if (!pool.length) throw Error('В этом курсе и сложности не осталось нерешённых вопросов. Выберите вопрос в банке для повторения.');
         if (value.active) value.history.unshift({ ...value.active, status: 'abandoned', finishedAt: new Date().toISOString() });
         value.active = { id: body.sessionId, bankVersion: bank.version, mode: body.mode, team, status: 'active', cursor: 0,

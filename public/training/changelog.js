@@ -4,6 +4,28 @@
 })(typeof globalThis === 'object' ? globalThis : this, function () {
   const entries = [
     {
+  "date": "2026-12-07",
+  "version": "1.10.7",
+  "ru": {
+    "title": "Approved Ops 2026",
+    "items": [
+      "Добавлены 23 вопроса по всем 12 новым Tac Ops и их английские переводы.",
+      "Отдельный курс «Знаток Approved Ops 2026» доступен всем. Звание выдаётся за один верный ответ на каждый вопрос.",
+      "Для новых аккаунтов вопросы входят и в общий курс. Прежним пользователям они доступны отдельным курсом.",
+      "Вопросы по Tac Ops 2025 сняты с выдачи. История ответов, XP и заслуженные звания сохранены."
+    ]
+  },
+  "en": {
+    "title": "Approved Ops 2026",
+    "items": [
+      "Added 23 questions covering all 12 new Tac Ops, with matching English wording.",
+      "The separate Approved Ops 2026 expert course is available to everyone. Earn the title with one correct answer to each question.",
+      "New accounts also receive these questions in the general course. Existing accounts can take the separate course.",
+      "Approved Ops 2025 Tac Op questions are retired. Answer history, XP and earned titles are retained."
+    ]
+  }
+},
+    {
       date: '2026-11-13', version: '1.5.19',
       ru: { title: 'Редактура вопросов и история обновлений', items: [
         'В тренажёре появилась отдельная вкладка «Что нового». Здесь собраны изменения KnowThyKT и базы вопросов.',

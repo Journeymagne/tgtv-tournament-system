@@ -16,7 +16,10 @@ function sessionView(row) {
 // A device therefore receives one coherent revision, not a mixture of old totals
 // and new answers. Different accounts never block each other's training.
 async function lockProfile(client, userId) {
-  await client.query("INSERT INTO training_profiles(user_id) VALUES($1) ON CONFLICT DO NOTHING", [userId]);
+  await client.query(`INSERT INTO training_profiles(user_id,curriculum)
+    SELECT u.id,CASE WHEN u.created_at >= b.approved_ops_2026_at THEN 'approved-ops-2026' ELSE 'legacy' END
+    FROM accounts.users u CROSS JOIN knowthykt.training_bank_state b
+    WHERE u.id=$1 AND b.id=TRUE ON CONFLICT DO NOTHING`, [userId]);
   const { rows: [row] } = await client.query("SELECT * FROM training_profiles WHERE user_id=$1 FOR UPDATE", [userId]);
   return row;
 }
@@ -41,14 +44,14 @@ async function saveProfile(client, profile, completed = false) {
 
 async function repairActive(client, userId, profile, catalog) {
   const active = await activeSession(client, userId);
-  if (active && reconcile(active, catalog.questions, bank.sessionItem, pool => bank.shuffled(pool)[0], profile.stats)) {
+  if (active && reconcile(active, catalog.questions, bank.sessionItem, pool => bank.shuffled(pool)[0], profile.stats, profile.curriculum || teams.LEGACY_CURRICULUM)) {
     await client.query('UPDATE training_sessions SET items=$2 WHERE id=$1', [active.id, JSON.stringify(active.items)]);
     await saveProfile(client, profile);
   }
   return active;
 }
 async function syncJourney(client, profile, catalog) {
-  const journey = progression(profile.stats, catalog.questions, profile.rank_tier);
+  const journey = progression(profile.stats, catalog.questions, profile.rank_tier, profile.curriculum || teams.LEGACY_CURRICULUM);
   // This durable marker survives course changes, qualification and inbox cleanup.
   // A player receives this notice only once for the lifetime of their account.
   const key = 'once';
@@ -102,7 +105,8 @@ async function state(client, user, profile, bankVersion, catalog) {
   const { rows: history } = await client.query(`SELECT * FROM training_sessions WHERE user_id=$1
     AND status<>'active' ORDER BY started_at DESC,id DESC LIMIT 100`, [user.id]);
   return {
-    bankVersion, bankRevision: catalog.revision, user: { id: user.id, name: user.name, isAdmin: Boolean(user.isAdmin) }, revision: profile.revision,
+    bankVersion, bankRevision: catalog.revision, curriculum: profile.curriculum || teams.LEGACY_CURRICULUM,
+    user: { id: user.id, name: user.name, isAdmin: Boolean(user.isAdmin) }, revision: profile.revision,
     stats: profile.stats, completedCount: profile.completed_count, journey, teamAchievements,
     active: sessionView(active), history: history.map(sessionView), historyLimit: 100
   };
@@ -110,17 +114,22 @@ async function state(client, user, profile, bankVersion, catalog) {
 
 // Public achievement only: never include individual answers, sessions or timestamps.
 async function publicJourney(client, userId) {
-  let stats = {}, retainedTier = 1;
+  let stats = {}, retainedTier = 1, curriculum = teams.CURRENT_CURRICULUM;
   if (userId) {
-    const { rows: [row] } = await client.query(`SELECT p.stats,r.rank_tier FROM users u
+    const { rows: [row] } = await client.query(`SELECT p.stats,r.rank_tier,p.curriculum,u.created_at FROM users u
       LEFT JOIN knowthykt.public_progress p ON p.user_id=u.id
       LEFT JOIN knowthykt.public_ranks r ON r.user_id=u.id WHERE u.id=$1`, [userId]);
     if (!row) return null;
     stats = row.stats;
     retainedTier = row.rank_tier;
+    if (row.curriculum) curriculum = row.curriculum;
+    else {
+      const { rows: [release] } = await client.query('SELECT approved_ops_2026_at FROM knowthykt.public_curriculum');
+      curriculum = teams.curriculumForRegistration(row.created_at, release?.approved_ops_2026_at);
+    }
   }
   const { rows } = await client.query('SELECT * FROM knowthykt.public_questions ORDER BY id');
-  const { xp, courseXp, rank, next, remaining, percent, total, solved, mastered, recertification, recertificationRemaining } = progression(stats, rows.map(catalogStore.view), retainedTier);
+  const { xp, courseXp, rank, next, remaining, percent, total, solved, mastered, recertification, recertificationRemaining } = progression(stats, rows.map(catalogStore.view), retainedTier, curriculum);
   return { xp, courseXp, rank, next, remaining, percent, total, solved, mastered, recertification, recertificationRemaining };
 }
 

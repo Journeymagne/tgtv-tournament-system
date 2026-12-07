@@ -56,7 +56,7 @@
   } };
   try {
     const [bank, identity, translations] = await Promise.all([api.questions(), window.KTCompanion.ready.catch(() => ({ user: null })),
-      fetch('/training/questions-en.json?v=1.5.19').then(response => { if (!response.ok) throw Error('Could not load question translations.'); return response.json(); })]);
+      fetch('/training/questions-en.json?v=1.10.7').then(response => { if (!response.ok) throw Error('Could not load question translations.'); return response.json(); })]);
     questionTranslations = translations;
     if (sessionIdentity === undefined) sessionIdentity = identity.user?.id ?? null;
     if (!Array.isArray(bank.questions)) throw Error('Не удалось загрузить банк вопросов.');
@@ -219,8 +219,8 @@
   }
   function training() {
     const stats = engine.summary(state);
-    const coursePool = questions.filter(q => teams.matches(q, selectedTeam));
-    const availablePool = teams.available(questions, state.stats, selectedTeam);
+    const coursePool = questions.filter(q => teams.matches(q, selectedTeam, 'mixed', state.curriculum));
+    const availablePool = teams.available(questions, state.stats, selectedTeam, 'mixed', state.curriculum);
     const chosenPool = availablePool.filter(q => selectedMode === 'mixed' || q.difficulty === Number(selectedMode));
     const sessionSize = Math.min(20, chosenPool.length);
     main.innerHTML = `<section class="hero"><div class="hero-copy"><span class="eyebrow">KILL TEAM 2024 · ПОДГОТОВКА К ИГРЕ</span><h1>KNOW THY <span>KILL TEAM</span></h1><p>Проверьте знание правил, разберите сложные ситуации и подготовьтесь к следующей игре. Ваш прогресс — в аккаунте Компаньона.</p><div class="hero-meta"><span><strong>${questions.length}</strong> вопросов</span><span><strong>4</strong> сложности</span><span><strong>${t('до 20', 'up to 20')}</strong> в сессии</span></div></div><span class="hero-emblem" aria-hidden="true">D6</span></section>
@@ -236,7 +236,7 @@
       <div class="launch-panel"><button class="mixed-toggle ${selectedMode === 'mixed' ? 'selected' : ''}" data-mode="mixed" role="checkbox" aria-checked="${selectedMode === 'mixed'}"><span class="toggle-check" aria-hidden="true">${selectedMode === 'mixed' ? '✓' : ''}</span><span><strong>Смешанная подготовка</strong><small>Случайные вопросы всех четырёх уровней</small></span></button><button class="button primary launch-button" data-action="start">Начать сессию <span>↗</span></button></div>
       <p class="session-hint"><span>⊙</span> До 20 новых вопросов и ошибок · Без таймера · Разбор после каждого ответа</p></section>
       <section class="bottom-note"><span class="note-symbol">i</span><div><strong>Знание правила важнее удачного броска.</strong><p>У каждого вопроса есть объяснение и источник. Ошибки сохраняются, чтобы вы могли вернуться к ним в своём темпе.</p></div><a href="#sources" class="text-link">О базе правил ↗</a></section>`;
-    main.querySelector('.training-setup').insertAdjacentHTML('afterbegin', `<div class="course-selector" data-ui-skip><h2>${t('Что тренируем?', 'Choose a course')}</h2><div class="course-buttons" role="group" aria-label="${t('Курс тренировки', 'Training course')}">${['core', ...teams.teams.map(team => team.id)].map(id => `<button class="button secondary" data-team="${id}" aria-pressed="${selectedTeam === id}">${esc(courseName(id))}</button>`).join('')}</div><p class="small muted">${selectedTeam === 'core' ? t('Общие правила · прогресс к рангу «Судья»', 'Core rules · progress towards Judge rank') : t('Отдельный курс и ачивка «Знаток команды». Один верный ответ на каждый вопрос; можно за несколько сессий.', 'Separate course and Team expert achievement. Answer each question correctly once, across any sessions.')}</p>${selectedTeam !== 'core' ? journeyUI.teamAchievement(teamAchievements().find(course => course.id === selectedTeam), { locale: window.KTUI.locale() }) : ''}</div>`);
+    main.querySelector('.training-setup').insertAdjacentHTML('afterbegin', `<div class="course-selector" data-ui-skip><h2>${t('Что тренируем?', 'Choose a course')}</h2><div class="course-buttons" role="group" aria-label="${t('Курс тренировки', 'Training course')}">${['core', ...teams.teams.map(team => team.id)].map(id => `<button class="button secondary" data-team="${id}" aria-pressed="${selectedTeam === id}">${esc(courseName(id))}</button>`).join('')}</div><p class="small muted">${selectedTeam === 'core' ? t('Общие правила · прогресс к рангу «Судья»', 'Core rules · progress towards Judge rank') : selectedTeam === teams.CURRENT_CURRICULUM ? t('Все 12 Tac Ops 2026. Звание «Знаток Approved Ops 2026» — за один верный ответ на каждый вопрос.', 'All 12 Tac Ops 2026. Earn Approved Ops 2026 expert by answering each question correctly once.') : t('Отдельный курс и ачивка «Знаток команды». Один верный ответ на каждый вопрос; можно за несколько сессий.', 'Separate course and Team expert achievement. Answer each question correctly once, across any sessions.')}</p>${selectedTeam !== 'core' ? journeyUI.teamAchievement(teamAchievements().find(course => course.id === selectedTeam), { locale: window.KTUI.locale() }) : ''}</div>`);
     main.querySelectorAll('[data-team]').forEach(button => button.addEventListener('click', () => {
       selectedTeam = button.dataset.team; selectedMode = 'mixed'; pendingStart = null; training();
       main.querySelector(`[data-team="${selectedTeam}"]`).focus({ preventScroll: true });
@@ -267,7 +267,7 @@
   }
   async function startSession(mode, replaceActive = false, team = selectedTeam, questionId = null) {
     if (busy) return;
-    const pool = questionId ? questions.filter(q => q.id === questionId && teams.matches(q, team, mode)) : teams.available(questions, state.stats, team, mode);
+    const pool = questionId ? questions.filter(q => q.id === questionId && teams.matches(q, team, mode, state.curriculum)) : teams.available(questions, state.stats, team, mode, state.curriculum);
     if (!pool.length) { notify(t('Нет нерешённых вопросов. Выберите вопрос для повторения в банке.', 'No unsolved questions. Choose a question to practise in the bank.')); return; }
     if (state.active && !replaceActive) { pendingMode = { mode, team, questionId }; $('#confirm-dialog').showModal(); return; }
     if (!pendingStart || pendingStart.mode !== String(mode) || pendingStart.team !== team || pendingStart.questionId !== questionId || pendingStart.revision !== state.revision) {
@@ -391,12 +391,12 @@
   }
   function renderBankList() {
     const search = bankSearch.trim().toLocaleLowerCase('ru');
-    const list = questions.filter(q => (bankTeam === 'all' || teams.matches(q, bankTeam)) && (bankLevel === 'all' || q.difficulty === Number(bankLevel)) && (bankTopic === 'all' || q.topic === bankTopic) && (!bankUnsolved || teams.unsolved(q, state.stats)) && (!bankMistakes || state.stats[q.id] && !state.stats[q.id].lastCorrect) && [q, displayQuestion(q)].some(text => `${text.id} ${text.question} ${text.topic} ${text.options.join(' ')} ${text.explanation}`.toLocaleLowerCase().includes(search))).map(displayQuestion);
+    const list = questions.filter(q => (bankTeam === 'all' || teams.matches(q, bankTeam, 'mixed', state.curriculum)) && (bankLevel === 'all' || q.difficulty === Number(bankLevel)) && (bankTopic === 'all' || q.topic === bankTopic) && (!bankUnsolved || teams.unsolved(q, state.stats)) && (!bankMistakes || state.stats[q.id] && !state.stats[q.id].lastCorrect) && [q, displayQuestion(q)].some(text => `${text.id} ${text.question} ${text.topic} ${text.options.join(' ')} ${text.explanation}`.toLocaleLowerCase().includes(search))).map(displayQuestion);
     $('#bank-count').textContent = `${list.length} из ${questions.length} вопросов`;
     $('#bank-list').innerHTML = list.map(q => `<details class="bank-item"><summary><span class="bank-item-id">${q.id.slice(-3)}</span><span class="bank-item-main"><span class="bank-item-meta">${badge(q.difficulty)}<span class="small muted">${esc(q.topic)}</span>${state.stats[q.id] ? `<span class="small ${state.stats[q.id].lastCorrect ? 'correct-text' : 'error-text'}">${state.stats[q.id].lastCorrect ? '✓' : '×'}</span>` : ''}</span><strong data-ui-skip>${esc(q.question)}</strong></span><span class="details-arrow" aria-hidden="true">+</span></summary><div class="bank-item-body"><button class="button primary" data-answer-question="${esc(q.id)}" data-ui-skip>${t('Ответить на этот вопрос', 'Answer this question')} →</button><details class="bank-solution"><summary data-ui-skip>${t('Показать ответ и разбор', 'Show answer and explanation')}</summary><ol class="bank-options" data-ui-skip type="A">${q.options.map((o, i) => `<li class="${i === q.answer ? 'correct-text' : ''}">${esc(o)}${i === q.answer ? ' ✓' : ''}</li>`).join('')}</ol><div class="bank-explanation"><strong>Почему так</strong><p data-ui-skip>${esc(q.explanation)}</p>${sourceLink(q)}</div></details><div class="question-report">${reportControl(q)}</div></div></details>`).join('') || `<div class="empty-state"><span>⌕</span><h3>${bankMistakes ? 'Подходящих ошибок нет' : 'Ничего не найдено'}</h3><p>Попробуйте изменить поиск или фильтры.</p><button class="button secondary" id="clear-filters">Сбросить фильтры</button></div>`;
     main.querySelectorAll('[data-answer-question]').forEach(button => button.addEventListener('click', () => {
       const question = byId(button.dataset.answerQuestion);
-      startSession('mixed', false, question.team || 'core', question.id);
+      startSession('mixed', false, bankTeam !== 'all' ? bankTeam : question.team || question.course || 'core', question.id);
     }));
     $('#clear-filters')?.addEventListener('click', () => { bankSearch = ''; bankLevel = 'all'; bankTeam = 'all'; bankTopic = 'all'; bankMistakes = false; bankUnsolved = false; bankPage(); });
   }

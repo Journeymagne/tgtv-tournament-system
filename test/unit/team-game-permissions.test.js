@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { teamGamePermissions } = require("../../src/domain/team-game-permissions");
+const { teamGamePermissions, teamGameNeedsConfirmation } = require("../../src/domain/team-game-permissions");
 
 const a = { id: 10, captainUserId: 1 };
 const b = { id: 20, captainUserId: 2 };
@@ -95,4 +95,20 @@ test("a captain playing as the opponent can review a player submission", () => {
     playerIds: [3, 2], status: "pending_confirmation",
     pendingResult: { submittedBy: 3, submittedAs: "player", submittedRosterId: 10 }
   }).canReview, true);
+});
+
+test("only a captain managing this tournament can finalize both their own and a teammate's TTS game", () => {
+  const tournament = { id: 77 };
+  for (const playerIds of [[1, 4], [3, 4]]) {
+    const matchGame = { ...game, tournament, playerIds };
+    for (const [user, immediate] of [
+      [{ id: 1, isAdmin: true }, true], [{ id: 1, managedTournamentIds: [77] }, true],
+      [{ id: 1, managedTournamentIds: [78] }, false], [{ id: 1 }, false],
+      [{ id: 3, isAdmin: true }, false], [{ id: 5 }, false]
+    ]) {
+      const permissions = teamGamePermissions(matchGame, a, b, user);
+      assert.equal(teamGameNeedsConfirmation("tts", permissions), !immediate);
+      if (permissions.submitsAsCaptain) assert.equal(teamGameNeedsConfirmation("irl", permissions), !immediate);
+    }
+  }
 });

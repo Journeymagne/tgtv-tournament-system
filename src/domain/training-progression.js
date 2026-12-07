@@ -13,8 +13,8 @@ const ranks = [
 ];
 
 const calculateProgression = require('../../public/training/progression');
-function progression(stats = {}, catalog = questions, retainedTier = 1) {
-  return calculateProgression(catalog, ranks, stats, retainedTier);
+function progression(stats = {}, catalog = questions, retainedTier = 1, curriculum) {
+  return calculateProgression(catalog, ranks, stats, retainedTier, curriculum);
 }
 
 module.exports = { ranks, progression };
