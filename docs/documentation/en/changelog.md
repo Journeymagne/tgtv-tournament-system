@@ -2,6 +2,11 @@
 
 KT Companion release history, newest first.
 
+## 1.10.9 — 7 December 2026
+
+- Players can select Strike Force Variel when registering for tournaments and recording results. The team appears under the Non-Classified statistics filter, and its tier list card shows tournament results.
+- In Approved Ops 2026 pre-match selection, Variel can choose Infiltration and Seek & Destroy Tac Ops. Leagues use the code SFV. Variel is the final step in the all-team challenge.
+
 ## 1.10.8 — 7 December 2026
 
 - The Legion Of The Damned tier list card now shows the Legionnaire Sergeant, and the Nobz Mob card shows the Killa Boss.
