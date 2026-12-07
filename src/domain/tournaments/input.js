@@ -1,7 +1,9 @@
+const { isDeepStrictEqual } = require("node:util");
 const { ValidationError } = require("../../http/io");
 const { seasons, currentSeason, DEFAULT_APPROVED_OPS } = require("../../../public/game-data");
 const { normalizeApprovedOpsId } = require("../scoring");
 const { normalizeTeamLogo } = require("../player-teams");
+const { normalizeRegistrationFields } = require("./registration-fields");
 const { normalizeFactionCount } = require("./factions");
 const {
   normalizeName,
@@ -167,6 +169,12 @@ function normalizeRulesLink(value) {
 
 function normalizeTournamentPatch(body = {}, current = {}) {
   const patch = {};
+  if (Object.hasOwn(body, "registrationFields")) {
+    const fields = normalizeRegistrationFields(body.registrationFields);
+    // PostgreSQL JSONB can reorder object keys. Saving the same definitions
+    // should preserve the revision used by another organizer's open editor.
+    if (!isDeepStrictEqual(fields, current.registrationFields)) patch.registrationFields = fields;
+  }
   if (Object.hasOwn(body, "factionCount")) patch.factionCount = normalizeFactionCount(body.factionCount);
   if (Object.hasOwn(body, "tacOpChoice")) {
     if (typeof body.tacOpChoice !== "boolean") throw new ValidationError("Tac Op choice must be enabled or disabled");
@@ -337,6 +345,7 @@ function normalizeNewTournament(body = {}, ownerUserId, slug) {
     description: patch.description || "",
     gameSystem: patch.gameSystem || "Warhammer 40k Kill Team",
     startsAt: patch.startsAt || null,
+    registrationFields: patch.registrationFields || [],
     registrationLimit: patch.registrationLimit || null,
     factionCount: patch.factionCount || 1,
     tacOpChoice: patch.tacOpChoice === true,

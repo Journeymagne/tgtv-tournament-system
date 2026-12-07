@@ -35,6 +35,7 @@ const FIELD_COLUMNS = {
   gameSystem: "game_system",
   startsAt: "starts_at",
   registrationLimit: "registration_limit",
+  registrationFields: "registration_fields",
   factionCount: "faction_count",
   tacOpChoice: "tac_op_choice",
   rulesSummary: "rules_summary",
@@ -67,7 +68,7 @@ const FIELD_COLUMNS = {
 
 function valueFor(field, value) {
   if (["tiebreakerOrder"].includes(field)) return value || [];
-  if (["finalResults", "roundDraft"].includes(field)) return value === undefined ? null : JSON.stringify(value);
+  if (["finalResults", "roundDraft", "registrationFields"].includes(field)) return value === undefined ? null : JSON.stringify(value);
   return value === undefined ? null : value;
 }
 
@@ -86,9 +87,9 @@ async function insert(client, tournament) {
        (owner_user_id, slug, name, description, game_system, starts_at,
         rules_summary, rules_link, status, format, swiss_round_count,
         single_elimination_size, tiebreaker_order, rating_policy,
-        challenge_credit_policy, season_id, venue_mode, participant_mode, team_size, pairing_type, logo_data, registration_limit, captain_pairing_enabled, team_tiebreaker_order, faction_count, venue_address, pairing_mode, provider_id, approved_ops_id, tac_op_choice)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'draft', $9, $10, $11, $12::text[], $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23::text[], $24, $25, $26, $27, $28, $29)
-     RETURNING ${COLUMNS}, ${providerSummarySql('tournaments.provider_id')}`,
+        challenge_credit_policy, season_id, venue_mode, participant_mode, team_size, pairing_type, logo_data, registration_limit, captain_pairing_enabled, team_tiebreaker_order, faction_count, venue_address, pairing_mode, provider_id, approved_ops_id, tac_op_choice, registration_fields)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'draft', $9, $10, $11, $12::text[], $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23::text[], $24, $25, $26, $27, $28, $29, $30::jsonb)
+     RETURNING ${COLUMNS}, registration_fields, ${providerSummarySql('tournaments.provider_id')}`,
     [
       tournament.ownerUserId || null,
       tournament.slug,
@@ -118,7 +119,8 @@ async function insert(client, tournament) {
       tournament.pairingMode || "backet_random",
       tournament.providerId ?? null,
       tournament.approvedOpsId || DEFAULT_APPROVED_OPS,
-      tournament.tacOpChoice === true
+      tournament.tacOpChoice === true,
+      JSON.stringify(tournament.registrationFields || [])
     ]
   );
   return mapTournament(rows[0]);
@@ -227,7 +229,7 @@ async function update(client, id, patch) {
     values.push(valueFor(field, patch[field]));
     const cast = ["tiebreakerOrder", "teamTiebreakerOrder"].includes(field)
       ? "::text[]"
-      : ["finalResults", "roundDraft"].includes(field)
+      : ["finalResults", "roundDraft", "registrationFields"].includes(field)
         ? "::jsonb"
         : "";
     assignments.push(`${column} = $${values.length}${cast}`);

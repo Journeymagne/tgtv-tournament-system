@@ -2043,7 +2043,14 @@ async function renderPublicTournamentRoute(slug, options = {}) {
     if (!cached) publicTournamentContainer().innerHTML = `<div class="loading">${t("tournaments.loading")}</div>`;
     const data = cached || await loadPublicTournament(slug, { force });
     if (requestId !== publicTournamentRequestId || !isCurrentPublicTournamentRoute(slug)) return;
-    if (window.location.hash === "#settings" && data.management) state.tournamentInfoTab = "settings";
+    if (data.management) {
+      if (window.location.hash === "#settings" || window.location.hash === "#registration-fields") {
+        state.tournamentInfoTab = "settings";
+        if (window.location.hash === "#registration-fields") state.tournamentSetupTab = "registration";
+      } else if (window.location.hash === "#participants") {
+        state.tournamentInfoTab = "participants";
+      }
+    }
     renderPublicTournament(data);
   } catch (err) {
     if (requestId !== publicTournamentRequestId || !isCurrentPublicTournamentRoute(slug)) return;
@@ -2213,6 +2220,39 @@ function wireTournamentEditButtons(root = document) {
   });
 }
 
+function tournamentRegistrationFieldsHtml(tournament) {
+  return (tournament.registrationFields || []).filter(field => field.visible).map(field => {
+    const key = escapeHtml(field.id);
+    const id = `tournament-registration-answer-${key}`;
+    const hintId = `tournament-registration-hint-${key}`;
+    const hint = field.hint ? `<p class="field-help" id="${hintId}">${escapeHtml(field.hint)}</p>` : "";
+    const attributes = `id="${id}" name="${id}" data-registration-answer="${key}"`
+      + (field.required ? " required" : "")
+      + (hint ? ` aria-describedby="${hintId}"` : "");
+    const title = escapeHtml(field.title) + (field.required ? ` <small>(${t("tournaments.registration.required")})</small>` : "");
+    if (field.type === "checkbox") {
+      return `<div class="field"><label class="checkbox-line" for="${id}"><input type="checkbox" ${attributes}><span>${title}</span></label>${hint}</div>`;
+    }
+    let control;
+    if (field.type === "select") {
+      const options = field.choices.map(choice => `<option value="${escapeHtml(choice)}">${escapeHtml(choice)}</option>`).join("");
+      control = `<select ${attributes}><option value="">${t("common.chooseFromList")}</option>${options}</select>`;
+    } else if (field.type === "textarea") {
+      control = `<textarea ${attributes} rows="3" maxlength="4000"></textarea>`;
+    } else {
+      control = `<input type="text" ${attributes} maxlength="500">`;
+    }
+    return `<div class="field"><label for="${id}">${title}</label>${control}${hint}</div>`;
+  }).join("");
+}
+
+function tournamentRegistrationAnswersFromForm(form) {
+  const controls = form.querySelectorAll("[data-registration-answer]");
+  return Object.fromEntries(Array.from(controls, control => [
+    control.dataset.registrationAnswer, control.type === "checkbox" ? control.checked : control.value.trim()
+  ]));
+}
+
 function renderTournamentJoinForm(data) {
   const tournament = data.tournament || {};
   if (tournament.participantMode === "team") {
@@ -2246,6 +2286,7 @@ function renderTournamentJoinForm(data) {
             >
           </div>
           ${tournamentFactionFields(tournament, "faction")}
+          ${tournamentRegistrationFieldsHtml(tournament)}
           <button class="primary-button" type="submit">${t("tournaments.registration.submit")}</button>
           <div class="message" data-message></div>
         </form>
@@ -2280,7 +2321,7 @@ function renderTournamentJoinForm(data) {
       state.me = profile.user || state.me;
       await api(`/api/tournaments/${tournament.id}/join`, {
         method: "POST",
-        body: { faction, factions: factionsFromForm(form, "faction") }
+        body: { faction, factions: factionsFromForm(form, "faction"), registrationAnswers: tournamentRegistrationAnswersFromForm(form) }
       });
       await renderPublicTournamentRoute(tournament.slug, { force: true });
     } catch (err) {
@@ -2453,6 +2494,7 @@ function renderTeamRosterRegistration(data, editingRoster = null) {
               <div class="field"><label>${t("teams.tournament.rosterName")}</label><input name="name" minlength="2" maxlength="80" data-default-name="${escapeHtml(suggestedRosterName(firstTeam, data.rosters))}" value="${escapeHtml(editingRoster?.name || suggestedRosterName(firstTeam, data.rosters))}" ${editingRoster ? "required" : ""}></div>
             </div>
             <div data-team-roster-member-fields>${teamRosterMemberFields(firstTeam, editingRoster, { allowProxies, teamSize: teamSizeFor(tournament), tournament })}</div>
+            ${editingRoster ? "" : tournamentRegistrationFieldsHtml(tournament)}
             <button class="primary-button" type="submit">${t(editingRoster ? "common.save" : "teams.tournament.registerSubmit")}</button>
             <div class="message" data-message></div>
           </form>
@@ -2486,6 +2528,7 @@ function renderTeamRosterRegistration(data, editingRoster = null) {
         : `/api/tournaments/${tournament.id}/rosters`, { method: editingRoster ? "PATCH" : "POST", body: {
         teamId: Number(form.elements.teamId.value),
         name: rosterNameFromForm(form, Boolean(editingRoster)),
+        ...(editingRoster ? {} : { registrationAnswers: tournamentRegistrationAnswersFromForm(form) }),
         captainUserId: form.elements.captainUserId.value ? Number(form.elements.captainUserId.value) : null,
         members: selected
       } });
@@ -4063,7 +4106,7 @@ function loadAdminUi() {
   if (adminUiPromise) return adminUiPromise;
   adminUiPromise = new Promise((resolve) => {
     const script = document.createElement("script");
-    script.src = "/admin.js?v=team-table-scoring";
+    script.src = "/admin.js?v=participant-contact";
     // Resolves either way: a failed load leaves the placeholder below in
     // charge, so the rest of the page still renders for the administrator.
     script.onload = () => resolve(window.TGTV_ADMIN || null);

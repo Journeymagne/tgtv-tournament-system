@@ -15,6 +15,7 @@ function adminTournamentSettingsContent(data, creating = false) {
   const tabs = [
     ["tournament", t("admin.tournament.setup.tournament")],
     ["format", t("admin.tournament.setup.format")],
+    ["registration", t("tournaments.registration.fields.heading")],
     ["rules", t("admin.tournament.setup.rules")],
     ["tiebreakers", t("admin.tournament.setup.tiebreakers")]
   ];
@@ -443,6 +444,41 @@ function registrationPaymentCheckbox(entry, kind) {
   </div>`;
 }
 
+function adminRegistrationAnswerDetails(entry, kind, tournament) {
+  if (tournament.viewer?.canAdmin === false || !canManageTournamentUi(tournament)) return "";
+  return `<details class="admin-settings-section" data-registration-answers="${entry.id}" data-registration-kind="${kind}">
+    <summary>${registrationFieldText("answers")}</summary><div data-answer-content aria-live="polite"></div>
+  </details>`;
+}
+
+function wireAdminRegistrationAnswers(data) {
+  const tournament = data?.tournament;
+  const panel = document.querySelector(".tournament-participant-admin");
+  if (!panel || panel.dataset.answersWired || !tournament || tournament.viewer?.canAdmin === false || !canManageTournamentUi(tournament)) return;
+  panel.dataset.answersWired = "1";
+  const requests = new WeakMap();
+  panel.addEventListener("toggle", async event => {
+    const details = event.target;
+    if (!details.matches("[data-registration-answers]") || !details.open) return;
+    const content = details.querySelector("[data-answer-content]");
+    content.textContent = t("common.loading");
+    try {
+      if (!requests.has(details)) {
+        const { registrationKind, registrationAnswers: entryId } = details.dataset;
+        requests.set(details, api(`/api/admin/tournaments/${tournament.id}/registration-answers/${registrationKind}/${entryId}`));
+      }
+      const { answers } = await requests.get(details);
+      content.innerHTML = answers.length ? `<dl>${answers.map(({ title, value }) => {
+        const answer = typeof value === "boolean" ? t(value ? "common.yes" : "common.no") : value;
+        return `<dt><strong>${escapeHtml(title)}</strong></dt><dd>${escapeHtml(answer).replace(/\r?\n/g, "<br>")}</dd>`;
+      }).join("")}</dl>` : `<p class="muted">${registrationFieldText("noAnswers")}</p>`;
+    } catch (error) {
+      requests.delete(details);
+      content.textContent = error.message;
+    }
+  }, true);
+}
+
 function wireRegistrationPayments(data) {
   if (!data?.tournament) return;
   document.querySelectorAll("[data-registration-paid]").forEach((input) => {
@@ -685,6 +721,122 @@ function updateTournamentVenueAddressField(form) {
   input.disabled = !isIrl || input.dataset.venueBaseDisabled === "1";
 }
 
+function registrationFieldText(key) {
+  return t(`tournaments.registration.fields.${key}`);
+}
+
+function adminRegistrationFieldRows(fields, locked) {
+  if (!fields.length) return `<p class="muted">${registrationFieldText("empty")}</p>`;
+  return fields.map((field, index) => `<div class="row-card" data-registration-field="${escapeHtml(field.id)}">
+    <div class="row-main"><strong class="row-title">${escapeHtml(field.title)}</strong>
+      <div class="row-meta">${registrationFieldText(field.type)} · ${registrationFieldText(field.required ? "required" : "optional")}${field.visible ? "" : ` · ${registrationFieldText("hidden")}`}</div>
+    </div>
+    ${locked ? "" : `<div class="row-actions">
+      <button type="button" class="small-button" data-field-action="up" aria-label="${registrationFieldText("up")}" ${index === 0 ? "disabled" : ""}>↑</button>
+      <button type="button" class="small-button" data-field-action="down" aria-label="${registrationFieldText("down")}" ${index === fields.length - 1 ? "disabled" : ""}>↓</button>
+      <button type="button" class="small-button" data-field-action="edit">${t("common.edit")}</button>
+      <button type="button" class="danger-button" data-field-action="remove">${t("common.delete")}</button>
+    </div>`}
+  </div>`).join("");
+}
+
+function adminRegistrationFieldEditor(tournament, locked) {
+  const fields = tournament.registrationFields || [];
+  return `<input type="hidden" name="registrationFields" value="${escapeHtml(JSON.stringify(fields))}" ${locked ? "disabled" : ""}>
+    <div class="row-actions">
+      ${locked ? "" : `<button type="button" class="small-button" data-registration-field-add ${fields.length >= 24 ? "disabled" : ""}>${registrationFieldText("add")}</button>`}
+      <button type="button" class="small-button" data-registration-field-preview>${registrationFieldText("preview")}</button>
+    </div>
+    <div class="list" data-registration-field-list>${adminRegistrationFieldRows(fields, locked)}</div>`;
+}
+
+function openRegistrationFieldDialog(field, onApply) {
+  const dialog = administrationDialog(registrationFieldText(field ? "edit" : "add"), `
+    <form class="admin-dialog-form" data-registration-field-form>
+      <label>${registrationFieldText("title")}<input name="title" required maxlength="120" pattern=".*\\S.*" value="${escapeHtml(field?.title || "")}"></label>
+      <label>${registrationFieldText("hint")}<input name="hint" maxlength="500" value="${escapeHtml(field?.hint || "")}"></label>
+      <label>${registrationFieldText("type")}<select name="type">
+        ${["text", "textarea", "select", "checkbox"].map(type => `<option value="${type}" ${field?.type === type ? "selected" : ""}>${registrationFieldText(type)}</option>`).join("")}
+      </select></label>
+      <label data-field-choices>${registrationFieldText("choices")}<textarea name="choices" rows="4">${escapeHtml((field?.choices || []).join("\n"))}</textarea></label>
+      <label class="checkbox-line"><input type="checkbox" name="visible" ${field?.visible === false ? "" : "checked"}>${registrationFieldText("visible")}</label>
+      <label class="checkbox-line"><input type="checkbox" name="required" ${field?.required ? "checked" : ""}>${registrationFieldText("required")}</label>
+      <div class="row-actions"><button class="primary-button" type="submit">${t("common.save")}</button></div>
+    </form>`);
+  const form = dialog.querySelector("[data-registration-field-form]");
+  const controls = form.elements;
+  const choices = () => controls.choices.value.split("\n").map(value => value.trim()).filter(Boolean);
+  const updateChoices = () => {
+    const isList = controls.type.value === "select";
+    form.querySelector("[data-field-choices]").hidden = !isList;
+    controls.choices.disabled = !isList;
+    const values = choices();
+    const valid = values.length > 0 && values.length <= 40 && new Set(values).size === values.length && values.every(value => value.length <= 120);
+    controls.choices.setCustomValidity(isList && !valid ? registrationFieldText("choicesInvalid") : "");
+  };
+  controls.type.addEventListener("change", updateChoices);
+  controls.choices.addEventListener("input", updateChoices);
+  updateChoices();
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    dialog.close();
+    onApply({
+      id: field?.id || crypto.randomUUID(), title: controls.title.value.trim(), hint: controls.hint.value.trim(),
+      type: controls.type.value, choices: controls.type.value === "select" ? choices() : [],
+      visible: controls.visible.checked, required: controls.required.checked
+    });
+  });
+  controls.title.focus();
+}
+
+function wireAdminRegistrationFields(form) {
+  const input = form.elements.registrationFields;
+  if (!input || input.dataset.wired) return;
+  input.dataset.wired = "1";
+  const list = form.querySelector("[data-registration-field-list]");
+  const add = form.querySelector("[data-registration-field-add]");
+  const fields = JSON.parse(input.value);
+  const update = (focusIndex) => {
+    input.value = JSON.stringify(fields);
+    list.innerHTML = adminRegistrationFieldRows(fields, input.disabled);
+    add.disabled = fields.length >= 24;
+    form.dataset.liveDirty = "1";
+    form.dispatchEvent(new CustomEvent("tournament-autosave-request"));
+    (list.children[focusIndex]?.querySelector('[data-field-action="edit"]') || add).focus();
+  };
+  form.querySelector("[data-registration-field-preview]").addEventListener("click", () => {
+    const preview = tournamentRegistrationFieldsHtml({ registrationFields: fields });
+    administrationDialog(registrationFieldText("preview"), preview || `<p class="muted">${registrationFieldText("previewEmpty")}</p>`);
+  });
+  if (input.disabled) return;
+  add.addEventListener("click", () => openRegistrationFieldDialog(null, field => {
+    fields.push(field);
+    update(fields.length - 1);
+  }));
+  list.addEventListener("click", async event => {
+    const action = event.target.closest("[data-field-action]")?.dataset.fieldAction;
+    if (!action) return;
+    const index = fields.findIndex(field => field.id === event.target.closest("[data-registration-field]").dataset.registrationField);
+    if (index < 0) return;
+    const field = fields[index];
+    if (action === "edit") {
+      openRegistrationFieldDialog(field, edited => {
+        fields[index] = edited;
+        update(index);
+      });
+    } else if (action === "remove") {
+      if (!await confirmDelete(t("tournaments.registration.fields.deleteConfirm", { title: field.title }))) return;
+      fields.splice(index, 1);
+      update(Math.min(index, fields.length - 1));
+    } else {
+      const next = index + (action === "up" ? -1 : 1);
+      if (next < 0 || next >= fields.length) return;
+      [fields[index], fields[next]] = [fields[next], fields[index]];
+      update(next);
+    }
+  });
+}
+
 function adminTournamentSetupForm(data, { active, creating, canApplyTiebreakers }) {
   const tournament = data.tournament || {};
   const readOnly = ["completed", "cancelled"].includes(tournament.status);
@@ -814,6 +966,7 @@ function adminTournamentSetupForm(data, { active, creating, canApplyTiebreakers 
         </div>
         ${teamTournamentSettingsFields(tournament, textLockAttrs)}
       `)}
+      ${adminTournamentSetupPanel("registration", active, adminRegistrationFieldEditor(tournament, Boolean(lockAttrs)))}
       ${adminTournamentSetupPanel("rules", active, `
         ${markdownEditorField({
           name: "tournamentRules",
@@ -990,6 +1143,7 @@ function adminTournamentParticipantsContent(data) {
           </div>
         </div>
         ${tournamentFactionFields(tournament, "faction", {}, { optional: true })}
+        ${tournamentRegistrationFieldsHtml(tournament)}
         <button class="small-button" type="submit">${t("admin.tournament.participants.add")}</button>
       </form>
       ${canBulkAdd ? `
@@ -1016,6 +1170,17 @@ function adminTournamentParticipantsContent(data) {
   `;
 }
 
+function participantContactMarkup(user) {
+  const contact = String(user?.telegramContact || "").trim();
+  if (!contact) return "";
+  const match = contact.match(/^(?:(?:https?:\/\/)?(?:t\.me|telegram\.me)\/|@)([a-z][a-z0-9_]{0,31})\/?$/i);
+  const username = match?.[1];
+  const label = username
+    ? `<a href="https://t.me/${username}" target="_blank" rel="noopener noreferrer" aria-label="Telegram @${username}">@${username}</a>`
+    : escapeHtml(contact);
+  return ` <small class="muted">· ${label}</small>`;
+}
+
 function adminTournamentParticipantAdminRow(participant, data, options = {}) {
   const tournament = data.tournament || {};
   const participants = data.participants || [];
@@ -1031,8 +1196,9 @@ function adminTournamentParticipantAdminRow(participant, data, options = {}) {
   return `
     <div class="row-card compact-row-card participant-admin-row">
       <div class="row-main">
-        <div class="row-title">${tournamentParticipantProfileLink(participant)}</div>
+        <div class="row-title">${tournamentParticipantProfileLink(participant)}${participantContactMarkup(participant.user)}</div>
         <div class="row-meta">${t("admin.tournament.participants.seedLabel", { seed: participant.seed || "-" })} / ${escapeHtml(participantUserLabel(participant))} / ${escapeHtml(tournamentFactionsLabel(participant))}</div>
+        ${adminRegistrationAnswerDetails(participant, "participants", tournament)}
         <div class="participant-admin-controls">
           <div class="participant-faction-control">
             ${tournamentFactionFields(tournament, `participant-faction-${participant.id}`, participant, { optional: true, disabled: locked })}
@@ -1174,7 +1340,8 @@ function adminTeamRostersContent(data) {
             <div class="row-title">${teamRosterLabel(roster)}</div>
             <div class="row-meta">${t("teams.roster.seed", { seed: roster.seed || "-" })} · ${rosterTeamLinkMarkup(roster)} · ${escapeHtml(teamRosterStatusLabel(roster.status))}</div>
           </div></div>
-          <div class="team-roster-members">${activeRosterMembersForUi(roster).map((member) => `<span>${escapeHtml(member.displayNameSnapshot)} · ${escapeHtml(tournamentFactionsLabel(member))}${member.userId && member.userId === roster.captainUserId ? ` · ${t("teams.role.captain")}` : ""}</span>`).join("")}</div>
+          <div class="team-roster-members">${activeRosterMembersForUi(roster).map((member) => `<span>${escapeHtml(member.displayNameSnapshot)}${participantContactMarkup(member.user)} · ${escapeHtml(tournamentFactionsLabel(member))}${member.userId && member.userId === roster.captainUserId ? ` · ${t("teams.role.captain")}` : ""}</span>`).join("")}</div>
+          ${adminRegistrationAnswerDetails(roster, "rosters", tournament)}
         </div>
         <div class="row-actions">
           ${roster.status !== "withdrawn" ? `<input class="seed-input" type="number" min="1" max="128" value="${roster.seed || 1}" data-team-roster-seed="${roster.id}" ${seedLocked ? "disabled" : ""}>` : ""}
@@ -1231,6 +1398,7 @@ async function openAdminTeamRosterCreator(data, reserve = null) {
       <div class="field"><label>${t("teams.tournament.rosterName")}</label><input name="name" minlength="2" maxlength="80" data-default-name="${escapeHtml(suggestedRosterName(teams[0], data.rosters))}" value="${escapeHtml(suggestedRosterName(teams[0], data.rosters))}"></div>
     </div>
     <div data-admin-team-roster-creator-members><div class="empty">${t("teams.loading")}</div></div>
+    ${tournamentRegistrationFieldsHtml(data.tournament)}
     <div class="message" data-admin-team-roster-creator-message></div>
     <div class="row-actions"><button class="small-button" type="button" data-team-roster-creator-cancel>${t("common.cancel")}</button><button class="primary-button" type="submit" data-team-roster-creator-submit disabled>${t("teams.tournament.add")}</button></div>
   </form>`;
@@ -1287,6 +1455,7 @@ async function openAdminTeamRosterCreator(data, reserve = null) {
     try {
       await api(reserve ? `/api/tournaments/${data.tournament.id}/rosters/${reserve.id}` : `/api/admin/tournaments/${data.tournament.id}/rosters`, { method: reserve ? "PATCH" : "POST", body: {
         teamId,
+        registrationAnswers: tournamentRegistrationAnswersFromForm(form),
         name: rosterNameFromForm(form),
         captainUserId: form.elements.captainUserId.value ? Number(form.elements.captainUserId.value) : null,
         members: selected
@@ -1495,6 +1664,7 @@ function wireAdminTournamentFormBehavior() {
   wireAdminTournamentSetupTabs();
   document.querySelectorAll(".admin-tournament-form").forEach((form) => {
     wireTournamentLogo(form);
+    wireAdminRegistrationFields(form);
     const packField = form.elements.approvedOpsId;
     const choiceField = form.elements.tacOpChoice;
     if (packField && choiceField) {
@@ -1823,6 +1993,7 @@ function wireTournamentParticipantAdminControls() {
   wireRemoteAccountCombos(document.querySelector("[data-admin-tournament-add-participant]"));
   document.querySelectorAll('.participant-replace-control').forEach(wireRemoteAccountCombos);
   wireRegistrationPayments(state.adminTournamentDetail);
+  wireAdminRegistrationAnswers(currentTournamentDetail());
   document.querySelector("[data-admin-tournament-add-participant]")?.addEventListener("submit", async (event) => {
     event.preventDefault();
     await submitAdminTournamentParticipant(event.currentTarget);
@@ -2143,6 +2314,8 @@ function adminTournamentBodyFromForm(form, options = {}) {
   }
   const body = {};
   if (form.elements.logoData?.dataset.changed === "1") body.logoData = form.elements.logoData.value || null;
+  const registrationFields = form.elements.registrationFields;
+  if (registrationFields && !registrationFields.disabled) body.registrationFields = JSON.parse(registrationFields.value);
   setFormValue(body, form, "name");
   setFormValue(body, form, "gameSystem");
   setFormValue(body, form, "startsAt");
@@ -2467,6 +2640,7 @@ async function submitAdminTournamentParticipant(form) {
   const formData = new FormData(form);
   const body = {
     displayName: formData.get("displayName") || "",
+    registrationAnswers: tournamentRegistrationAnswersFromForm(form),
     faction: formData.get("faction") || "",
     factions: factionsFromForm(form, "faction")
   };
@@ -2625,6 +2799,7 @@ async function adminPatch(id, body) {
 }
 
 function wireAdminTeamRosterControls(data) {
+  wireAdminRegistrationAnswers(data);
   document.querySelector("[data-admin-team-roster-reserve]")?.addEventListener("click", () => openReservedRosterCreator(data));
   wireRegistrationPayments(data);
   document.querySelector("[data-admin-team-roster-add]")?.addEventListener("click", async (event) => {

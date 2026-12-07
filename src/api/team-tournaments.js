@@ -1,3 +1,4 @@
+const { registrationAnswerSnapshot } = require("../domain/tournaments/registration-fields");
 const { opsForGame } = require("../../public/game-data");
 const { canManageTournament, canFinishTournament, tournamentPermissions } = require("../domain/access");
 const { freshUser, withProviderWriteAccess } = require("./authorization");
@@ -170,6 +171,7 @@ async function registerRoster({ client, user, params, body }) {
     throw new ValidationError("The registering player must be included in the roster");
   }
   const captainUserId = rosterCaptainUserId(members, body.captainUserId, { allowNoCaptain: canManageTournament(user, tournament) });
+  const registrationAnswers = registrationAnswerSnapshot(tournament.registrationFields, body.registrationAnswers);
   const existing = await rostersRepo.listByTournament(client, tournament.id, { includeWithdrawn: true });
   if (tournament.registrationLimit && existing.filter((roster) => roster.status !== "withdrawn").length >= tournament.registrationLimit) {
     throw new HttpError(409, "Registration limit reached");
@@ -184,6 +186,7 @@ async function registerRoster({ client, user, params, body }) {
       nameKey: teamNameKey(name),
       captainUserId,
       registeredByUserId: user.id,
+      registrationAnswers,
       seed: (await rostersRepo.maxSeed(client, tournament.id)) + 1,
       status: "registered",
       teamNameSnapshot: team.name,
@@ -1426,6 +1429,8 @@ async function tournamentData(client, tournament, user, { includeAudit = false }
   return {
     tournament: {
       ...tournamentSummaryView(tournament),
+      registrationFields: canManageTournament(user, tournament)
+        ? tournament.registrationFields : tournament.registrationFields.filter(field => field.visible),
       leagues: await require("../db/repositories/leagues").forTournament(client, tournament.id),
       viewer: {
         role: canManageTournament(user, tournament) ? "admin" : "spectator",

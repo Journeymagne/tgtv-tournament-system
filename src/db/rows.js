@@ -193,6 +193,7 @@ function mapTournament(row) {
     captainPairingEnabled: row.captain_pairing_enabled !== false,
     teamTiebreakerOrder: row.team_tiebreaker_order ?? null,
     teamTablesLocked: Boolean(row.team_tables_locked),
+    registrationFields: row.registration_fields || [],
     registrationLimit: row.registration_limit || null,
     factionCount: row.faction_count || 1,
     tacOpChoice: row.tac_op_choice !== false,

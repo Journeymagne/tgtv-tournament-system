@@ -89,7 +89,9 @@ async function replaceParticipant(client, tournament, participant, user, body) {
     }
   }
   try {
-    return await participantsRepo.update(client, participant.id, patch);
+    const changedIdentity = participant.userId !== patch.userId
+      || (patch.userId == null && (participant.displayName !== displayName || participant.isProxy !== isProxy));
+    return await participantsRepo.update(client, participant.id, patch, { clearRegistrationAnswers: changedIdentity });
   } catch (err) {
     if (err.code === "23505") throw new HttpError(409, "Player or display name already participates in this tournament");
     throw err;

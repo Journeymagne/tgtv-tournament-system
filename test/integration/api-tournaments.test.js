@@ -3481,3 +3481,61 @@ test("IRL venue addresses persist in public lists, remain optional and can chang
   await client.query("UPDATE tournaments SET status = 'completed' WHERE id = $1", [tournament.id]);
   await assert.rejects(tournamentsApi.updateAdmin({ client, user: root, params, body: { venueAddress: "Read-only" } }), /read-only/);
 });
+
+test("registration questions keep private, labelled answers after the organizer changes the form", async () => {
+  const fields = [
+    { id: "city", title: "Travelling from", type: "text", required: true },
+    { id: "level", title: "Experience", type: "select", choices: ["First tournament", "Returning"] },
+    { id: "consent", title: "Accept rules", type: "checkbox", required: true },
+    { id: "internal", title: "Hidden question", type: "textarea", visible: false, required: true }
+  ];
+  const tournament = await createPublishedTournament({ registrationFields: fields });
+  const params = { id: String(tournament.id) };
+  const player = await createUser("Solo applicant");
+  const publicPage = () => tournamentsApi.getPublic({ client, user: null, params: { slug: tournament.slug } });
+  assert.deepEqual((await publicPage()).tournament.registrationFields.map(f => f.id), ["city", "level", "consent"]);
+  const join = registrationAnswers => tournamentsApi.join({ client, user: player, params, body: { faction: "Kasrkin", registrationAnswers } });
+  const answers = { city: "Private test answer", level: "Returning", consent: true };
+  for (const invalid of [{ ...answers, city: " " }, { ...answers, consent: false }, { ...answers, level: "Unknown" }, { ...answers, internal: "hidden" }]) {
+    await assert.rejects(join(invalid), { status: 400 });
+  }
+  const { participant } = await join(answers);
+  await tournamentsApi.updateAdmin({ client, user: root, params, body: { registrationFields: [] } });
+  const route = require("../../src/api/routes-tournaments").find(r => r.path.endsWith("/registration-answers/:kind/:entryId"));
+  assert.equal(route.permission, "tournament.manage");
+  const authorize = user => require("../../src/api/authorization").authorize({ client, route, user, params });
+  await assert.rejects(authorize(player), { status: 403 });
+  const getAnswers = tournamentId => route.handler({ client, user: root, params: { id: tournamentId, kind: "participants", entryId: participant.id } });
+  await authorize(root);
+  const other = await createPublishedTournament({ name: "Another registration" });
+  await assert.rejects(getAnswers(other.id), { status: 404 });
+  const result = await getAnswers(tournament.id);
+  assert.deepEqual(result.answers, [
+    { id: "city", title: "Travelling from", value: answers.city },
+    { id: "level", title: "Experience", value: answers.level },
+    { id: "consent", title: "Accept rules", value: true }
+  ]);
+  assert.ok(!JSON.stringify(await publicPage()).includes(answers.city));
+});
+
+test("team registration validates the roster's answers before creating its entry", async () => {
+  const players = await Promise.all(["Captain Forms", "Second Forms", "Third Forms"].map(name => createUser(name)));
+  const team = await createThreePlayerTeam("Registration team", players);
+  const tournament = await createPublishedTournament({ name: "Registration team cup", participantMode: "team",
+    format: "swiss", swissRoundCount: 1, singleEliminationSize: null, teamSize: 3, pairingType: "shield_sword",
+    registrationFields: [{ id: "arrival", title: "Arrival notes", type: "textarea", required: true }] });
+  const params = { id: String(tournament.id) };
+  const register = registrationAnswers => inTransaction(client, () => teamTournamentsApi.registerRoster({
+    client, params, user: players[0], body: { teamId: team.id, captainUserId: players[0].id, registrationAnswers,
+      members: players.map((player, index) => ({ userId: player.id, faction: ["Kasrkin", "Legionaries", "Novitiates"][index] })) }
+  }));
+  await assert.rejects(register({}), { status: 400 });
+  const response = await register({ arrival: "Team registration private note" });
+  const route = require("../../src/api/routes-tournaments").find(r => r.path.endsWith("/registration-answers/:kind/:entryId"));
+  const result = await route.handler({ client, user: root, params: { ...params, kind: "rosters", entryId: response.body.roster.id } });
+  assert.deepEqual(result.answers, [
+    { id: "arrival", title: "Arrival notes", value: "Team registration private note" }
+  ]);
+  const publicView = await tournamentsApi.getPublic({ client, user: null, params: { slug: tournament.slug } });
+  assert.ok(!JSON.stringify(publicView).includes("Team registration private note"));
+});

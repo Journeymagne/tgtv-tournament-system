@@ -53,11 +53,11 @@ async function insert(client, roster, members) {
   const { rows } = await client.query(
     `INSERT INTO tournament_team_rosters
        (tournament_id, team_id, name, name_key, captain_user_id, registered_by_user_id,
-        seed, status, team_name_snapshot, team_logo_snapshot)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
+        seed, status, team_name_snapshot, team_logo_snapshot, registration_answers)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb) RETURNING *`,
     [roster.tournamentId, roster.teamId, roster.name, roster.nameKey, roster.captainUserId,
       roster.registeredByUserId, roster.seed, roster.status || "registered", roster.teamNameSnapshot,
-      roster.teamLogoSnapshot || null]
+      roster.teamLogoSnapshot || null, JSON.stringify(roster.registrationAnswers || [])]
   );
   const saved = mapRoster(rows[0]);
   for (const member of members) {
@@ -155,12 +155,12 @@ async function maxSeed(client, tournamentId) {
 }
 
 async function update(client, id, patch) {
-  const fields = { teamId: "team_id", isReserve: "is_reserve", paid: "paid", name: "name", nameKey: "name_key", captainUserId: "captain_user_id", seed: "seed", status: "status", teamNameSnapshot: "team_name_snapshot", teamLogoSnapshot: "team_logo_snapshot", finalPlace: "final_place", startedAt: "started_at", withdrawnAt: "withdrawn_at", finishedAt: "finished_at" };
+  const fields = { registrationAnswers: "registration_answers", teamId: "team_id", isReserve: "is_reserve", paid: "paid", name: "name", nameKey: "name_key", captainUserId: "captain_user_id", seed: "seed", status: "status", teamNameSnapshot: "team_name_snapshot", teamLogoSnapshot: "team_logo_snapshot", finalPlace: "final_place", startedAt: "started_at", withdrawnAt: "withdrawn_at", finishedAt: "finished_at" };
   const values = [id];
   const assignments = [];
   for (const [field, column] of Object.entries(fields)) {
     if (!Object.prototype.hasOwnProperty.call(patch, field)) continue;
-    values.push(patch[field] === undefined ? null : patch[field]);
+    values.push(field === "registrationAnswers" ? JSON.stringify(patch[field]) : patch[field] ?? null);
     assignments.push(`${column} = $${values.length}`);
   }
   if (!assignments.length) return findById(client, id);

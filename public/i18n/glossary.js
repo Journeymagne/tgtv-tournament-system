@@ -117,12 +117,9 @@ const SAME_IN_BOTH = {
   "auth.brand.title": "Product name.",
   "nav.brand.name": "Product name, matches auth.brand.title.",
   "nav.brand.subtitle": "Product name, matches auth.brand.title.",
-  "auth.field.telegramContactPlaceholder": "Placeholder format example, not localized text.",
   "games.result.critOp": "Rules term.",
   "games.result.tiebreaker.tacCrit": "Rules term.",
   "games.result.withElo": "Rules term. (Elo, otherwise only placeholders and punctuation.)",
-  "tournaments.field.telegram": "Product name.",
-  "tournaments.registration.telegramPlaceholder": "Placeholder format example, not localized text.",
   "tournaments.mission.critOp": "Rules term.",
   "tournaments.review.tacOpVp": "Rules term.",
   "tournaments.score.primaryOp": "Rules term.",
@@ -135,7 +132,6 @@ const SAME_IN_BOTH = {
   "admin.tournament.field.namePlaceholder": "Placeholder example tournament name, not localized text.",
   "admin.tournament.field.rulesLinkPlaceholder": "Placeholder format example, not localized text.",
   "admin.tournament.participants.tgtvUser": "Product/brand abbreviation, no other words to translate.",
-  "leaderboard.users.contact.telegram": "Product name.",
   "challenge.tab.allKillTeam": "Feature name, not the unit label."
 };
 

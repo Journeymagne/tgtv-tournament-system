@@ -1,3 +1,4 @@
+const { registrationAnswerSnapshot } = require("../domain/tournaments/registration-fields");
 const { opsForGame } = require("../../public/game-data");
 const { HttpError, ValidationError } = require("../http/io");
 const { canManageTournament, canFinishTournament, tournamentPermissions } = require("../domain/access");
@@ -385,6 +386,8 @@ async function fullView(client, tournament, user, { includeAudit = false } = {})
     viewer: viewerFor(tournament, participants, user),
     auditEvents
   });
+  detail.tournament.registrationFields = detail.tournament.viewer.canAdmin
+    ? tournament.registrationFields : tournament.registrationFields.filter(field => field.visible);
   detail.tournament.leagues = await require("../db/repositories/leagues").forTournament(client, tournament.id);
   return detail;
 }
@@ -402,7 +405,9 @@ async function listPublic({ client, user, query }) {
 async function getPublic({ client, user, params, query }) {
   const tournament = await tournamentsRepo.findBySlug(client, params.slug);
   if (!tournament || (!publicStatuses(tournament) && !canManageTournament(user, tournament))) throw new HttpError(404, "Tournament not found");
-  return require("./tournament-payload").tournamentPayload(await fullView(client, tournament, user), query);
+  const result = require("./tournament-payload").tournamentPayload(await fullView(client, tournament, user), query);
+  result.tournament.registrationFields = tournament.registrationFields.filter(field => field.visible);
+  return result;
 }
 
 // The uploaded rules PDF, served as a file. It used to travel inside every
@@ -461,7 +466,7 @@ async function createAdmin({ client, user, body }) {
   await audit(client, tournament, user, "create", { after: tournament });
   if (calendarEvent) await require('../db/repositories/calendar-events').link(client,calendarEvent.id,tournament.id,calendarTimeZone);
   if(tournament.startsAt)await require('../db/repositories/calendar-events').syncTournament(client,tournament,calendarTimeZone);
-  return { status: 201, body: { tournament: tournamentSummaryView(tournament) } };
+  return { status: 201, body: { tournament: { ...tournamentSummaryView(tournament), registrationFields: tournament.registrationFields } } };
 }
 
 function assertEditableSetup(tournament) {
@@ -497,7 +502,9 @@ async function updateAdmin({ client, user, params, body }) {
   }
   const resourceLimits = await require('../resources/quotas').limits(client, tournament.ownerUserId);
   require('../resources/quotas').check('tournamentRounds', resourceLimits.tournamentRounds, tournament.swissRoundCount || 0, patch.swissRoundCount || 0);
-  if (require('../resources/audit').unchanged(tournament, patch)) return { tournament: tournamentSummaryView(tournament) };
+  if (require('../resources/audit').unchanged(tournament, patch)) {
+    return { tournament: { ...tournamentSummaryView(tournament), registrationFields: tournament.registrationFields } };
+  }
   if (tournament.participantMode === "team" && patch.teamSize && patch.teamSize !== tournament.teamSize) {
     const rosters = await require("../db/repositories/team-rosters").listByTournament(client, tournament.id);
     if (rosters.some(roster => !roster.isReserve && roster.status !== "withdrawn")) throw new HttpError(409, "Remove registered rosters before changing the roster size");
@@ -548,7 +555,7 @@ async function updateAdmin({ client, user, params, body }) {
       before: { seasonId: tournament.seasonId }, after: { seasonId: updated.seasonId }
     });
   }
-  return { tournament: tournamentSummaryView(updated), preparationChanged };
+  return { tournament: { ...tournamentSummaryView(updated), registrationFields: updated.registrationFields }, preparationChanged };
 }
 
 async function deleteAdmin({ client, params }) {
@@ -682,6 +689,9 @@ async function assertParticipantCapacityAllowed(client, tournament, additionalCo
 async function createParticipant(client, tournament, user, body, source, capacityChecked = false) {
   await assertParticipantAddAllowed(client, tournament, source);
   if (!capacityChecked) await assertParticipantCapacityAllowed(client, tournament);
+  const registrationAnswers = source === "self_join" || Object.hasOwn(body, "registrationAnswers")
+    ? registrationAnswerSnapshot(tournament.registrationFields, body.registrationAnswers)
+    : [];
   const linkedUser = await participantLinkedUser(client, user, body, source);
   const factions = normalizeFactions(body, tournament, { allowEmpty: source !== "self_join" });
   const displayName = normalizeParticipantName(body.displayName || body.name || linkedUser?.name);
@@ -699,6 +709,7 @@ async function createParticipant(client, tournament, user, body, source, capacit
       faction: factions[0] || "",
       factions,
       factionRules: normalizeFactionRules(body.factionRules),
+      registrationAnswers,
       status,
       source,
       seed

@@ -154,7 +154,9 @@ const MIGRATIONS = [
   require("./migrations/154_training_approved_ops_2026"),
   require("./migrations/155_knowthykt_ao2026_release_notes"),
   require("./migrations/156_tierlist_armageddon_release_notes"),
-  require("./migrations/157_strike_force_variel_release_notes")
+  require("./migrations/157_strike_force_variel_release_notes"),
+  require("./migrations/158_tournament_registration_fields"),
+  require("./migrations/159_registration_fields_release_notes")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `

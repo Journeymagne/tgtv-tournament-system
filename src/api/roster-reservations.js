@@ -1,3 +1,4 @@
+const { registrationAnswerSnapshot } = require("../domain/tournaments/registration-fields");
 const { canManageTournament } = require("../domain/access");
 const { HttpError } = require("../http/io");
 const { requirePositiveIntId } = require("./params");
@@ -37,8 +38,9 @@ async function fill(client, tournament, roster, user, body) {
   const members = await rosterApi.normalizeRosterMembers(client, team, body.members, { allowProxies: true, teamSize: tournament.teamSize || 3, tournament });
   const captainUserId = rosterApi.rosterCaptainUserId(members, body.captainUserId, { allowNoCaptain: true });
   const name = normalizeRosterName(body.name || roster.name);
+  const registrationAnswers = registrationAnswerSnapshot(tournament.registrationFields, body.registrationAnswers);
   const updated = await rosters.update(client, roster.id, { teamId: team.id, name, nameKey: teamNameKey(name), captainUserId,
-    teamNameSnapshot: team.name, teamLogoSnapshot: team.logoData, status: "registered", isReserve: false });
+    teamNameSnapshot: team.name, teamLogoSnapshot: team.logoData, status: "registered", isReserve: false, registrationAnswers });
   for (const member of members) await rosters.insertMember(client, updated, member, user.id);
   await clearPreparedRounds(client, tournament);
   await teams.audit(client, { teamId: team.id, tournamentId: tournament.id, actorUserId: user.id, eventType: "roster_reserve_fill", entityType: "roster", entityId: roster.id, before: roster, after: { ...updated, members } });

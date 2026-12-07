@@ -2,6 +2,12 @@
 
 KT Companion release history, newest first.
 
+## 1.10.10 — 7 December 2026
+
+- Organizers can add text fields, dropdowns and checkboxes to tournament registration, reorder them and choose which questions are required.
+- Answers are saved with each entry. Organizers can open them under Participants for individual tournaments or Rosters for team tournaments. Submitted answers retain the original question labels.
+- Players can enter a phone number, email address or messenger handle under Contact details. Organizers see the contact beside the player's name.
+
 ## 1.10.9 — 7 December 2026
 
 - Players can select Strike Force Variel when registering for tournaments and recording results. The team appears under the Non-Classified statistics filter, and its tier list card shows tournament results.

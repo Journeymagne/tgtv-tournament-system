@@ -27,6 +27,7 @@ module.exports = [
   ...require('./leagues').routes,
   { method: "GET", path: "/api/statistics/kill-team", handler: killTeamStatistics.get, auth: "none" },
   {method:'GET',path:'/api/admin/tournaments/:id/audit',handler:tournaments.auditPage,auth:'user',permission:'tournament.manage'},
+  { method: "GET", path: "/api/admin/tournaments/:id/registration-answers/:kind/:entryId", handler: tournamentRegistration.getAnswers, auth: "user", permission: "tournament.manage" },
   ...require("./miniapp").routes,
   ...require("./telegram").routes,
   { method: "PATCH", path: "/api/admin/tournaments/:id/owner", handler: accessManagement.transferOwner, auth: "admin", tx: true },

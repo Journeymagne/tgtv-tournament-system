@@ -33,4 +33,24 @@ function paymentHandler(team) {
   };
 }
 
-module.exports = { participantPayment: paymentHandler(false), rosterPayment: paymentHandler(true) };
+const answerTables = new Map([
+  ["participants", "tournament_participants"],
+  ["rosters", "tournament_team_rosters"]
+]);
+
+async function getAnswers({ client, params, user }) {
+  const id = requirePositiveIntId(params.id, 404, "Tournament not found");
+  const entryId = requirePositiveIntId(params.entryId, 404, "Registration not found");
+  const table = answerTables.get(params.kind);
+  if (!table || entryId > 2147483647) throw new HttpError(404, "Registration not found");
+  const { rows: [row] } = await client.query(`SELECT entry.registration_answers, t.owner_user_id, t.provider_id
+    FROM ${table} entry JOIN tournaments t ON t.id = entry.tournament_id
+    WHERE entry.id = $1 AND entry.tournament_id = $2`, [entryId, id]);
+  if (!row) throw new HttpError(404, "Registration not found");
+  if (!canManageTournament(user, { id, ownerUserId: row.owner_user_id, providerId: row.provider_id })) {
+    throw new HttpError(403, "Tournament access required");
+  }
+  return { answers: row.registration_answers };
+}
+
+module.exports = { getAnswers, participantPayment: paymentHandler(false), rosterPayment: paymentHandler(true) };

@@ -38,8 +38,8 @@ async function insert(client, participant) {
   const { rows } = await client.query(
     `INSERT INTO tournament_participants
        (tournament_id, user_id, display_name, display_name_key, faction,
-        faction_rules, seed, status, source, factions)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::text[])
+        faction_rules, seed, status, source, factions, registration_answers)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::text[], $11::jsonb)
      RETURNING ${COLUMNS}`,
     [
       participant.tournamentId,
@@ -51,7 +51,8 @@ async function insert(client, participant) {
       seed,
       participant.status,
       participant.source,
-      participant.factions || (participant.faction ? [participant.faction] : [])
+      participant.factions || (participant.faction ? [participant.faction] : []),
+      JSON.stringify(participant.registrationAnswers || [])
     ]
   );
   return mapTournamentParticipant(rows[0]);
@@ -99,7 +100,7 @@ async function lockByTournament(client, tournamentId) {
   return rows.map(mapTournamentParticipant);
 }
 
-async function update(client, id, patch) {
+async function update(client, id, patch, { clearRegistrationAnswers = false } = {}) {
   const assignments = [];
   const values = [id];
   for (const [field, column] of Object.entries(FIELD_COLUMNS)) {
@@ -107,6 +108,9 @@ async function update(client, id, patch) {
     values.push(patch[field] === undefined ? null : patch[field]);
     assignments.push(`${column} = $${values.length}`);
   }
+  // The seat ID survives player replacement. The original entrant's private
+  // registration answers belong only to that entrant.
+  if (clearRegistrationAnswers) assignments.push("registration_answers = '[]'::jsonb");
   if (!assignments.length) {
     const locked = await lockById(client, id);
     return locked;
