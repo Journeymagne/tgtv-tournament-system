@@ -77,7 +77,7 @@ test("optional solo round deadline survives preparation, start and rollback, and
     assert.equal(publicRound.metadata.endsAt, startDeadline);
     const endpoint = `${base}/rounds/${publicRound.id}/deadline`;
     const edit = { expectedEndsAt: startDeadline, endsAt };
-    const outsider = await register(`DeadlineGuest${format}`);
+    const outsider = await register(`Guest${cup.id}`);
     assert.equal((await outsider.http.patch(endpoint, edit)).status, 403);
     assert.equal((await admin.http.patch(endpoint, { ...edit, endsAt: "invalid" })).status, 400);
     assert.equal((await admin.http.patch(endpoint, edit)).status, 200);
