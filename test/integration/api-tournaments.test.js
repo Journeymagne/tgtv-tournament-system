@@ -3228,14 +3228,18 @@ test("an organizer can place late entrants, remove an open pairing and leave oth
   const lateA = await addUserParticipant(tournament, await createUser("Late Alpha"));
   const lateB = await addUserParticipant(tournament, await createUser("Late Bravo"));
   const waiting = await addUserParticipant(tournament, await createUser("Late Charlie"));
+  // A later seat with an earlier seed makes preview order differ from row-lock order.
+  await client.query("UPDATE tournament_participants SET seed = NULL WHERE id = $1", [lateA.id]);
   const context = { client, user: root, params: { ...params, roundId: String(round.id) } };
   const preview = await tournamentsApi.getActivePairingsAdmin(context);
   assert.ok([lateA, lateB, waiting].every(p => preview.participants.some(option => option.id === p.id)));
+  assert.equal(preview.participants.at(-1).id, lateA.id);
   const body = editablePairingBody(preview);
   const removed = body.matchups.shift();
   body.removedMatchIds = [removed.matchId];
   body.matchups.push({ participantAId: lateA.id, participantBId: lateB.id });
   const saved = await tournamentsApi.updateActivePairingsAdmin({ ...context, body });
+  await assert.rejects(() => tournamentsApi.updateActivePairingsAdmin({ ...context, body }), { status: 409 });
   const players = new Map(saved.participants.map(p => [p.id, p]));
   assert.equal(players.get(waiting.id).status, "pending_placement");
   for (const p of [lateA, lateB]) {

@@ -58,10 +58,14 @@ async function insert(client, participant) {
   return mapTournamentParticipant(rows[0]);
 }
 
-async function listByTournament(client, tournamentId) {
+async function listByTournament(client, tournamentId, { forUpdate = false } = {}) {
+  // Lock seats by ID, then return the same seed order used by open editors.
   const { rows } = await client.query(
-    `SELECT ${COLUMNS} FROM tournament_participants
-     WHERE tournament_id = $1
+    `SELECT * FROM (
+       SELECT ${COLUMNS} FROM tournament_participants
+       WHERE tournament_id = $1
+       ${forUpdate ? "ORDER BY id FOR UPDATE" : ""}
+     ) AS seats
      ORDER BY COALESCE(seed, 2147483647), id`,
     [tournamentId]
   );

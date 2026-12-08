@@ -889,8 +889,7 @@ async function matchResetContext(client, user, params, forUpdate = false) {
   if (match.isBye || ![MATCH_STATUSES.COMPLETED, MATCH_STATUSES.PENDING_CONFIRMATION].includes(match.status)) {
     throw new HttpError(409, "This match has no submitted result to reset");
   }
-  const participants = forUpdate ? await participantsRepo.lockByTournament(client, tournament.id)
-    : await participantsRepo.listByTournament(client, tournament.id);
+  const participants = await participantsRepo.listByTournament(client, tournament.id, { forUpdate });
   const { rows } = await client.query(`SELECT id FROM games WHERE source_type = 'tournament_match'
     AND source_id = $1 ORDER BY id${forUpdate ? " FOR UPDATE" : ""}`, [match.id]);
   const games = await gamesRepo.listByIds(client, rows.map(row => row.id));
@@ -1038,9 +1037,7 @@ async function activePairingsContext(client, user, params, forUpdate = false) {
   if (round.id !== rounds.at(-1)?.id || round.status !== ROUND_STATUSES.ACTIVE) {
     throw new HttpError(409, "Only the latest active round can be edited");
   }
-  const participants = forUpdate
-    ? await participantsRepo.lockByTournament(client, tournament.id)
-    : await participantsRepo.listByTournament(client, tournament.id);
+  const participants = await participantsRepo.listByTournament(client, tournament.id, { forUpdate });
   const matches = await matchesRepo.listByRound(client, round.id);
   const tables = await tablesRepo.listByTournament(client, tournament.id);
   const revision = require("node:crypto").createHash("sha256")

@@ -2,6 +2,10 @@
 
 KT Companion release history, newest first.
 
+## 1.10.14 — 8 December 2026
+
+- Active Swiss round pairings now save when seeding differs from registration order. The editor could incorrectly report that the round had changed when adding a pairing. The same fix applies when resetting a match result.
+
 ## 1.10.13 — 8 December 2026
 
 - In individual Swiss tournaments, organizers can pair late entrants in the current round and remove an unplayed pairing. Both players stay in the tournament when a pairing is removed.
