@@ -840,6 +840,18 @@ function wireAdminRegistrationFields(form) {
   });
 }
 
+function tournamentFormatCheckbox(name, labelKey, checked, attrs) {
+  const hintId = `format-${name}-hint`;
+  return `<div>
+    <div class="checkbox-help-line">
+      <label class="checkbox-line"><input type="checkbox" name="${name}" aria-describedby="${hintId}" ${checked ? "checked" : ""} ${attrs}>
+        <span>${t(labelKey)}</span></label>
+      <button type="button" class="info-icon-button" data-format-help aria-controls="${hintId}" aria-expanded="false" aria-label="${t(labelKey + "Help")}">!</button>
+    </div>
+    <span class="field-help" id="${hintId}" hidden>${t(labelKey + "Hint")}</span>
+  </div>`;
+}
+
 function adminTournamentSetupForm(data, { active, creating, canApplyTiebreakers }) {
   const tournament = data.tournament || {};
   const readOnly = ["completed", "cancelled"].includes(tournament.status);
@@ -967,18 +979,12 @@ function adminTournamentSetupForm(data, { active, creating, canApplyTiebreakers 
         </div>
         ${teamTournamentSettingsFields(tournament, textLockAttrs)}
         <div class="tournament-format-options">
-          <label class="checkbox-line"><input type="checkbox" name="tacOpChoice" data-read-only="${readOnly}" ${tournament.tacOpChoice === true ? "checked" : ""} ${textLockAttrs}>
-            <span>${t("admin.tournament.field.tacOpChoice")}</span></label>
-          <label class="checkbox-line"><input type="checkbox" name="requireResultConfirmation" ${tournament.requireResultConfirmation === true ? "checked" : ""} ${textLockAttrs}>
-            <span>${t("admin.tournament.field.requireResultConfirmation")}</span></label>
-          <div>
-            <div class="checkbox-help-line">
-              <label class="checkbox-line"><input type="checkbox" name="customAllowed" aria-describedby="custom-allowed-hint" ${tournament.customAllowed ? "checked" : ""} ${tournament.startedAt ? "disabled" : lockAttrs}>
-                <span>${t("tournaments.factions.customAllowed")}</span></label>
-              <button type="button" class="info-icon-button" data-custom-allowed-help aria-controls="custom-allowed-hint" aria-expanded="false" aria-label="${t("tournaments.factions.customAllowedHelp")}">!</button>
-            </div>
-            <span class="field-help" id="custom-allowed-hint" hidden>${t("tournaments.factions.customAllowedHint")}</span>
-          </div>
+          ${tournamentFormatCheckbox("tacOpChoice", "admin.tournament.field.tacOpChoice",
+            tournament.tacOpChoice === true, `data-read-only="${readOnly}" ${textLockAttrs}`)}
+          ${tournamentFormatCheckbox("requireResultConfirmation", "admin.tournament.field.requireResultConfirmation",
+            tournament.requireResultConfirmation === true, textLockAttrs)}
+          ${tournamentFormatCheckbox("customAllowed", "tournaments.factions.customAllowed",
+            tournament.customAllowed, tournament.startedAt ? "disabled" : lockAttrs)}
         </div>
       `)}
       ${adminTournamentSetupPanel("registration", active, adminRegistrationFieldEditor(tournament, Boolean(lockAttrs)))}
@@ -1680,12 +1686,13 @@ function wireAdminTournamentFormBehavior() {
   document.querySelectorAll(".admin-tournament-form").forEach((form) => {
     wireTournamentLogo(form);
     wireAdminRegistrationFields(form);
-    const helpButton = form.querySelector("[data-custom-allowed-help]");
-    if (helpButton) onLive(helpButton, "click", () => {
-      const hint = form.querySelector("#custom-allowed-hint");
-      hint.hidden = !hint.hidden;
-      helpButton.setAttribute("aria-expanded", String(!hint.hidden));
-    });
+    for (const button of form.querySelectorAll("[data-format-help]")) {
+      onLive(button, "click", () => {
+        const hint = form.querySelector("#" + button.getAttribute("aria-controls"));
+        hint.hidden = !hint.hidden;
+        button.setAttribute("aria-expanded", String(!hint.hidden));
+      });
+    }
     const packField = form.elements.approvedOpsId;
     const choiceField = form.elements.tacOpChoice;
     if (packField && choiceField) {
