@@ -1,5 +1,6 @@
 const tournamentMatchesRepo = require("../db/repositories/tournament-matches");
 const gameParticipantsRepo = require("../db/repositories/game-participants");
+const { gameFactionChoices } = require("../domain/tournaments/factions");
 const { registeredFactionsForRecordedSide } = require("./tournament-result-context");
 const {
   tournamentSummaryView,
@@ -52,8 +53,8 @@ async function attachTournamentGameDetails(client, games, options) {
       isAdmin: Boolean(participant.user?.isAdmin),
       createdAt: participant.user?.createdAt || null,
       faction: participant.factionSnapshot || "",
-      ...(link.tournament.factionCount > 1 ? { factions: registeredFactionsForRecordedSide(
-        link.match, participantById.get(participant.tournamentParticipantId), participant) } : {}),
+      ...gameFactionChoices(link.tournament, registeredFactionsForRecordedSide(
+        link.match, participantById.get(participant.tournamentParticipantId), participant), participant.factionSnapshot),
       tournamentParticipantId: participant.tournamentParticipantId || null,
       hasProfile: Boolean(participant.userId)
     }));

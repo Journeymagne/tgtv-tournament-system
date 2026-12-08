@@ -70,10 +70,12 @@
         content += `<div class="ao-statuses">${statuses}</div>`;
         if (me && !mineDone) {
           const factions = me.factions?.filter(Boolean).length ? me.factions : me.faction ? [me.faction] : Object.keys(archetypes);
+          const labels = window.KTCustomKillTeams?.pickerLabels(factions);
           if (!draft.faction && factions.length === 1) draft.faction = factions[0];
-          let allowed = archetypes[draft.faction] || [];
+          const custom = window.KTCustomKillTeams?.parse(draft.faction);
+          let allowed = (custom ? state.customArchetypes?.[custom.id] : archetypes[draft.faction]) || [];
           content += `<fieldset class="ao-picker"><legend>${esc(me.name)}</legend>`;
-          content += `<label>${L("Киллтим", "Kill team")} <team-picker><select data-ao-faction aria-label="${L("Киллтим", "Kill team")}" required><option value="">${L("Найти киллтим", "Search kill teams")}</option>${factions.map(f => `<option ${f === draft.faction ? "selected" : ""}>${esc(f)}</option>`).join("")}</select></team-picker></label>`;
+          content += `<label>${L("Киллтим", "Kill team")} <team-picker><select data-ao-faction aria-label="${L("Киллтим", "Kill team")}" required><option value="">${L("Найти киллтим", "Search kill teams")}</option>${factions.map(f => `<option value="${esc(f)}" ${f === draft.faction ? "selected" : ""}>${esc(labels?.get(f) ?? f)}</option>`).join("")}</select></team-picker></label>`;
           if (draft.faction === "Blades of Khaine") {
             const aspects = { Security:"Dire Avenger", Recon:"Howling Banshee", Infiltration:"Striking Scorpion" };
             content += `<label>${L("Самый многочисленный аспект (при равенстве выберите один)", "Most common Aspect (choose one if tied)")} <select data-ao-aspect><option value="">—</option>${Object.entries(aspects).map(([key,name]) => `<option value="${key}" ${draft.aspectArchetype === key ? "selected" : ""}>${name}</option>`).join("")}</select></label>`;

@@ -23,9 +23,10 @@ const { buildTournamentPreview } = require("../domain/tournaments/preview");
 const { normalizeRoundDeadline, roundDeadlinePatch } = require("../domain/tournaments/round-deadline");
 const { buildStandings } = require("../domain/tournaments/standings");
 const { matchParticipant, participantResultKey, winnerParticipantIdFromResult, assertMatchWinner, tournamentResultSnapshot } = require("../domain/tournaments/results");
-const { calculateSubmittedResult, parseKillzone } = require("../domain/scoring");
+const { parseKillzone } = require("../domain/scoring");
 const { applyTournamentElo } = require("./tournament-elo");
-const { normalizeFactions, registeredFactions, validateResultFactions } = require("../domain/tournaments/factions");
+const { registrationCatalog, hasRegisteredCustomTeams } = require("../db/repositories/approved-kill-teams");
+const { normalizeFactions, registeredFactions, calculateTournamentResult, validateResultFactions } = require("../domain/tournaments/factions");
 const { usesSharedTeamTables, teamSizeFor } = require("../domain/team-tournaments");
 const { uniqueSlug } = require("../domain/tournaments/slug");
 const { decodeDataUrl, contentVersion } = require("../domain/data-url");
@@ -509,6 +510,9 @@ async function updateAdmin({ client, user, params, body }) {
     const rosters = await require("../db/repositories/team-rosters").listByTournament(client, tournament.id);
     if (rosters.some(roster => !roster.isReserve && roster.status !== "withdrawn")) throw new HttpError(409, "Remove registered rosters before changing the roster size");
   }
+  if (patch.customAllowed === false && tournament.customAllowed && await hasRegisteredCustomTeams(client, tournament.id)) {
+    throw new HttpError(409, "Change registered Studio teams before disabling custom teams");
+  }
   if (patch.factionCount && patch.factionCount < (tournament.factionCount || 1)) {
     const entries = tournament.participantMode === "team"
       ? (await require("../db/repositories/team-rosters").listByTournament(client, tournament.id, { includeWithdrawn: false }))
@@ -693,7 +697,9 @@ async function createParticipant(client, tournament, user, body, source, capacit
     ? registrationAnswerSnapshot(tournament.registrationFields, body.registrationAnswers)
     : [];
   const linkedUser = await participantLinkedUser(client, user, body, source);
-  const factions = normalizeFactions(body, tournament, { allowEmpty: source !== "self_join" });
+  const factions = normalizeFactions(body, tournament, {
+    allowEmpty: source !== "self_join", approved: await registrationCatalog(client, tournament, [body])
+  });
   const displayName = normalizeParticipantName(body.displayName || body.name || linkedUser?.name);
   const status =
     tournament.status === TOURNAMENT_STATUSES.IN_PROGRESS
@@ -848,7 +854,9 @@ async function updateParticipant({ client, user, params, body }) {
     patch.displayNameKey = participantNameKey(displayName);
   }
   if (Object.hasOwn(body, "faction") || Object.hasOwn(body, "factions")) {
-    patch.factions = normalizeFactions(body, tournament, { allowEmpty: true });
+    patch.factions = normalizeFactions(body, tournament, {
+      allowEmpty: true, existing: registeredFactions(participant), approved: await registrationCatalog(client, tournament, [body])
+    });
     patch.faction = patch.factions[0] || "";
   }
   if (Object.prototype.hasOwnProperty.call(body, "factionRules")) {
@@ -2448,12 +2456,7 @@ async function submitResult({ client, user, params, body }) {
   assertMatchParticipantUser(match, participantA, participantB, user, "submit the result");
   assertTournamentResultContext(body, match, { participantA, participantB });
   body = await preMatchResultBody(client, tournament, match, body, [participantA, participantB]);
-  const result = calculateSubmittedResult(
-    body,
-    participantResultKey(participantA),
-    participantResultKey(participantB),
-    opsForGame(tournament)
-  );
+  const result = calculateTournamentResult(body, tournament, [participantA, participantB]);
   validateResultFactions(tournament, result, [participantA, participantB]);
   const winnerParticipantId = winnerParticipantIdFromResult(result, participantA, participantB);
   assertCompletableResult(tournament, result, winnerParticipantId);
@@ -2496,7 +2499,7 @@ async function confirmResult({ client, user, params }) {
   if (!manager) assertMatchParticipantUser(match, participantA, participantB, user, "confirm the result");
   const input = await preMatchResultBody(client, tournament, match, match.pendingResult.result, [participantA, participantB]);
   const confirmedResult = input === match.pendingResult.result ? input :
-    calculateSubmittedResult(input, participantResultKey(participantA), participantResultKey(participantB), opsForGame(tournament));
+    calculateTournamentResult(input, tournament, [participantA, participantB]);
   const completed = await completeMatch(
     client,
     tournament,
@@ -2560,10 +2563,8 @@ async function saveMatchResultAdmin({ client, user, params, body }) {
   const participants = await participantsRepo.lockByTournament(client, tournament.id);
   const { participantA, participantB } = await resolveTournamentResultSides(client, match, participants);
   assertTournamentResultContext(body, match, { participantA, participantB });
-  const playerAId = participantResultKey(participantA);
-  const playerBId = participantResultKey(participantB);
   body = await preMatchResultBody(client, tournament, match, body, [participantA, participantB], { skipUnrevealed: body.skipPreMatch === true });
-  const result = calculateSubmittedResult(body, playerAId, playerBId, opsForGame(tournament));
+  const result = calculateTournamentResult(body, tournament, [participantA, participantB]);
   validateResultFactions(tournament, result, [participantA, participantB]);
   const completed = await completeMatch(client, tournament, match, participants, user, result, user.id, {
     replaceCompleted

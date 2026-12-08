@@ -88,7 +88,7 @@ async function profileData(client, team, user, query = new URLSearchParams()) {
   const firstRounds = await roundsRepo.listFirstByTournamentIds(client, [...new Set(rosters.map((roster) => roster.tournamentId))]);
   const firstRoundByTournamentId = new Map(firstRounds.map((round) => [round.tournamentId, round]));
   const { rows: tournamentRows } = await client.query(
-    `SELECT id, slug, name, format, venue_mode, status, starts_at, faction_count
+    `SELECT id, slug, name, format, venue_mode, status, starts_at, faction_count, custom_allowed
      FROM tournaments WHERE id = ANY($1::int[])`,
     [rosters.map((roster) => roster.tournamentId)]
   );
@@ -99,6 +99,7 @@ async function profileData(client, team, user, query = new URLSearchParams()) {
     format: row.format,
     venueMode: row.venue_mode,
     factionCount: row.faction_count || 1,
+    customAllowed: row.custom_allowed === true,
     status: row.status,
     startsAt: row.starts_at instanceof Date ? row.starts_at.toISOString() : row.starts_at
   }]));

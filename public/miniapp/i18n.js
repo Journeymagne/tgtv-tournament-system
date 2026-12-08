@@ -2,6 +2,7 @@
   "use strict";
   // Source-language keys are used only for interface copy, never player content.
   const en = {
+    "Разрешены кастомные команды": "Custom Allowed",
     "Дата": "Date",
     "Соперник": "Opponent",
     "Сумма Праймари": "Total Primary",

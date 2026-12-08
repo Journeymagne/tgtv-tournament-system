@@ -1,8 +1,8 @@
 const { HttpError, ValidationError } = require("../http/io");
 const { canManageTournament } = require("../domain/access");
 const { requirePositiveIntId } = require("./params");
-const { requireKillTeam } = require("../domain/kill-teams");
-const { normalizeFactions } = require("../domain/tournaments/factions");
+const { registrationCatalog } = require("../db/repositories/approved-kill-teams");
+const { normalizeFactions, registeredFactions } = require("../domain/tournaments/factions");
 const { participantNameKey } = require("../domain/tournaments/input");
 const { participantIdentity, matchParticipant, participantResultKey } = require("../domain/tournaments/results");
 const participantsRepo = require("../db/repositories/tournament-participants");
@@ -45,10 +45,13 @@ async function replaceParticipant(client, tournament, participant, user, body) {
     displayName = replacementUser.name;
   }
   const patch = { userId: replacementUser?.id ?? null, displayName,
-    displayNameKey: participantNameKey(displayName), isProxy,
-    ...(Object.hasOwn(body, "faction") ? { faction: requireKillTeam(body.faction) } : {}) };
-  if (Object.hasOwn(body, "factions") || Object.hasOwn(body, "faction")) {
-    patch.factions = normalizeFactions(body, tournament, { allowEmpty: isProxy });
+    displayNameKey: participantNameKey(displayName), isProxy };
+  const hasFactions = Object.hasOwn(body, "factions") || Object.hasOwn(body, "faction");
+  if (hasFactions || tournament.customAllowed) {
+    const selection = hasFactions ? body : { factions: registeredFactions(participant) };
+    patch.factions = normalizeFactions(selection, tournament, {
+      allowEmpty: isProxy || !hasFactions, approved: await registrationCatalog(client, tournament, [selection])
+    });
     patch.faction = patch.factions[0] || "";
   }
   const next = { ...participant, ...patch };

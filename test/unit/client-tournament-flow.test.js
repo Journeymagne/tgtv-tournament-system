@@ -20,6 +20,19 @@ const actionButtonsSource = functionSource("adminTournamentActionButtons");
 const tabContentSource = functionSource("tournamentInfoTabContent");
 const runActionSource = functionSource("runAdminTournamentAction");
 
+test("custom team settings expose the approval hint through an independent button", () => {
+  const form = functionSource("adminTournamentSetupForm");
+  const wire = functionSource("wireAdminTournamentFormBehavior");
+  assert.match(form, /<button type="button"[^>]*data-custom-allowed-help[^>]*aria-controls="custom-allowed-hint"[^>]*aria-expanded="false"[^>]*>!<\/button>/);
+  assert.match(form, /id="custom-allowed-hint" hidden>\$\{t\("tournaments.factions.customAllowedHint"\)\}/);
+  assert.match(wire, /onLive\(helpButton, "click",/);
+  assert.match(wire, /hint.hidden = !hint.hidden/);
+  assert.match(wire, /helpButton.setAttribute\("aria-expanded", String\(!hint.hidden\)\)/);
+  const ru = require("../../public/i18n/ru");
+  assert.equal(ru["tournaments.factions.customAllowed"], "Доступны Кастомные команды");
+  assert.equal(ru["tournaments.factions.customAllowedHint"], "Можно брать кастомные команды из Kill Team Studio, получившие Seal Of Approval");
+});
+
 test("round setup reserves the hidden bye recipient in player choices", () => {
   const selects = [1, 3, 2, 4].map(value => ({
     value: String(value),

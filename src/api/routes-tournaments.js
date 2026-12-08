@@ -12,6 +12,7 @@ const tournamentRegistration = require("./tournament-registration");
 const playerTeams = require("./player-teams");
 const teamTournaments = require("./team-tournaments");
 const tournamentTableImages = require("./tournament-table-images");
+const { listApprovedKillTeams } = require("../db/repositories/approved-kill-teams");
 const tournamentLive = require("./tournament-live");
 const documentation = require("./documentation");
 const accessManagement = require("./access-management");
@@ -39,6 +40,8 @@ module.exports = [
   { method: "DELETE", path: "/api/admin/tournaments/:id/judges/:userId", handler: accessManagement.revokeJudge, auth: "user", permission: "judges.manage", tx: true },
   { method: "GET", path: "/api/admin/tournaments/:id/export.xlsx", handler: tournaments.exportAdmin, auth: "admin" },
   { method: "GET", path: "/api/teams/:id/members", handler: playerTeams.members, auth: "user" },
+  { method: "GET", path: "/api/tournaments/approved-kill-teams", auth: "none",
+    handler: async ({ client }) => ({ teams: await listApprovedKillTeams(client) }) },
   { method: "GET", path: "/api/tournaments/revision", handler: tournamentLive.revision, auth: "none", loadUser: true },
   ...["team", "tournament", "roster"].map(kind => ({ method: "GET", path: "/api/" + kind + "-logos/:id", handler: ctx => tournamentLive.logo({ ...ctx, params: { ...ctx.params, kind } }), auth: "none", loadUser: true })),
   { method: "PATCH", path: "/api/admin/tournaments/:id/participants/:participantId/payment", handler: tournamentRegistration.participantPayment, auth: "admin", tx: true },

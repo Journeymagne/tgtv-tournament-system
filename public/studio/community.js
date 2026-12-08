@@ -380,7 +380,7 @@ async function init(options){
  $('#publication-dialog').addEventListener('close',()=>{resetPublicationPanels();if(/^#\/library\//.test(location.hash))syncViewLocation()});
  const openLocation=async()=>{
   const requestedHash=location.hash;
-  const match=/^#\/library\/([0-9a-f-]{36})\/(reviews|discussion)(?:\?(.*))?$/.exec(location.hash);
+  const match=/^#\/library\/([0-9a-f-]{36})(?:\/(reviews|discussion))?(?:\?(.*))?$/.exec(requestedHash);
   if(!canLeavePublication()){if(publication)history.replaceState(history.state,'',location.pathname+location.search+'#/library/'+publication.id+'/'+publicationSection);return}
   resetPublicationPanels();if($('#publication-dialog').open)$('#publication-dialog').close();
   await show(match?'library':/^#\/?(editor|drafts|library)$/.exec(root.location.hash)?.[1]||'library');

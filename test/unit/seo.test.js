@@ -33,7 +33,7 @@ test("direct public tournament pages load data and translations before the app",
   assert.ok(breadcrumb.itemListElement[2].item.endsWith('/tournaments/team-cup'));
   assert.match(html, /"@type":"SportsEvent"/);
   const scripts = [...html.matchAll(/<script src="\/([^?]+)\?[^\"]+" defer><\/script>/g)].map((match) => match[1]);
-  assert.deepEqual(scripts, ["team-picker.js", "companion-sites.js", "companion-i18n.js", "companion-shell.js", "maps/catalog-data.js", "map-catalog.js", "map-catalog-ui.js", "approved-ops-2026/manifest.js", "approved-ops-2026/archetypes.js", "approved-ops-2026/match.js", "game-data.js", "i18n.js", "live-refresh.js", "pairing-warnings.js", "tournament-tables.js", "table-layout.js", "tournament-results.js", "training/journey-ui.js", "resource-quotas.js", "pairing-instructions.js", "app.js"]);
+  assert.deepEqual(scripts, ["team-picker.js", "companion-sites.js", "companion-i18n.js", "companion-shell.js", "maps/catalog-data.js", "map-catalog.js", "map-catalog-ui.js", "approved-ops-2026/manifest.js", "approved-ops-2026/archetypes.js", "approved-ops-2026/match.js", "custom-kill-teams.js", "game-data.js", "i18n.js", "live-refresh.js", "pairing-warnings.js", "tournament-tables.js", "table-layout.js", "tournament-results.js", "training/journey-ui.js", "resource-quotas.js", "pairing-instructions.js", "app.js"]);
   assert.match(html, /href="\/tournament-results\.css\?v=[^"]+"/);
   assert.ok(html.indexOf('tournament-results.js') < html.indexOf('/app.js'));
   assert.match(html, /<link rel="stylesheet" href="\/training\/journey-shared\.css\?v=[^"]+">/);
@@ -48,7 +48,7 @@ test("direct public tournament pages load data and translations before the app",
 
 test("first paint respects the tournament locale and labels the start time in UTC", async () => {
   const row = { id: 1, slug: "apex", name: "APEX", status: "registration_closed", format: "swiss",
-    starts_at: "2026-11-28T08:00:00Z", registration_limit: 40 };
+    starts_at: "2026-11-28T08:00:00Z", registration_limit: 40, custom_allowed: true };
   for (const [cookie, locale, statusLabel] of [
     ["", "ru", "Регистрация закрыта"],
     ["sid=abc; tgtv-locale=en", "en", "Registration closed"]
@@ -62,6 +62,7 @@ test("first paint respects the tournament locale and labels the start time in UT
     assert.ok(html.includes(`<html lang="${locale}">`));
     const body = html.slice(html.indexOf("<body"));
     assert.ok(body.includes(statusLabel));
+    assert.ok(body.includes(locale === "en" ? "Custom Allowed" : "Разрешены кастомные команды"));
     assert.match(body, /08:00.*UTC/);
     assert.doesNotMatch(body, /T08:00|Kill Team rankings/);
     assert.match(html, /"startDate":"2026-11-28T08:00:00.000Z"/);

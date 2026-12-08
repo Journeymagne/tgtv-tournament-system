@@ -16,9 +16,9 @@ const functions = names.map(name => {
 }).join("\n");
 const escapeHtml = value => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 const { tournamentStatsContent: render, tournamentFactionPicks: picks, tournamentKillTeamStats: results,
-  tournamentTacOpStats: tacOps } = new Function("t", "escapeHtml", "metricCard", "seasonLabel", "signed",
+  tournamentTacOpStats: tacOps } = new Function("KTCustomKillTeams", "t", "escapeHtml", "metricCard", "seasonLabel", "signed",
   "canonicalKillTeamName", "canonicalTacOpName", `${functions}; return { ${names.join(", ")} };`)(
-  i18n.t, escapeHtml, (label, value) => `<div>${label}: ${value}</div>`, String, String, String, String);
+  require("../../public/custom-kill-teams"), i18n.t, escapeHtml, (label, value) => `<div>${label}: ${value}</div>`, String, String, String, String);
 
 const result = { winnerId: 1, scores: {
   1: { total: 16, faction: "Kommandos", tacOp: "Plant Banner", tac: 4, primary: "tac" },

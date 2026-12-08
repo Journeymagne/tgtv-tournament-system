@@ -59,8 +59,8 @@ test('opening a statistics killteam scrolls to the beginning after rendering its
   const state = {}, actions = [];
   let click;
   const button = { dataset: { statTeam: 'Kommandos' }, addEventListener: (_event, handler) => { click = handler; } };
-  const wire = new Function('state', 'document', 'window', 'renderStatistics', 'wireGameButtons',
-    `${sourceOf('wireTeamStatistics')};return wireTeamStatistics;`)(state,
+  const wire = new Function('KTCustomKillTeams', 'state', 'document', 'window', 'renderStatistics', 'wireGameButtons',
+    `${sourceOf('wireTeamStatistics')};return wireTeamStatistics;`)(require('../../public/custom-kill-teams'), state,
     { querySelectorAll: () => [button], querySelector: () => null },
     { scrollTo: (...args) => actions.push(args) }, () => actions.push(state.selectedStatisticsTeam), () => {});
   wire();

@@ -175,6 +175,10 @@ function normalizeTournamentPatch(body = {}, current = {}) {
     // should preserve the revision used by another organizer's open editor.
     if (!isDeepStrictEqual(fields, current.registrationFields)) patch.registrationFields = fields;
   }
+  if (Object.hasOwn(body, "customAllowed")) {
+    if (typeof body.customAllowed !== "boolean") throw new ValidationError("Custom teams must be enabled or disabled");
+    patch.customAllowed = body.customAllowed;
+  }
   if (Object.hasOwn(body, "factionCount")) patch.factionCount = normalizeFactionCount(body.factionCount);
   if (Object.hasOwn(body, "tacOpChoice")) {
     if (typeof body.tacOpChoice !== "boolean") throw new ValidationError("Tac Op choice must be enabled or disabled");
@@ -349,6 +353,7 @@ function normalizeNewTournament(body = {}, ownerUserId, slug) {
     registrationLimit: patch.registrationLimit || null,
     factionCount: patch.factionCount || 1,
     tacOpChoice: patch.tacOpChoice === true,
+    customAllowed: patch.customAllowed === true,
     rulesSummary: patch.rulesSummary || "",
     rulesLink: patch.rulesLink || "",
     logoData: patch.logoData || null,

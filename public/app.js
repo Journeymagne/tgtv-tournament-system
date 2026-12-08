@@ -2366,7 +2366,7 @@ function renderTournamentJoinForm(data) {
     const form = event.currentTarget;
     const formData = new FormData(form);
     const telegram = String(formData.get("telegramContact") || "").trim();
-    const faction = validKillTeamName(formData.get("faction"));
+    const faction = String(formData.get("faction") || "").trim();
     if (!telegram) {
       setMessage(t("tournaments.registration.telegramRequired"), true);
       return;
@@ -2408,20 +2408,21 @@ function tournamentRegisteredFactions(participant = {}) {
 
 function tournamentFactionsLabel(participant = {}) {
   return participant.factionHidden ? t("tournaments.participant.factionHidden")
-    : tournamentRegisteredFactions(participant).join(" / ") || t("tournaments.participant.factionMissing");
+    : tournamentRegisteredFactions(participant).map(globalThis.KTCustomKillTeams?.display || String).join(" / ") || t("tournaments.participant.factionMissing");
 }
 
-function factionPicker(label, name, choices, selected, placeholder, { optional = false, disabled = false } = {}) {
+function factionPicker(label, name, choices, selected, placeholder, { optional = false, disabled = false, customAllowed = false } = {}) {
   const current = choices.includes(selected) ? selected : validKillTeamName(selected);
+  const labels = KTCustomKillTeams.pickerLabels(choices);
   const aliases = new Map();
   for (const [alias, team] of killTeamAliases) {
     if (!aliases.has(team)) aliases.set(team, []);
     aliases.get(team).push(alias);
   }
-  return `<div class="field"><label>${escapeHtml(label)}</label><team-picker>
+  return `<div class="field"><label>${escapeHtml(label)}</label><team-picker${customAllowed ? " data-approved-studio-teams" : ""}>
     <select name="${escapeHtml(name)}" aria-label="${escapeHtml(label)}" ${optional ? "" : "required"} ${disabled ? "disabled" : ""}>
       <option value="">${escapeHtml(placeholder)}</option>
-      ${choices.map(team => `<option value="${escapeHtml(team)}" data-aliases="${escapeHtml((aliases.get(team) || []).join("|"))}" ${team === current ? "selected" : ""}>${escapeHtml(team)}</option>`).join("")}
+      ${choices.map(team => `<option value="${escapeHtml(team)}" data-aliases="${escapeHtml((aliases.get(team) || []).join("|"))}" ${team === current ? "selected" : ""}>${escapeHtml(labels.get(team))}</option>`).join("")}
     </select></team-picker></div>`;
 }
 
@@ -2432,8 +2433,10 @@ function tournamentFactionFields(tournament = {}, name, participant = {}, { opti
     const fieldName = index ? `${name}-extra-${index + 1}` : name;
     const label = count > 1 ? t("tournaments.factions.number", { number: index + 1 }) : t("tournaments.field.faction");
     const isOptional = optional || index > 0;
-    return factionPicker(label, fieldName, killTeamOptions, factions[index],
-      t(isOptional ? "tournaments.factions.optional" : "tournaments.registration.factionPlaceholder"), { optional: isOptional, disabled });
+    const selected = factions[index];
+    const choices = tournament.customAllowed && KTCustomKillTeams.parse(selected) ? [...killTeamOptions, selected] : killTeamOptions;
+    return factionPicker(label, fieldName, choices, selected,
+      t(isOptional ? "tournaments.factions.optional" : "tournaments.registration.factionPlaceholder"), { optional: isOptional, disabled, customAllowed: tournament.customAllowed });
   }).join("") + (count > 1 ? `<p class="field-help">${t("tournaments.factions.hint", { count })}</p>` : "");
 }
 
@@ -2695,7 +2698,7 @@ function tournamentFormatLabel(tournament) {
   const format = tournament?.participantMode === "team"
     ? t("tournaments.participantMode.team")
     : formatLabel(tournament?.format);
-  return `${format} · ${t("tournaments.factions.tag", { count: tournament?.factionCount || 1 })}`;
+  return `${format} · ${t("tournaments.factions.tag", { count: tournament?.factionCount || 1 })}${tournament?.customAllowed ? " · " + t("tournaments.factions.customAllowedBadge") : ""}`;
 }
 
 function tournamentFormatSummary(tournament) {
@@ -2704,7 +2707,8 @@ function tournamentFormatSummary(tournament) {
     t("tournaments.participantMode.team"),
     t(teamSizeFor(tournament) === 2 ? "doubles.teamSize" : "tournaments.teamVariant.teamsOfThree"),
     t(tournament.pairingType === "wtc_doubles" ? "wtcDoubles.name" : tournament.pairingType === "doubles" ? "doubles.name" : tournament.pairingType === "sword_shield_classic" ? "classic.name" : "tournaments.pairingType.shieldSword"),
-    t("tournaments.factions.tag", { count: tournament.factionCount || 1 })
+    t("tournaments.factions.tag", { count: tournament.factionCount || 1 }),
+    ...(tournament.customAllowed ? [t("tournaments.factions.customAllowedBadge")] : [])
   ].join(" · ");
 }
 
@@ -2877,7 +2881,7 @@ function tournamentCompactHeaderMarkup(data, options = {}) {
       <div class="tournament-preview-hero ${hasLogo ? "has-logo" : ""}">
         ${hasLogo ? `<div class="tournament-preview-logo">${tournamentLogoMarkup(tournament)}</div>` : ""}
         <div class="tournament-preview-heading">
-          <p class="profile-label">${escapeHtml(t("tournaments.factions.tag", { count: tournament.factionCount || 1 }))}</p>
+          <p class="profile-label">${escapeHtml(t("tournaments.factions.tag", { count: tournament.factionCount || 1 }))}${tournament.customAllowed ? " · " + t("tournaments.factions.customAllowedBadge") : ""}</p>
           <h2>${escapeHtml(tournament.name || t("tournaments.fallbackName"))}</h2>
           ${tournament.provider ? eventProviderLink(tournament.provider) : ""}
           ${options.workflow || `<p class="tournament-compact-status">
@@ -4199,7 +4203,7 @@ function loadAdminUi() {
   if (adminUiPromise) return adminUiPromise;
   adminUiPromise = new Promise((resolve) => {
     const script = document.createElement("script");
-    script.src = "/admin.js?v=tournament-round-editor";
+    script.src = "/admin.js?v=studio-tournament-teams";
     // Resolves either way: a failed load leaves the placeholder below in
     // charge, so the rest of the page still renders for the administrator.
     script.onload = () => resolve(window.TGTV_ADMIN || null);
@@ -6165,14 +6169,15 @@ function renderStatistics() {
   const packId = state.statisticsApprovedOpsId || season?.approvedOpsId;
   const games = packId ? venueGames.filter(game => opsForGame(game).id === packId) : venueGames;
   const seasonGames = filterGamesBySeason(games, season);
-  const showSeasonSelector = ["killTeamWinrates", "tacOpWinrates", "teams"].includes(state.statisticsTab);
-  const killTeamSummary = killTeamWinrateSummary(seasonGames);
-  const statisticsContent = state.statisticsTab === "teams"
+  const showSeasonSelector = ["killTeamWinrates", "tacOpWinrates", "teams", "customTeams"].includes(state.statisticsTab);
+  const custom = state.statisticsTab === "customTeams";
+  const killTeamSummary = killTeamWinrateSummary(seasonGames, custom);
+  const statisticsContent = custom || state.statisticsTab === "teams"
     ? state.selectedStatisticsTeam
       ? renderTeamDetail(teamDetailSummary(state.selectedStatisticsTeam, seasonGames, games), season)
       : renderTeamCards(killTeamSummary)
     : state.statisticsTab === "tacOpWinrates"
-      ? renderTacOpWinrates(tacOpWinrateSummary(seasonGames, state.statisticsFilters))
+      ? renderTacOpWinrates(tacOpWinrateSummary(seasonGames, { ...state.statisticsFilters, officialOnly: true }))
       : renderKillTeamWinrates(killTeamSummary);
   content.innerHTML = `
     ${venueTabs("statistics", state.statisticsVenue)}
@@ -6190,6 +6195,7 @@ function renderStatistics() {
           <button class="tab ${state.statisticsTab === "killTeamWinrates" ? "active" : ""}" data-statistics-tab="killTeamWinrates">${t("stats.tab.killTeamWinrates")}</button>
           <button class="tab ${state.statisticsTab === "tacOpWinrates" ? "active" : ""}" data-statistics-tab="tacOpWinrates">${t("stats.tab.tacOpWinrates")}</button>
           <button class="tab ${state.statisticsTab === "teams" ? "active" : ""}" data-statistics-tab="teams">${t("stats.tab.teams")}</button>
+          <button class="tab ${custom ? "active" : ""}" data-statistics-tab="customTeams">${t("stats.tab.customTeams")}</button>
         </div>
         ${showSeasonSelector ? seasonSelectorMarkup() : ""}
         <label>${t("games.field.approvedOpsPack")}
@@ -6211,6 +6217,7 @@ function renderStatistics() {
   document.querySelectorAll("[data-statistics-tab]").forEach((button) => {
     button.addEventListener("click", () => {
       state.statisticsTab = button.dataset.statisticsTab;
+      state.statisticsTeamQuery = "";
       state.selectedStatisticsTeam = null;
       renderStatistics();
     });
@@ -6601,8 +6608,9 @@ function statsTeamFilterMatches(team) {
 }
 
 function renderTeamCards(summary) {
-  const teams = teamCardRows(summary).map(row => row.team).sort((a, b) => a.localeCompare(b));
-  return `<div data-statistics-table="faction-cards">
+  const surface = summary.custom ? "custom-faction-cards" : "faction-cards";
+  const teams = [...new Set(teamCardRows(summary).map(row => row.team))].sort((a, b) => a.localeCompare(b));
+  return `<div data-statistics-table="${surface}">
     <div class="filter-row">
       <div data-stats-team-search>
         ${comboField(t("tournaments.table.searchKillTeams"), "statisticsTeamQuery", "statisticsTeams",
@@ -6610,7 +6618,7 @@ function renderTeamCards(summary) {
           { items: teams, valueMode: "label", optional: true })}
       </div>
     </div>
-    ${statisticsListControls("faction-cards", [["team", t("games.filter.teamLabel")], ["games", t("stats.column.games")], ["winRate", t("stats.column.winrate")]], "winRate", "desc")}
+    ${statisticsListControls(surface, [["team", t("games.filter.teamLabel")], ["games", t("stats.column.games")], ["winRate", t("stats.column.winrate")]], "winRate", "desc")}
     ${renderTeamCardGrid(summary)}
   </div>`;
 }
@@ -6618,12 +6626,12 @@ function renderTeamCards(summary) {
 function renderTeamCardGrid(summary) {
   const query = (state.statisticsTeamQuery || "").trim().toLocaleLowerCase();
   const rows = sortStatisticsRows(teamCardRows(summary).filter(row => row.team.toLocaleLowerCase().includes(query)),
-    statisticsSortState("faction-cards", "winRate", "desc"));
+    statisticsSortState(summary.custom ? "custom-faction-cards" : "faction-cards", "winRate", "desc"));
   return `<div class="team-card-grid" data-stats-team-grid>
       ${rows.length
         ? rows.map((row) => `
-          <button class="team-stat-card" data-stat-team="${escapeHtml(row.team)}">
-            <img class="team-stat-logo" src="${killTeamLogoSrc(row.team)}"${killTeamLogoAttrs(112)} alt="">
+          <button class="team-stat-card${summary.custom ? " custom-team-card" : ""}" data-stat-team="${escapeHtml(row.value || row.team)}">
+            ${summary.custom ? "" : `<img class="team-stat-logo" src="${killTeamLogoSrc(row.team)}"${killTeamLogoAttrs(112)} alt="">`}
             <span>${row.games ? plural("games.count", row.games) : t("stats.card.noGames")}</span>
             <strong>${escapeHtml(row.team)}</strong>
             <div class="team-stat-rate">${row.games ? row.winRate + "%" : "—"}</div>
@@ -6653,6 +6661,7 @@ function wireTeamCardSearch(summary) {
 
 function teamCardRows(summary) {
   const activeRows = summary.rows || [];
+  if (summary.custom) return activeRows;
   const activeTeams = new Set(activeRows.map((row) => row.team));
   const inactiveRows = killTeamOptions
     .filter((team) => !activeTeams.has(team))
@@ -6679,27 +6688,28 @@ function factionPlayerTable(rows, provisional = false) {
 }
 
 function renderTeamDetail(detail) {
-  const classification = killTeamClassification(detail.team);
+  const custom = KTCustomKillTeams.parse(detail.team);
+  const classification = custom ? "" : killTeamClassification(detail.team);
   return `
     <div class="team-detail">
-      <div class="team-detail-hero">
-        <button class="small-button" data-team-back>${t("stats.tab.teams")}</button>
-        <img class="team-detail-logo" src="${killTeamLogoSrc(detail.team)}"${killTeamLogoAttrs(116, { lazy: false })} alt="">
+      <div class="team-detail-hero${custom ? " custom-team-hero" : ""}">
+        <button class="small-button" data-team-back>${t(custom ? "stats.tab.customTeams" : "stats.tab.teams")}</button>
+        ${custom ? "" : `<img class="team-detail-logo" src="${killTeamLogoSrc(detail.team)}"${killTeamLogoAttrs(116, { lazy: false })} alt="">`}
         <div class="team-detail-main">
           <p class="profile-label">${t("games.filter.teamLabel")}</p>
-          <h3>${escapeHtml(detail.team)}</h3>
-          <span class="team-classification ${classification === "Non-Classified" ? "non-classified" : "classified"}">${t(
+          <h3>${escapeHtml(KTCustomKillTeams.display(detail.team))}</h3>
+          ${custom ? "" : `<span class="team-classification ${classification === "Non-Classified" ? "non-classified" : "classified"}">${t(
             classification === "Non-Classified"
               ? "stats.classification.nonClassified"
               : "stats.classification.classified"
-          )}</span>
+          )}</span>`}
           <p class="muted">${plural("games.count", detail.games)} · ${plural("stats.count.wins", detail.wins)} · ${plural("stats.count.losses", detail.losses)} · ${plural("stats.count.draws", detail.draws)}</p>
         </div>
         <div class="profile-rating team-detail-rate">
           <span>${detail.winRate}%</span>
           <small>${t("stats.column.winrate")}</small>
         </div>
-        <a class="small-button" href="${killTeamRulesUrl(detail.team)}" target="_blank" rel="noreferrer">${t("stats.team.rules")}</a>
+        <a class="small-button" href="${custom ? "/studio#/library/" + encodeURIComponent(custom.id) : killTeamRulesUrl(detail.team)}" target="_blank" rel="noreferrer">${t("stats.team.rules")}</a>
       </div>
 
       <p class="muted">${t("stats.mirrorsExcluded", { count: detail.mirrorGames || 0 })}</p>
@@ -6756,38 +6766,32 @@ function killTeamClassification(team) {
   return nonClassifiedKillTeams.has(canonicalKillTeamName(team)) ? "Non-Classified" : "Classified";
 }
 
-function killTeamWinrateSummary(games) {
+function killTeamWinrateSummary(games, custom = false) {
   const stats = new Map();
   const completedGames = games.filter((item) => item.status === "completed" && item.result);
-  const totalGames = completedGames.length;
+  let totalGames = 0;
   let countedGames = 0;
   let mirrorGames = 0;
   let skippedGames = 0;
 
   for (const game of completedGames) {
-    const players = game.players || [];
-    if (players.length < 2) {
+    const entries = gameScoreEntries(game).slice(0, 2);
+    if (entries.some(entry => entry.custom) !== custom) continue;
+    const picks = custom ? entries.filter(entry => entry.custom) : entries;
+    totalGames += 1;
+    if (entries.length !== 2) {
       skippedGames += 1;
       continue;
     }
-    const [a, b] = players;
-    const scoreA = game.result.scores?.[a.id] || {};
-    const scoreB = game.result.scores?.[b.id] || {};
-    const teamA = canonicalKillTeamName(scoreA.faction || scoreA.killTeam || scoreA.team || a.faction);
-    const teamB = canonicalKillTeamName(scoreB.faction || scoreB.killTeam || scoreB.team || b.faction);
-    if (!teamA || !teamB) {
-      skippedGames += 1;
-      continue;
+    const mirror = entries[0].key === entries[1].key;
+    if (mirror) mirrorGames += 1;
+    else countedGames += 1;
+    for (const entry of picks) {
+      if (!stats.has(entry.key) && (custom || !mirror)) {
+        stats.set(entry.key, { team: entry.custom?.name || entry.team, value: entry.team, games: 0, wins: 0, losses: 0, draws: 0 });
+      }
+      if (!mirror) addKillTeamStat(stats.get(entry.key), Number(game.result.winnerId), entry.player.id);
     }
-    if (teamA === teamB) {
-      mirrorGames += 1;
-      continue;
-    }
-
-    countedGames += 1;
-    const winnerId = game.result.winnerId ? Number(game.result.winnerId) : null;
-    addKillTeamStat(stats, teamA, winnerId, a.id);
-    addKillTeamStat(stats, teamB, winnerId, b.id);
   }
 
   const rows = Array.from(stats.values()).map((row) => ({
@@ -6800,18 +6804,21 @@ function killTeamWinrateSummary(games) {
     a.team.localeCompare(b.team)
   );
 
-  return { rows, totalGames, countedGames, mirrorGames, skippedGames };
+  return { rows, custom, totalGames, countedGames, mirrorGames, skippedGames };
 }
 
 function tacOpWinrateSummary(games, filters = { classification: "all", team: "" }, excludeMirrors = true) {
   const stats = new Map();
   const completedGames = games.filter((item) => item.status === "completed" && item.result);
   let totalPicks = 0;
+  let totalGames = 0;
 
   for (const game of completedGames) {
     const winnerId = game.result.winnerId ? Number(game.result.winnerId) : null;
     const entries = gameScoreEntries(game);
-    if (excludeMirrors && entries.length === 2 && entries[0].team === entries[1].team) continue;
+    if (filters.officialOnly && entries.some(entry => entry.custom)) continue;
+    totalGames += 1;
+    if (excludeMirrors && entries.length === 2 && entries[0].key === entries[1].key) continue;
     for (const entry of entries) {
       const { player, score, team } = entry;
       if (!statsTeamFilterMatchesWithFilters(team, filters)) continue;
@@ -6848,21 +6855,22 @@ function tacOpWinrateSummary(games, filters = { classification: "all", team: "" 
     a.tacOp.localeCompare(b.tacOp)
   );
 
-  return { rows, totalGames: completedGames.length, totalPicks };
+  return { rows, totalGames, totalPicks };
 }
 
 function gameScoreEntries(game) {
   return (game.players || []).map((player) => {
     const score = game.result?.scores?.[player.id] || game.pendingResult?.result?.scores?.[player.id] || {};
-    return {
-      player,
-      score,
-      team: canonicalKillTeamName(score.faction || score.killTeam || score.team || player.faction)
-    };
+    const raw = score.faction || score.killTeam || score.team || player.faction;
+    const custom = KTCustomKillTeams.parse(raw);
+    const team = custom ? raw : canonicalKillTeamName(raw);
+    return { player, score, team, custom, key: custom ? "studio:" + custom.id : team };
   }).filter((entry) => entry.team);
 }
 
 function statsTeamFilterMatchesWithFilters(team, filters) {
+  const custom = KTCustomKillTeams.parse(team);
+  if (custom) return filters.classification === "all" && (!filters.team || KTCustomKillTeams.parse(filters.team)?.id === custom.id);
   const canonical = canonicalKillTeamName(team);
   if (filters.team && canonical !== filters.team) return false;
   if (filters.classification === "classified" && killTeamClassification(canonical) !== "Classified") return false;
@@ -6871,29 +6879,21 @@ function statsTeamFilterMatchesWithFilters(team, filters) {
 }
 
 function teamDetailSummary(team, games, allTimeGames = games) {
-  const targetTeam = canonicalKillTeamName(team);
+  const custom = KTCustomKillTeams.parse(team);
+  const targetTeam = custom ? team : canonicalKillTeamName(team);
+  const targetKey = custom ? "studio:" + custom.id : targetTeam;
   const playerStats = new Map();
   const matchupStats = new Map();
   const recentGames = [];
   const totals = { games: 0, wins: 0, losses: 0, draws: 0, mirrorGames: 0 };
 
   for (const game of games.filter((item) => item.status === "completed" && item.result)) {
-    const players = game.players || [];
-    if (players.length < 2) continue;
-    const [playerA, playerB] = players;
-    const scoreA = game.result.scores?.[playerA.id] || {};
-    const scoreB = game.result.scores?.[playerB.id] || {};
-    const teamA = canonicalKillTeamName(scoreA.faction || scoreA.killTeam || scoreA.team || playerA.faction);
-    const teamB = canonicalKillTeamName(scoreB.faction || scoreB.killTeam || scoreB.team || playerB.faction);
-    if (!teamA || !teamB) continue;
-    if (teamA === targetTeam && teamB === targetTeam) { totals.mirrorGames += 1; continue; }
-
-    const entries = [
-      { player: playerA, score: scoreA, team: teamA, opponent: playerB, opponentScore: scoreB, opponentTeam: teamB },
-      { player: playerB, score: scoreB, team: teamB, opponent: playerA, opponentScore: scoreA, opponentTeam: teamA }
-    ].filter((entry) => entry.team === targetTeam);
-
-    for (const entry of entries) {
+    const sides = gameScoreEntries(game).slice(0, 2);
+    if (sides.length !== 2 || (!custom && sides.some(entry => entry.custom))) continue;
+    if (sides.every(side => side.key === targetKey)) { totals.mirrorGames += 1; continue; }
+    for (const [index, entry] of sides.entries()) {
+      if (entry.key !== targetKey) continue;
+      const opponent = sides[1 - index];
       const result = teamEntryResult(game, entry.player.id);
       totals.games += 1;
       totals.wins += result === "win" ? 1 : 0;
@@ -6906,20 +6906,19 @@ function teamDetailSummary(team, games, allTimeGames = games) {
       }
       addRecord(playerStats.get(playerKey), result);
 
-      if (entry.opponentTeam !== targetTeam) {
-        if (!matchupStats.has(entry.opponentTeam)) {
-          matchupStats.set(entry.opponentTeam, { team: entry.opponentTeam, games: 0, wins: 0, losses: 0, draws: 0 });
-        }
-        addRecord(matchupStats.get(entry.opponentTeam), result);
+      const opponentName = opponent.custom?.name || opponent.team;
+      if (!matchupStats.has(opponent.key)) {
+        matchupStats.set(opponent.key, { team: opponentName, games: 0, wins: 0, losses: 0, draws: 0 });
       }
+      addRecord(matchupStats.get(opponent.key), result);
 
       recentGames.push({
         game,
         player: entry.player,
-        opponent: entry.opponent,
+        opponent: opponent.player,
         score: entry.score,
-        opponentScore: entry.opponentScore,
-        opponentTeam: entry.opponentTeam,
+        opponentScore: opponent.score,
+        opponentTeam: opponentName,
         result
       });
     }
@@ -7010,7 +7009,7 @@ function killTeamRulesUrl(team) {
 function wireTeamStatistics() {
   document.querySelectorAll("[data-stat-team]").forEach((button) => {
     button.addEventListener("click", () => {
-      state.statisticsTab = "teams";
+      state.statisticsTab = KTCustomKillTeams.parse(button.dataset.statTeam) ? "customTeams" : "teams";
       state.selectedStatisticsTeam = button.dataset.statTeam;
       renderStatistics();
       window.scrollTo(0, 0);
@@ -7023,9 +7022,7 @@ function wireTeamStatistics() {
   wireGameButtons();
 }
 
-function addKillTeamStat(stats, team, winnerId, playerId) {
-  if (!stats.has(team)) stats.set(team, { team, games: 0, wins: 0, losses: 0, draws: 0 });
-  const row = stats.get(team);
+function addKillTeamStat(row, winnerId, playerId) {
   row.games += 1;
   if (!winnerId) {
     row.draws += 1;
@@ -7846,7 +7843,7 @@ function participantResultPlayer(participant) {
     participantId: participant.id,
     name: participant.displayName || participant.user?.name || t("tournaments.player.fallback"),
     faction: participant.faction || "",
-    factions: participant.factions,
+    factions: tournamentRegisteredFactions(participant),
     hasProfile: Boolean(participant.userId)
   };
 }
@@ -7873,7 +7870,11 @@ function renderTournamentResultForm(data, match, options = {}) {
   const { admin = false, publicRoute = false, returnTo = "" } = options;
   const tournament = data.tournament || {};
   const game = { ...tournamentGameLike(match), tournament };
-  if ((tournament.factionCount || 1) === 1) game.players.forEach(player => delete player.factions);
+  if ((tournament.factionCount || 1) === 1) {
+    for (const player of game.players) {
+      if (!tournament.customAllowed || !player.factions.some(KTCustomKillTeams.parse)) delete player.factions;
+    }
+  }
   if (game.players.length !== 2) return;
   const existingResult = match.result || match.pendingResult?.result || null;
   const pack = opsForGame(tournament);
@@ -8109,7 +8110,7 @@ function reviewScoreCard(player, score = {}) {
     <div class="score-card review-score-card">
       <h4>${playerNameMarkup(player)}</h4>
       <div class="review-lines">
-        ${metricRow(t("games.filter.teamLabel"), score.faction ? canonicalKillTeamName(score.faction) : "-")}
+        ${metricRow(t("games.filter.teamLabel"), score.faction ? KTCustomKillTeams.display(canonicalKillTeamName(score.faction)) : "-")}
         ${metricRow(t("op.tac"), score.tacOp || "-")}
         ${metricRow(t("op.crit"), score.crit ?? 0)}
         ${metricRow(t("tournaments.review.tacOpVp"), score.tac ?? 0)}
@@ -9238,10 +9239,12 @@ function tournamentKillTeamStats(games, picks = []) {
   const byTeam = new Map();
   const rowForFaction = (faction) => {
     const team = faction || t("tournaments.participant.factionMissing");
-    if (!byTeam.has(team)) {
-      byTeam.set(team, {
+    const custom = KTCustomKillTeams.parse(team);
+    const key = custom ? "studio:" + custom.id : team;
+    if (!byTeam.has(key)) {
+      byTeam.set(key, {
         key: team,
-        name: team,
+        name: custom?.name || team,
         picks: 0,
         matches: 0,
         wins: 0,
@@ -9252,16 +9255,17 @@ function tournamentKillTeamStats(games, picks = []) {
         eloDelta: 0
       });
     }
-    return byTeam.get(team);
+    return byTeam.get(key);
   };
   // Keep picked factions visible even before their first completed game.
-  for (const { name, picks: count } of picks) rowForFaction(name).picks = count;
+  for (const { name, picks: count } of picks) rowForFaction(name).picks += count;
   for (const game of games) {
     const [a, b] = game.players || [];
     if (!a || !b) continue;
     const factionFor = player => {
       const score = game.result?.scores?.[player.id] || {};
-      return canonicalKillTeamName(score.faction || score.killTeam || score.team || player.faction || "");
+      const raw = score.faction || score.killTeam || score.team || player.faction || "";
+      return KTCustomKillTeams.parse(raw) ? raw : canonicalKillTeamName(raw);
     };
     addTournamentStatLine(rowForFaction(factionFor(a)), a, b, game);
     addTournamentStatLine(rowForFaction(factionFor(b)), b, a, game);
@@ -10348,7 +10352,7 @@ function teamTournamentMatchMarkup(match, tournament, options = {}) {
 
 function teamPairingLogMember(member) {
   if (!member) return t("tournaments.player.fallback");
-  const faction = member.factionHidden ? t("tournaments.participant.factionHidden") : member.faction;
+  const faction = member.factionHidden ? t("tournaments.participant.factionHidden") : globalThis.KTCustomKillTeams?.display(member.faction) ?? member.faction;
   return [member.playerName || t("tournaments.player.fallback"), faction ? `(${faction})` : ""].filter(Boolean).join(" ");
 }
 
@@ -10879,7 +10883,8 @@ function wireTournamentDataTables(data) {
     scopeAdministrationLinks(table);
     TGTVTournamentTables.enhance(table, { t, key, view: views[id] ||= {},
       onChange: rememberNavigationContext, ...options,
-      factions: options.factions?.map(canonicalKillTeamName).filter(Boolean) });
+      factionLabel: team => KTCustomKillTeams.display(team),
+      factions: options.factions?.map(team => KTCustomKillTeams.parse(team) ? team : canonicalKillTeamName(team)).filter(Boolean) });
   });
 
   const individualTable = document.querySelector(".individual-standings-table");
@@ -10919,7 +10924,7 @@ function wireTournamentDataTables(data) {
     const games = (data.tournamentGames || []).filter(game => game.status === "completed" && game.result);
     const picks = tournamentFactionPicks(data);
     const teams = tournamentKillTeamStats(games, picks.rows);
-    const factions = [...teams.map(row => row.name), ...games.flatMap(game => gameScoreEntries(game).map(entry => entry.team))];
+    const factions = teams.map(row => row.key);
     enhance('[data-tournament-table-kind="tacOps"]', "tacOps", {
       types: { 0: "text" }, defaultSort: { column: 3, direction: "desc" }, gamesColumn: 1,
       factions, classification: true, minimumGames: true, searchPlaceholder: "tournaments.table.searchTacOps",
@@ -10927,7 +10932,7 @@ function wireTournamentDataTables(data) {
     });
     enhance('[data-tournament-table-kind="killTeams"]', "killTeams", {
       types: { 0: "text", 2: "record" }, factions, classification: true, minimumGames: true,
-      metadata: teams.map(row => ({ factions: [row.name], games: row.matches })), matches: matchesFaction,
+      metadata: teams.map(row => ({ factions: [row.key], games: row.matches })), matches: matchesFaction,
       searchPlaceholder: "tournaments.table.searchKillTeams"
     });
   }
@@ -11286,7 +11291,7 @@ function roundSetupPlayerSelect(name, selectedId = "", pool) {
         <option value="">${t("admin.roundSetup.emptySlot")}</option>
         ${participants.map((participant) => `
           <option value="${participant.id}" data-user-name="${escapeHtml(participant.displayName)}" ${Number(selectedId) === participant.id ? "selected" : ""}>
-            ${escapeHtml(participant.displayName)}${participant.faction ? ` / ${escapeHtml(participant.faction)}` : ""}
+            ${escapeHtml(participant.displayName)}${participant.faction ? ` / ${escapeHtml(KTCustomKillTeams.display(participant.faction))}` : ""}
           </option>
         `).join("")}
       </select>

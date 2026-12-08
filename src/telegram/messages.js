@@ -119,7 +119,7 @@ function notification(item, locale) {
     default:
       title('ВАША ПАРА ГОТОВА','YOUR PAIRING IS READY');
       field(t('Соперник','Opponent'),item.opponent?.name);
-      field(t('Фракция соперника','Opponent faction'),item.opponentFaction);
+      field(t('Фракция соперника','Opponent faction'),require('../../public/custom-kill-teams').display(item.opponentFaction));
       lines.push('');
       field(t('Турнир','Tournament'),item.tournament?.name);
       field(t('Ваша команда','Your team'),item.ownTeam?.name);

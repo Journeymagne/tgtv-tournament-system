@@ -5,6 +5,9 @@ const { registeredFactions } = require("../domain/tournaments/factions");
 const tournaments = require("../db/repositories/tournaments");
 const cards = require("../../public/approved-ops-2026/manifest");
 
+const customTeams = require("../../public/custom-kill-teams");
+const { registeredArchetypes } = require("../db/repositories/approved-kill-teams");
+
 const passed = { faction: "", tacOp: "", primary: "", passed: true };
 const cacheHeaders = { "Cache-Control": "private, no-store", Vary: "Authorization, Cookie" };
 
@@ -40,13 +43,15 @@ function snapshot(game, user, state) {
   return { ...view, phase: view.ready.length === 2 ? "ready" : "choosing" };
 }
 
-function confirmedChoice(body, player) {
-  const faction = requireKillTeam(body.faction);
+function confirmedChoice(body, player, customArchetypes) {
+  const custom = customTeams.parse(body.faction);
+  const faction = custom ? body.faction : requireKillTeam(body.faction);
   const allowed = registeredFactions(player);
-  if (allowed.length && !allowed.includes(faction)) throw new ValidationError("Choose a registered faction for this game");
+  if ((custom || allowed.length) && !allowed.includes(faction)) throw new ValidationError("Choose a registered faction for this game");
   const card = cards.find(item => item.type === "tac" && item.name === body.tacOp);
   const archetypes = require("../../public/approved-ops-2026/archetypes");
-  if (!card || !archetypes[faction]?.includes(card.archetype)) {
+  const available = custom ? customArchetypes?.[custom.id] : archetypes[faction];
+  if (!card || !available?.includes(card.archetype)) {
     throw new ValidationError("Choose a Tac Op available to this faction");
   }
   if (faction === "Blades of Khaine" && card.archetype !== "Seek & Destroy" && body.aspectArchetype !== card.archetype) {
@@ -55,9 +60,19 @@ function confirmedChoice(body, player) {
   return { faction, tacOp: card.name, primary: primaryInput(body.primary), passed: false };
 }
 
+async function playerSnapshot(client, game, user, state) {
+  const view = snapshot(game, user, state);
+  if (view.phase !== "choosing") return view;
+  const player = game.players.find(side => side.id === view.mine);
+  if (!player) return view;
+  const ids = registeredFactions(player).map(customTeams.parse).filter(Boolean).map(team => team.id);
+  if (game.tournament?.customAllowed && ids.length) view.customArchetypes = await registeredArchetypes(client, game.tournament.id, ids);
+  return view;
+}
+
 async function viewForGame(client, game, user) {
   const state = usesDeck(game) ? await readState(client, game.id) : { choices: {} };
-  return snapshot(game, user, state);
+  return playerSnapshot(client, game, user, state);
 }
 
 async function get(ctx) {
@@ -81,7 +96,7 @@ async function change(ctx) {
   const locked = await games.lockGame(client, candidate.id);
   const game = await games.viewOf(client, locked, { compactTournament: true });
   const state = await readState(client, game.id);
-  const current = snapshot(game, user, state);
+  const current = await playerSnapshot(client, game, user, state);
   if (current.mine === null) throw new HttpError(403, "Only a player in this game can set or reveal choices");
   if (game.status !== "open" || current.phase === "off") throw new HttpError(409, "Pre-match choices are unavailable");
   const player = game.players.find(side => side.id === current.mine);
@@ -99,7 +114,10 @@ async function change(ctx) {
     if (action === "pass-opponent") {
       if (!ownChoice) throw new HttpError(409, "Confirm your own choice first");
     } else {
-      const choice = action === "pass" ? passed : confirmedChoice(body, player);
+      const sameConfirmation = action === "confirm" && ownChoice && !ownChoice.passed && !ownChoice.byOpponent &&
+        ["faction", "tacOp", "primary"].every(key => ownChoice[key] === body[key]);
+      const choice = sameConfirmation ? ownChoice : action === "pass" ? passed :
+        confirmedChoice(body, player, current.customArchetypes);
       if (ownChoice && !ownChoice.byOpponent && Object.keys(choice).some(key => ownChoice[key] !== choice[key])) {
         throw new HttpError(409, "Your choice has already been confirmed");
       }
@@ -112,7 +130,7 @@ async function change(ctx) {
   await client.query(`INSERT INTO game_pre_match (game_id, choices, revealed) VALUES ($1, $2::jsonb, $3)
     ON CONFLICT (game_id) DO UPDATE SET choices = EXCLUDED.choices, revealed = EXCLUDED.revealed`,
   [game.id, JSON.stringify(state.choices), state.revealed]);
-  return { body: snapshot(game, user, state), headers: cacheHeaders };
+  return { body: await playerSnapshot(client, game, user, state), headers: cacheHeaders };
 }
 
 async function resultBody(client, game, body, tournament = null, participants = [], { skipUnrevealed = false } = {}) {

@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { normalizeFactions, validateResultFactions } = require("../../src/domain/tournaments/factions");
+const { normalizeFactions, calculateTournamentResult, validateResultFactions } = require("../../src/domain/tournaments/factions");
 const { normalizeNewTournament, normalizeTournamentPatch } = require("../../src/domain/tournaments/input");
 const { rosterForViewer } = require("../../src/domain/tournaments/privacy");
 const { matchParticipant, participantIdentity } = require("../../src/domain/tournaments/results");
@@ -41,6 +41,31 @@ test("multi-faction reports use each player's own registration including proxy r
   assert.throws(() => validateResultFactions({ factionCount: 3 }, { scores: {} }, players), /registered faction/);
   assert.doesNotThrow(() => validateResultFactions({ factionCount: 3 }, { scores: {} }, [{ id: 1, isProxy: true }]));
   assert.doesNotThrow(() => validateResultFactions({ factionCount: 1 }, { scores: {} }, players));
+});
+
+test("custom factions resolve by publication ID and preserve earlier selections", () => {
+  const id = "b7047ffe-dad1-4431-b749-9652e928837d";
+  const value = `studio:${id}:First edition`;
+  const renamed = `studio:${id}:Revised name`;
+  const tournament = { factionCount: 3, customAllowed: true };
+  const approved = [{ id, name: "Revised name", value: renamed }];
+  assert.equal(normalizeNewTournament({}, 1, "cup").customAllowed, false);
+  assert.equal(normalizeNewTournament({ customAllowed: true }, 1, "cup").customAllowed, true);
+  assert.throws(() => normalizeNewTournament({ customAllowed: "true" }, 1, "cup"));
+  assert.deepEqual(normalizeFactions({ faction: value }, tournament, { approved }), [renamed]);
+  assert.throws(() => normalizeFactions({ faction: value }, {}, { approved }), /approved custom/);
+  assert.throws(() => normalizeFactions({ faction: value }, tournament), /approved custom/);
+  assert.deepEqual(normalizeFactions({ factions: [value, "Kasrkin"] }, tournament, { existing: [value] }), [value, "Kasrkin"]);
+  assert.throws(() => normalizeFactions({ factions: [value, renamed] }, tournament, { existing: [value], approved }), /unique/);
+  const players = [{ id: 3, factions: [value] }, { userId: 7, faction: "Kasrkin" }];
+  const score = { crit: 1, tac: 2, kill: 3, primary: "crit" };
+  const body = { scores: { [-3]: { ...score, faction: value }, 7: { ...score, faction: "Kasrkin" } } };
+  assert.equal(calculateTournamentResult(body, tournament, players).scores[-3].faction, value);
+  assert.throws(() => calculateTournamentResult(body, {}, players));
+  const officialInstead = { scores: { [-3]: { ...score, faction: "Kommandos" } } };
+  assert.throws(() => validateResultFactions({ customAllowed: true, factionCount: 1 }, officialInstead, players), /registered faction/);
+  body.scores[7].faction = value;
+  assert.throws(() => calculateTournamentResult(body, tournament, players));
 });
 
 test("hidden and historical participants do not leak additional factions", () => {

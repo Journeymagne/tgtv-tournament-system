@@ -1,5 +1,6 @@
 const { approvedOpsPacks, DEFAULT_APPROVED_OPS, LEGACY_APPROVED_OPS } = require("../../public/game-data");
 const { validLayout, editionName } = require("../../public/map-catalog");
+const customTeams = require("../../public/custom-kill-teams");
 const { ValidationError } = require("../http/io");
 const { KILLZONES, CRIT_OPS, optionalKillTeam } = require("./kill-teams");
 const {
@@ -16,7 +17,7 @@ function normalizeApprovedOpsId(value = DEFAULT_APPROVED_OPS) {
   return value;
 }
 
-function calculateApprovedOps(player = {}) {
+function calculateApprovedOps(player = {}, registeredFactions = []) {
   const ops = {
     crit: scoreInput(player.crit),
     kill: scoreInput(player.kill),
@@ -29,7 +30,8 @@ function calculateApprovedOps(player = {}) {
     crit: ops.crit,
     kill: ops.kill,
     tac: ops.tac,
-    faction: optionalKillTeam(player.faction),
+    faction: registeredFactions.includes(player.faction) && customTeams.parse(player.faction)
+      ? player.faction : optionalKillTeam(player.faction),
     tacOp: optionalTextInput(player.tacOp, "Tac Op"),
     primary,
     primaryScore: ops[primary],
@@ -98,10 +100,10 @@ function calculateTieBreakers(input, playerAId, playerBId, scoreA, scoreB) {
   };
 }
 
-function calculateSubmittedResult(body, playerAId, playerBId, pack = null) {
+function calculateSubmittedResult(body, playerAId, playerBId, pack = null, registeredFactions = []) {
   const scoresByUser = body.scores || {};
-  const scoreA = calculateApprovedOps(scoresByUser[playerAId] || {});
-  const scoreB = calculateApprovedOps(scoresByUser[playerBId] || {});
+  const scoreA = calculateApprovedOps(scoresByUser[playerAId] || {}, registeredFactions[0]);
+  const scoreB = calculateApprovedOps(scoresByUser[playerBId] || {}, registeredFactions[1]);
 
   const invalidTacOp = score => score.tacOp && !pack.tacOpOptions.includes(score.tacOp) &&
     (pack.id !== LEGACY_APPROVED_OPS || approvedOpsPacks[DEFAULT_APPROVED_OPS].tacOpOptions.includes(score.tacOp));

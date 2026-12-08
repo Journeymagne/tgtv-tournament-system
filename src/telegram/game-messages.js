@@ -1,3 +1,4 @@
+const { display: factionName } = require('../../public/custom-kill-teams');
 const msg = require('./messages');
 const { scoreFields } = require('./game-draft-steps');
 const catalog = require('../../public/map-catalog');
@@ -21,6 +22,7 @@ function fieldName(field,locale) { return fields[field]?.[locale==='en'?1:0] || 
 function choiceName(choice,field,game,locale) {
   if(choice.labelKey==='gameDraft.unset') return t(locale,'Не указано','Not set');
   if(field==='tie') return choice.value?t(locale,'Определить победителя','Resolve winner'):t(locale,'Сохранить ничью','Keep draw');
+  if(field==='faction') return factionName(choice.value);
   if(field==='primary') return fieldName(choice.value,locale);
   if(field==='rollOffWinnerId') return clean(game.players.find(player=>player.id===choice.value)?.name || choice.value);
   return choice.label || String(choice.value??t(locale,'Не указано','Not set'));
@@ -44,7 +46,7 @@ function resultLines(game,result,locale) {
     lines.push(`<b>${esc(player.name)}: ${score.total??'—'}</b>`,
       `Crit ${score.crit??'—'} · Kill ${score.kill??'—'} · Tac ${score.tac??'—'}`,
       'Primary Op: '+esc(fieldName(score.primary,locale))+` (+${score.primaryBonus??'—'})`);
-    if(score.faction) lines.push(esc(score.faction));
+    if(score.faction) lines.push(esc(factionName(score.faction)));
     if(score.tacOp) lines.push(t(locale,'Tac Op: ','Tac Op: ')+esc(score.tacOp));
   }
   const winner=game.players.find(player=>player.id===result.winnerId);

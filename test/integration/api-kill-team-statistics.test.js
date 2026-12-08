@@ -31,11 +31,11 @@ async function completedChallenge(date = "2026-10-01T00:00:00Z") {
   await client.query("UPDATE games SET submitted_at=$2 WHERE id=$1", [game.id, date]);
   return game;
 }
-async function completedTournament(name, selectedSeason = season.id, faction = "Kasrkin") {
+async function completedTournament(name, selectedSeason = season.id, faction = "Kasrkin", customAllowed = false) {
   const created = await tx(() => tournaments.createAdmin({ client, user: admin, body: {
     approvedOpsId: "approved-ops-2025", name, description: "Public test tournament.", gameSystem: "Warhammer 40k Kill Team",
     startsAt: "2026-10-01T10:00:00Z", rulesSummary: "Test rules", rulesLink: "https://example.com/rules",
-    format: "swiss", swissRoundCount: 1, ratingPolicy: "unranked", seasonId: selectedSeason, venueMode: "irl"
+    format: "swiss", swissRoundCount: 1, ratingPolicy: "unranked", seasonId: selectedSeason, venueMode: "irl", customAllowed
   } }));
   const id = created.body.tournament.id, params = { id: String(id) };
   await tx(() => tournaments.publishAdmin({ client, user: admin, params, body: { status: "registration_open" } }));
@@ -100,6 +100,25 @@ test("Strike Force Variel tier list statistics include its registered tournament
   assert.equal(body.team, team.statsName);
   assert.equal(body.games, 1);
   assert.equal(body.wins, 1);
+});
+
+test("a mixed tournament result is visible to its Studio team and excluded from its official opponent's statistics", async () => {
+  const publicationId = require("node:crypto").randomUUID();
+  const published = { team: { name: "Studio squad" } };
+  await client.query(`INSERT INTO studio.studio_projects
+    (owner_id, project_id, project, revision, publication_id, published, published_at, published_revision, approved_at)
+    VALUES ($1, 'stats-fixture', $2::jsonb, 1, $3, $2::jsonb, NOW(), 1, NOW())`, [admin.id, published, publicationId]);
+  const faction = require("../../public/custom-kill-teams").encode(publicationId, published.team.name);
+  await completedTournament("Mixed stats", season.id, faction, true);
+  const get = historicalHandler();
+  const custom = (await request(get, faction)).body;
+  assert.equal(custom.publicationId, publicationId);
+  assert.equal(custom.games, 1);
+  assert.equal(custom.wins, 1);
+  const official = (await request(get, "Legionaries")).body;
+  assert.equal(official.matchGames, 0);
+  assert.deepEqual(official.topTacOps, []);
+  assert.deepEqual(official.provisionalPlayers, []);
 });
 
 test("zero-game canonical team is valid and private account fields never enter the response", async () => {

@@ -28,7 +28,7 @@ const TOURNAMENT_COLUMNS = `
   single_elimination_size, tiebreaker_order, pairing_mode, rating_policy,
   challenge_credit_policy, season_id, approved_ops_id, venue_mode, venue_address, final_results, round_draft,
   participant_mode, team_size, pairing_type, team_tables_locked, registration_limit, captain_pairing_enabled, team_tiebreaker_order,
-  faction_count, tac_op_choice, published_at, started_at,
+  faction_count, custom_allowed, tac_op_choice, published_at, started_at,
   completed_at, cancelled_at, created_at, updated_at
 `;
 
@@ -196,6 +196,7 @@ function mapTournament(row) {
     registrationFields: row.registration_fields || [],
     registrationLimit: row.registration_limit || null,
     factionCount: row.faction_count || 1,
+    customAllowed: row.custom_allowed === true,
     tacOpChoice: row.tac_op_choice !== false,
     participantCount: row.participant_count === undefined ? undefined : Number(row.participant_count || 0),
     roundCount: row.round_count === undefined ? undefined : Number(row.round_count || 0),

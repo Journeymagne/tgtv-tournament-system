@@ -2,6 +2,7 @@ const { createHash } = require("node:crypto");
 const { HttpError, ValidationError } = require("../http/io");
 const { requirePositiveIntId } = require("./params");
 const tournaments = require("../db/repositories/tournaments");
+const { registrationCatalog } = require("../db/repositories/approved-kill-teams");
 const { normalizeFactions } = require("../domain/tournaments/factions");
 const { registrationAnswerSnapshot } = require("../domain/tournaments/registration-fields");
 
@@ -38,7 +39,7 @@ async function load(ctx, editing) {
   const answers = Object.fromEntries(entry.answers.filter(answer => visible.has(answer.id)).map(answer => [answer.id, answer.value]));
   const factions = entry.factions?.length ? entry.factions : entry.faction ? [entry.faction] : [];
   const version = createHash("sha256").update(JSON.stringify([entry.id, entry.member_id, fields,
-    tournament.factionCount, factions, answers, entry.can_answer])).digest("hex");
+    tournament.factionCount, tournament.customAllowed, factions, answers, entry.can_answer])).digest("hex");
   return { tournament, entry, visible, form: { fields, answers, factions, canEditAnswers: Boolean(entry.can_answer), version } };
 }
 
@@ -50,7 +51,9 @@ async function update(ctx) {
   const { client, body } = ctx;
   const { tournament, entry, visible, form } = await load(ctx, true);
   if (body.version !== form.version) throw new HttpError(409, "The registration changed. Reload the form.");
-  const factions = normalizeFactions(body, tournament);
+  const factions = normalizeFactions(body, tournament, {
+    existing: form.factions, approved: await registrationCatalog(client, tournament, [body])
+  });
   let answers;
   if (entry.can_answer) {
     if (!Object.hasOwn(body, "registrationAnswers")) throw new ValidationError("Registration answers are required");

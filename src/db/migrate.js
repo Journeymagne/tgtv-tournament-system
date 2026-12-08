@@ -160,7 +160,8 @@ const MIGRATIONS = [
   require("./migrations/160_my_registration_release_notes"),
   require("./migrations/161_round_pairings_deadline_release_notes"),
   require("./migrations/162_tournament_round_editor_release_notes"),
-  require("./migrations/163_round_revision_release_notes")
+  require("./migrations/163_round_revision_release_notes"),
+  require("./migrations/164_custom_allowed")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `

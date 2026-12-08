@@ -177,6 +177,99 @@ test("tournament pre-match checks registered factions and guards both match resu
   assert.equal(saved.scores[a.id].primary, "kill");
 });
 
+async function approvedStudioTeam() {
+  const id = require("node:crypto").randomUUID();
+  const published = { team: { name: "Studio squad" }, selectionCards: [{ archetypes: ["SECURITY"] }] };
+  await client.query(`INSERT INTO studio.studio_projects
+    (owner_id, project_id, project, revision, publication_id, published, published_at, published_revision, approved_at)
+    VALUES ($1, 'scoring-test', $2::jsonb, 1, $3, $2::jsonb, NOW(), 1, NOW())`, [root.id, published, id]);
+  return { id, value: `studio:${id}:Studio squad`, supplied: `studio:${id}:Caller-supplied title` };
+}
+
+test("a registered Studio team carries its approved name and archetype through pre-match and game results", async () => {
+  const preMatch = require("../../src/api/pre-match");
+  const { id, value, supplied } = await approvedStudioTeam();
+  const ordinary = await createPublishedTournament();
+  const player = await createUser("Studio player");
+  await assert.rejects(tournamentsApi.join({ client, user: player, params: { id: ordinary.id }, body: { faction: supplied } }), { status: 400 });
+  const settings = { client, params: { id: ordinary.id }, body: { customAllowed: true } };
+  await assert.rejects(tournamentsApi.updateAdmin({ ...settings, user: player }), { status: 403 });
+  await assert.rejects(tournamentsApi.updateAdmin({ ...settings, user: root, body: { customAllowed: "true" } }), { status: 400 });
+  await tournamentsApi.updateAdmin({ ...settings, user: root, body: { customAllowed: true, factionCount: 2 } });
+  const myRegistration = require("../../src/api/my-registration");
+  const own = { client, user: player, params: settings.params };
+  await tournamentsApi.join({ ...own, body: { faction: "Kasrkin" } });
+  const edit = async factions => {
+    const form = await myRegistration.get(own);
+    return inTransaction(client, () => myRegistration.update({ ...own, body: { version: form.version, factions, registrationAnswers: {} } }));
+  };
+  await edit(["Kasrkin", supplied]);
+  assert.deepEqual((await myRegistration.get(own)).factions, ["Kasrkin", value]);
+  const disable = () => tournamentsApi.updateAdmin({ ...settings, user: root, body: { customAllowed: false } });
+  await assert.rejects(disable(), { status: 409 });
+
+  const { tournament, started } = await reviewSoloCup(4, { customAllowed: true, tacOpChoice: true }, [supplied]);
+  assert.equal(started.tournament.customAllowed, true);
+  await assert.rejects(tournamentsApi.updateAdmin({ ...settings, user: root, params: { id: tournament.id },
+    body: { customAllowed: false } }), { status: 409 });
+  const match = started.rounds[0].matches[0];
+  const a = await usersRepo.findById(client, match.participantA.userId);
+  const b = await usersRepo.findById(client, match.participantB.userId);
+  const params = { id: match.gameId };
+  const game = (await gamesApi.getOne({ client, user: a, params, compactTournament: true })).game;
+  assert.equal(game.tournament.customAllowed, true);
+  assert.deepEqual(game.players.find(side => side.id === a.id).factions, [value]);
+  assert.deepEqual((await preMatch.get({ client, user: a, params })).body.customArchetypes[id], ["Security"]);
+  await client.query(`UPDATE studio.studio_projects SET
+    published = jsonb_set(published, '{selectionCards,0,archetypes}', '["RECON"]'::jsonb) WHERE publication_id = $1`, [id]);
+  assert.deepEqual((await preMatch.get({ client, user: a, params })).body.customArchetypes[id], ["Security"]);
+  await client.query("UPDATE studio.studio_projects SET approved_at = NULL WHERE publication_id = $1", [id]);
+  assert.deepEqual((await preMatch.get({ client, user: a, params })).body.customArchetypes[id], ["Security"]);
+  const change = (user, body) => inTransaction(client, () => preMatch.change({ client, user, params, body }));
+  await change(a, { action: "confirm", faction: value, tacOp: "Ritual", primary: "kill" });
+  await change(b, { action: "pass" });
+  await change(b, { action: "reveal" });
+  const body = { scores: scores(a.id, b.id) };
+  body.scores[b.id].faction = value;
+  await tournamentsApi.submitResult({ client, user: a, params: { id: tournament.id, matchId: match.id }, body });
+  const result = (await gamesRepo.findById(client, match.gameId)).result;
+  assert.equal(result.scores[a.id].faction, value);
+  assert.equal(result.scores[a.id].tacOp, "Ritual");
+  assert.equal(result.scores[b.id].faction, value);
+  await edit(["Kasrkin", value]);
+  await edit(["Kasrkin"]);
+  await assert.rejects(edit(["Kasrkin", value]), { status: 400 });
+  assert.equal((await disable()).tournament.customAllowed, false);
+  const next = await createPublishedTournament({ customAllowed: true });
+  await assert.rejects(tournamentsApi.join({ client, user: player, params: { id: next.id }, body: { faction: value } }), { status: 400 });
+});
+
+test("roster members keep previously selected custom factions after approval is withdrawn", async () => {
+  const { id, value, supplied } = await approvedStudioTeam();
+  const players = [];
+  for (const name of ["Studio captain", "Studio teammate", "Studio reserve"]) players.push(await createUser(name));
+  const team = await createThreePlayerTeam("Studio club", players);
+  const settings = { participantMode: "team", format: "swiss", swissRoundCount: 3 };
+  const body = { teamId: team.id, captainUserId: players[0].id, members: players.map((p, i) => ({
+    userId: p.id, faction: i === 0 ? supplied : "Kasrkin"
+  })) };
+  const ordinary = await createPublishedTournament(settings);
+  const register = tournament => teamTournamentsApi.registerRoster({ client, user: players[0], params: { id: tournament.id }, body });
+  await assert.rejects(register(ordinary), { status: 400 });
+  const tournament = await createPublishedTournament({ ...settings, customAllowed: true });
+  const { body: { roster } } = await register(tournament);
+  const params = { id: tournament.id, rosterId: roster.id };
+  const [captain, teammate] = roster.members;
+  assert.equal(captain.factionSnapshot, value);
+  await assert.rejects(tournamentsApi.updateAdmin({ client, user: root, params, body: { customAllowed: false } }), { status: 409 });
+  await client.query("UPDATE studio.studio_projects SET approved_at = NULL WHERE publication_id = $1", [id]);
+  const update = memberId => teamTournamentsApi.updateRoster({ client, user: root, params, body: {
+    memberFactions: [{ memberId, factions: [value] }]
+  } });
+  await update(captain.id);
+  await assert.rejects(update(teammate.id), { status: 400 });
+});
+
 test("a tournament manager can record a manual result while pre-match choices are sealed", async () => {
   const { tournament, started } = await reviewSoloCup(4, { tacOpChoice: true });
   const owner = await createUser("Tournament organizer");

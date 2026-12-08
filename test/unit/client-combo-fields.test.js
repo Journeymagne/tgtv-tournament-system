@@ -109,6 +109,24 @@ test("typing still filters by nickname or visible label, preserves the filter on
   assert.equal(ui.value.value, "11");
 });
 
+test("Studio registrations keep the assigned publication and distinguish same-name choices", () => {
+  const custom = require("../../public/custom-kill-teams");
+  const first = custom.encode("aaaaaaaa-0000-0000-0000-000000000001", "Kasrkin");
+  const second = custom.encode("aaaaaaaa-0000-0000-0000-000000000002", "Kasrkin");
+  const labels = custom.pickerLabels(["Kasrkin", first, second]);
+  assert.equal(labels.get("Kasrkin"), "Kasrkin");
+  assert.match(labels.get(first), /^Kasrkin · Studio/);
+  assert.notEqual(labels.get(first), labels.get(second));
+  const render = new Function("KTCustomKillTeams", "t", "escapeHtml", "killTeamOptions", "killTeamAliases", "validKillTeamName",
+    ["tournamentFactionFields", "tournamentRegisteredFactions", "factionPicker"].map(extract).join("\n") + ";return tournamentFactionFields;")(
+      custom, key => key, String, ["Kasrkin"], new Map(), () => "");
+  assert.doesNotMatch(render({}, "faction"), /data-approved-studio-teams|studio:/);
+  const html = render({ customAllowed: true }, "faction", { faction: first });
+  assert.match(html, /data-approved-studio-teams/);
+  assert.ok(html.includes(`value="${first}" data-aliases="" selected>Kasrkin · Studio</option>`));
+  assert.ok(!html.includes(second));
+});
+
 test("manual AO 2026 tournament score cards accept an empty Tac Op", () => {
   const render = new Function("t", "escapeHtml", "playerProfileLink", "factionPicker", "killTeamOptions", "opLabels",
     ["normalizeComboOptions", "comboField", "scoreCard"].map(extract).join("\n") + ";return scoreCard;")(

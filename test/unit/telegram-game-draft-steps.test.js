@@ -44,6 +44,16 @@ test('button result steps never turn unset scores into zero and require both pri
     scoring.calculateApprovedOps({ crit: 6, kill: 4, tac: 5, primary: 'crit', faction: 'Kasrkin' }));
 });
 
+test('a tournament draft carries the registered Studio faction through score preview and submission', () => {
+  const faction = 'studio:c76ff612-9ca5-483b-867c-6822513abf3f:Studio player team';
+  const context = game({ sourceType: 'tournament_match', tournament: { customAllowed: true } });
+  context.players[0].factions = [faction];
+  const flow = start(context);
+  const result = scores(flow).summary.result;
+  assert.equal(result.scores[11].faction, faction);
+  assert.equal(engine.resultBody(context, flow.state).scores[11].faction, faction);
+});
+
 test('Back and field editing retain answers while invalid choice indices do not change state', () => {
   const flow = start();
   choose(flow, 4);

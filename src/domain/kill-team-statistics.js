@@ -1,3 +1,4 @@
+const customTeams = require("../../public/custom-kill-teams");
 const { canonicalKillTeam, teamKey } = require("./kill-teams");
 const { opsForGame, gameInSeason, wilsonScore, FACTION_RANKING_MIN_GAMES } = require("../../public/game-data");
 const { compareValues } = require("./statistics-sorting");
@@ -15,7 +16,15 @@ function eligibleGames(games, season, publishedTournamentIds) {
 }
 function scoreTeam(score) {
   const raw = score.faction || score.killTeam || score.team;
+  if (customTeams.parse(raw)) return raw;
   return canonicalKillTeam(raw) || String(raw || "").trim();
+}
+function factionKey(team) {
+  const custom = customTeams.parse(team);
+  return custom ? "studio:" + custom.id : team;
+}
+function playedTeam(game, player) {
+  return scoreTeam(game.result.scores?.[player.id] || {}) || scoreTeam(player);
 }
 function winRate(row) { return row.games ? Math.round(row.wins / row.games * 100) : null; }
 function statRowSort(a, b) {
@@ -37,15 +46,18 @@ function playerKey(player, game) {
 }
 function aggregateTeam(team, games, season) {
   const totals = { games: 0, wins: 0, losses: 0, draws: 0, matchGames: 0, mirrorGames: 0 };
+  const custom = customTeams.parse(team);
+  const targetKey = factionKey(team);
   const players = new Map(), tacOps = new Map();
   for (const game of games) {
     if ((game.players || []).length < 2) continue;
     const entries = game.players.slice(0, 2).map(player => {
       const score = game.result.scores?.[player.id] || {};
-      return { player, score, team: scoreTeam(score) || scoreTeam(player) };
+      return { player, score, team: playedTeam(game, player) };
     });
     if (entries.some(entry => !entry.team)) continue;
-    const target = entries.filter(entry => entry.team === team);
+    if (!custom && entries.some(entry => customTeams.parse(entry.team))) continue;
+    const target = entries.filter(entry => factionKey(entry.team) === targetKey);
     if (!target.length) continue;
     totals.matchGames += 1;
     if (target.length === 2) { totals.mirrorGames += 1; continue; }
@@ -78,7 +90,7 @@ function aggregateTeam(team, games, season) {
     ...row, winRate: winRate(row), avgPoints: Math.round(points / row.games * 10) / 10
   })).sort((a, b) => b.winRate - a.winRate || b.wins - a.wins || b.games - a.games ||
     b.avgPoints - a.avgPoints || a.name.localeCompare(b.name)).map((row, index) => ({ ...row, rank: index + 1 }));
-  return { team, season: { id: season.id, name: season.name, startsAt: season.startsAt, endsAt: season.endsAt },
+  return { team: custom?.name || team, ...(custom && { publicationId: custom.id }), season: { id: season.id, name: season.name, startsAt: season.startsAt, endsAt: season.endsAt },
     ...totals, winRate: winRate(totals), topTacOps, topPlayers };
 }
 
@@ -100,4 +112,4 @@ function orderSummary(summary, options = {}) {
 function summarizeTeam(team, games, season, options) {
   return orderSummary(aggregateTeam(team, games, season), options);
 }
-module.exports = { TOURNAMENT_SOURCES, inSeason, eligibleGames, aggregateTeam, orderSummary, summarizeTeam, realUserId, scoreTeam };
+module.exports = { TOURNAMENT_SOURCES, inSeason, eligibleGames, aggregateTeam, orderSummary, summarizeTeam, realUserId, scoreTeam, factionKey, playedTeam };

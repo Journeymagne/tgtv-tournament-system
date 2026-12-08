@@ -1,9 +1,10 @@
+const customTeams = require("../../public/custom-kill-teams");
 const { HttpError } = require("../http/io");
 const { KILL_TEAMS, canonicalKillTeam } = require("../domain/kill-teams");
-const { currentSeason, seasons, approvedOpsPacks, opsForGame } = require("../../public/game-data");
+const { currentSeason, seasons, approvedOpsPacks, opsForGame, gameInSeason } = require("../../public/game-data");
 const { PUBLISHED_STATUSES } = require("../db/repositories/tournaments");
 const gamesApi = require("./games");
-const { TOURNAMENT_SOURCES, eligibleGames, aggregateTeam, orderSummary } = require("../domain/kill-team-statistics");
+const { TOURNAMENT_SOURCES, eligibleGames, aggregateTeam, orderSummary, factionKey, playedTeam } = require("../domain/kill-team-statistics");
 
 const availableApprovedOps = Object.values(approvedOpsPacks).map(({ id, name }) => ({ id, name }));
 
@@ -31,17 +32,32 @@ function createHandler({ loadCompleted = gamesApi.listCompleted, loadPublishedId
     const result = await loadCompleted({ client });
     const visible = await loadPublishedIds(client, result.games);
     const packGames = packId ? result.games.filter(game => opsForGame(game).id === packId) : result.games;
-    const games = eligibleGames(packGames, season, visible);
-    const allTimeGames = eligibleGames(packGames, null, visible);
-    return new Map(KILL_TEAMS.map(name => {
-      const summary = aggregateTeam(name, games, season);
-      summary.topPlayers = aggregateTeam(name, allTimeGames, season).topPlayers;
-      return [name, summary];
+    const byTeam = new Map(KILL_TEAMS.map(name => [name, { name, all: [], current: [] }]));
+    for (const game of eligibleGames(packGames, null, visible)) {
+      const inSeason = gameInSeason(game, season);
+      const seen = new Set();
+      for (const player of (game.players || []).slice(0, 2)) {
+        const name = playedTeam(game, player), key = factionKey(name);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        if (!byTeam.has(key)) {
+          if (!customTeams.parse(name)) continue;
+          byTeam.set(key, { name, all: [], current: [] });
+        }
+        const bucket = byTeam.get(key);
+        bucket.all.push(game);
+        if (inSeason) bucket.current.push(game);
+      }
+    }
+    return new Map(Array.from(byTeam, ([key, { name, all, current }]) => {
+      const summary = aggregateTeam(name, current, season);
+      summary.topPlayers = aggregateTeam(name, all, season).topPlayers;
+      return [key, summary];
     }));
   }
   return async function get({ client, query = new URLSearchParams() }) {
     const input = query.get("team");
-    const team = typeof input === "string" && input.length <= 256 ? canonicalKillTeam(input) : null;
+    const team = customTeams.parse(input) ? factionKey(input) : input?.length <= 256 && canonicalKillTeam(input);
     if (!team) throw new HttpError(400, "Choose a valid Kill Team from the list");
     const ordering = Object.fromEntries(['playerSort', 'playerDirection', 'tacOpSort', 'tacOpDirection']
       .map(key => [key, query.get(key)]));
@@ -76,7 +92,9 @@ function createHandler({ loadCompleted = gamesApi.listCompleted, loadPublishedId
     }
     const remaining = Math.max(0, Math.floor((snapshot.expiresAt - clock()) / 1000));
     const availableSeasons = compatible.map(({ id, name }) => ({ id, name })).reverse();
-    return { body: { ...orderSummary(summaries.get(team), ordering), availableSeasons, availableApprovedOps, approvedOpsId: packId },
+    const summary = summaries.get(team);
+    if (!summary) throw new HttpError(404, "No games for this Custom Kill Team");
+    return { body: { ...orderSummary(summary, ordering), availableSeasons, availableApprovedOps, approvedOpsId: packId },
       headers: { "Cache-Control": "public, max-age=" + remaining } };
   };
 }

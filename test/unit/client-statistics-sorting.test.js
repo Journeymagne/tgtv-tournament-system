@@ -3,13 +3,13 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const source = fs.readFileSync(require('node:path').join(__dirname, '../../public/app.js'), 'utf8');
 function client(names, state = {}) {
-  const functions = names.map(name => {
+  const functions = [...new Set([...names, 'gameScoreEntries'])].map(name => {
     const text = source.match(new RegExp(`function ${name}\\([^]*?\\r?\\n\\}`))?.[0];
     assert.ok(text, name);
     return text;
   }).join('\n');
-  return new Function('state', 'canonicalKillTeamName', 't', 'wilsonScore', 'FACTION_RANKING_MIN_GAMES', `${functions};return {${names.join(',')}};`)(
-    state, String, String, require('../../public/game-data').wilsonScore, require('../../public/game-data').FACTION_RANKING_MIN_GAMES);
+  return new Function('KTCustomKillTeams', 'state', 'canonicalKillTeamName', 't', 'wilsonScore', 'FACTION_RANKING_MIN_GAMES', `${functions};return {${names.join(',')}};`)(
+    require('../../public/custom-kill-teams'), state, String, String, require('../../public/game-data').wilsonScore, require('../../public/game-data').FACTION_RANKING_MIN_GAMES);
 }
 
 test('table sort choices are independent and missing numeric values stay last in both directions', () => {
@@ -139,11 +139,17 @@ test('sorting keeps existing form nodes and their unsaved values', () => {
 test('global Tac Op balance excludes mirrors while event totals can include them', () => {
   const names = ['tacOpWinrateSummary', 'gameScoreEntries', 'statsTeamFilterMatchesWithFilters', 'statNumber', 'formatAverage'];
   const code = names.map(name => source.match(new RegExp(`function ${name}\\([^]*?\\r?\\n\\}`))?.[0]).join('\n');
-  const summarize = new Function('canonicalKillTeamName', 'canonicalTacOpName', code + ';return tacOpWinrateSummary;')(String, String);
+  const summarize = new Function('KTCustomKillTeams', 'canonicalKillTeamName', 'canonicalTacOpName', code + ';return tacOpWinrateSummary;')(require('../../public/custom-kill-teams'), String, String);
   const mirror = { status: 'completed', players: [{ id: 1, faction: 'Kommandos' }, { id: 2, faction: 'Kommandos' }],
     result: { winnerId: 1, scores: { 1: { tacOp: 'Plant Banner', tac: 4 }, 2: { tacOp: 'Retrieval', tac: 2 } } } };
   assert.equal(summarize([mirror]).rows.length, 0);
   assert.equal(summarize([mirror], { classification: 'all', team: '' }, false).rows.length, 2);
+  const mixed = structuredClone(mirror);
+  mixed.players[0].faction = require('../../public/custom-kill-teams').encode('12345678-1234-4321-8321-123456789abc', 'Test');
+  const global = summarize([mixed], { classification: 'all', team: '', officialOnly: true });
+  assert.equal(global.totalGames, 0);
+  assert.deepEqual(global.rows, []);
+  assert.equal(summarize([mixed], { classification: 'all', team: '' }, false).totalPicks, 2);
 });
 
 test('an obsolete sorting request failure cannot roll back a newer successful choice', async () => {
@@ -163,4 +169,29 @@ test('an obsolete sorting request failure cannot roll back a newer successful ch
   requests[0].reject(new Error('old failure')); await first;
   assert.deepEqual(state.statisticsSorts.leaderboard, { key: 'rating', dir: 'desc' });
   assert.deepEqual(errors, []);
+});
+
+
+test('custom statistics separate publications and official sides even when names coincide', () => {
+  const { encode } = require('../../public/custom-kill-teams');
+  const first = encode('12345678-1234-4321-8321-123456789abc', 'Kasrkin');
+  const renamed = encode('12345678-1234-4321-8321-123456789abc', 'New title');
+  const second = encode('22345678-1234-4321-8321-123456789abc', 'Kasrkin');
+  const game = (id, a, b) => ({ id, status: 'completed', players: [{ id: 1, name: 'A' }, { id: 2, name: 'B' }],
+    result: { winnerId: 1, scores: { 1: { faction: a }, 2: { faction: b } } } });
+  const games = [game(1, first, 'Kasrkin'), game(2, renamed, second), game(3, first, renamed), game(4, 'Kasrkin', 'Kommandos')];
+  const ui = client(['killTeamWinrateSummary', 'addKillTeamStat', 'teamDetailSummary', 'statisticsPlayerKey',
+    'teamEntryResult', 'addRecord', 'statRowSort']);
+  assert.deepEqual(ui.killTeamWinrateSummary(games).rows.map(row => [row.team, row.games, row.wins]),
+    [['Kasrkin', 1, 1], ['Kommandos', 1, 0]]);
+  assert.deepEqual(ui.teamDetailSummary('Kasrkin', games).recentGames.map(item => item.game.id), [4]);
+  const custom = ui.killTeamWinrateSummary(games, true);
+  assert.deepEqual(custom.rows.map(row => [row.value, row.games, row.wins]), [[first, 2, 2], [second, 1, 0]]);
+  assert.equal(custom.totalGames, 3);
+  assert.equal(ui.killTeamWinrateSummary(games).totalGames, 1);
+  assert.equal(custom.mirrorGames, 1);
+  const detail = ui.teamDetailSummary(renamed, games);
+  assert.equal(detail.games, 2);
+  assert.equal(detail.mirrorGames, 1);
+  assert.equal(detail.matchups.length, 2);
 });

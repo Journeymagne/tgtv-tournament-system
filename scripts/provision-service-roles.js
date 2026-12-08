@@ -42,7 +42,8 @@ async function provision() {
     await client.query(`
       GRANT UPDATE(rating,rating_tts,rating_irl,rating_combined,challenge_credits,updated_at) ON accounts.users TO kt_tournaments;
       GRANT SELECT ON accounts.user_email_accounts TO kt_tournaments;
-      GRANT USAGE ON SCHEMA knowthykt TO kt_tournaments;
+      GRANT USAGE ON SCHEMA knowthykt,studio TO kt_tournaments;
+      GRANT SELECT ON studio.approved_kill_teams TO kt_tournaments;
       GRANT SELECT ON knowthykt.public_progress TO kt_tournaments;
       GRANT SELECT ON knowthykt.public_questions TO kt_tournaments;
       GRANT SELECT ON knowthykt.public_ranks TO kt_tournaments;

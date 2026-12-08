@@ -22,14 +22,15 @@ const teamMatchesRepo = require("../db/repositories/team-matches");
 const { tournamentSummaryView, tournamentTableView, gameView } = require("./views");
 const { applyTournamentElo } = require("./tournament-elo");
 const { recalculateCompletedGameRatings } = require("./rating-replay");
-const { calculateSubmittedResult, matchScoreFor } = require("../domain/scoring");
+const { matchScoreFor } = require("../domain/scoring");
 const { calculateElo, ELO_K } = require("../domain/elo");
 const { normalizeRosterName, teamNameKey, defaultRosterName } = require("../domain/player-teams");
 const { rosterForViewer } = require("../domain/tournaments/privacy");
 const { teamGamePermissions, teamGameNeedsConfirmation } = require("../domain/team-game-permissions");
 const { participantResultKey } = require("../domain/tournaments/results");
 const { buildTeamIndividualStandings } = require("../domain/team-individual-standings");
-const { normalizeFactions, registeredFactions, validateResultFactions } = require("../domain/tournaments/factions");
+const { registrationCatalog } = require("../db/repositories/approved-kill-teams");
+const { normalizeFactions, registeredFactions, gameFactionChoices, calculateTournamentResult, validateResultFactions } = require("../domain/tournaments/factions");
 const { applyWtcDoublesSelection } = require('../domain/wtc-doubles');
 const {
   teamSizeFor,
@@ -113,8 +114,13 @@ async function normalizeRosterMembers(client, team, values, { allowProxies = fal
   const people = await usersRepo.findByIds(client, userIds);
   if (people.length !== userIds.length) throw new ValidationError("Every roster player must have an active account");
   const members = [];
+  const approved = await registrationCatalog(client, tournament, values);
   for (const [index, item] of values.entries()) {
-    const factions = normalizeFactions(item, tournament, { allowEmpty: item.proxy === true });
+    const previousMember = previous.find(member => item.proxy === true
+      ? member.isProxy && member.slot === index + 1 : member.userId === Number(item.userId));
+    const factions = normalizeFactions(item, tournament, {
+      approved, allowEmpty: item.proxy === true, existing: registeredFactions(previousMember)
+    });
     if (item.proxy === true) {
       if (item.userId != null) throw new ValidationError("A proxy cannot have a registered account");
       const current = previous.find((member) => member.slot === index + 1 && member.isProxy);
@@ -228,13 +234,16 @@ async function updateRoster({ client, user, params, body }) {
       throw new ValidationError("Choose valid roster players and factions");
     }
     const seen = new Set();
+    const approved = await registrationCatalog(client, tournament, body.memberFactions);
     for (const entry of body.memberFactions) {
       if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new ValidationError("Choose a valid roster player");
       const memberId = requirePositiveIntId(entry.memberId, 400, "Choose a valid roster player");
       const member = rosterMember(roster, memberId);
       if (!member || seen.has(memberId)) throw new ValidationError("Choose unique active players from this roster");
       seen.add(memberId);
-      const factions = normalizeFactions(entry, tournament, { allowEmpty: member.isProxy });
+      const factions = normalizeFactions(entry, tournament, {
+        approved, allowEmpty: member.isProxy, existing: registeredFactions(member)
+      });
       await client.query(
         "UPDATE tournament_team_roster_members SET faction_snapshot = $2, factions = $3::text[], updated_at = NOW() WHERE id = $1",
         [member.id, factions[0] || "", factions]
@@ -1412,7 +1421,7 @@ async function tournamentData(client, tournament, user, { includeAudit = false }
       sourceType: "team_match_game",
       sourceId: matchIdForLink(matches, link),
       players: (link.game.players?.length ? link.game.players : playerMembers.map((member) => ({ id: member ? participantResultKey(member) : null, userId: member?.userId, name: member?.displayNameSnapshot || "Player", faction: member?.factionSnapshot || "", hasProfile: Boolean(member?.userId), isProxy: Boolean(member?.isProxy) })))
-        .map((player, index) => ({ ...player, ...(tournament.factionCount > 1 ? { factions: registeredFactions(playerMembers[index] || {}) } : {}) })),
+        .map((player, index) => ({ ...player, ...gameFactionChoices(tournament, registeredFactions(playerMembers[index] || {}), player.faction) })),
       teamTournamentGame: { ...link, missionLocked: matches.find((match) => match.id === link.teamMatchId)?.pairingVersion === 2 }
     });
   });
@@ -1466,7 +1475,7 @@ async function attachTeamGameDetails(client, games) {
     `SELECT l.*, tm.tournament_id, tm.round_number, tm.phase, tm.roster_a_id, tm.roster_b_id, tm.pairing_version,
             ra.name AS roster_a_name, ra.team_id AS team_a_id, ra.team_name_snapshot AS team_a_name, ra.captain_user_id AS captain_a_id,
             rb.name AS roster_b_name, rb.team_id AS team_b_id, rb.team_name_snapshot AS team_b_name, rb.captain_user_id AS captain_b_id,
-            t.slug AS tournament_slug, t.name AS tournament_name, t.venue_mode, t.season_id, t.faction_count, t.approved_ops_id, t.tac_op_choice,
+            t.slug AS tournament_slug, t.name AS tournament_name, t.venue_mode, t.season_id, t.faction_count, t.custom_allowed, t.approved_ops_id, t.tac_op_choice,
             t.provider_id, ${tournamentsRepo.providerSummarySql('t.provider_id')}
      FROM tournament_team_match_games l
      JOIN tournament_team_matches tm ON tm.id = l.team_match_id
@@ -1486,6 +1495,7 @@ async function attachTeamGameDetails(client, games) {
   return games.map((game) => {
     const link = linkByGameId.get(game.id);
     if (!link) return game;
+    const factionSettings = { factionCount: link.faction_count || 1, customAllowed: link.custom_allowed === true };
     return {
       ...game,
       resultPlayerIds: (participantsByGameId.get(game.id) || []).map((participant) => participant.resultKey),
@@ -1496,7 +1506,7 @@ async function attachTeamGameDetails(client, games) {
         userId: participant.userId,
         name: participant.displayNameSnapshot,
         faction: participant.factionSnapshot,
-        ...(link.faction_count > 1 ? { factions: participant.factions } : {}),
+        ...gameFactionChoices(factionSettings, participant.factions, participant.factionSnapshot),
         avatarUrl: participant.user?.avatarUrl || null,
         hasProfile: Boolean(participant.userId),
         isProxy: participant.isProxy
@@ -1511,7 +1521,7 @@ async function attachTeamGameDetails(client, games) {
         approvedOpsId: link.approved_ops_id,
         venueMode: link.venue_mode,
         participantMode: "team",
-        factionCount: link.faction_count || 1,
+        ...factionSettings,
         tacOpChoice: link.tac_op_choice !== false
       },
       teamMatch: {
@@ -1694,7 +1704,7 @@ async function handleGameRequest(context, action) {
     if (game.status === "completed") throw new HttpError(409, "This game result has already been saved");
     if (!permissions.canSubmit) throw new HttpError(409, "This result is waiting for confirmation");
     const input = await require("./pre-match").resultBody(client, game, resultBody, tournament, participants);
-    const result = calculateSubmittedResult(input, game.resultPlayerIds[0], game.resultPlayerIds[1], opsForGame(tournament));
+    const result = calculateTournamentResult(input, tournament, participants);
     validateResultFactions(tournament, result, participants);
     if (!teamGameNeedsConfirmation(tournament.venueMode, permissions)) {
       await applyFinalGameResult(client, tournament, game, result, user.id);
@@ -1711,7 +1721,7 @@ async function handleGameRequest(context, action) {
     if (game.status !== "pending_confirmation" || !game.pendingResult?.result) throw new HttpError(409, "There is no submitted result to confirm");
     if (!permissions.canReview) throw new HttpError(403, permissions.requiresCaptainReview ? "The opposing captain must confirm this result" : "The opposing player or captain must confirm this result");
     const input = await require("./pre-match").resultBody(client, game, game.pendingResult.result, tournament, participants);
-    const pendingResult = calculateSubmittedResult({ ...input, tiebreakers: { enabled: false } }, game.resultPlayerIds[0], game.resultPlayerIds[1], opsForGame(tournament));
+    const pendingResult = calculateTournamentResult({ ...input, tiebreakers: { enabled: false } }, tournament, participants);
     await applyFinalGameResult(client, tournament, game, pendingResult, user.id);
     await recomputeTeamMatch(client, match.id);
   } else if (action === "reject") {
@@ -1726,7 +1736,7 @@ async function handleGameRequest(context, action) {
     }
     if (!["open", "pending_confirmation", "completed"].includes(game.status)) throw new HttpError(409, "This game result cannot be edited");
     const input = await require("./pre-match").resultBody(client, game, resultBody, tournament, participants, { skipUnrevealed: body.skipPreMatch === true });
-    const result = calculateSubmittedResult(input, game.resultPlayerIds[0], game.resultPlayerIds[1], opsForGame(tournament));
+    const result = calculateTournamentResult(input, tournament, participants);
     validateResultFactions(tournament, result, participants);
     await applyFinalGameResult(client, tournament, game, result, user.id, game.status === "completed");
     await recalculateCompletedGameRatings(client);

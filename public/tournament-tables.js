@@ -102,7 +102,8 @@
     ]);
     if (options.factions) field("team", t("games.filter.teamLabel"), [
       ["", t("games.filter.allTeams")], ...[...new Set([...options.factions, view.team].filter(Boolean))]
-        .sort((a, b) => a.localeCompare(b)).map(name => [name, name])
+        .map(name => [name, options.factionLabel ? options.factionLabel(name) : name])
+        .sort((a, b) => a[1].localeCompare(b[1]))
     ]);
     if (options.minimumGames) field("minGames", t("tournaments.table.minGames"));
     const reset = doc.createElement("button");

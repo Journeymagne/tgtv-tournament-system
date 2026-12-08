@@ -1,5 +1,8 @@
 const { ValidationError } = require("../../http/io");
 const { requireKillTeam } = require("../kill-teams");
+const customTeams = require("../../../public/custom-kill-teams");
+const { calculateSubmittedResult } = require("../scoring");
+const { opsForGame } = require("../../../public/game-data");
 const { participantResultKey } = require("./results");
 
 function normalizeFactionCount(value) {
@@ -16,28 +19,55 @@ function registeredFactions(participant = {}) {
   return faction ? [faction] : [];
 }
 
-function normalizeFactions(body, tournament, { allowEmpty = false } = {}) {
+function normalizeFactions(body, tournament, { allowEmpty = false, approved = [], existing = [] } = {}) {
   const values = Object.hasOwn(body, "factions") ? body.factions : [body.faction || ""];
   if (!Array.isArray(values) || values.some(value => typeof value !== "string")) {
     throw new ValidationError("Choose valid factions");
   }
-  const factions = values.filter(value => value.trim()).map(requireKillTeam);
+  const factions = values.filter(value => value.trim()).map(value => {
+    const custom = customTeams.parse(value);
+    if (!custom) return requireKillTeam(value);
+    if (tournament.customAllowed) {
+      if (existing.includes(value)) return value;
+      const publication = approved.find(team => team.id === custom.id);
+      if (publication) return publication.value;
+    }
+    throw new ValidationError("Choose an approved custom team for this tournament");
+  });
   if (!allowEmpty && !factions.length) throw new ValidationError("Choose at least one faction");
   if (factions.length > (tournament.factionCount || 1)) {
     throw new ValidationError("Too many factions for this tournament");
   }
-  if (new Set(factions).size !== factions.length) throw new ValidationError("Factions must be unique");
+  const identities = factions.map(value => customTeams.parse(value)?.id || value);
+  if (new Set(identities).size !== factions.length) throw new ValidationError("Factions must be unique");
   return factions;
 }
 
+function scoringFactions(tournament, participants) {
+  return tournament?.customAllowed ? participants.map(registeredFactions) : [];
+}
+
+function calculateTournamentResult(body, tournament, participants) {
+  const [a, b] = participants.map(participantResultKey);
+  return calculateSubmittedResult(body, a, b, opsForGame(tournament), scoringFactions(tournament, participants));
+}
+
+function gameFactionChoices(tournament, factions = [], snapshot) {
+  if (tournament.factionCount > 1 || (tournament.customAllowed && factions.some(customTeams.parse))) return { factions };
+  // An organizer may switch a live seat from a custom team back to an official one.
+  if (tournament.customAllowed && customTeams.parse(snapshot)) return { faction: factions[0] || "" };
+  return {};
+}
+
 function validateResultFactions(tournament, result, participants) {
-  if ((tournament.factionCount || 1) === 1 && tournament.pairingType !== 'wtc_doubles') return;
+  const restrictAll = tournament.factionCount > 1 || tournament.pairingType === "wtc_doubles";
   for (const participant of participants) {
     const factions = registeredFactions(participant);
-    if (factions.length && !factions.includes(result.scores?.[participantResultKey(participant)]?.faction)) {
+    const restrict = restrictAll || (tournament.customAllowed && factions.some(customTeams.parse));
+    if (restrict && factions.length && !factions.includes(result.scores?.[participantResultKey(participant)]?.faction)) {
       throw new ValidationError("Choose a registered faction for each player");
     }
   }
 }
 
-module.exports = { normalizeFactionCount, registeredFactions, normalizeFactions, validateResultFactions };
+module.exports = { normalizeFactionCount, registeredFactions, normalizeFactions, gameFactionChoices, scoringFactions, calculateTournamentResult, validateResultFactions };

@@ -234,3 +234,33 @@ test("a slow load that crosses season end cannot publish the old season with a f
   assert.equal(next.body.season.id, season.id);
   assert.equal(next.headers["Cache-Control"], "public, max-age=60");
 });
+
+
+test("summary API isolates Studio games, merges historic titles by publication and counts custom mirrors", async () => {
+  const { encode } = require("../../public/custom-kill-teams");
+  const id = "12345678-1234-4321-8321-123456789abc";
+  const first = encode(id, team), renamed = encode(id, "Renamed");
+  const different = encode("22345678-1234-4321-8321-123456789abc", team);
+  const games = [game(1, { opponent: first }), game(2, { opponent: different }), game(3, { opponent: renamed }),
+    game(4, { winnerId: 2 }), game(5, { opponent: team, submittedAt: "2026-08-01" })];
+  games[0].result.scores[1].tacOp = "Flank";
+  games[1].result.scores[1].faction = renamed;
+  games[2].result.scores[1].faction = first;
+  delete games[4].result.scores[1].faction;
+  games[4].players[0].faction = first;
+  const get = createHandler({ getSeason: () => season, clock: () => Date.parse("2026-10-02"),
+    loadCompleted: async () => ({ games }), loadPublishedIds: async () => new Set() });
+  const request = async name => (await get({ query: new URLSearchParams({ team: name }) })).body;
+  const custom = await request(renamed);
+  assert.equal(custom.publicationId, id);
+  assert.equal(custom.team, team);
+  assert.deepEqual([custom.games, custom.wins, custom.losses, custom.mirrorGames], [2, 1, 1, 1]);
+  assert.deepEqual(custom.provisionalPlayers.map(row => [row.userId, row.games]), [[1, 2], [2, 1]]);
+  assert.deepEqual(await request(first), custom);
+  const official = await request(team);
+  assert.deepEqual([official.games, official.wins, official.losses, official.matchGames, official.publicationId],
+    [1, 0, 1, 1, undefined]);
+  assert.deepEqual(official.topTacOps.map(row => [row.name, row.games]), [["Plant Banner", 1]]);
+  assert.deepEqual(official.provisionalPlayers.map(row => [row.userId, row.games]), [[1, 1]]);
+  assert.equal((await request(different)).losses, 1);
+});

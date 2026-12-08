@@ -1,5 +1,5 @@
 {
-  "version": "shared-59af1f488a38",
+  "version": "shared-38db434886e5",
   "assets": [
     "miniapp/app.js",
     "training/app.js",
@@ -27,6 +27,7 @@
     "miniapp/app.css",
     "score-stepper.js",
     "score-stepper.css",
+    "custom-kill-teams.js",
     "team-picker.js",
     "team-picker.css",
     "account-email.css",
@@ -43,6 +44,7 @@
     "approved-ops-2026/archetypes.js",
     "documentation.js",
     "documentation.css",
+    "tournament-tables.js",
     "tournament-results.js",
     "tournament-results.css",
     "table-layout.js",

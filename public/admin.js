@@ -947,6 +947,14 @@ function adminTournamentSetupForm(data, { active, creating, canApplyTiebreakers 
           ${adminRegistrationLimitField(tournament, lockAttrs)}
           ${adminFactionCountField(tournament, lockAttrs)}
           <div class="field">
+            <div class="checkbox-help-line">
+              <label class="checkbox-line"><input type="checkbox" name="customAllowed" aria-describedby="custom-allowed-hint" ${tournament.customAllowed ? "checked" : ""} ${tournament.startedAt ? "disabled" : lockAttrs}>
+                <span>${t("tournaments.factions.customAllowed")}</span></label>
+              <button type="button" class="info-icon-button" data-custom-allowed-help aria-controls="custom-allowed-hint" aria-expanded="false" aria-label="${t("tournaments.factions.customAllowedHelp")}">!</button>
+            </div>
+            <span class="field-help" id="custom-allowed-hint" hidden>${t("tournaments.factions.customAllowedHint")}</span>
+          </div>
+          <div class="field">
             <label for="tournament-setup-rating">${t("admin.tournament.field.ratingPolicy")}</label>
             <select id="tournament-setup-rating" name="ratingPolicy" ${lockAttrs}>
               <option value="ranked" ${tournament.ratingPolicy === "ranked" ? "selected" : ""}>${t("tournaments.card.ranked")}</option>
@@ -1668,6 +1676,12 @@ function wireAdminTournamentFormBehavior() {
   document.querySelectorAll(".admin-tournament-form").forEach((form) => {
     wireTournamentLogo(form);
     wireAdminRegistrationFields(form);
+    const helpButton = form.querySelector("[data-custom-allowed-help]");
+    if (helpButton) onLive(helpButton, "click", () => {
+      const hint = form.querySelector("#custom-allowed-hint");
+      hint.hidden = !hint.hidden;
+      helpButton.setAttribute("aria-expanded", String(!hint.hidden));
+    });
     const packField = form.elements.approvedOpsId;
     const choiceField = form.elements.tacOpChoice;
     if (packField && choiceField) {
@@ -2322,6 +2336,7 @@ function adminTournamentBodyFromForm(form, options = {}) {
   setFormValue(body, form, "name");
   setFormValue(body, form, "gameSystem");
   setFormValue(body, form, "startsAt");
+  if (form.elements.customAllowed && !form.elements.customAllowed.disabled) body.customAllowed = form.elements.customAllowed.checked;
   if (form.elements.factionCount && !form.elements.factionCount.disabled) body.factionCount = Number(form.elements.factionCount.value);
   if (form.elements.registrationLimit && !form.elements.registrationLimit.disabled) {
     body.registrationLimit = form.elements.registrationLimit.value.trim() === "" ? null : Number(form.elements.registrationLimit.value);

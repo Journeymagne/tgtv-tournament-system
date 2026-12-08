@@ -1,6 +1,7 @@
 // Pure button workflow. Values come from the website's dictionaries and scoring.
 const { ValidationError } = require('../http/io');
 const { calculateApprovedOps, calculateSubmittedResult, calculateTieBreakers } = require('../domain/scoring');
+const { scoringFactions } = require('../domain/tournaments/factions');
 const { KILL_TEAMS } = require('../domain/kill-teams');
 const { opsForGame, killzoneOptions } = require('../../public/game-data');
 const { validLayout, layoutChoices } = require('../../public/map-catalog');
@@ -43,8 +44,9 @@ function completeBase(game, state) {
 function tieFields(game, state) {
   if (!completeBase(game, state) || game.sourceType === 'team_match_game') return [];
   const [a, b] = game.players.map(playerId);
-  const sa = calculateApprovedOps(state.answers.scores[a]);
-  const sb = calculateApprovedOps(state.answers.scores[b]);
+  const allowed = scoringFactions(game.tournament, game.players);
+  const sa = calculateApprovedOps(state.answers.scores[a], allowed[0]);
+  const sb = calculateApprovedOps(state.answers.scores[b], allowed[1]);
   if (sa.total !== sb.total) return [];
   const forced = game.tournament?.format === 'single_elimination';
   const fields = forced ? [] : [descriptor('tie')];
@@ -114,7 +116,7 @@ function resultBody(game, state) {
   const body = { scores: copy(state.answers.scores), killzone: copy(lockedMission(game) ? assignedMission(game) || {} : state.answers.killzone),
     tiebreakers: { enabled, apl, rollOffWinnerId: state.answers.rollOffWinnerId || null } };
   // Shared validators also check optional map values and all result bounds.
-  calculateSubmittedResult(body, a, b, opsForGame(game));
+  calculateSubmittedResult(body, a, b, opsForGame(game), scoringFactions(game.tournament, game.players));
   return body;
 }
 function view(game, state) {
@@ -127,7 +129,7 @@ function view(game, state) {
   let result = state.mode === 'submit' ? null : game.pendingResult?.result || null;
   if (state.mode === 'submit' && completeBase(game, state) && !tieFields(game, state).some(field => !state.answered[key(field)])) {
     const [a, b] = game.players.map(playerId);
-    result = calculateSubmittedResult(resultBody(game, state), a, b, opsForGame(game));
+    result = calculateSubmittedResult(resultBody(game, state), a, b, opsForGame(game), scoringFactions(game.tournament, game.players));
   }
   return { screen: state.screen, step, choices: step ? choicesFor(game, state, step) : [], editableFields,
     summary: { result, confirmationRequired: game.confirmationRequired ?? true } };

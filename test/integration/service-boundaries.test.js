@@ -130,6 +130,29 @@ test('scoped services share sessions, save prepared rounds and survive a tournam
   const cup = (await ok(admin.post('/api/admin/tournaments', { name: 'Service Cup', startsAt: '2027-01-01T12:00:00Z', format: 'swiss', swissRoundCount: 3 }), 201)).tournament;
   const url = `/api/admin/tournaments/${cup.id}`;
   await ok(admin.post(url + '/publish'));
+  await t.test('tournaments read only sealed Studio publications and enforce Custom Allowed at registration', async () => {
+    const catalog = '/api/tournaments/approved-kill-teams';
+    const guest = createClient(origin);
+    const published = await ok(admin.post(`/api/studio/drafts/${project.team.id}/publish`, { project, revision: 1 }));
+    const id = published.publicationId;
+    const getTeam = async () => (await ok(guest.get(catalog))).teams.find(team => team.id === id);
+    assert.equal(await getTeam(), undefined);
+    const approval = `/api/studio/admin/library/${id}/approval`;
+    await ok(admin.patch(approval, { approved: true, revision: 0, publicationRevision: 1 }));
+    const selected = await getTeam();
+    assert.equal(selected.name, project.team.name);
+    const registration = { faction: selected.value };
+    await ok(players[0].post(`/api/tournaments/${cup.id}/join`, registration), 400);
+    const { tournament } = await ok(admin.post('/api/admin/tournaments', {
+      name: 'Studio Service Cup', startsAt: '2027-02-01T12:00:00Z', format: 'swiss', swissRoundCount: 3, customAllowed: true
+    }), 201);
+    await ok(admin.post(`/api/admin/tournaments/${tournament.id}/publish`));
+    const join = `/api/tournaments/${tournament.id}/join`;
+    await ok(players[0].post(join, registration));
+    await ok(admin.patch(approval, { approved: false, revision: 1, publicationRevision: 1 }));
+    assert.equal(await getTeam(), undefined);
+    await ok(players[1].post(join, registration), 400);
+  });
   await t.test('league catalog, sources and standings pass through the gateway under the tournaments service role', async () => {
     const guest=createClient(origin);
     const draft={name:'Service League',formats:['solo'],tournamentIds:[cup.id]};
@@ -202,6 +225,10 @@ test('scoped services share sessions, save prepared rounds and survive a tournam
     try {
       await assert.rejects(db.query('SELECT password_hash FROM accounts.users'), error => error.code === '42501');
       await assert.rejects(db.query('SELECT model FROM accounts.weapon_profiles'), error => error.code === '42501');
+      if (service === 'tournaments') {
+        await db.query('SELECT id, name, archetypes FROM studio.approved_kill_teams');
+        await assert.rejects(db.query('SELECT project FROM studio.studio_projects'), { code: '42501' });
+      }
       if (service === 'tierlists') {
         for (const table of ['tournaments.games', 'studio.studio_projects', 'knowthykt.training_sessions']) {
           await assert.rejects(db.query('SELECT * FROM ' + table), error => error.code === '42501');

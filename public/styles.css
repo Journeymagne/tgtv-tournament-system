@@ -1997,6 +1997,16 @@ input[type="file"]::file-selector-button {
   cursor: pointer;
 }
 
+.team-stat-card.custom-team-card {
+  min-height: 0;
+  grid-template-areas: "meta rate" "name name";
+}
+
+.team-stat-card.custom-team-card strong,
+.custom-team-hero h3 {
+  overflow-wrap: anywhere;
+}
+
 .team-stat-card:hover {
   border-color: rgb(var(--accent-rgb) / 0.72);
   background:
@@ -2063,6 +2073,15 @@ input[type="file"]::file-selector-button {
   background:
     linear-gradient(90deg, rgb(var(--accent-rgb) / 0.12), transparent 60%),
     var(--panel-2);
+}
+
+.custom-team-hero {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.custom-team-hero .team-detail-main {
+  flex: 1 1 14rem;
 }
 
 .team-detail-logo {
@@ -2819,6 +2838,12 @@ tr:last-child td {
   color: var(--ink);
   background: var(--panel-2);
   font-weight: 900;
+}
+
+.checkbox-help-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .checkbox-line {
