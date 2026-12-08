@@ -1023,8 +1023,8 @@ async function removeParticipant({ client, user, params, body = {} }) {
 }
 
 async function activePairingsContext(client, user, params, forUpdate = false) {
-  if (!canManageTournament(user, params.id)) throw new HttpError(403, "Tournament access required");
   const tournament = await requireTournament(client, params.id, { forUpdate });
+  if (!canManageTournament(user, tournament)) throw new HttpError(403, "Tournament access required");
   if (tournament.participantMode === "team" || tournament.format !== TOURNAMENT_FORMATS.SWISS) {
     throw new HttpError(409, "Active round editing is available for individual Swiss tournaments");
   }
@@ -1068,18 +1068,23 @@ async function updateRoundDeadlineAdmin({ client, user, params, body = {} }) {
   return deadline;
 }
 
+function activePairingParticipants(participants, editable, locked) {
+  const occupied = new Set(locked.flatMap(matchParticipantIds));
+  const assigned = new Set(editable.flatMap(matchParticipantIds));
+  const statuses = [PARTICIPANT_STATUSES.ACTIVE, PARTICIPANT_STATUSES.JOINED, PARTICIPANT_STATUSES.PENDING_PLACEMENT];
+  return participants.filter(player => isListedParticipant(player) && !occupied.has(player.id) &&
+    (statuses.includes(player.status) || assigned.has(player.id)));
+}
+
 async function getActivePairingsAdmin({ client, user, params }) {
   const { round, participants, matches, tables, revision } = await activePairingsContext(client, user, params);
   const editable = matches.filter(pairingIsEditable);
   const locked = matches.filter(match => !pairingIsEditable(match));
-  const occupied = new Set(locked.flatMap(matchParticipantIds));
   return {
     activePairings: true, revision,
     round: roundSetupView({ ...round, mission: round.metadata?.mission, matches: editable }, tables, participants),
     lockedMatches: roundSetupView({ ...round, matches: locked }, tables, participants).matches,
-    participants: participants.filter(p => isListedParticipant(p) && !occupied.has(p.id) &&
-      ([PARTICIPANT_STATUSES.ACTIVE, PARTICIPANT_STATUSES.JOINED].includes(p.status) ||
-       editable.some(match => matchParticipantIds(match).includes(p.id)))),
+    participants: activePairingParticipants(participants, editable, locked),
     tables: tables.map(tournamentTableView)
   };
 }
@@ -1088,17 +1093,19 @@ async function updateActivePairingsAdmin({ client, user, params, body = {} }) {
   const { tournament, round, participants, matches, tables, revision } = await activePairingsContext(client, user, params, true);
   if (body.expectedRevision !== revision) throw new HttpError(409, "Round changed. Reopen the pairing editor and try again");
   if (!Array.isArray(body.matchups) || body.matchups.length > 128 ||
-      Object.keys(body).some(key => !["matchups", "expectedRevision", "endsAt"].includes(key))) {
+      Object.keys(body).some(key => !["matchups", "expectedRevision", "endsAt", "removedMatchIds"].includes(key))) {
     throw new ValidationError("Provide the editable round pairings");
   }
   const editable = matches.filter(pairingIsEditable);
   const locked = matches.filter(match => !pairingIsEditable(match));
-  const occupied = new Set(locked.flatMap(matchParticipantIds));
-  const eligible = new Set(participants.filter(p => isListedParticipant(p) &&
-    ([PARTICIPANT_STATUSES.ACTIVE, PARTICIPANT_STATUSES.JOINED].includes(p.status) ||
-     editable.some(match => matchParticipantIds(match).includes(p.id)))).map(p => p.id));
-  const seen = new Set(occupied);
-  const seenMatches = new Set();
+  const eligible = new Set(activePairingParticipants(participants, editable, locked).map(player => player.id));
+  const removedIds = body.removedMatchIds ?? [];
+  if (!Array.isArray(removedIds) || removedIds.length > editable.length) throw new ValidationError("Invalid removed pairings");
+  const removed = new Set(removedIds.map(id => requirePositiveIntId(id, 400, "Invalid removed pairing")));
+  const deletions = editable.filter(match => removed.has(match.id));
+  if (deletions.length !== removedIds.length) throw new ValidationError("Only editable pairings can be removed");
+  const seen = new Set();
+  const seenMatches = new Set(removed);
   const plans = body.matchups.map(input => {
     if (!input || typeof input !== "object" || Object.keys(input).some(key =>
       !["matchId", "participantAId", "participantBId", "tableId"].includes(key))) {
@@ -1122,12 +1129,16 @@ async function updateActivePairingsAdmin({ client, user, params, body = {} }) {
     return { previous, participantAId, participantBId, tableId };
   });
   if (seenMatches.size !== editable.length) throw new ValidationError("Include each editable match exactly once");
-  if ([...eligible].some(id => !seen.has(id))) throw new ValidationError("Assign every active player to a pairing or remove them from the tournament first");
+  const retainedPlayers = editable.filter(match => !removed.has(match.id)).flatMap(matchParticipantIds);
+  if (retainedPlayers.some(id => eligible.has(id) && !seen.has(id))) {
+    throw new ValidationError("Reassign both players or remove their pairing");
+  }
   if (!locked.length && !plans.some(plan => plan.participantAId || plan.participantBId)) {
     throw new ValidationError("The round must contain at least one pairing");
   }
   pairingWarnings.assertUniquePhysicalTables([...locked, ...plans].map(match =>
     pairingWarnings.individual({ ...match, roundNumber: round.roundNumber }, participants, tables)), tournament.venueMode);
+  plans.push(...deletions.map(previous => ({ previous, participantAId: null, participantBId: null, tableId: null })));
   const changed = plans.filter(plan => !plan.previous ||
     plan.previous.participantAId !== plan.participantAId || plan.previous.participantBId !== plan.participantBId ||
     plan.previous.tableId !== plan.tableId || (!plan.participantAId && !plan.participantBId));
@@ -1154,12 +1165,20 @@ async function updateActivePairingsAdmin({ client, user, params, body = {} }) {
       await ensureTournamentGame(client, tournament, match, participantA, participantB);
     }
   }
+  const newcomers = participants.filter(player => player.status === PARTICIPANT_STATUSES.PENDING_PLACEMENT && seen.has(player.id));
+  for (const player of newcomers) {
+    await participantsRepo.update(client, player.id, { status: PARTICIPANT_STATUSES.ACTIVE, placedAt: nowIso() });
+  }
+  const metadata = { ...round.metadata, ...roundDeadlinePatch(tournament, body) };
+  if (newcomers.length) {
+    metadata.activatedParticipantIds = [...new Set([...activatedParticipantIdsForRound(round, participants), ...newcomers.map(player => player.id)])];
+  }
   const after = await matchesRepo.listByRound(client, round.id);
   const completed = after.length > 0 && after.every(match => match.status === MATCH_STATUSES.COMPLETED);
   await roundsRepo.update(client, round.id, {
     status: completed ? ROUND_STATUSES.COMPLETED : ROUND_STATUSES.ACTIVE,
     completedAt: completed ? nowIso() : null,
-    ...(Object.hasOwn(body, "endsAt") ? { metadata: { ...round.metadata, ...roundDeadlinePatch(tournament, body) } } : {})
+    metadata
   });
   await audit(client, tournament, user, "round_pairings_edit", {
     entityType: "round", entityId: round.id, before: { matches }, after: { matches: after }

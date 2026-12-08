@@ -3222,6 +3222,39 @@ function editablePairingBody(preview) {
   })) };
 }
 
+test("an organizer can place late entrants, remove an open pairing and leave other entrants waiting", async () => {
+  const { tournament, started, params } = await reviewSoloCup();
+  const round = started.rounds[0];
+  const lateA = await addUserParticipant(tournament, await createUser("Late Alpha"));
+  const lateB = await addUserParticipant(tournament, await createUser("Late Bravo"));
+  const waiting = await addUserParticipant(tournament, await createUser("Late Charlie"));
+  const context = { client, user: root, params: { ...params, roundId: String(round.id) } };
+  const preview = await tournamentsApi.getActivePairingsAdmin(context);
+  assert.ok([lateA, lateB, waiting].every(p => preview.participants.some(option => option.id === p.id)));
+  const body = editablePairingBody(preview);
+  const removed = body.matchups.shift();
+  body.removedMatchIds = [removed.matchId];
+  body.matchups.push({ participantAId: lateA.id, participantBId: lateB.id });
+  const saved = await tournamentsApi.updateActivePairingsAdmin({ ...context, body });
+  const players = new Map(saved.participants.map(p => [p.id, p]));
+  assert.equal(players.get(waiting.id).status, "pending_placement");
+  for (const p of [lateA, lateB]) {
+    assert.equal(players.get(p.id).status, "active");
+    assert.ok(players.get(p.id).placedAt);
+  }
+  assert.equal(players.get(removed.participantAId).status, "active");
+  assert.equal(players.get(removed.participantBId).status, "active");
+  const matches = saved.rounds[0].matches;
+  assert.ok(!matches.some(m => m.id === removed.matchId));
+  assert.ok(!await gamesRepo.findById(client, round.matches.find(m => m.id === removed.matchId).gameId));
+  assert.ok(matches.some(m => m.participantAId === lateA.id && m.participantBId === lateB.id && m.gameId));
+  const reopened = await tournamentsApi.getActivePairingsAdmin(context);
+  await tournamentsApi.updateActivePairingsAdmin({ ...context, body: editablePairingBody(reopened) });
+  await tournamentsApi.rollbackLatestRoundAdmin({ client, user: root, params, body: { roundId: round.id } });
+  const restored = await tournamentsApi.getAdmin({ client, user: root, params });
+  for (const p of [lateA, lateB, waiting]) assert.equal(restored.participants.find(player => player.id === p.id).status, "pending_placement");
+});
+
 test("Swiss proxies can leave after start and remaining players can be paired without losing history", async () => {
   const tournament = await createPublishedTournament({ format: "swiss", swissRoundCount: 3, ratingPolicy: "unranked" });
   for (const name of ["Repair A", "Repair B", "Proxy Seat A", "Proxy Seat B"]) {

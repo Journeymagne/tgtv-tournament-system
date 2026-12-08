@@ -2,6 +2,11 @@
 
 KT Companion release history, newest first.
 
+## 1.10.13 — 8 December 2026
+
+- In individual Swiss tournaments, organizers can pair late entrants in the current round and remove an unplayed pairing. Both players stay in the tournament when a pairing is removed.
+- The sidebar and tournament header stay in place when switching tabs. Wide tables scroll within the tab on narrow screens.
+
 ## 1.10.12 — 8 December 2026
 
 - Copy pairings for Telegram below the current round in an individual tournament. Each line lists both players and their Kill Teams. A player’s tournament name appears when a Telegram handle is unavailable.

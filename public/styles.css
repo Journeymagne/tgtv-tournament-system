@@ -788,6 +788,12 @@ input[type="file"]::file-selector-button {
   margin: 14px auto 28px;
 }
 
+/* Keep the tournament header and navigation aligned across its tabs.
+   Wide standings scroll inside their own table viewport. */
+.layout:where(:has(.tournament-compact-page)) {
+  width: min(1440px, calc(100% - 36px));
+}
+
 .sidebar {
   align-self: start;
   position: sticky;

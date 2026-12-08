@@ -8,7 +8,7 @@ function functionSource(name) {
   return source.match(new RegExp(`function ${name}\\([^]*?\\r?\\n\\}`))[0];
 }
 
-test("Swiss preparation offers removal separately from clearing; active pairings and fixed brackets do not", () => {
+test("Swiss preparation and active pairings offer removal separately from clearing", () => {
   let html;
   const tournament = { format: "swiss", venueMode: "irl" };
   const render = new Function("state", "document", "closeRoundSetupModal", "wireRoundSetupModal", "t", "escapeHtml",
@@ -21,7 +21,7 @@ test("Swiss preparation offers removal separately from clearing; active pairings
   assert.match(html, /data-round-setup-clear/);
   assert.match(html, /data-round-setup-remove/);
   render({ ...preview, activePairings: true, lockedMatches: [] });
-  assert.doesNotMatch(html, /data-round-setup-remove/);
+  assert.match(html, /data-round-setup-remove/);
   tournament.format = "single_elimination";
   render(preview);
   assert.doesNotMatch(html, /data-round-setup-remove/);

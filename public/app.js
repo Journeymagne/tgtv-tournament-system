@@ -4199,7 +4199,7 @@ function loadAdminUi() {
   if (adminUiPromise) return adminUiPromise;
   adminUiPromise = new Promise((resolve) => {
     const script = document.createElement("script");
-    script.src = "/admin.js?v=round-pairings-deadline";
+    script.src = "/admin.js?v=tournament-round-editor";
     // Resolves either way: a failed load leaves the placeholder below in
     // charge, so the rest of the page still renders for the administrator.
     script.onload = () => resolve(window.TGTV_ADMIN || null);
@@ -11040,7 +11040,7 @@ function renderRoundSetupModal(preview) {
           <div class="round-setup-list" data-round-setup-list>
             ${(preview.tableOnly ? [] : round.matches || []).map((match, index) =>
               match.isBye ? `<input type="hidden" data-round-bye-index="${index}" value="${match.participantAId || ""}">`
-              : preview.teamRound ? teamRoundSetupMatchRow(match, tables) : roundSetupMatchRow(match, tournament, tables, preview.participants, tournament.format === "swiss" && !preview.activePairings)
+              : preview.teamRound ? teamRoundSetupMatchRow(match, tables) : roundSetupMatchRow(match, tournament, tables, preview.participants, tournament.format === "swiss")
             ).join("")}
           </div>
           ${tournament.format === "swiss" && !preview.teamRound && !preview.tableOnly ? `<div><button class="small-button" type="button" data-round-setup-add-empty>${t("admin.roundSetup.addEmpty")}</button></div>` : ""}
@@ -11361,6 +11361,7 @@ function updateRoundSetupSummary(summary, form, preview) {
 }
 
 function wireRoundSetupModal(tournament, tables, preview = {}) {
+  const removedMatchIds = new Set();
   const form = document.querySelector("[data-round-setup-form]");
   const updatePlayers = () => {
     updateRoundSetupPlayerSelects();
@@ -11395,14 +11396,16 @@ function wireRoundSetupModal(tournament, tables, preview = {}) {
   document.querySelector("[data-round-setup-add-empty]")?.addEventListener("click", () => {
     document.querySelector("[data-round-setup-list]")?.insertAdjacentHTML(
       "beforeend",
-      roundSetupMatchRow({}, tournament, tables, preview.participants, tournament.format === "swiss" && !preview.activePairings)
+      roundSetupMatchRow({}, tournament, tables, preview.participants, tournament.format === "swiss")
     );
     updatePlayers();
   });
   document.querySelector("[data-round-setup-list]")?.addEventListener("click", (event) => {
     const remove = event.target.closest("[data-round-setup-remove]");
     if (remove) {
-      remove.closest(".round-setup-match-row")?.remove();
+      const row = remove.closest(".round-setup-match-row");
+      if (preview.activePairings && row?.dataset.roundMatchId) removedMatchIds.add(Number(row.dataset.roundMatchId));
+      row?.remove();
       updatePlayers();
       return;
     }
@@ -11443,7 +11446,7 @@ function wireRoundSetupModal(tournament, tables, preview = {}) {
           : `/api/admin/tournaments/${tournament.id}/rounds/next`, {
           method: preview.activePairings || preview.tableOnly ? "PATCH" : "POST",
           body: preview.activePairings
-            ? { expectedRevision: preview.revision, ...roundDeadlinePayload(event.currentTarget), matchups: [...event.currentTarget.querySelectorAll(".round-setup-match-row")].map(row => ({
+            ? { expectedRevision: preview.revision, removedMatchIds: [...removedMatchIds], ...roundDeadlinePayload(event.currentTarget), matchups: [...event.currentTarget.querySelectorAll(".round-setup-match-row")].map(row => ({
                 matchId: row.dataset.roundMatchId || null,
                 participantAId: row.querySelector('[name="participantAId"]').value || null,
                 participantBId: row.querySelector('[name="participantBId"]').value || null,
