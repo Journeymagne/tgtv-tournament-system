@@ -180,6 +180,10 @@ function normalizeTournamentPatch(body = {}, current = {}) {
     patch.customAllowed = body.customAllowed;
   }
   if (Object.hasOwn(body, "factionCount")) patch.factionCount = normalizeFactionCount(body.factionCount);
+  if (Object.hasOwn(body, "requireResultConfirmation")) {
+    if (typeof body.requireResultConfirmation !== "boolean") throw new ValidationError("Result confirmation must be enabled or disabled");
+    patch.requireResultConfirmation = body.requireResultConfirmation;
+  }
   if (Object.hasOwn(body, "tacOpChoice")) {
     if (typeof body.tacOpChoice !== "boolean") throw new ValidationError("Tac Op choice must be enabled or disabled");
     patch.tacOpChoice = body.tacOpChoice;
@@ -354,6 +358,7 @@ function normalizeNewTournament(body = {}, ownerUserId, slug) {
     factionCount: patch.factionCount || 1,
     tacOpChoice: patch.tacOpChoice === true,
     customAllowed: patch.customAllowed === true,
+    requireResultConfirmation: patch.requireResultConfirmation === true,
     rulesSummary: patch.rulesSummary || "",
     rulesLink: patch.rulesLink || "",
     logoData: patch.logoData || null,

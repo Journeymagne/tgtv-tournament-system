@@ -886,8 +886,6 @@ function adminTournamentSetupForm(data, { active, creating, canApplyTiebreakers 
               ${venueModeOptions.map((option) => `<option value="${escapeHtml(option.key)}" ${(tournament.venueMode || "tts") === option.key ? "selected" : ""}>${escapeHtml(t(option.labelKey))}</option>`).join("")}
             </select>
           </div>
-          <label class="checkbox-line"><input type="checkbox" name="tacOpChoice" data-read-only="${readOnly}" ${tournament.tacOpChoice === true ? "checked" : ""} ${textLockAttrs}>
-            <span>${t("admin.tournament.field.tacOpChoice")}</span></label>
           ${adminTournamentVenueAddressField(tournament, textLockAttrs)}
         </div>
         <details class="admin-settings-section">
@@ -947,14 +945,6 @@ function adminTournamentSetupForm(data, { active, creating, canApplyTiebreakers 
           ${adminRegistrationLimitField(tournament, lockAttrs)}
           ${adminFactionCountField(tournament, lockAttrs)}
           <div class="field">
-            <div class="checkbox-help-line">
-              <label class="checkbox-line"><input type="checkbox" name="customAllowed" aria-describedby="custom-allowed-hint" ${tournament.customAllowed ? "checked" : ""} ${tournament.startedAt ? "disabled" : lockAttrs}>
-                <span>${t("tournaments.factions.customAllowed")}</span></label>
-              <button type="button" class="info-icon-button" data-custom-allowed-help aria-controls="custom-allowed-hint" aria-expanded="false" aria-label="${t("tournaments.factions.customAllowedHelp")}">!</button>
-            </div>
-            <span class="field-help" id="custom-allowed-hint" hidden>${t("tournaments.factions.customAllowedHint")}</span>
-          </div>
-          <div class="field">
             <label for="tournament-setup-rating">${t("admin.tournament.field.ratingPolicy")}</label>
             <select id="tournament-setup-rating" name="ratingPolicy" ${lockAttrs}>
               <option value="ranked" ${tournament.ratingPolicy === "ranked" ? "selected" : ""}>${t("tournaments.card.ranked")}</option>
@@ -976,6 +966,20 @@ function adminTournamentSetupForm(data, { active, creating, canApplyTiebreakers 
           </div>
         </div>
         ${teamTournamentSettingsFields(tournament, textLockAttrs)}
+        <div class="tournament-format-options">
+          <label class="checkbox-line"><input type="checkbox" name="tacOpChoice" data-read-only="${readOnly}" ${tournament.tacOpChoice === true ? "checked" : ""} ${textLockAttrs}>
+            <span>${t("admin.tournament.field.tacOpChoice")}</span></label>
+          <label class="checkbox-line"><input type="checkbox" name="requireResultConfirmation" ${tournament.requireResultConfirmation === true ? "checked" : ""} ${textLockAttrs}>
+            <span>${t("admin.tournament.field.requireResultConfirmation")}</span></label>
+          <div>
+            <div class="checkbox-help-line">
+              <label class="checkbox-line"><input type="checkbox" name="customAllowed" aria-describedby="custom-allowed-hint" ${tournament.customAllowed ? "checked" : ""} ${tournament.startedAt ? "disabled" : lockAttrs}>
+                <span>${t("tournaments.factions.customAllowed")}</span></label>
+              <button type="button" class="info-icon-button" data-custom-allowed-help aria-controls="custom-allowed-hint" aria-expanded="false" aria-label="${t("tournaments.factions.customAllowedHelp")}">!</button>
+            </div>
+            <span class="field-help" id="custom-allowed-hint" hidden>${t("tournaments.factions.customAllowedHint")}</span>
+          </div>
+        </div>
       `)}
       ${adminTournamentSetupPanel("registration", active, adminRegistrationFieldEditor(tournament, Boolean(lockAttrs)))}
       ${adminTournamentSetupPanel("rules", active, `
@@ -2356,6 +2360,8 @@ function adminTournamentBodyFromForm(form, options = {}) {
     }
   }
   setFormValue(body, form, "ratingPolicy");
+  const confirmation = form.elements.requireResultConfirmation;
+  if (confirmation && !confirmation.disabled) body.requireResultConfirmation = confirmation.checked;
   if (form.elements.tacOpChoice && !form.elements.tacOpChoice.disabled) body.tacOpChoice = form.elements.tacOpChoice.checked;
   setFormValue(body, form, "challengeCreditPolicy");
   setFormValue(body, form, "seasonId");

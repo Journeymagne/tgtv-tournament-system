@@ -69,6 +69,15 @@ test("new tournaments use pre-match choices only when explicitly enabled", () =>
   }
 });
 
+test("tournament result confirmation defaults off and accepts an explicit boolean independently of pre-match", () => {
+  for (const participantMode of ["individual", "team"]) {
+    const create = options => normalizeNewTournament({ format: "swiss", participantMode, ...options }, 1, "cup");
+    assert.equal(create({ tacOpChoice: true }).requireResultConfirmation, false);
+    assert.equal(create({ requireResultConfirmation: true }).requireResultConfirmation, true);
+    assert.throws(() => create({ requireResultConfirmation: "true" }), /must be enabled or disabled/);
+  }
+});
+
 test("tournaments can be published without a scheduled start date in either venue", () => {
   for (const venueMode of ["tts", "irl"]) {
     const tournament = normalizeNewTournament({ name: "Unscheduled Cup", venueMode }, 1, "unscheduled-cup");

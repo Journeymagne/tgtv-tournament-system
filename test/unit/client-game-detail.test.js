@@ -60,12 +60,12 @@ test("spectators do not receive result controls", () => {
   assert.doesNotMatch(view.html, /data-admin-edit-game=|data-game-result=|data-game-review=/);
 });
 
-test("pending challenge keeps author editing and opponent review", () => {
-  const game = gameFixture({ sourceType: "challenge", status: "pending_confirmation",
+for (const sourceType of ["challenge", "tournament_match"]) test(`pending ${sourceType} keeps author editing and opponent review`, () => {
+  const game = gameFixture({ sourceType, status: "pending_confirmation",
     pendingResult: { submittedBy: 11, result: { scores: {} } } });
   const author = renderDetail({ game, me: { id: 11, isAdmin: false } });
   assert.match(author.html, /data-game-result=/);
-  assert.match(author.html, /data-exit-game=/);
+  assert.equal(author.html.includes("data-exit-game="), sourceType === "challenge");
   const opponent = renderDetail({ game, me: { id: 22, isAdmin: false } });
   assert.match(opponent.html, /data-game-review=/);
   assert.doesNotMatch(opponent.html, /data-game-result=/);

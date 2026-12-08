@@ -1475,7 +1475,7 @@ async function attachTeamGameDetails(client, games) {
     `SELECT l.*, tm.tournament_id, tm.round_number, tm.phase, tm.roster_a_id, tm.roster_b_id, tm.pairing_version,
             ra.name AS roster_a_name, ra.team_id AS team_a_id, ra.team_name_snapshot AS team_a_name, ra.captain_user_id AS captain_a_id,
             rb.name AS roster_b_name, rb.team_id AS team_b_id, rb.team_name_snapshot AS team_b_name, rb.captain_user_id AS captain_b_id,
-            t.slug AS tournament_slug, t.name AS tournament_name, t.venue_mode, t.season_id, t.faction_count, t.custom_allowed, t.approved_ops_id, t.tac_op_choice,
+            t.slug AS tournament_slug, t.name AS tournament_name, t.venue_mode, t.season_id, t.faction_count, t.custom_allowed, t.approved_ops_id, t.tac_op_choice, t.require_result_confirmation,
             t.provider_id, ${tournamentsRepo.providerSummarySql('t.provider_id')}
      FROM tournament_team_match_games l
      JOIN tournament_team_matches tm ON tm.id = l.team_match_id
@@ -1522,7 +1522,8 @@ async function attachTeamGameDetails(client, games) {
         venueMode: link.venue_mode,
         participantMode: "team",
         ...factionSettings,
-        tacOpChoice: link.tac_op_choice !== false
+        tacOpChoice: link.tac_op_choice !== false,
+        requireResultConfirmation: link.require_result_confirmation === true
       },
       teamMatch: {
         id: link.team_match_id,
@@ -1706,7 +1707,7 @@ async function handleGameRequest(context, action) {
     const input = await require("./pre-match").resultBody(client, game, resultBody, tournament, participants);
     const result = calculateTournamentResult(input, tournament, participants);
     validateResultFactions(tournament, result, participants);
-    if (!teamGameNeedsConfirmation(tournament.venueMode, permissions)) {
+    if (!teamGameNeedsConfirmation(tournament, permissions, game.status)) {
       await applyFinalGameResult(client, tournament, game, result, user.id);
       await recomputeTeamMatch(client, match.id);
     } else {

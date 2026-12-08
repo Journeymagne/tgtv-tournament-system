@@ -491,7 +491,7 @@ async function updateAdmin({ client, user, params, body }) {
   const seasonOnly = user.isSuperAdmin && Object.keys(body).length > 0 && Object.keys(body).every(key => key === "seasonId");
   if (!seasonOnly) assertEditableSetup(tournament);
   if (tournament.status === TOURNAMENT_STATUSES.IN_PROGRESS) {
-    const allowed = new Set(["description", "rulesSummary", "rulesLink", "logoData", "startsAt", "tournamentRules", "venueAddress", "pairingMode", "tacOpChoice", ...(user.isSuperAdmin ? ["seasonId"] : []), ...(tournament.participantMode === "team" ? ["captainPairingEnabled", "teamTiebreakerOrder"] : [])]);
+    const allowed = new Set(["description", "rulesSummary", "rulesLink", "logoData", "startsAt", "tournamentRules", "venueAddress", "pairingMode", "tacOpChoice", "requireResultConfirmation", ...(user.isSuperAdmin ? ["seasonId"] : []), ...(tournament.participantMode === "team" ? ["captainPairingEnabled", "teamTiebreakerOrder"] : [])]);
     for (const key of Object.keys(body || {})) {
       if (!allowed.has(key)) throw new HttpError(409, "Tournament setup is locked after start");
     }
@@ -2410,7 +2410,7 @@ async function completeMatch(
     result: finalResult,
     elo,
     submittedBy: submittedByUserId,
-    newSubmission: !replaceCompleted
+    newSubmission: !replaceCompleted && (options.adminSave === true || match.status !== MATCH_STATUSES.PENDING_CONFIRMATION)
   });
   const gameId = updatedGame.id;
 
@@ -2454,27 +2454,31 @@ async function submitResult({ client, user, params, body }) {
   const participants = await participantsRepo.lockByTournament(client, tournament.id);
   const { participantA, participantB } = await resolveTournamentResultSides(client, match, participants);
   assertMatchParticipantUser(match, participantA, participantB, user, "submit the result");
+  if (match.status === MATCH_STATUSES.PENDING_CONFIRMATION && match.pendingResult?.submittedBy !== user.id) {
+    throw new HttpError(409, "This result is waiting for your confirmation");
+  }
   assertTournamentResultContext(body, match, { participantA, participantB });
   body = await preMatchResultBody(client, tournament, match, body, [participantA, participantB]);
   const result = calculateTournamentResult(body, tournament, [participantA, participantB]);
   validateResultFactions(tournament, result, [participantA, participantB]);
   const winnerParticipantId = winnerParticipantIdFromResult(result, participantA, participantB);
   assertCompletableResult(tournament, result, winnerParticipantId);
-  const completed = await completeMatch(
-    client,
-    tournament,
-    match,
-    participants,
-    user,
-    result,
-    user.id
-  );
+  const confirmationRequired = tournament.requireResultConfirmation || match.status === MATCH_STATUSES.PENDING_CONFIRMATION;
+  let updated;
+  if (confirmationRequired) {
+    const game = await ensureTournamentGame(client, tournament, match, participantA, participantB);
+    const pendingResult = { result, submittedBy: user.id, winnerParticipantId };
+    await gamesRepo.savePendingResult(client, game.id, { submittedBy: user.id, pendingResult });
+    updated = await matchesRepo.update(client, match.id, { status: MATCH_STATUSES.PENDING_CONFIRMATION });
+  } else {
+    updated = await completeMatch(client, tournament, match, participants, user, result, user.id);
+  }
   await audit(client, tournament, user, "match_result_submit", {
     entityType: "match",
     entityId: match.id,
     before: match,
-    after: completed,
-    metadata: { confirmationRequired: false }
+    after: updated,
+    metadata: { confirmationRequired }
   });
   const freshTournament = await tournamentsRepo.findById(client, tournament.id);
   return fullView(client, freshTournament, user);
@@ -2490,7 +2494,7 @@ async function confirmResult({ client, user, params }) {
   if (match.status !== MATCH_STATUSES.PENDING_CONFIRMATION || !match.pendingResult?.result) {
     throw new HttpError(409, "There is no submitted result to confirm");
   }
-  if (!manager && match.pendingResult.submittedBy === user.id) {
+  if (match.pendingResult.submittedBy === user.id) {
     throw new HttpError(403, "The other player must confirm this result");
   }
 
@@ -2567,7 +2571,7 @@ async function saveMatchResultAdmin({ client, user, params, body }) {
   const result = calculateTournamentResult(body, tournament, [participantA, participantB]);
   validateResultFactions(tournament, result, [participantA, participantB]);
   const completed = await completeMatch(client, tournament, match, participants, user, result, user.id, {
-    replaceCompleted
+    replaceCompleted, adminSave: true
   });
   await audit(client, tournament, user, "match_result_admin", {
     entityType: "match",

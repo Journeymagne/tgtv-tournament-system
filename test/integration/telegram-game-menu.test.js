@@ -43,7 +43,7 @@ async function fill(values = [6, 5, 4, 'crit', 2, 1, 3, 'kill']) {
   return current();
 }
 async function captainGame() {
-  const tournament = (await pool.query("INSERT INTO tournaments(slug,name,status,format,participant_mode,team_size,pairing_type) VALUES('menu-captains','Captain event','in_progress','swiss','team',3,'shield_sword') RETURNING id")).rows[0];
+  const tournament = (await pool.query("INSERT INTO tournaments(slug,name,status,format,participant_mode,team_size,pairing_type,require_result_confirmation) VALUES('menu-captains','Captain event','in_progress','swiss','team',3,'shield_sword',true) RETURNING id")).rows[0];
   const round = (await pool.query("INSERT INTO tournament_rounds(tournament_id,round_number,status) VALUES($1,1,'active') RETURNING id", [tournament.id])).rows[0];
   const sides = [];
   for(const [i, captain] of [alpha, bravo].entries()) {

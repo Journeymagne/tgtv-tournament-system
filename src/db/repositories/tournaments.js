@@ -39,6 +39,7 @@ const FIELD_COLUMNS = {
   factionCount: "faction_count",
   customAllowed: "custom_allowed",
   tacOpChoice: "tac_op_choice",
+  requireResultConfirmation: "require_result_confirmation",
   rulesSummary: "rules_summary",
   rulesLink: "rules_link",
   status: "status",
@@ -88,8 +89,8 @@ async function insert(client, tournament) {
        (owner_user_id, slug, name, description, game_system, starts_at,
         rules_summary, rules_link, status, format, swiss_round_count,
         single_elimination_size, tiebreaker_order, rating_policy,
-        challenge_credit_policy, season_id, venue_mode, participant_mode, team_size, pairing_type, logo_data, registration_limit, captain_pairing_enabled, team_tiebreaker_order, faction_count, venue_address, pairing_mode, provider_id, approved_ops_id, tac_op_choice, registration_fields, custom_allowed)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'draft', $9, $10, $11, $12::text[], $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23::text[], $24, $25, $26, $27, $28, $29, $30::jsonb, $31)
+        challenge_credit_policy, season_id, venue_mode, participant_mode, team_size, pairing_type, logo_data, registration_limit, captain_pairing_enabled, team_tiebreaker_order, faction_count, venue_address, pairing_mode, provider_id, approved_ops_id, tac_op_choice, registration_fields, custom_allowed, require_result_confirmation)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'draft', $9, $10, $11, $12::text[], $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23::text[], $24, $25, $26, $27, $28, $29, $30::jsonb, $31, $32)
      RETURNING ${COLUMNS}, registration_fields, ${providerSummarySql('tournaments.provider_id')}`,
     [
       tournament.ownerUserId || null,
@@ -122,7 +123,8 @@ async function insert(client, tournament) {
       tournament.approvedOpsId || DEFAULT_APPROVED_OPS,
       tournament.tacOpChoice === true,
       JSON.stringify(tournament.registrationFields || []),
-      tournament.customAllowed === true
+      tournament.customAllowed === true,
+      tournament.requireResultConfirmation === true
     ]
   );
   return mapTournament(rows[0]);

@@ -357,7 +357,7 @@ test("a legacy rolled-back draft with duplicate tables remains editable but cann
 for (const format of ["swiss", "single_elimination"]) {
   for (const role of ["administrator", "assigned judge"]) {
     test(`${role} can reject and confirm a pending ${format} result while player restrictions remain`, async () => {
-      const { tournament, started, params } = await reviewSoloCup(format === "swiss" ? 4 : 8, { format, singleEliminationSize: 8 });
+      const { tournament, started, params } = await reviewSoloCup(format === "swiss" ? 4 : 8, { format, singleEliminationSize: 8, requireResultConfirmation: true });
       const match = started.rounds[0].matches[0];
       const submitter = await usersRepo.findById(client, match.participantA.userId);
       const judge = await createUser(`Review judge ${tournament.id}`);
@@ -365,13 +365,7 @@ for (const format of ["swiss", "single_elimination"]) {
       const unrelated = { ...judge, managedTournamentIds: [tournament.id + 1000] };
       const matchParams = { ...params, matchId: String(match.id) };
       const body = { scores: scores(match.participantA.userId, match.participantB.userId) };
-      // Solo submissions now finish immediately; imported/older events can
-      // still contain pending results that administrators need to review.
-      const pending = { submittedBy: submitter.id, result: require("../../src/domain/scoring").calculateSubmittedResult(body, match.participantA.userId, match.participantB.userId) };
-      const seedPending = () => inTransaction(client, async () => {
-        await gamesRepo.savePendingResult(client, match.gameId, { submittedBy: submitter.id, pendingResult: pending });
-        await require("../../src/db/repositories/tournament-matches").update(client, match.id, { status: "pending_confirmation", pendingResult: pending, submittedByUserId: submitter.id });
-      });
+      const seedPending = () => tournamentsApi.submitResult({ client, user: submitter, params: matchParams, body });
       await seedPending();
       for (const user of [submitter, unrelated]) {
         for (const action of ["confirmResult", "rejectResult"]) {
@@ -387,6 +381,28 @@ for (const format of ["swiss", "single_elimination"]) {
     });
   }
 }
+
+test("solo confirmation uses the opposing player and keeps a submitted score pending when the flag changes", async () => {
+  const { tournament, started } = await reviewSoloCup(4, { requireResultConfirmation: true });
+  const [match, immediateMatch] = started.rounds[0].matches;
+  const user = { id: match.participantA.userId };
+  const opponent = { id: match.participantB.userId };
+  const params = { id: String(match.gameId) };
+  const body = { scores: scores(user.id, opponent.id) };
+  const report = () => gamesApi.submitResult({ client, user, params, body });
+  assert.equal((await report()).game.status, "pending_confirmation");
+  await assert.rejects(gamesApi.submitResult({ client, user: opponent, params, body }), { status: 409 });
+  await assert.rejects(gamesApi.respondToResult({ client, user, params: { ...params, action: "confirm-result" } }), { status: 403 });
+  await tournamentsApi.updateAdmin({ client, user: root, params: { id: tournament.id }, body: { requireResultConfirmation: false } });
+  assert.equal((await report()).game.status, "pending_confirmation");
+  const confirmed = await gamesApi.respondToResult({ client, user: opponent, params: { ...params, action: "confirm-result" } });
+  assert.equal(confirmed.game.result.confirmedBy, opponent.id);
+  assert.equal(confirmed.game.submittedBy, user.id);
+  assert.equal(confirmed.game.status, "completed");
+  const immediate = await gamesApi.submitResult({ client, user: { id: immediateMatch.participantA.userId },
+    params: { id: String(immediateMatch.gameId) }, body: { scores: scores(immediateMatch.participantA.userId, immediateMatch.participantB.userId) } });
+  assert.equal(immediate.game.status, "completed");
+});
 
 test("a stale result form cannot score a replacement opponent", async () => {
   const { started, params } = await reviewSoloCup();
@@ -2385,7 +2401,7 @@ test("administrator can add a team roster while the tournament is still a draft"
 });
 
 test("captains enter external dice, undo every pairing step, and confirm each other's three results", async () => {
-  const tournament = await createPublishedTournament({ name: "Captain Workflow Cup", format: "swiss", participantMode: "team",
+  const tournament = await createPublishedTournament({ name: "Captain Workflow Cup", requireResultConfirmation: true, format: "swiss", participantMode: "team",
     teamSize: 3, pairingType: "shield_sword", swissRoundCount: 1, singleEliminationSize: null, venueMode: "tts" });
   const tournamentParams = { id: String(tournament.id) };
   const people = new Map();
@@ -2802,6 +2818,7 @@ for (const venueMode of ["tts", "irl"]) test(`team Swiss completes revised Shiel
 
   const tournament = await createPublishedTournament({
     name: `Shield-Sword Team Cup ${venueMode}`,
+    requireResultConfirmation: true,
     format: "swiss",
     participantMode: "team",
     teamSize: 3,

@@ -59,9 +59,11 @@ for (const locale of ["en", "ru"]) test(`result hints and notices distinguish ow
   const rules = clientRules({ id: 11 }, locale);
   const text = require(`../../public/i18n/${locale}.js`);
   const teammateGame = { ...ownGame, playerIds: [33, 22] };
+  assert.equal(rules.gameResultFormHint({ ...teammateGame, status: "open" }), text["games.result.immediateHint"]);
   assert.equal(rules.gameResultFormHint(ownGame), text["teams.results.playerHint"]);
   assert.equal(rules.gameResultFormHint(teammateGame), text["teams.results.captainHint"]);
-  assert.equal(rules.gameResultFormHint({ ...ownGame, venueMode: "irl" }), text["teams.results.playerIrlHint"]);
+  assert.equal(rules.gameResultFormHint({ ...ownGame, venueMode: "irl" }), text["teams.results.playerHint"]);
+  assert.equal(rules.gameResultFormHint({ ...ownGame, status: "open", venueMode: "irl", tournament: { requireResultConfirmation: true } }), text["teams.results.playerIrlHint"]);
   assert.equal(rules.gameResultFormHint({ ...teammateGame, venueMode: "irl" }), text["teams.results.captainHint"]);
   assert.equal(rules.gameResultFormHint(ownGame, true), text["games.result.hint"]);
   for (const submittedAs of [undefined, "player", "captain"]) {

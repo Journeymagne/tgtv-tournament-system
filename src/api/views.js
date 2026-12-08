@@ -187,8 +187,7 @@ function tournamentParticipantView(participant, people = []) {
 function tournamentMatchView(match, participantById = new Map()) {
   const participantA = matchParticipant(match, participantById.get(match.participantAId));
   const participantB = matchParticipant(match, participantById.get(match.participantBId));
-  // Legacy pending submissions are game results, not completed tournament outcomes.
-  // Convert explicitly for their preview; never make the browser guess the namespace.
+  // Map the submitted game winner to its tournament seat for the score preview.
   const pendingResult = match.pendingResult?.result && participantA && participantB
     ? { ...match.pendingResult, winnerParticipantId: winnerParticipantIdFromResult(
       match.pendingResult.result, participantA, participantB) }
@@ -271,6 +270,7 @@ function tournamentSummaryView(tournament) {
     factionCount: tournament.factionCount || 1,
     customAllowed: tournament.customAllowed === true,
     tacOpChoice: tournament.tacOpChoice !== false,
+    requireResultConfirmation: tournament.requireResultConfirmation === true,
     rulesSummary: tournament.rulesSummary,
     // An uploaded PDF is served by its own route rather than inlined here: the
     // same summary object rides along with every game of the tournament, so a

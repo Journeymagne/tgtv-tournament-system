@@ -107,8 +107,10 @@ test("only a captain managing this tournament can finalize both their own and a 
       [{ id: 3, isAdmin: true }, false], [{ id: 5 }, false]
     ]) {
       const permissions = teamGamePermissions(matchGame, a, b, user);
-      assert.equal(teamGameNeedsConfirmation("tts", permissions), !immediate);
-      if (permissions.submitsAsCaptain) assert.equal(teamGameNeedsConfirmation("irl", permissions), !immediate);
+      assert.equal(teamGameNeedsConfirmation({ venueMode: "tts" }, permissions, "open"), false);
+      assert.equal(teamGameNeedsConfirmation({ venueMode: "irl" }, permissions, "open"), false);
+      assert.equal(teamGameNeedsConfirmation({ venueMode: "tts", requireResultConfirmation: true }, permissions, "open"), !immediate);
+      if (permissions.submitsAsCaptain) assert.equal(teamGameNeedsConfirmation({ venueMode: "irl", requireResultConfirmation: true }, permissions, "open"), !immediate);
     }
   }
 });

@@ -3143,6 +3143,12 @@ tr:last-child td {
   background: var(--panel-2);
 }
 
+.tournament-format-options {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
 .tournament-setup-grid {
   align-items: start;
 }

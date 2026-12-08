@@ -62,7 +62,7 @@ const scoreBody = () => ({ scores: { [alpha.id]: { crit: 6, kill: 4, tac: 5, pri
   [bravo.id]: { crit: 2, kill: 3, tac: 1, primary: 'kill' } } });
 
 async function captainGame() {
-  const event = (await pool.query("INSERT INTO tournaments(slug,name,status,format,participant_mode,team_size,pairing_type) VALUES('draft-captain','Captain event','in_progress','swiss','team',3,'shield_sword') RETURNING id")).rows[0];
+  const event = (await pool.query("INSERT INTO tournaments(slug,name,status,format,participant_mode,team_size,pairing_type,require_result_confirmation) VALUES('draft-captain','Captain event','in_progress','swiss','team',3,'shield_sword',true) RETURNING id")).rows[0];
   const round = (await pool.query("INSERT INTO tournament_rounds(tournament_id,round_number,status) VALUES($1,1,'active') RETURNING id", [event.id])).rows[0];
   const sides = [];
   for (const [index, captain] of [alpha, stranger].entries()) {

@@ -14,7 +14,7 @@ async function gameDetail(ctx) {
   const participant = game.players.some(player => (player.userId ?? player.id) === ctx.user.id && !player.isProxy);
   const ownSubmission = game.pendingResult?.submittedBy === ctx.user.id;
   const permissions = game.resultPermissions || {
-    canSubmit: participant && (game.status === 'open' || (game.status === 'pending_confirmation' && (game.sourceType === 'tournament_match' || ownSubmission))),
+    canSubmit: participant && (game.status === 'open' || (game.status === 'pending_confirmation' && ownSubmission)),
     canReview: participant && game.status === 'pending_confirmation' && !ownSubmission
   };
   if (game.tournament && game.tournament.status !== 'in_progress') {
@@ -22,8 +22,8 @@ async function gameDetail(ctx) {
     permissions.canReview = false;
   }
   const confirmationRequired = game.sourceType === 'team_match_game'
-    ? teamGameNeedsConfirmation(game.tournament?.venueMode, permissions)
-    : game.sourceType !== 'tournament_match';
+    ? teamGameNeedsConfirmation(game.tournament, permissions, game.status)
+    : game.sourceType !== 'tournament_match' || game.status === 'pending_confirmation' || game.tournament?.requireResultConfirmation === true;
   return { game: { ...game, resultPermissions: permissions, confirmationRequired, revision: revision(game) } };
 }
 

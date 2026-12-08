@@ -32,8 +32,10 @@ function teamGamePermissions(game, rosterA, rosterB, user, tournament = game?.to
   };
 }
 
-function teamGameNeedsConfirmation(venueMode, permissions) {
-  return !permissions.canFinalizeAsCaptain && (venueMode !== "irl" || permissions.submitsAsCaptain);
+function teamGameNeedsConfirmation(tournament, permissions, status) {
+  if (status === "pending_confirmation") return true;
+  return tournament?.requireResultConfirmation === true && !permissions.canFinalizeAsCaptain &&
+    (tournament.venueMode !== "irl" || permissions.submitsAsCaptain);
 }
 
 module.exports = { teamGamePermissions, teamGameNeedsConfirmation };

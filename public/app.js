@@ -4203,7 +4203,7 @@ function loadAdminUi() {
   if (adminUiPromise) return adminUiPromise;
   adminUiPromise = new Promise((resolve) => {
     const script = document.createElement("script");
-    script.src = "/admin.js?v=studio-tournament-teams";
+    script.src = "/admin.js?v=tournament-format-options";
     // Resolves either way: a failed load leaves the placeholder below in
     // charge, so the rest of the page still renders for the administrator.
     script.onload = () => resolve(window.TGTV_ADMIN || null);
@@ -4553,8 +4553,15 @@ function teamGamePendingMessage(game) {
 }
 
 function gameResultFormHint(game, adminEdit = false) {
-  if (game.sourceType !== "team_match_game" || adminEdit) return t("games.result.hint");
+  if (adminEdit) return t("games.result.hint");
+  const needsReview = game.status === "pending_confirmation" || game.tournament?.requireResultConfirmation === true;
+  if (game.sourceType === "tournament_match") {
+    return t(needsReview ? "games.result.opponentConfirmationHint" : "games.result.immediateHint");
+  }
+  if (game.sourceType !== "team_match_game") return t("games.result.hint");
+  if (!needsReview) return t("games.result.immediateHint");
   const permissions = teamGameResultPermissions(game);
+  if (game.status === "pending_confirmation") return t(permissions.submitsAsCaptain ? "teams.results.captainHint" : "teams.results.playerHint");
   if (permissions.canFinalizeAsCaptain) return t("teams.results.adminCaptainHint");
   if (permissions.submitsAsCaptain) return t("teams.results.captainHint");
   return t((game.venueMode || game.tournament?.venueMode) === "irl" ? "teams.results.playerIrlHint" : "teams.results.playerHint");
@@ -4597,8 +4604,6 @@ function gameCard(game) {
       : t("play.game.waitingForResult");
   const mainAction = game.sourceType === "team_match_game" ? teamGameResultAction(game) : isParticipant && game.status === "open"
     ? `<button class="primary-button" data-game-result="${game.id}">${resultEntryLabel(game)}</button>`
-    : isTournamentGame && isParticipant && isPending
-      ? `<button class="primary-button" data-game-result="${game.id}">${resultEntryLabel(game)}</button>`
     : isParticipant && isPending && game.pendingResult?.submittedBy === state.me?.id
       ? `<button class="small-button" data-game-result="${game.id}">${t("play.action.editResult")}</button>`
       : isParticipant && isPending
@@ -7287,8 +7292,6 @@ function renderGameDetail(live = false) {
   const playerAction = state.administrationContext && canManageGameUi(game) && !isParticipant ? "" : isTeamTournamentGame ? teamGameResultAction(game) : isParticipant && game.status === "open"
     ? `<button class="primary-button" data-game-result="${game.id}">${resultEntryLabel(game)}</button>
        ${isTournamentGame || isTeamTournamentGame ? "" : `<button class="danger-button" data-exit-game="${game.id}">${t("play.action.exitGame")}</button>`}`
-    : isTournamentGame && isParticipant && game.status === "pending_confirmation"
-      ? `<button class="primary-button" data-game-result="${game.id}">${resultEntryLabel(game)}</button>`
     : canDeletePending
       ? `<button class="small-button" data-game-result="${game.id}">${t("play.action.editResult")}</button>
          ${isTournamentGame || isTeamTournamentGame ? "" : `<button class="danger-button" data-exit-game="${game.id}">${t("play.action.deletePending")}</button>`}`
@@ -7889,6 +7892,7 @@ function renderTournamentResultForm(data, match, options = {}) {
         <button class="ghost-button" type="button" data-tournament-result-back>${t("games.result.back")}</button>
       </div>
       <form class="result-form" data-tournament-result-form>
+        ${admin ? "" : `<p class="muted">${gameResultFormHint({ ...game, sourceType: "tournament_match" })}</p>`}
         <div class="score-grid">
           ${game.players.map((player) => scoreCard(player, tournamentScoreForPlayer(existingResult, player), pack, admin)).join("")}
         </div>
@@ -7988,10 +7992,11 @@ function renderTournamentResultForm(data, match, options = {}) {
       const path = admin
         ? `/api/admin/tournaments/${tournament.id}/matches/${match.id}/result`
         : `/api/tournaments/${tournament.id}/matches/${match.id}/result`;
-      await api(path, { method: "POST", body: {
+      const saved = await api(path, { method: "POST", body: {
         ...approvedOpsPayloadFromForm(game.players), expectedGameId: match.gameId, skipPreMatch: resultForm.dataset.skipPreMatch === "true"
       } });
-      window.alert(t(admin ? "message.games.matchResultSaved" : "message.games.tournamentMatchSubmitted"));
+      const pending = findTournamentMatch(saved, match.id)?.status === "pending_confirmation";
+      window.alert(t(pending ? "message.games.resultSubmittedPending" : "message.games.matchResultSaved"));
       await refresh();
       await loadTop();
       await loadGames();
