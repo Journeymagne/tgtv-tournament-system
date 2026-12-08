@@ -3269,7 +3269,8 @@ function tournamentGameDetailsLink(gameId) {
 
 function publicMatchMarkup(match, tournament = {}, actions = publicMatchActions(match, tournament)) {
   const score = publicMatchScore(match, tournament);
-  const meta = [score, matchSetupMeta(match)].filter(Boolean).join(" / ");
+  const mission = matchPreviewMission(match);
+  const meta = [score, matchSetupMeta(match, mission)].filter(Boolean).join(" / ");
   return `
     <details class="row-card tournament-match-disclosure" data-match-disclosure="${match.id}" ${state.tournamentMatchViews?.[tournament.id]?.expanded?.[match.id] ? "open" : ""}>
       <summary>
@@ -3281,7 +3282,7 @@ function publicMatchMarkup(match, tournament = {}, actions = publicMatchActions(
       </summary>
       <div class="tournament-match-content">
         <div class="row-meta">${escapeHtml(meta)}</div>
-        ${match.isBye ? "" : teamTableImageMarkup(match.table?.imageId ? match.table : match.mission || match.table)}
+        ${match.isBye ? "" : teamTableImageMarkup(match.table?.imageId ? match.table : mission)}
         ${pairingWarningsMarkup(match.pairingWarnings)}
         <div class="row-actions">
           ${match.isBye ? "" : tournamentGameDetailsLink(match.gameId)}
@@ -3327,8 +3328,21 @@ function publicMatchScore(match, tournament) {
     : `${totalA}-${totalB}`;
 }
 
-function matchSetupMeta(match) {
-  const mission = match.mission || match.result?.killzone || match.pendingResult?.result?.killzone || {};
+function matchPreviewMission(match) {
+  const mission = match.mission || {};
+  const table = match.table;
+  const recorded = match.result?.killzone || match.pendingResult?.result?.killzone;
+  if (mission.layout) return mission;
+  const assignedLayout = table?.deployment || table?.layout;
+  if (assignedLayout) return { ...mission, killzone: table.killzone || mission.killzone, layout: assignedLayout };
+  return {
+    killzone: (recorded?.layout && recorded.killzone) || mission.killzone || table?.killzone || recorded?.killzone,
+    layout: recorded?.layout,
+    critOp: mission.critOp || recorded?.critOp
+  };
+}
+
+function matchSetupMeta(match, mission) {
   const parts = [];
   if (match.table?.tableNumber) parts.push(t("tournaments.match.table", { number: match.table.tableNumber }));
   if (mission.killzone) parts.push(t("tournaments.mission.killzone", { name: mission.killzone }));
@@ -4203,7 +4217,7 @@ function loadAdminUi() {
   if (adminUiPromise) return adminUiPromise;
   adminUiPromise = new Promise((resolve) => {
     const script = document.createElement("script");
-    script.src = "/admin.js?v=tournament-format-hints";
+    script.src = "/admin.js?v=tournament-1.10.15";
     // Resolves either way: a failed load leaves the placeholder below in
     // charge, so the rest of the page still renders for the administrator.
     script.onload = () => resolve(window.TGTV_ADMIN || null);
@@ -4574,7 +4588,7 @@ function gameResultSubmissionMessage(game) {
 }
 
 function resultEntryLabel(game) {
-  if (game.status === "open" && opsForGame(game).id === "approved-ops-2026" && game.tournament?.tacOpChoice !== false) {
+  if (game.status === "open" && opsForGame(game).id === "approved-ops-2026" && game.tournament?.tacOpChoice === true) {
     return t("play.action.preMatchAndScore");
   }
   return t(game.status === "pending_confirmation" ? "play.action.editResult" : "play.action.enterResult");
@@ -7605,7 +7619,7 @@ async function exitOpenGame(gameId) {
 }
 
 function attachApprovedOpsMatch(form, game, refresh, allowManualResult = false) {
-  if (opsForGame(game).id !== "approved-ops-2026") return;
+  if (!game.tournament || opsForGame(game).id !== "approved-ops-2026") return;
   const path = `/api/games/${encodeURIComponent(game.id)}/pre-match`;
   AO2026Match.attachForm({ form, game, locale: i18n.getLocale(), refresh, allowManualResult,
     read: () => api(path), write: body => api(path, { method: "POST", body }) });

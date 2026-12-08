@@ -269,7 +269,7 @@ function tournamentSummaryView(tournament) {
     registrationLimit: tournament.registrationLimit || null,
     factionCount: tournament.factionCount || 1,
     customAllowed: tournament.customAllowed === true,
-    tacOpChoice: tournament.tacOpChoice !== false,
+    tacOpChoice: tournament.tacOpChoice === true,
     requireResultConfirmation: tournament.requireResultConfirmation === true,
     rulesSummary: tournament.rulesSummary,
     // An uploaded PDF is served by its own route rather than inlined here: the

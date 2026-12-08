@@ -197,7 +197,7 @@ function mapTournament(row) {
     registrationLimit: row.registration_limit || null,
     factionCount: row.faction_count || 1,
     customAllowed: row.custom_allowed === true,
-    tacOpChoice: row.tac_op_choice !== false,
+    tacOpChoice: row.tac_op_choice === true,
     requireResultConfirmation: row.require_result_confirmation === true,
     participantCount: row.participant_count === undefined ? undefined : Number(row.participant_count || 0),
     roundCount: row.round_count === undefined ? undefined : Number(row.round_count || 0),

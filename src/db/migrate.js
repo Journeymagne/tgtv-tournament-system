@@ -162,7 +162,8 @@ const MIGRATIONS = [
   require("./migrations/162_tournament_round_editor_release_notes"),
   require("./migrations/163_round_revision_release_notes"),
   require("./migrations/164_custom_allowed"),
-  require("./migrations/165_tournament_result_confirmation")
+  require("./migrations/165_tournament_result_confirmation"),
+  require("./migrations/166_tournament_format_release_notes")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `

@@ -138,6 +138,74 @@ async function reviewSoloCup(count = 4, overrides = {}, factions = []) {
   return { tournament, started: await closeAndStart(tournament), params: { id: String(tournament.id) } };
 }
 
+test("Approved Ops 2026 conceals both choices through concurrent confirmations and binds the revealed choices to the score", async () => {
+  const preMatch = require("../../src/api/pre-match");
+  const { started } = await reviewSoloCup(4, { tacOpChoice: true });
+  const match = started.rounds[0].matches[0];
+  const alpha = await usersRepo.findById(client, match.participantA.userId);
+  const bravo = await usersRepo.findById(client, match.participantB.userId);
+  const params = { id: String(match.gameId) };
+  const change = async (user, body) => {
+    const connection = await pool.connect();
+    try {
+      return await inTransaction(connection, () => preMatch.change({ client: connection, user, params, body }));
+    } finally {
+      connection.release();
+    }
+  };
+  const submit = () => gamesApi.submitResult({ client, user: alpha, params,
+    body: { scores: scores(alpha.id, bravo.id) } });
+  const alphaChoice = { action: "confirm", faction: "Nobz Mob", tacOp: "Ritual", primary: "kill", passOpponent: true };
+  const bravoChoice = { action: "confirm", faction: "Blades of Khaine", tacOp: "Scout Ahead", primary: "tac", aspectArchetype: "Recon" };
+  assert.equal((await preMatch.get({ client, user: alpha, params })).body.phase, "choosing");
+  await assert.rejects(submit(), { status: 409 });
+  await assert.rejects(change(alpha, { ...alphaChoice, tacOp: "Scout Ahead" }), { status: 400 });
+  await assert.rejects(change(bravo, { ...bravoChoice, aspectArchetype: "Security" }), { status: 400 });
+  await assert.rejects(change(alpha, { action: "reveal" }), { status: 409 });
+  const outsider = await usersRepo.insert(client, { name: "Other", passwordHash: "s:h", rating: 1000 });
+  await assert.rejects(change(outsider, { action: "pass" }), { status: 403 });
+  const hidden = await Promise.all([change(alpha, alphaChoice), change(bravo, bravoChoice)]);
+  for (const response of hidden) assert.deepEqual(response.body.choices, {});
+  const sealed = (await preMatch.get({ client, user: bravo, params })).body;
+  assert.equal(sealed.phase, "ready");
+  assert.deepEqual(sealed.ready, [alpha.id, bravo.id]);
+  assert.deepEqual(sealed.choices, {});
+  assert.equal(JSON.stringify((await gamesApi.getOne({ client, user: bravo, params })).game).includes("Ritual"), false);
+  await assert.rejects(change(alpha, { action: "pass" }), { status: 409 });
+  await assert.rejects(submit(), { status: 409 });
+  const opened = await Promise.all([change(alpha, { action: "reveal" }), change(bravo, { action: "reveal" })]);
+  for (const response of opened) {
+    assert.equal(response.body.choices[alpha.id].tacOp, "Ritual");
+    assert.equal(response.body.choices[bravo.id].tacOp, "Scout Ahead");
+  }
+  const saved = (await submit()).game.result;
+  assert.equal(saved.scores[alpha.id].primary, "kill");
+  assert.equal(saved.scores[alpha.id].primaryBonus, 3);
+  assert.equal(saved.scores[bravo.id].faction, "Blades of Khaine");
+  assert.deepEqual((await preMatch.get({ client, user: bravo, params })).body.choices, opened[0].body.choices);
+});
+
+test("an already confirmed player can pass for a missing opponent; manual scoring remains available for that side", async () => {
+  const preMatch = require("../../src/api/pre-match");
+  const { started } = await reviewSoloCup(4, { tacOpChoice: true });
+  const match = started.rounds[0].matches[0];
+  const alpha = await usersRepo.findById(client, match.participantA.userId);
+  const bravo = await usersRepo.findById(client, match.participantB.userId);
+  const params = { id: String(match.gameId) };
+  const change = body => inTransaction(client, () => preMatch.change({ client, user: alpha, params, body }));
+  await change({ action: "confirm", faction: "Kasrkin", tacOp: "Ritual", primary: "tac" });
+  await change({ action: "pass-opponent" });
+  const revealed = (await change({ action: "reveal" })).body;
+  assert.equal(revealed.choices[alpha.id].passed, false);
+  assert.equal(revealed.choices[bravo.id].passed, true);
+  const submitted = scores(alpha.id, bravo.id);
+  submitted[bravo.id].tacOp = "Sabotage";
+  submitted[bravo.id].primary = "kill";
+  const result = await gamesApi.submitResult({ client, user: alpha, params, body: { scores: submitted } });
+  assert.equal(result.game.result.scores[bravo.id].tacOp, "Sabotage");
+  assert.equal(result.game.result.scores[bravo.id].primary, "kill");
+});
+
 test("tournament pre-match checks registered factions and guards both match result routes until reveal", async () => {
   const preMatch = require("../../src/api/pre-match");
   const { tournament, started } = await reviewSoloCup(6, { tacOpChoice: true, factionCount: 2 }, ["Kasrkin", "Legionaries"]);

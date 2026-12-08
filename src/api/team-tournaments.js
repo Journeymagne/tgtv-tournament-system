@@ -1522,7 +1522,7 @@ async function attachTeamGameDetails(client, games) {
         venueMode: link.venue_mode,
         participantMode: "team",
         ...factionSettings,
-        tacOpChoice: link.tac_op_choice !== false,
+        tacOpChoice: link.tac_op_choice === true,
         requireResultConfirmation: link.require_result_confirmation === true
       },
       teamMatch: {

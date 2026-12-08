@@ -842,7 +842,7 @@ function wireAdminRegistrationFields(form) {
 
 function tournamentFormatCheckbox(name, labelKey, checked, attrs) {
   const hintId = `format-${name}-hint`;
-  return `<div>
+  return `<div data-format-option>
     <div class="checkbox-help-line">
       <label class="checkbox-line"><input type="checkbox" name="${name}" aria-describedby="${hintId}" ${checked ? "checked" : ""} ${attrs}>
         <span>${t(labelKey)}</span></label>
@@ -1697,8 +1697,8 @@ function wireAdminTournamentFormBehavior() {
     const choiceField = form.elements.tacOpChoice;
     if (packField && choiceField) {
       const syncChoice = () => {
-        const applicable = packField.value === DEFAULT_APPROVED_OPS;
-        choiceField.closest("label").hidden = !applicable;
+        const applicable = packField.value === "approved-ops-2026";
+        choiceField.closest("[data-format-option]").hidden = !applicable;
         choiceField.disabled = !applicable || choiceField.dataset.readOnly === "true";
       };
       packField.addEventListener("change", syncChoice);

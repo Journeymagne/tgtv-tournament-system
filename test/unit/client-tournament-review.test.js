@@ -9,10 +9,31 @@ function sourceOf(name) {
   return body;
 }
 
+function adminMatchRenderer() {
+  return new Function("state", "t", "escapeHtml", "publicMatchScore", "TGTVMapCatalog", "tournamentParticipantProfileLink", "tournamentMatchStatusLabel", "pairingWarningsMarkup", "individualPairingWarnings",
+    `${["matchPreviewMission", "matchSetupMeta", "mapLayoutLabel", "teamTableImageMarkup", "publicMatchMarkup"].map(sourceOf).join("\n")}; ${sourceOf("tournamentGameDetailsLink")}; ${sourceOf("adminTournamentMatchMarkup")}; return adminTournamentMatchMarkup;`
+  )({}, (key, args) => args?.layout || key, String, () => "13:12", require("../../public/map-catalog"), player => player?.displayName || "", String, () => "", () => []);
+}
+
+test("expanded match shows the assigned layout or the map recorded with the score", () => {
+  const render = adminMatchRenderer();
+  const mission = { killzone: "Volkus 2026", critOp: "Signal Pulse", layout: null };
+  const result = { killzone: { ...mission, layout: 2 } };
+  const map2 = '/maps/Volkus%202026/Map-02.png';
+  const match = { mission, result, status: "completed" };
+  const html = render(match);
+  assert.ok(html.includes(`src="${map2}"`));
+  assert.match(html, / \/ 2<\/div>/);
+  assert.ok(render({ ...match, result: null, pendingResult: { result } }).includes(map2));
+  assert.ok(render({ ...match, mission: { ...mission, layout: 1 } }).includes('/maps/Volkus%202026/Map-01.png'));
+  assert.ok(render({ ...match, mission: { ...mission, killzone: "Volkus Any" } }).includes(map2));
+  assert.ok(render({ ...match, table: { imageId: 7 } }).includes('src="/api/tournament-table-images/7"'));
+  assert.doesNotMatch(render({ ...match, result: null }), /class="team-table-image"/);
+  assert.doesNotMatch(render({ ...match, isBye: true }), /class="team-table-image"/);
+});
+
 test("solo Swiss and elimination lists offer direct review of pending results and retain editing", () => {
-  const render = new Function("state", "t", "escapeHtml", "publicMatchScore", "matchSetupMeta", "tournamentParticipantProfileLink", "tournamentMatchStatusLabel", "pairingWarningsMarkup", "individualPairingWarnings", "teamTableImageMarkup",
-    `${sourceOf("publicMatchMarkup")}; ${sourceOf("tournamentGameDetailsLink")}; ${sourceOf("adminTournamentMatchMarkup")}; return adminTournamentMatchMarkup;`
-  )({}, key => key, String, () => "13:12", () => "", player => player?.displayName || "", String, () => "", () => [], () => "");
+  const render = adminMatchRenderer();
   for (const format of ["swiss", "single_elimination"]) {
     const data = { tournament: { id: 6, format, status: "in_progress" }, rounds: [] };
     const match = { id: 9, gameId: 73, participantA: { displayName: "Alpha" }, participantB: { displayName: "Beta" }, status: "pending_confirmation", pendingResult: { result: { scores: {} } } };

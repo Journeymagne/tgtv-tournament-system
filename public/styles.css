@@ -3149,6 +3149,15 @@ tr:last-child td {
   margin-top: 16px;
 }
 
+.tournament-format-options .checkbox-line {
+  min-height: var(--button-height);
+  cursor: pointer;
+}
+
+.tournament-format-options > [hidden] {
+  display: none;
+}
+
 .tournament-setup-grid {
   align-items: start;
 }

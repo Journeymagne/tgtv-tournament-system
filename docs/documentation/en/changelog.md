@@ -2,6 +2,13 @@
 
 KT Companion release history, newest first.
 
+## 1.10.15 — 9 December 2026
+
+- Organizers can allow Kill Team Studio teams with the Seal of Approval in the tournament format settings. Players can select them at registration and when editing their entry or roster. The Custom tab tracks Studio teams, including games against official teams. Games involving a Studio team are excluded from general season statistics.
+- Three options now appear together at the end of the Format tab, each with a help button: secret Tac Op and Primary Op selection, result confirmation, and custom team eligibility.
+- Tournament match details show the assigned map. When no layout was assigned in advance, the map name and image come from the match result.
+- Secret Tac Op and Primary Op selection is available only in Approved Ops 2026 tournaments with pre-match enabled. Outside tournaments, players can enter the score directly. Pre-match is off by default for new tournaments.
+
 ## 1.10.14 — 8 December 2026
 
 - Active Swiss round pairings now save when seeding differs from registration order. The editor could incorrectly report that the round had changed when adding a pairing. The same fix applies when resetting a match result.

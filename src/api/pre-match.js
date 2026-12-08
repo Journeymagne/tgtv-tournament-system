@@ -11,8 +11,8 @@ const { registeredArchetypes } = require("../db/repositories/approved-kill-teams
 const passed = { faction: "", tacOp: "", primary: "", passed: true };
 const cacheHeaders = { "Cache-Control": "private, no-store", Vary: "Authorization, Cookie" };
 
-function usesDeck(game) {
-  return game.approvedOpsId === "approved-ops-2026";
+function usesTournamentDeck(game, tournament = game.tournament) {
+  return Boolean(tournament) && game.approvedOpsId === "approved-ops-2026";
 }
 
 async function readState(client, gameId) {
@@ -27,8 +27,8 @@ function cannotChoose(player) {
 function snapshot(game, user, state) {
   const mine = game.players.find(player => !cannotChoose(player) && (player.userId ?? player.id) === user?.id)?.id ?? null;
   const view = { phase: "off", mine, ready: [], choices: {} };
-  if (!usesDeck(game) || game.players.length !== 2 || game.status === "cancelled") return view;
-  if (!state.revealed && game.tournament?.tacOpChoice === false) return view;
+  if (!usesTournamentDeck(game) || game.players.length !== 2 || game.status === "cancelled") return view;
+  if (!state.revealed && game.tournament.tacOpChoice !== true) return view;
   const choices = {};
   for (const player of game.players) {
     const choice = state.choices[player.id] || (cannotChoose(player) ? passed : null);
@@ -71,7 +71,7 @@ async function playerSnapshot(client, game, user, state) {
 }
 
 async function viewForGame(client, game, user) {
-  const state = usesDeck(game) ? await readState(client, game.id) : { choices: {} };
+  const state = usesTournamentDeck(game) ? await readState(client, game.id) : { choices: {} };
   return playerSnapshot(client, game, user, state);
 }
 
@@ -134,12 +134,12 @@ async function change(ctx) {
 }
 
 async function resultBody(client, game, body, tournament = null, participants = [], { skipUnrevealed = false } = {}) {
-  if (!usesDeck(game) || (participants.length === 2 && participants.every(cannotChoose))) return body;
+  if (!usesTournamentDeck(game, tournament) || (participants.length === 2 && participants.every(cannotChoose))) return body;
   const state = await readState(client, game.id);
   if (!state.revealed) {
     // Previously recorded results can predate this workflow or come from a
     // round played with it disabled. The persisted result identifies them.
-    if (skipUnrevealed || tournament?.tacOpChoice === false || game.result || game.pendingResult) return body;
+    if (skipUnrevealed || tournament.tacOpChoice !== true || game.result || game.pendingResult) return body;
     throw new HttpError(409, "Reveal pre-match choices before submitting the result");
   }
   if (skipUnrevealed) throw new HttpError(409, "Players have revealed their choices. Review the result before saving.");

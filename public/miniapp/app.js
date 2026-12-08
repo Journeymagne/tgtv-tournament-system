@@ -267,7 +267,7 @@
     if (game.resultPermissions.canReview) html += `<section class="card"><h2>${tr("Проверьте счёт")}</h2><p class="subtle">${game.resultPermissions.requiresCaptainReview ? tr("Подтверждение ожидается от капитана другой команды.") : tr("Другая сторона отправила результат на подтверждение.")}</p><div class="actions"><button class="primary" data-result-action="confirm-result">${icon("check")}${tr("Подтвердить")} ${esc(scoreLine(game))}</button><button class="danger" data-result-action="reject-result">${tr("Вернуть на исправление")}</button></div></section>`;
     else if (game.status === "pending_confirmation" && !game.resultPermissions.canSubmit) html += `<p class="notice">${tr("Ожидаем подтверждение другой стороны. Обновление появится автоматически.")}</p>`;
     if (game.resultPermissions.canSubmit) html += scoreForm(game);
-    else if (uses2026(game) && game.status === "open" && game.players.some(playerIsMe)) html += '<div id="player-pre-match"></div>';
+    else if (game.tournament?.tacOpChoice === true && uses2026(game) && game.status === "open" && game.players.some(playerIsMe)) html += '<div id="player-pre-match"></div>';
     if (points) html += `<details><summary>${tr("Очки по операциям")}</summary><div id="operation-scores">${operationScores(game)}</div></details>`;
     if (games.length > 1) html += `<div class="section-title"><h2>${tr("Другие игры")}</h2></div><div data-games-surface="otherGames">${games.filter(g => g.id !== game.id).slice(0, 8).map(matchLink).join("")}</div>`;
     return html;
@@ -321,7 +321,7 @@
     content.setAttribute("aria-busy", "false");
     document.title = `${tr(tabs.find(([key]) => key === screen)[1])} · KT Companion`;
     if (initData && tg?.BackButton) screen === "tournament" ? tg.BackButton.hide() : tg.BackButton.show();
-    if (screen === "match" && state.game && uses2026(state.game)) {
+    if (screen === "match" && state.game?.tournament && uses2026(state.game)) {
       const game = state.game;
       const path = `/games/${game.id}/pre-match`;
       const transport = { read: () => api(path), write: body => api(path, body, "POST") };
