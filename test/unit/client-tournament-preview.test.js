@@ -5,13 +5,13 @@ const path = require("node:path");
 const vm = require("node:vm");
 const source = fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf8");
 const names = ["normalizeTournamentMatchSearch", "tournamentMatchSearchText", "tournamentPreviewRound",
-  "roundSetupPayload", "teamTableSetupPayload", "datetimeLocalToIso", "datetimeLocalValue"];
+  "roundDeadlinePayload", "roundPairingsText", "tournamentRegisteredFactions", "tournamentFactionsLabel", "roundSetupPayload", "teamTableSetupPayload", "datetimeLocalToIso", "datetimeLocalValue"];
 const functions = names.map(name => {
   const body = source.match(new RegExp(`function ${name}\\([^\\n]*\\) \\{[\\s\\S]*?\\r?\\n\\}`))?.[0];
   assert.ok(body, name);
   return body;
 }).join("\n");
-const ui = new Function(`${functions}; return { ${names.join(", ")} };`)();
+const ui = new Function("t", `${functions}; return { ${names.join(", ")} };`)(key => key);
 
 test("round search finds nicknames, roster/club names, visible factions and public Telegram contacts", () => {
   const text = ui.tournamentMatchSearchText({ rosterA: {
@@ -54,4 +54,14 @@ test("solo and team setup send an absolute optional deadline and restore it in t
   assert.equal(ui.roundSetupPayload(form, { participantMode: "team" }).endsAt, null);
   delete form.elements.roundEndsAt;
   assert.equal(Object.hasOwn(ui.roundSetupPayload(form, { participantMode: "team" }), "endsAt"), false);
+});
+
+test("Telegram pairings use match identities, visible factions and one line per assigned match", () => {
+  const first = { displayName: "One", user: { telegramContact: "https://t.me/first_player" }, faction: "Deathwatch" };
+  const second = { displayName: "Two", user: { telegramContact: "@second_player" }, faction: "Ratlings" };
+  const proxy = { displayName: "Guest", user: { telegramContact: "@broken tag" }, faction: "Hidden", factionHidden: true };
+  const text = ui.roundPairingsText({ matches: [
+    { participantA: first, participantB: second }, { participantA: proxy, isBye: true }, {}
+  ] });
+  assert.equal(text, "@first_player (Deathwatch) vs @second_player (Ratlings)\nGuest (tournaments.participant.factionHidden) vs tournaments.match.byeUpper");
 });

@@ -2832,6 +2832,14 @@ function tournamentPreviewRound(rounds = []) {
     || ordered[0] || null;
 }
 
+function roundDeadlineField(round = {}) {
+  return `<div class="field round-deadline-field">
+    <label for="round-ends-at">${t("admin.roundSetup.deadline")}</label>
+    <input id="round-ends-at" name="roundEndsAt" type="datetime-local" value="${escapeHtml(datetimeLocalValue(round.endsAt || round.metadata?.endsAt))}" aria-describedby="round-deadline-hint">
+    <span class="field-help" id="round-deadline-hint">${escapeHtml(t("admin.roundSetup.deadlineHint", { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }))}</span>
+  </div>`;
+}
+
 function tournamentRoundDeadlineMarkup(round) {
   const endsAt = round?.endsAt || round?.metadata?.endsAt;
   if (!endsAt || !Number.isFinite(Date.parse(endsAt))) return `<span class="muted">${t("tournaments.round.noDeadline")}</span>`;
@@ -2897,6 +2905,20 @@ function tournamentCompactHeaderMarkup(data, options = {}) {
   </header>`;
 }
 
+function roundPairingsText(round) {
+  function playerLabel(player) {
+    if (!player) return t("admin.roundSetup.emptySlot");
+    const contact = String(player.user?.telegramContact || "").trim();
+    const handle = contact.match(/^(?:@|(?:https?:\/\/)?(?:t\.me|telegram\.me)\/)?([a-z][a-z0-9_]{0,31})\/?$/i);
+    const name = handle ? "@" + handle[1] : player.displayName;
+    return `${name} (${tournamentFactionsLabel(player)})`;
+  }
+  return round.matches.filter(match => match.participantA || match.participantB).map(match => {
+    if (match.isBye) return `${playerLabel(match.participantA || match.participantB)} vs ${t("tournaments.match.byeUpper")}`;
+    return `${playerLabel(match.participantA)} vs ${playerLabel(match.participantB)}`;
+  }).join("\n");
+}
+
 function tournamentPreviewMarkup(data) {
   const tournament = data.tournament || {};
   const isTeam = tournament.participantMode === "team";
@@ -2925,6 +2947,11 @@ function tournamentPreviewMarkup(data) {
         ${!tables.length ? `<p class="muted">${t("tournaments.preview.mapNotSet")}</p>` : ""}`
         : `<p class="empty">${t("tournaments.preview.noRound")}</p>`}
     </section>
+    ${!isTeam && round?.matches?.some(match => match.participantA || match.participantB) ? `<div class="field">
+      <div class="row-actions"><button type="button" class="small-button" data-round-pairings-text>${t("tournaments.round.generateText")}</button></div>
+      <textarea data-round-pairings-output aria-label="${t("tournaments.round.generateText")}" rows="8" readonly hidden></textarea>
+      <span class="field-help" data-round-pairings-status role="status"></span>
+    </div>` : ""}
     ${tournament.description ? `<div class="public-tournament-description markdown-content">${markdownToHtml(tournament.description)}</div>` : ""}
     ${tournamentRulesLinkMarkup(tournament)}
   </div>`;
@@ -4172,7 +4199,7 @@ function loadAdminUi() {
   if (adminUiPromise) return adminUiPromise;
   adminUiPromise = new Promise((resolve) => {
     const script = document.createElement("script");
-    script.src = "/admin.js?v=my-registration";
+    script.src = "/admin.js?v=round-pairings-deadline";
     // Resolves either way: a failed load leaves the placeholder below in
     // charge, so the rest of the page still renders for the administrator.
     script.onload = () => resolve(window.TGTV_ADMIN || null);
@@ -10768,6 +10795,22 @@ async function refreshTournamentParticipantView(tournament) {
 }
 
 function wireTournamentInfoControls(data, options = {}) {
+  const pairingsButton = document.querySelector("[data-round-pairings-text]");
+  onLive(pairingsButton, "click", async () => {
+    const text = roundPairingsText(tournamentPreviewRound(data.rounds));
+    const output = document.querySelector("[data-round-pairings-output]");
+    const status = document.querySelector("[data-round-pairings-status]");
+    output.value = text;
+    output.hidden = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      status.textContent = t("admin.tournament.detail.copied");
+    } catch {
+      output.focus();
+      output.select();
+      status.textContent = t("tournaments.round.copyManually");
+    }
+  });
   wireTournamentResultsControls(data);
   wireLeaderboardProfiles();
   wireTournamentRoundTabs();
@@ -10988,6 +11031,7 @@ function renderRoundSetupModal(preview) {
           <button class="ghost-button" type="button" data-round-setup-close>${t("common.cancel")}</button>
         </div>
         <form class="round-setup-form" data-round-setup-form>
+          ${tournament.venueMode === "tts" && !preview.tableOnly ? roundDeadlineField(round) : ""}
           ${!preview.tableOnly ? `<div class="round-setup-tools">
             ${preview.prepared ? '<strong data-round-setup-summary aria-live="polite"></strong>' : ""}
             <button class="small-button" type="button" data-round-setup-shuffle>${t("admin.roundSetup.shuffle")}</button>
@@ -11000,11 +11044,6 @@ function renderRoundSetupModal(preview) {
             ).join("")}
           </div>
           ${tournament.format === "swiss" && !preview.teamRound && !preview.tableOnly ? `<div><button class="small-button" type="button" data-round-setup-add-empty>${t("admin.roundSetup.addEmpty")}</button></div>` : ""}
-          ${tournament.venueMode === "tts" && !preview.activePairings && !preview.tableOnly ? `<div class="field round-deadline-field">
-            <label for="round-ends-at">${t("admin.roundSetup.deadline")}</label>
-            <input id="round-ends-at" name="roundEndsAt" type="datetime-local" value="${escapeHtml(datetimeLocalValue(round.endsAt || round.metadata?.endsAt))}" aria-describedby="round-deadline-hint">
-            <span class="field-help" id="round-deadline-hint">${escapeHtml(t("admin.roundSetup.deadlineHint", { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }))}</span>
-          </div>` : ""}
           ${preview.activePairings ? "" : preview.tableOnly ? teamTableSetupFields(tables, tournament.venueMode, preview.lines === false && tournament.venueMode === "tts" && tournament.pairingType !== "sword_shield_classic") : preview.teamRound ? teamRoundMissionFields(tables, round, preview.reuseLines, tournament) : roundMissionFields(tournament, round)}
           <div class="row-actions">
             <button class="primary-button" type="submit">${t(preview.activePairings || preview.tableOnly ? "common.save" : preview.prepared ? "admin.roundSetup.prepareSubmit" : preview.restoredDraft ? "admin.roundSetup.regenerateSubmit" : "admin.roundSetup.submit")}</button>
@@ -11404,7 +11443,7 @@ function wireRoundSetupModal(tournament, tables, preview = {}) {
           : `/api/admin/tournaments/${tournament.id}/rounds/next`, {
           method: preview.activePairings || preview.tableOnly ? "PATCH" : "POST",
           body: preview.activePairings
-            ? { expectedRevision: preview.revision, matchups: [...event.currentTarget.querySelectorAll(".round-setup-match-row")].map(row => ({
+            ? { expectedRevision: preview.revision, ...roundDeadlinePayload(event.currentTarget), matchups: [...event.currentTarget.querySelectorAll(".round-setup-match-row")].map(row => ({
                 matchId: row.dataset.roundMatchId || null,
                 participantAId: row.querySelector('[name="participantAId"]').value || null,
                 participantBId: row.querySelector('[name="participantBId"]').value || null,
@@ -11493,9 +11532,13 @@ function updateRoundSetupTableDeployment(select) {
   help.textContent = deployment ? t("tournaments.mission.deployment", { layout: mapLayoutLabel(table) }) : t("admin.roundSetup.deploymentAuto");
 }
 
+function roundDeadlinePayload(form) {
+  return form.elements.roundEndsAt ? { endsAt: datetimeLocalToIso(form.elements.roundEndsAt.value) || null } : {};
+}
+
 function roundSetupPayload(form, tournament) {
   const rows = Array.from(form.querySelectorAll(".round-setup-match-row"));
-  const deadline = form.elements.roundEndsAt ? { endsAt: datetimeLocalToIso(form.elements.roundEndsAt.value) || null } : {};
+  const deadline = roundDeadlinePayload(form);
   if (tournament.participantMode === "team") {
     return {
       ...deadline,

@@ -666,6 +666,9 @@ function adminTournamentActionButtons(data, tab) {
   }
   if ((!tab || tab === "matches") && tournament.status === "in_progress") {
     const rollbackState = rollbackRoundActionState(data);
+    if (tournament.venueMode === "tts" && data.rounds?.some(round => round.status === "active")) {
+      buttons.push(`<button type="button" class="small-button" data-admin-tournament-action="edit-round-deadline">${t("admin.round.editDeadline")}</button>`);
+    }
     if (tournament.participantMode !== "team" && tournament.format === "swiss" &&
         data.rounds?.[data.rounds.length - 1]?.status === "active" && !tournament.roundDraft) {
       buttons.push(`<button class="small-button" data-admin-tournament-action="edit-active-pairings">${t("admin.round.editPairings")}</button>`);
@@ -2405,6 +2408,35 @@ function adminTournamentBodyFromForm(form, options = {}) {
   return body;
 }
 
+function showRoundDeadlineDialog(tournament, round, starting) {
+  const title = t(starting ? "admin.tournament.action.start" : "admin.round.editDeadline");
+  const dialog = administrationDialog(title, `<form class="admin-dialog-form">
+    ${starting ? `<p>${t("dialog.admin.startTournament")}</p>` : ""}
+    ${roundDeadlineField(round)}
+    <div class="row-actions"><button type="submit" class="primary-button">${starting ? title : t("common.save")}</button></div>
+  </form>`);
+  dialog.querySelector("form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const submit = form.querySelector('[type="submit"]');
+    if (submit.disabled) return;
+    submit.disabled = true;
+    try {
+      const body = roundDeadlinePayload(form);
+      const path = starting ? "start" : `rounds/${round.id}/deadline`;
+      if (!starting) body.expectedEndsAt = round.metadata?.endsAt ?? null;
+      await api(`/api/admin/tournaments/${tournament.id}/${path}`, { method: starting ? "POST" : "PATCH", body });
+      dialog.close();
+      state.tournamentInfoTab = "matches";
+      await loadTournamentAdmin();
+      renderTournaments();
+    } catch (error) {
+      if (dialog.open) dialog.querySelector("[data-dialog-error]").textContent = error.message;
+      else setMessage(error.message, true);
+    } finally { submit.disabled = false; }
+  });
+}
+
 async function runAdminTournamentAction(action) {
   const tournament = state.adminTournamentDetail?.tournament;
   if (!tournament) return;
@@ -2433,7 +2465,16 @@ async function runAdminTournamentAction(action) {
       await api(`/api/admin/tournaments/${tournament.id}/registration/reopen`, {
         method: "POST", body: { expectedFirstRoundId: first?.id ?? null }
       });
+    } else if (action === "edit-round-deadline") {
+      const round = tournamentPreviewRound(state.adminTournamentDetail.rounds);
+      if (round) showRoundDeadlineDialog(tournament, round, false);
+      return;
     } else if (action === "start") {
+      if (tournament.venueMode === "tts") {
+        const round = preparedFirstRound(state.adminTournamentDetail);
+        if (round) showRoundDeadlineDialog(tournament, round, true);
+        return;
+      }
       if (!await confirmAction({ message: t("dialog.admin.startTournament"), confirmLabel: t("admin.tournament.action.start"), danger: false })) return;
       await api(`/api/admin/tournaments/${tournament.id}/start`, { method: "POST" });
       state.tournamentInfoTab = "matches";

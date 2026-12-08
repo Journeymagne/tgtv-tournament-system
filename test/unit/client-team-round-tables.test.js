@@ -31,7 +31,7 @@ test("round generation submits all three new table selections alongside team pai
     elements[`teamLayout-${index}`] = { value: String(index + 4) };
     return { killzone, deployment: index + 4 };
   });
-  const payload = new Function(`${sourceOf("teamTableSetupPayload")}; ${sourceOf("roundSetupPayload")}; return roundSetupPayload;`)();
+  const payload = new Function(`${sourceOf("roundDeadlinePayload")}; ${sourceOf("teamTableSetupPayload")}; ${sourceOf("roundSetupPayload")}; return roundSetupPayload;`)();
   assert.deepEqual(payload({ elements, querySelectorAll: () => [] }, { participantMode: "team" }), { tables: expected, matchups: [] });
 });
 

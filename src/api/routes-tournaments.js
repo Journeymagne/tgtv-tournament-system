@@ -354,6 +354,14 @@ module.exports = [
     tx: true
   },
   {
+    method: "PATCH",
+    path: "/api/admin/tournaments/:id/rounds/:roundId/deadline",
+    handler: tournaments.updateRoundDeadlineAdmin,
+    permission: "tournament.manage",
+    auth: "user",
+    tx: true
+  },
+  {
     method: "GET",
     path: "/api/admin/tournaments/:id/rounds/:roundId/pairings",
     handler: tournaments.getActivePairingsAdmin,

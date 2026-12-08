@@ -2,6 +2,11 @@
 
 KT Companion release history, newest first.
 
+## 1.10.12 — 8 December 2026
+
+- Copy pairings for Telegram below the current round in an individual tournament. Each line lists both players and their Kill Teams. A player’s tournament name appears when a Telegram handle is unavailable.
+- TTS tournament organizers can set a deadline during round setup or at tournament start and edit the active round’s deadline in Matches. Players see the time in their own time zone.
+
 ## 1.10.11 — 8 December 2026
 
 - Players can change their Kill Team and registration answers in the My registration tab and keep their tournament spot. The tab stays available until the tournament starts, including after registration closes.

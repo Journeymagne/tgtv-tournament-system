@@ -20,7 +20,7 @@ const {
 } = require("./views");
 const { attachTournamentGameDetails } = require("./tournament-game-details");
 const { buildTournamentPreview } = require("../domain/tournaments/preview");
-const { normalizeRoundDeadline } = require("../domain/tournaments/round-deadline");
+const { normalizeRoundDeadline, roundDeadlinePatch } = require("../domain/tournaments/round-deadline");
 const { buildStandings } = require("../domain/tournaments/standings");
 const { matchParticipant, participantResultKey, winnerParticipantIdFromResult, assertMatchWinner, tournamentResultSnapshot } = require("../domain/tournaments/results");
 const { calculateSubmittedResult, parseKillzone } = require("../domain/scoring");
@@ -1048,6 +1048,26 @@ async function activePairingsContext(client, user, params, forUpdate = false) {
   return { tournament, round, participants, matches, tables, revision };
 }
 
+async function updateRoundDeadlineAdmin({ client, user, params, body = {} }) {
+  const tournament = await requireTournament(client, params.id, { forUpdate: true });
+  if (!canManageTournament(user, tournament)) throw new HttpError(403, "Tournament access required");
+  const roundId = requirePositiveIntId(params.roundId, 404, "Round not found");
+  const rounds = await roundsRepo.listByTournament(client, tournament.id);
+  const round = rounds.find(item => item.id === roundId);
+  if (!round) throw new HttpError(404, "Round not found");
+  if (tournament.status !== TOURNAMENT_STATUSES.IN_PROGRESS || round.status !== ROUND_STATUSES.ACTIVE ||
+      round.id !== rounds.filter(item => item.status === ROUND_STATUSES.ACTIVE).at(-1)?.id) throw new HttpError(409, "Only the current active round can be edited");
+  if (!Object.hasOwn(body, "endsAt")) throw new ValidationError("Provide the round deadline");
+  const previous = round.metadata?.endsAt ?? null;
+  if (body.expectedEndsAt !== previous) throw new HttpError(409, "Round deadline changed. Reopen the editor");
+  const deadline = roundDeadlinePatch(tournament, body);
+  await roundsRepo.update(client, round.id, { metadata: { ...round.metadata, ...deadline } });
+  await audit(client, tournament, user, "round_deadline_edit", {
+    entityType: "round", entityId: round.id, before: { endsAt: previous }, after: deadline
+  });
+  return deadline;
+}
+
 async function getActivePairingsAdmin({ client, user, params }) {
   const { round, participants, matches, tables, revision } = await activePairingsContext(client, user, params);
   const editable = matches.filter(pairingIsEditable);
@@ -1068,7 +1088,7 @@ async function updateActivePairingsAdmin({ client, user, params, body = {} }) {
   const { tournament, round, participants, matches, tables, revision } = await activePairingsContext(client, user, params, true);
   if (body.expectedRevision !== revision) throw new HttpError(409, "Round changed. Reopen the pairing editor and try again");
   if (!Array.isArray(body.matchups) || body.matchups.length > 128 ||
-      Object.keys(body).some(key => !["matchups", "expectedRevision"].includes(key))) {
+      Object.keys(body).some(key => !["matchups", "expectedRevision", "endsAt"].includes(key))) {
     throw new ValidationError("Provide the editable round pairings");
   }
   const editable = matches.filter(pairingIsEditable);
@@ -1138,7 +1158,8 @@ async function updateActivePairingsAdmin({ client, user, params, body = {} }) {
   const completed = after.length > 0 && after.every(match => match.status === MATCH_STATUSES.COMPLETED);
   await roundsRepo.update(client, round.id, {
     status: completed ? ROUND_STATUSES.COMPLETED : ROUND_STATUSES.ACTIVE,
-    completedAt: completed ? nowIso() : null
+    completedAt: completed ? nowIso() : null,
+    ...(Object.hasOwn(body, "endsAt") ? { metadata: { ...round.metadata, ...roundDeadlinePatch(tournament, body) } } : {})
   });
   await audit(client, tournament, user, "round_pairings_edit", {
     entityType: "round", entityId: round.id, before: { matches }, after: { matches: after }
@@ -1684,7 +1705,7 @@ async function startAdmin({ client, user, params, body = {} }) {
   await roundsRepo.update(client, first.id, {
     status: ROUND_STATUSES.ACTIVE,
     startedAt: updated.startedAt,
-    metadata: { ...first.metadata, activatedParticipantIds: [] }
+    metadata: { ...first.metadata, ...roundDeadlinePatch(tournament, body), activatedParticipantIds: [] }
   });
   for (const match of matches) {
     const status = match.isBye ? MATCH_STATUSES.COMPLETED
@@ -2561,6 +2582,7 @@ module.exports = {
   bulkParticipants,
   updateParticipant,
   removeParticipant,
+  updateRoundDeadlineAdmin,
   getActivePairingsAdmin,
   updateActivePairingsAdmin,
   previewMatchResetAdmin,
@@ -2586,7 +2608,7 @@ module.exports = {
 // A preceding membership change must be visible at every write entry point.
 const { withProviderWriteAccess } = require("./authorization");
 for (const name of ["updateAdmin","deleteAdmin","publishAdmin","closeRegistration","reopenRegistration",
-  "addParticipant","bulkParticipants","updateParticipant","removeParticipant","updateActivePairingsAdmin",
+  "addParticipant","bulkParticipants","updateParticipant","removeParticipant","updateActivePairingsAdmin","updateRoundDeadlineAdmin",
   "resetMatchResultAdmin","updateSeeds","regenerateSeeds","startAdmin","generateNextRoundAdmin","rollbackLatestRoundAdmin",
   "addTableAdmin","updateTableAdmin","deleteTableAdmin","publishFinalStandingsAdmin","recalculateStandingsAdmin","saveMatchResultAdmin"]) {
   module.exports[name] = withProviderWriteAccess(module.exports[name]);

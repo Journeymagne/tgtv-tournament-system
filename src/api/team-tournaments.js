@@ -5,7 +5,7 @@ const { freshUser, withProviderWriteAccess } = require("./authorization");
 const crypto = require("node:crypto");
 const { HttpError, ValidationError } = require("../http/io");
 const { requirePositiveIntId } = require("./params");
-const { normalizeRoundDeadline } = require("../domain/tournaments/round-deadline");
+const { normalizeRoundDeadline, roundDeadlinePatch } = require("../domain/tournaments/round-deadline");
 const pairingWarnings = require("./pairing-warnings");
 const { clearPreparedRounds, requirePreparedFirstRound } = require("./tournament-preparation");
 const tournamentsRepo = require("../db/repositories/tournaments");
@@ -534,7 +534,10 @@ async function startTournament(client, tournament, user, body = {}) {
     });
   }
   const updated = await tournamentsRepo.update(client, tournament.id, { status: "in_progress", startedAt: nowIso() });
-  await roundsRepo.update(client, first.id, { status: "active", startedAt: updated.startedAt });
+  await roundsRepo.update(client, first.id, {
+    status: "active", startedAt: updated.startedAt,
+    metadata: { ...first.metadata, ...roundDeadlinePatch(tournament, body) }
+  });
   await audit(client, updated, user, "team_tournament_start", { metadata: { rosterCount: competitive.length, byeSupported: false, tables } });
   return tournamentData(client, updated, user, { includeAudit: true });
 }

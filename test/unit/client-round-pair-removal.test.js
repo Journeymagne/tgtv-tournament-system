@@ -51,6 +51,6 @@ test("removing a preparation row releases its selections and omits it from the s
   assert.deepEqual(rows, [keptRow]);
   assert.equal(refreshes, previousRefreshes + 1);
   assert.equal(warnings, previousWarnings + 1);
-  const payload = new Function(functionSource("roundSetupPayload") + "; return roundSetupPayload;")()(form, { venueMode: "irl" });
+  const payload = new Function(functionSource("roundDeadlinePayload") + "\n" + functionSource("roundSetupPayload") + "; return roundSetupPayload;")()(form, { venueMode: "irl" });
   assert.deepEqual(payload.matchups, [{ participantAId: "3", participantBId: "4", tableId: "9" }]);
 });

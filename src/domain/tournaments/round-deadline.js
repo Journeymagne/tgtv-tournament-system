@@ -16,4 +16,10 @@ function normalizeRoundDeadline(value) {
   return date.toISOString();
 }
 
-module.exports = { normalizeRoundDeadline };
+function roundDeadlinePatch(tournament, body) {
+  if (!Object.hasOwn(body, "endsAt")) return {};
+  if (tournament.venueMode !== "tts") throw new ValidationError("Round deadlines are available for TTS tournaments");
+  return { endsAt: normalizeRoundDeadline(body.endsAt) };
+}
+
+module.exports = { normalizeRoundDeadline, roundDeadlinePatch };
