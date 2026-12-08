@@ -2,6 +2,11 @@
 
 KT Companion release history, newest first.
 
+## 1.10.11 — 8 December 2026
+
+- Players can change their Kill Team and registration answers in the My registration tab and keep their tournament spot. The tab stays available until the tournament starts, including after registration closes.
+- In team tournaments, each roster member can change their own Kill Team. The captain and a team leader on the roster can edit the team's shared answers.
+
 ## 1.10.10 — 7 December 2026
 
 - Organizers can add text fields, dropdowns and checkboxes to tournament registration, reorder them and choose which questions are required.

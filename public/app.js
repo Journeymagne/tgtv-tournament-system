@@ -172,6 +172,7 @@ function setLiveContent(element, html, live = false) {
 }
 
 function liveTournamentInterval(data, tab) {
+  if (tab === "my-registration") return 10000;
   if (data?.tournament?.status !== "in_progress") return 0;
   return tab === "matches" || tab === "stats" ? 5000 : tab === "standings" || tab === "preview" ? 15000 : 0;
 }
@@ -238,6 +239,8 @@ function applyLiveRefresh(target, data) {
     const { isAdmin, isSuperAdmin, managedTournamentIds, providerMemberships, capabilities } = data._livePermissions;
     Object.assign(state.me, { isAdmin, isSuperAdmin, managedTournamentIds, providerMemberships, capabilities });
   }
+  // Keep the player's draft while the registration is still editable. Saving checks the form version.
+  if (target.kind === "tournament" && state.tournamentInfoTab === "my-registration" && canOpenMyRegistration(data)) return;
   const restore = preserveTeamPairingDrafts();
   if (target.kind === "tournament") renderPublicTournament(data, true);
   else if (target.kind === "pairing") {
@@ -2051,6 +2054,7 @@ async function renderPublicTournamentRoute(slug, options = {}) {
         state.tournamentInfoTab = "participants";
       }
     }
+    if (window.location.hash === "#my-registration") state.tournamentInfoTab = "my-registration";
     renderPublicTournament(data);
   } catch (err) {
     if (requestId !== publicTournamentRequestId || !isCurrentPublicTournamentRoute(slug)) return;
@@ -2109,7 +2113,7 @@ function leagueResultsActions(leagues = []) {
   return `<details class="league-results-menu"><summary class="small-button">${label}</summary><div>${leagues.map(league => link(league, league.name)).join("")}</div></details>`;
 }
 
-function renderPublicTournament(data, live = false) {
+function renderPublicTournament(data, live = false, registrationSaved = false) {
   const tournament = data.tournament || {};
   const admin = Boolean(data.management && state.me && canManageTournamentUi(tournament));
   state.publicTournamentDetail = data;
@@ -2128,6 +2132,8 @@ function renderPublicTournament(data, live = false) {
     </div>
   `, live);
   wirePublicTournamentNav(data, { admin });
+  const registrationPanel = container.querySelector("[data-my-registration]");
+  if (registrationPanel) wireMyRegistration(registrationPanel, data.tournament, registrationSaved);
   scopeAdministrationLinks(document.querySelector("[data-content]"));
   liveRefresh.schedule();
 }
@@ -2220,8 +2226,9 @@ function wireTournamentEditButtons(root = document) {
   });
 }
 
-function tournamentRegistrationFieldsHtml(tournament) {
+function tournamentRegistrationFieldsHtml(tournament, answers = {}) {
   return (tournament.registrationFields || []).filter(field => field.visible).map(field => {
+    const value = answers[field.id];
     const key = escapeHtml(field.id);
     const id = `tournament-registration-answer-${key}`;
     const hintId = `tournament-registration-hint-${key}`;
@@ -2231,19 +2238,75 @@ function tournamentRegistrationFieldsHtml(tournament) {
       + (hint ? ` aria-describedby="${hintId}"` : "");
     const title = escapeHtml(field.title) + (field.required ? ` <small>(${t("tournaments.registration.required")})</small>` : "");
     if (field.type === "checkbox") {
-      return `<div class="field"><label class="checkbox-line" for="${id}"><input type="checkbox" ${attributes}><span>${title}</span></label>${hint}</div>`;
+      return `<div class="field"><label class="checkbox-line" for="${id}"><input type="checkbox" ${attributes} ${value === true ? "checked" : ""}><span>${title}</span></label>${hint}</div>`;
     }
     let control;
     if (field.type === "select") {
-      const options = field.choices.map(choice => `<option value="${escapeHtml(choice)}">${escapeHtml(choice)}</option>`).join("");
+      const options = field.choices.map(choice => `<option value="${escapeHtml(choice)}" ${choice === value ? "selected" : ""}>${escapeHtml(choice)}</option>`).join("");
       control = `<select ${attributes}><option value="">${t("common.chooseFromList")}</option>${options}</select>`;
     } else if (field.type === "textarea") {
-      control = `<textarea ${attributes} rows="3" maxlength="4000"></textarea>`;
+      control = `<textarea ${attributes} rows="3" maxlength="4000">${escapeHtml(value ?? "")}</textarea>`;
     } else {
-      control = `<input type="text" ${attributes} maxlength="500">`;
+      control = `<input type="text" ${attributes} maxlength="500" value="${escapeHtml(value ?? "")}">`;
     }
     return `<div class="field"><label for="${id}">${title}</label>${control}${hint}</div>`;
   }).join("");
+}
+
+function myRegistrationTitle() {
+  return adminLabel("Моя регистрация", "My registration");
+}
+
+function canOpenMyRegistration(data) {
+  const tournament = data.tournament;
+  if (!state.me || tournament.startedAt || !["draft", "registration_open", "registration_closed"].includes(tournament.status)) return false;
+  if (tournament.participantMode !== "team") return Boolean(tournament.viewer?.participantId);
+  return (data.rosters || []).some(roster => !["withdrawn", "finished"].includes(roster.status)
+    && roster.members?.some(member => member.userId === state.me.id && !member.endedAt));
+}
+
+async function wireMyRegistration(panel, tournament, saved = false) {
+  const path = `/api/tournaments/${tournament.id}/my-registration`;
+  try {
+    const model = await api(path);
+    if (!panel.isConnected) return;
+    panel.innerHTML = `<form class="tournament-registration-form">
+      ${tournamentFactionFields(tournament, "faction", model)}
+      ${tournamentRegistrationFieldsHtml({ registrationFields: model.fields }, model.answers)}
+      <button class="primary-button" type="submit">${t("common.save")}</button>
+      <p role="status" aria-live="polite">${saved ? adminLabel("Изменения сохранены", "Changes saved") : ""}</p>
+    </form>`;
+    const form = panel.querySelector("form");
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const button = form.querySelector('[type="submit"]');
+      button.disabled = true;
+      try {
+        await api(path, { method: "PATCH", body: {
+          version: model.version, factions: factionsFromForm(form, "faction"),
+          ...(model.canEditAnswers ? { registrationAnswers: tournamentRegistrationAnswersFromForm(form) } : {})
+        } });
+        if (!panel.isConnected) return;
+        const fresh = await loadPublicTournament(tournament.slug, { force: true });
+        if (!panel.isConnected) return;
+        renderPublicTournament(fresh, false, true);
+      } catch (error) {
+        if (!panel.isConnected) return;
+        form.querySelector('[role="status"]').textContent = error.message;
+        if ([403, 409].includes(error.status)) {
+          button.disabled = true;
+          const reload = document.createElement("button");
+          reload.type = "button";
+          reload.className = "small-button";
+          reload.textContent = adminLabel("Обновить заявку", "Reload registration");
+          reload.onclick = () => renderPublicTournamentRoute(tournament.slug, { force: true });
+          form.append(reload);
+        } else button.disabled = false;
+      }
+    });
+  } catch (error) {
+    if (panel.isConnected) panel.textContent = error.message;
+  }
 }
 
 function tournamentRegistrationAnswersFromForm(form) {
@@ -2876,6 +2939,7 @@ function tournamentInfoPanel(data, options = {}) {
   const wrapperClass = options.admin && !options.publicRoute ? "tournament-info-panel wide-panel tournament-compact-page" : "card panel wide-panel tournament-compact-page";
   const tabActions = options.tabActions?.(activeTab);
   const titleByTab = {
+    "my-registration": myRegistrationTitle(),
     results: t("results.title"),
     standings: t("tournaments.tab.standings"),
     matches: t("tournaments.tab.matches"),
@@ -2921,6 +2985,7 @@ function tournamentInfoTabDefinitions(data, options = {}) {
     { id: "matches", label: t("tournaments.tab.matches") },
     { id: "stats", label: t("tournaments.tab.stats") }
   ];
+  if (options.publicRoute && canOpenMyRegistration(data)) tabs.splice(resultTabs.length + 1, 0, { id: "my-registration", label: myRegistrationTitle() });
   if (data?.tournament?.participantMode === "team") {
     tabs.push({ id: "participants", label: t("teams.tournament.rosters") });
   }
@@ -2952,6 +3017,7 @@ function tournamentInfoTabs(activeTab, data, options = {}) {
 }
 
 function tournamentInfoTabContent(activeTab, data, options = {}) {
+  if (activeTab === "my-registration") return '<div data-my-registration><p class="muted">' + t("tournaments.loading") + '</p></div>';
   if (activeTab === "results") return tournamentResultsMarkup(data);
   if (activeTab === "preview") return tournamentPreviewMarkup(data);
   if (activeTab === "settings" && options.admin) return adminUi().adminTournamentSettingsContent(data);
@@ -10725,7 +10791,9 @@ function wireTournamentTabButtons(root, data, options) {
     onLive(button, "click", async () => {
       const tab = button.dataset.tournamentInfoTab || "preview";
       state.tournamentInfoTab = tab;
-      if (options.publicRoute && window.location.hash === "#settings" && state.tournamentInfoTab !== "settings") {
+      if (options.publicRoute && tab === "my-registration") {
+        pushAppLocation(tournamentPublicPath(data.tournament.slug) + "#my-registration", { replace: true });
+      } else if (options.publicRoute && (window.location.hash === "#my-registration" || (window.location.hash === "#settings" && tab !== "settings"))) {
         pushAppLocation(tournamentPublicPath(data.tournament.slug), { replace: true });
       }
       const origin = navigationUrl();

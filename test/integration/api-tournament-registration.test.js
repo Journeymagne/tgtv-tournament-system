@@ -158,3 +158,31 @@ test("roster payment persists, is admin-only and is private on tournament, roste
   await require("../../src/db/migrations/028_tournament_registration").up(getPool());
   assert.equal((await expect(admin.http.get(base(tournament)))).rosters[0].paid, false);
 });
+
+test("My registration updates the existing seat before start and protects its private answers", async () => {
+  const tournament = await cup({ registrationFields: [
+    { id: "city", type: "text", title: "City", required: true }
+  ] });
+  const entrant = await register("Entrant");
+  const other = await register("Other");
+  const path = `/api/tournaments/${tournament.id}`;
+  const { participant } = await expect(entrant.http.post(path + "/join", {
+    faction: "Kommandos", registrationAnswers: { city: "Yerevan" }
+  }));
+  await expect(admin.http.post(base(tournament) + "/registration/close"));
+  const form = await expect(entrant.http.get(path + "/my-registration"));
+  assert.equal(form.answers.city, "Yerevan");
+  const change = { version: form.version, factions: ["Pathfinders"], registrationAnswers: { city: "Gyumri" } };
+  await expect(other.http.get(path + "/my-registration"), 403);
+  await expect(other.http.patch(path + "/my-registration", change), 403);
+  await expect(entrant.http.patch(path + "/my-registration", change));
+  const saved = await expect(entrant.http.get(path + "/my-registration"));
+  assert.deepEqual(saved.factions, ["Pathfinders"]);
+  assert.equal(saved.answers.city, "Gyumri");
+  await expect(entrant.http.patch(path + "/my-registration", change), 409);
+  const detail = await expect(entrant.http.get(`/api/tournaments/${tournament.slug}`));
+  assert.equal(detail.tournament.viewer.participantId, participant.id);
+  await getPool().query("UPDATE tournaments SET status='in_progress', started_at=NOW() WHERE id=$1", [tournament.id]);
+  await expect(entrant.http.get(path + "/my-registration"), 409);
+  await expect(entrant.http.patch(path + "/my-registration", { ...change, version: saved.version }), 409);
+});

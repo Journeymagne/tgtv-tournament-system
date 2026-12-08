@@ -7,6 +7,7 @@ const killTeamStatistics = require("./kill-team-statistics");
 const admin = require("./admin");
 const tournaments = require("./tournaments");
 const calendar = require('./calendar-events');
+const myRegistration = require("./my-registration");
 const tournamentRegistration = require("./tournament-registration");
 const playerTeams = require("./player-teams");
 const teamTournaments = require("./team-tournaments");
@@ -28,6 +29,8 @@ module.exports = [
   { method: "GET", path: "/api/statistics/kill-team", handler: killTeamStatistics.get, auth: "none" },
   {method:'GET',path:'/api/admin/tournaments/:id/audit',handler:tournaments.auditPage,auth:'user',permission:'tournament.manage'},
   { method: "GET", path: "/api/admin/tournaments/:id/registration-answers/:kind/:entryId", handler: tournamentRegistration.getAnswers, auth: "user", permission: "tournament.manage" },
+  { method: "GET", path: "/api/tournaments/:id/my-registration", handler: myRegistration.get, auth: "user", permission: "tournament.participate" },
+  { method: "PATCH", path: "/api/tournaments/:id/my-registration", handler: myRegistration.update, auth: "user", tx: true },
   ...require("./miniapp").routes,
   ...require("./telegram").routes,
   { method: "PATCH", path: "/api/admin/tournaments/:id/owner", handler: accessManagement.transferOwner, auth: "admin", tx: true },
