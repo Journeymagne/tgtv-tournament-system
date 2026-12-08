@@ -94,6 +94,13 @@ test("2. every value is non-empty and plural objects carry all required forms", 
 
 test("3. protected terms survive translation verbatim", () => {
   for (const key of Object.keys(en)) {
+    // This organizer tooltip has approved Russian copy, including both game terms.
+    if (key === "admin.tournament.field.tacOpChoiceHint") {
+      assert.equal(ru[key], "Включает функционал скрытого выбора такопов и праймари перед матчем");
+      assert.equal(countTerm(en[key], "Tac Op"), 1);
+      assert.equal(countTerm(en[key], "Primary Op"), 1);
+      continue;
+    }
     const sourceForms = formsOf(en[key]);
     const targetForms = formsOf(ru[key]);
     for (const [form, target] of Object.entries(targetForms)) {
