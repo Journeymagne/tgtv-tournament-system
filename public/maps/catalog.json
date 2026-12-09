@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-06",
+  "updatedAt": "2026-12-10",
   "sets": [
     "Volkus 2024",
     "Volkus 2025",
@@ -8,6 +8,7 @@
     "Tomb World 2025",
     "Tomb World 2026",
     "Armageddon 2026",
+    "Hivesprawl",
     "Bheta-Decima 2025",
     "Non-Specific Killzone",
     "Octarius 2025",
@@ -495,6 +496,72 @@
       "height": 760,
       "sha256": "0da6d7cf9dcf5d1d08b1c35a5fc0c62fe26b6cd5080ccd09240b0a0ee74e18b5",
       "imageUrl": "/maps/Armageddon%202026/Map-06.png"
+    },
+    {
+      "set": "Hivesprawl",
+      "number": "1",
+      "slot": 1,
+      "file": "Hivesprawl/Map-01.png",
+      "source_attachment": "codex-clipboard-757ba031-a841-438e-94f3-3589323fc574.png",
+      "width": 1364,
+      "height": 1128,
+      "sha256": "2f1cd4edb3b4e7f0661d147518758ab041e33a72ab17933f51bfcfe8f51269fd",
+      "imageUrl": "/maps/Hivesprawl/Map-01.png"
+    },
+    {
+      "set": "Hivesprawl",
+      "number": "2",
+      "slot": 2,
+      "file": "Hivesprawl/Map-02.png",
+      "source_attachment": "codex-clipboard-757ba031-a841-438e-94f3-3589323fc574.png",
+      "width": 1364,
+      "height": 1128,
+      "sha256": "97335ad99ac5fcdb2ba1b4ab1bbf6744a2a7ed0424192b89da327bd4fd044258",
+      "imageUrl": "/maps/Hivesprawl/Map-02.png"
+    },
+    {
+      "set": "Hivesprawl",
+      "number": "3",
+      "slot": 3,
+      "file": "Hivesprawl/Map-03.png",
+      "source_attachment": "codex-clipboard-59befc13-46e8-4e53-817e-4e40406ae94f.png",
+      "width": 1364,
+      "height": 1128,
+      "sha256": "ed6aef31830eb0f581c2a9113cdafea7598bb036ee4ae024dab9926a260d75dc",
+      "imageUrl": "/maps/Hivesprawl/Map-03.png"
+    },
+    {
+      "set": "Hivesprawl",
+      "number": "4",
+      "slot": 4,
+      "file": "Hivesprawl/Map-04.png",
+      "source_attachment": "codex-clipboard-59befc13-46e8-4e53-817e-4e40406ae94f.png",
+      "width": 1364,
+      "height": 1128,
+      "sha256": "931beaf96b463c36867c7f4917f71a98d8ac66a443782a2094580fecae54dad7",
+      "imageUrl": "/maps/Hivesprawl/Map-04.png"
+    },
+    {
+      "set": "Hivesprawl",
+      "number": "5",
+      "slot": 5,
+      "file": "Hivesprawl/Map-05.png",
+      "source_attachment": "codex-clipboard-72cc0763-41d1-4c48-9d3d-7c0b950eb3a0.png",
+      "width": 1364,
+      "height": 1128,
+      "sha256": "2592458c1cd1592e27ff27666fd5eef6151f5637a63f75aaa0a3ac8c97299f0d",
+      "imageUrl": "/maps/Hivesprawl/Map-05.png"
+    },
+    {
+      "set": "Hivesprawl",
+      "number": "6",
+      "slot": 6,
+      "file": "Hivesprawl/Map-06.png",
+      "source_attachment": "codex-clipboard-72cc0763-41d1-4c48-9d3d-7c0b950eb3a0.png",
+      "width": 1364,
+      "height": 1128,
+      "sha256": "af2c9dfc51eb308bc3692024480b8bc2e25861e742226cf52d13f3e511d7acbf",
+      "imageUrl": "/maps/Hivesprawl/Map-06.png"
     },
     {
       "set": "Bheta-Decima 2025",

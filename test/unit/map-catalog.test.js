@@ -7,7 +7,8 @@ const catalog = require('../../public/map-catalog');
 const { parseKillzone } = require('../../src/domain/scoring');
 
 test('every catalog image exists and matches its recorded digest', () => {
-  assert.equal(catalog.maps.length, 85);
+  assert.equal(catalog.maps.length, 91);
+  assert.deepEqual(catalog.mapsFor('Hivesprawl').map(map => map.slot), [1, 2, 3, 4, 5, 6]);
   const keys = new Set();
   for (const map of catalog.maps) {
     const key = `${map.set}:${map.slot}`;

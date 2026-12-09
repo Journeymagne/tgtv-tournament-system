@@ -62,6 +62,7 @@ const killzoneOptions = [
   "Tomb World 2026",
   "Tomb World Any",
   "Armageddon 2026",
+  "Hivesprawl",
   "Bheta-Decima 2025",
   "Non-Specific Killzone",
   "Octarius 2025",

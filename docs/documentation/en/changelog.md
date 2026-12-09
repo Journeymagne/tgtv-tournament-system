@@ -2,6 +2,10 @@
 
 KT Companion release history, newest first.
 
+## 1.10.18 — 10 December 2026
+
+- The map catalog and tournament table settings now include Hivesprawl with six numbered layouts. Each map can be opened at full size.
+
 ## 1.10.17 — 9 December 2026
 
 - Password recovery now tells signed-in users when their account has no recovery email or the address still needs confirmation. Signed-out users can see when to contact an administrator for help.

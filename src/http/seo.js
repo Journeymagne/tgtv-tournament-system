@@ -213,7 +213,12 @@ function baseHead({ title, description, canonical, imageUrl, robots = "index, fo
 // one the visitor is in, and app.js fetches the other only if they switch.
 function appScript() {
   return ["maps/catalog-data.js", "map-catalog.js", "map-catalog-ui.js", "approved-ops-2026/manifest.js", "approved-ops-2026/archetypes.js", "approved-ops-2026/match.js", "custom-kill-teams.js", "game-data.js", "i18n.js", "live-refresh.js", "pairing-warnings.js", "tournament-tables.js", "table-layout.js", "tournament-results.js", "training/journey-ui.js", "resource-quotas.js", "pairing-instructions.js", "app.js"]
-    .map((file) => `<script src="/${file}?v=${file.startsWith('approved-ops-2026/') || ['custom-kill-teams.js', 'tournament-tables.js', 'tournament-results.js', 'table-layout.js'].includes(file) ? SHARED_ASSET_VERSION : ASSET_VERSION}" defer></script>`)
+    .map((file) => {
+      let version = ASSET_VERSION;
+      if (file === 'maps/catalog-data.js' || file === 'game-data.js') version = 'maps-hivesprawl';
+      else if (file.startsWith('approved-ops-2026/') || ['custom-kill-teams.js', 'tournament-tables.js', 'tournament-results.js', 'table-layout.js'].includes(file)) version = SHARED_ASSET_VERSION;
+      return `<script src="/${file}?v=${version}" defer></script>`;
+    })
     .join("\n");
 }
 

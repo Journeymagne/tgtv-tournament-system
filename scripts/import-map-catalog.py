@@ -61,10 +61,10 @@ for slot in range(1, 14): render('Squad-Games Gallowdark+', doc, slot+4, slot)
 for slot in range(2, 6):
     dest = root / 'Squad-Games Gallowdark+' / f'Reference-{slot}.png'
     doc[slot-1].get_pixmap(matrix=fitz.Matrix(2, 2)).save(dest)
-# The supplied 2026 diagrams already live in the repository. Keep their provenance
+# The supplied diagrams already live in the repository. Keep their provenance
 # when refreshing the older local catalog and PDF sources.
 existing_catalog = json.loads((root / 'catalog.json').read_text(encoding='utf-8'))
-supplied_sets = {'Volkus 2026', 'Tomb World 2026', 'Armageddon 2026'}
+supplied_sets = {'Volkus 2026', 'Tomb World 2026', 'Armageddon 2026', 'Hivesprawl'}
 imported = {(m['set'], m['slot']) for m in maps}
 maps.extend(m for m in existing_catalog['maps'] if m['set'] in supplied_sets and (m['set'], m['slot']) not in imported)
 for m in maps:
