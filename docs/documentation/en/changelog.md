@@ -2,6 +2,10 @@
 
 KT Companion release history, newest first.
 
+## 1.10.16 — 9 December 2026
+
+- Kill Team Studio authors can mark a team as a contest entry when first publishing it or change the mark when updating an existing publication. Contest entries carry a badge in the library. The contest and Seal of Approval filters can be used separately or together.
+
 ## 1.10.15 — 9 December 2026
 
 - Organizers can allow Kill Team Studio teams with the Seal of Approval in the tournament format settings. Players can select them at registration and when editing their entry or roster. The Custom tab tracks Studio teams, including games against official teams. Games involving a Studio team are excluded from general season statistics.

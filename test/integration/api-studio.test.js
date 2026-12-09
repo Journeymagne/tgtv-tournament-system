@@ -416,6 +416,50 @@ test('only the owner can rename a team and receives publication editing controls
   assert.equal((await rename(alpha, project.team.id, 'Deleted', 1)).status, 410);
 });
 
+test('library combines contest and approval filters before pagination and preserves contest status across saves', async () => {
+  const author = await account('ContestAuthor');
+  const first = model.newProject('contest-first', 'Contest Alpha');
+  const next = model.newProject('contest-next', 'Contest Beta');
+  const write = (revision, contestEntry, publish = true) => request(
+    '/api/studio/drafts/' + first.team.id + (publish ? '/publish' : ''), author,
+    { method: publish ? 'POST' : 'PUT', body: { project: first, revision, contestEntry } }
+  );
+  assert.equal((await write(0, 'yes')).status, 400);
+  const entered = await write(0, true);
+  assert.equal(entered.status, 200);
+  const id = entered.body.publicationId;
+  assert.equal(entered.body.contestEntry, true);
+  assert.equal((await save(author, next, 0, true)).body.contestEntry, false);
+  const admin = await account('ContestJudge');
+  await require('../helpers/access').grantOwner(pool, admin);
+  const seal = () => request('/api/studio/admin/library/' + id + '/approval', admin, {
+    method: 'PATCH', body: { approved: true, revision: 0, publicationRevision: 1 }
+  });
+  const library = async (params, expected, total = expected.length) => {
+    const result = await request('/api/studio/library?' + params);
+    assert.equal(result.status, 200);
+    assert.equal(result.body.total, total);
+    assert.deepEqual(result.body.teams.map(team => team.name), expected);
+  };
+  await library('q=Contest', [next.team.name, first.team.name]);
+  await library('contest=true', [first.team.name]);
+  await library('approved=true', []);
+  await library('contest=true&approved=true', []);
+  assert.equal((await seal()).status, 200);
+  await library('approved=true', [first.team.name]);
+  await library('contest=true&approved=true', [first.team.name]);
+  await library('contest=true&approved=true&q=Beta', []);
+  await library('contest=true&offset=1', [], 1);
+  assert.equal((await write(1, false, false)).status, 400);
+  assert.equal((await save(author, first, 1)).body.contestEntry, true);
+  assert.equal((await save(author, first, 2, true)).body.contestEntry, true);
+  assert.equal((await request('/api/studio/drafts', author)).body.teams.find(team => team.id === first.team.id).contestEntry, true);
+  assert.equal((await write(3, false)).body.contestEntry, false);
+  assert.equal((await request('/api/studio/library/' + id)).body.contestEntry, false);
+  await library('contest=true&approved=true', []);
+  await library('approved=true', [first.team.name]);
+});
+
 test('renaming updates draft and publication titles without publishing private edits', async () => {
   const alpha = await account('Alpha'), project = model.newProject('rename-published', 'Before');
   project.strategicPloys[0].body = 'Public rule';

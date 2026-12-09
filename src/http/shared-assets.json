@@ -1,5 +1,5 @@
 {
-  "version": "shared-ed6960dad8fb",
+  "version": "shared-95ad560c2694",
   "assets": [
     "miniapp/app.js",
     "training/app.js",
@@ -34,6 +34,8 @@
     "faq/faq.css",
     "studio/style.css",
     "account/account.js",
+    "studio/community.js",
+    "studio/cloud.js",
     "studio/login.js",
     "studio/account.js",
     "i18n/ru.js",

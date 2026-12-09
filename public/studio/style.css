@@ -941,10 +941,18 @@ input[type=color] {
   flex-shrink: 0;
 }
 
-#library-search-label {
-  max-width: 460px;
+.library-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px 20px;
   margin: 26px 0;
 }
+.library-controls[hidden] { display: none; }
+#library-search-label { flex: 1 1 240px; max-width: 460px; }
+.team-tile-top { flex-wrap: wrap; }
+#publish-options label { color: var(--ink); }
+#publish-options input { accent-color: var(--accent); }
 
 .team-grid {
   display: grid;
@@ -2321,7 +2329,7 @@ body[data-companion-section="studio"] .primary:hover {
   color: var(--ink);
 }
 
-#studio-workspace :is(input,textarea,select),
+#studio-workspace :is(input,textarea,select):where(:not([type="checkbox"])),
 body[data-companion-section="studio"] dialog :is(input,textarea,select) {
   background: var(--surface-input);
   color: var(--ink);

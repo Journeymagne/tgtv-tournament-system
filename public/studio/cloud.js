@@ -104,7 +104,7 @@ function create({request,storage,journal,loadProject,onChange=()=>{},onRemove=()
     // Even a clean editor may still display an older project. Advance its
     // revision only through accept(), after that project's content is loaded.
     entries.set(remote.id,{...remote,...local,name:local?.dirty?local.name:remote.name,logo:local?.dirty?local.logo:remote.logo,revision:local?(local.revision??0):remote.revision,remoteRevision:remote.revision,
-     publicationId:remote.publicationId,publishedAt:remote.publishedAt,approval:remote.approval,dirty:!!local?.dirty});
+     publicationId:remote.publicationId,publishedAt:remote.publishedAt,contestEntry:remote.contestEntry,approval:remote.approval,dirty:!!local?.dirty});
    }
    ready=true;notify();
   })().finally(()=>connection=null);
@@ -126,7 +126,7 @@ function create({request,storage,journal,loadProject,onChange=()=>{},onRemove=()
   // Upload this tab's snapshot, independent of browser storage and other tabs.
   if(!previous)void save(id).catch(()=>{});else soon();
  }
- function save(id,publish=false,pendingKey){
+ function save(id,publish=false,pendingKey,contestEntry){
   const job=queue.then(async()=>{
    if(recoveries.has(id)&&!remaining(id).length)return {...entries.get(recoveries.get(id)),recoveredFrom:id};
    if(isDeleted(id)){await forget(id);return}
@@ -149,7 +149,7 @@ function create({request,storage,journal,loadProject,onChange=()=>{},onRemove=()
     await writes.get(source.key);
     entry.saving=true;notify();
     const result=await api('/api/drafts/'+encodeURIComponent(id)+(publish?'/publish':''),{
-     method:publish?'POST':'PUT',body:JSON.stringify({project,revision:source.revision,recoveryId:source.recoveryId})
+     method:publish?'POST':'PUT',body:JSON.stringify({project,revision:source.revision,recoveryId:source.recoveryId,...(publish?{contestEntry}:{})})
     });
     if(isDeleted(id)){await forget(id);return}
     // Journal acknowledgement can await IndexedDB. Read the current editing
@@ -211,7 +211,7 @@ function create({request,storage,journal,loadProject,onChange=()=>{},onRemove=()
    await onRename(id,result.name);
    const local=entries.get(id),sameRevision=!local||local.revision===revision;
    entries.set(id,{...result,...local,name:result.name,updatedAt:result.updatedAt,
-    publicationId:result.publicationId,publishedAt:result.publishedAt,remoteRevision:result.revision,
+    publicationId:result.publicationId,publishedAt:result.publishedAt,contestEntry:result.contestEntry,remoteRevision:result.revision,
     revision:sameRevision?result.revision:local.revision,dirty:!!local?.dirty,
     conflict:!sameRevision||!!local?.conflict,
     error:sameRevision?(local?.error||''):'Есть другая версия команды. При сохранении ваши правки попадут в отдельный черновик аккаунта.'});
@@ -229,7 +229,7 @@ function create({request,storage,journal,loadProject,onChange=()=>{},onRemove=()
  function pendingProject(id){const record=pending.get(active.get(id));return !isDeleted(id)&&record?{key:record.key,project:JSON.parse(JSON.stringify(record.project))}:null}
  function adoptPending(id,key){if(!isDeleted(id)&&active.get(id)===key)detached.delete(key)}
  if(schedule)schedule(flush,15000);
- return {connect,track,save,remove,rename,syncRemoved,isDeleted,flush,api,accept,pendingProject,adoptPending,state:id=>entries.get(id),list:()=>[...entries.values()].filter(entry=>!isDeleted(entry.id)),isReady:()=>ready};
+ return {connect,track,save,publish:(id,contestEntry)=>save(id,true,undefined,contestEntry),remove,rename,syncRemoved,isDeleted,flush,api,accept,pendingProject,adoptPending,state:id=>entries.get(id),list:()=>[...entries.values()].filter(entry=>!isDeleted(entry.id)),isReady:()=>ready};
 }
 root.KTCloud={create};
 if(typeof module!=='undefined')module.exports=root.KTCloud;

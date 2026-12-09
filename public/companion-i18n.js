@@ -145,6 +145,7 @@
     ["Укажите число активаций у себя и соперника и кто владеет инициативой. Трекер строит порядок фазы Firefight: стороны чередуются, а когда у одной заканчиваются оперативники со статусом Ready, появляются окна Counteract.", "Enter your activations, your opponent's activations, and who has initiative. The tracker builds the Firefight phase order: activations alternate, and once one side runs out, counteract windows appear."],
     ["Counteract показано отдельным шагом стороны, у которой не осталось оперативников со статусом Ready. Оно необязательно и доступно оперативнику со статусом Expended и Order Engage один раз за Turning Point.", "Counteract is shown as a separate step for the side that has no ready operatives left. In-game it is optional and only available to an expended operative with an Engage order, once per turning point."],
     ["Редактор", "Editor"], ["Мои черновики", "My drafts"], ["Библиотека", "Library"], ["Библиотека команд", "Team library"],
+    ["На конкурс", "Contest entry"], ["Публикация команды", "Publish team"],
     ["Опубликовать", "Publish"], ["Публикую…", "Publishing…"], ["Обновить публикацию", "Update publication"],
     ["Сохранить команду", "Save team"], ["Сохраняю…", "Saving…"], ["Экспорт", "Export"],
     ["Сохранить ростер в .rosz", "Export roster (.rosz)"], ["Скачать ростер команды (.rosz)", "Download team roster (.rosz)"],

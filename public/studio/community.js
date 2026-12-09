@@ -41,7 +41,7 @@ function approvalText(approved){return root.KTUI?.locale()==='en'?(approved?'Rev
 function card(team,draft=false){
  const logo=KTModel.isLogo(team.logo)?'<img class="team-tile-logo" src="'+esc(team.logo)+'" alt="" width="96" height="96" loading="lazy">':'';
  const rename=draft||team.canRename?'<button data-rename-'+(draft?'draft':'publication')+'="'+esc(team.id)+'" '+(busy?'disabled':'')+'>Переименовать</button>':'';
- return '<article class="team-tile"><div class="team-tile-top"><span class="team-state">'+(draft?'ЧЕРНОВИК':'ОПУБЛИКОВАНО')+'</span><span>v. '+esc(team.version||'1.0')+'</span></div>'+(logo||team.approval?.granted?'<div class="team-tile-brand">'+logo+approvalBadge(team)+'</div>':'')+'<h2>'+esc(team.name||'Без названия')+'</h2><p>'+esc(team.subtitle||'Авторская команда Kill Team')+'</p>'+(!draft?'<p class="team-author">'+authorLink(team)+'</p>'+root.KTReviews.summary(team.ratingSummary,team.id)+root.KTDiscussion.countButton(team.commentCount,team.id):'')+'<div class="team-tile-meta"><span>'+esc(date(team.updatedAt))+'</span></div>'+(draft?'<p class="draft-note">'+(team.error?'Правки ещё не сохранены в аккаунте. Повторите попытку.':team.publishedAt?'Есть публикация · '+esc(date(team.publishedAt)):'Доступен только вам')+'</p>':'')+'<div class="team-tile-actions"><button class="'+(draft?'':'primary')+'" data-'+(draft?'open-draft':'open-publication')+'="'+esc(team.id)+'">'+(draft?'Продолжить редактирование':'Смотреть команду')+'</button>'+rename+(!draft&&team.canDeletePublication?'<button class="danger" data-delete-publication="'+esc(team.id)+'" '+(busy?'disabled':'')+'>Удалить команду</button>':'')+(draft?'<button class="danger" data-delete-draft="'+esc(team.id)+'" '+(busy?'disabled':'')+'>Удалить</button>':'')+'</div></article>';
+ return '<article class="team-tile"><div class="team-tile-top"><span class="team-state">'+(draft?'ЧЕРНОВИК':'ОПУБЛИКОВАНО')+'</span>'+(!draft&&team.contestEntry?'<span class="team-state">На конкурс</span>':'')+'<span>v. '+esc(team.version||'1.0')+'</span></div>'+(logo||team.approval?.granted?'<div class="team-tile-brand">'+logo+approvalBadge(team)+'</div>':'')+'<h2>'+esc(team.name||'Без названия')+'</h2><p>'+esc(team.subtitle||'Авторская команда Kill Team')+'</p>'+(!draft?'<p class="team-author">'+authorLink(team)+'</p>'+root.KTReviews.summary(team.ratingSummary,team.id)+root.KTDiscussion.countButton(team.commentCount,team.id):'')+'<div class="team-tile-meta"><span>'+esc(date(team.updatedAt))+'</span></div>'+(draft?'<p class="draft-note">'+(team.error?'Правки ещё не сохранены в аккаунте. Повторите попытку.':team.publishedAt?'Есть публикация · '+esc(date(team.publishedAt)):'Доступен только вам')+'</p>':'')+'<div class="team-tile-actions"><button class="'+(draft?'':'primary')+'" data-'+(draft?'open-draft':'open-publication')+'="'+esc(team.id)+'">'+(draft?'Продолжить редактирование':'Смотреть команду')+'</button>'+rename+(!draft&&team.canDeletePublication?'<button class="danger" data-delete-publication="'+esc(team.id)+'" '+(busy?'disabled':'')+'>Удалить команду</button>':'')+(draft?'<button class="danger" data-delete-draft="'+esc(team.id)+'" '+(busy?'disabled':'')+'>Удалить</button>':'')+'</div></article>';
 }
 function syncViewLocation(){
  const hash='#/'+view;
@@ -65,7 +65,7 @@ async function show(next){
  syncViewLocation();
  $('#community-title').textContent=next==='drafts'?'Мои черновики':'Библиотека команд';
  $('#community-description').textContent=next==='drafts'?'Личные команды вашего аккаунта. Продолжайте редактирование с любого устройства.':'Все команды, опубликованные на сайте. Откройте команду, чтобы посмотреть состав, правила и карточки.';
- $('#library-search-label').hidden=next!=='library';$('#community-new').hidden=next!=='drafts';
+ $('#library-controls').hidden=next!=='library';$('#community-new').hidden=next!=='drafts';
  const version=++requestVersion;
  $('#community-list').innerHTML='<p class="community-empty">Загружаю команды…</p>';$('#library-pages').innerHTML='';
  try{
@@ -75,10 +75,14 @@ async function show(next){
    renderDrafts();
    if(error)$('#community-list').insertAdjacentHTML('afterbegin','<p class="community-empty">Хранилище недоступно. Показываю ранее загруженный список черновиков.</p>');
   }else{
-   const result=await api('/api/library?q='+encodeURIComponent(query)+'&offset='+offset);
+   const params=new URLSearchParams({q:query,offset:String(offset)});
+   const contest=$('#library-contest').checked,approved=$('#library-approved').checked;
+   if(contest)params.set('contest','true');
+   if(approved)params.set('approved','true');
+   const result=await api('/api/library?'+params);
    if(version!==requestVersion)return;
    libraryTeams=result.teams;
-   $('#community-list').innerHTML=result.teams.length?result.teams.map(team=>card(team)).join(''):'<p class="community-empty">'+(query?'По вашему запросу команд не найдено.':'Пока никто не опубликовал команду. Ваша может стать первой.')+'</p>';
+   $('#community-list').innerHTML=result.teams.length?result.teams.map(team=>card(team)).join(''):'<p class="community-empty">'+(query||contest||approved?'По вашему запросу команд не найдено.':'Пока никто не опубликовал команду. Ваша может стать первой.')+'</p>';
    $('#library-pages').innerHTML=(offset?'<button id="library-prev">← Назад</button>':'')+'<span>Команд: '+result.total+'</span>'+(offset+result.teams.length<result.total?'<button id="library-next">Дальше →</button>':'');
   }
  }catch(error){if(version===requestVersion)$('#community-list').innerHTML='<div class="community-empty"><p>'+esc(error.message)+'</p><button id="reload-community">Повторить</button></div>'}
@@ -209,7 +213,8 @@ async function changeApproval(){
   const result=await cloud.api('/api/admin/library/'+encodeURIComponent(current.id)+'/approval',{method:'PATCH',body:JSON.stringify({approved,revision:current.approval.revision,publicationRevision:current.publishedRevision})});
   current.approval=result.approval;current.project.team.sealOfApproval=result.approval.granted;
   const tileTeam=libraryTeams.find(team=>team.id===current.id);
-  if(tileTeam){tileTeam.approval=result.approval;const tile=$('[data-open-publication="'+current.id+'"]')?.closest('.team-tile');if(tile)tile.outerHTML=card(tileTeam)}
+  if(view==='library'&&$('#library-approved').checked&&!approved){offset=0;await show('library')}
+  else if(tileTeam){tileTeam.approval=result.approval;const tile=$('[data-open-publication="'+current.id+'"]')?.closest('.team-tile');if(tile)tile.outerHTML=card(tileTeam)}
   if(publication===current)renderPublication();
   void cloud.connect(true).catch(error=>adapter.toast(error.message));
   adapter.toast(english?(approved?'Seal Of Approval granted.':'Seal Of Approval revoked.'):(approved?'Seal Of Approval выдан.':'Seal Of Approval отозван.'));
@@ -250,18 +255,36 @@ async function exportPublication(button){
   if(publication===current)$('#publication-export-status').textContent='Файл опубликованной команды готов.';
  }catch(error){if(publication===current)$('#publication-export-status').textContent='Не удалось экспортировать: '+error.message}
 }
+async function publicationOptions(entry){
+ const dialog=$('#publish-options'),checkbox=$('#publish-contest-entry');
+ checkbox.checked=entry?.contestEntry===true;
+ statusText($('#confirm-publication'),entry?.publicationId?'Обновить публикацию':'Опубликовать');
+ dialog.returnValue='';
+ const closed=new Promise(resolve=>dialog.addEventListener('close',resolve,{once:true}));
+ dialog.showModal();
+ await closed;
+ return dialog.returnValue==='publish'?checkbox.checked:null;
+}
+
 async function publish(){
  if(busy)return;
  busy=true;busyAction='publish';status();
  try{
   if(!await root.KTAccount.requireLogin('publish'))return;
   const snapshot=adapter.getData();if(!snapshot.team.name.trim())throw Error('Укажите название команды перед публикацией.');
-  const updating=!!cloud.state(snapshot.team.id)?.publicationId;
+  await cloud.connect();
+  const entry=cloud.state(snapshot.team.id),updating=!!entry?.publicationId;
+  const contestEntry=await publicationOptions(entry);
+  if(contestEntry===null)return;
   if(!await adapter.persist())throw Error('Не удалось подготовить команду к сохранению.');
-  const result=await cloud.save(snapshot.team.id,true);
+  const result=await cloud.publish(snapshot.team.id,contestEntry);
   if(result.recoveredFrom){adapter.toast('Команда изменена в другой вкладке. Правки сохранены отдельным черновиком в аккаунте; при необходимости опубликуйте его.');return}
   adapter.toast('Команда «'+result.name+'» опубликована в библиотеке.');
-  if(!updating){offset=0;query='';$('#library-search').value='';await show('library')}
+  if(!updating){
+   offset=0;query='';$('#library-search').value='';
+   $('#library-contest').checked=false;$('#library-approved').checked=false;
+   await show('library');
+  }
  }catch(error){adapter.toast('Не удалось опубликовать: '+error.message)}finally{busy=false;status()}
 }
 async function api(url){
@@ -372,6 +395,10 @@ async function init(options){
   if(button.id==='library-prev'||button.id==='library-next'){offset=Math.max(0,offset+(button.id==='library-next'?32:-32));void show('library')}
  });
  let searchTimer;
+ $('#cancel-publication').addEventListener('click',()=>$('#publish-options').close('cancel'));
+ for(const selector of ['#library-contest','#library-approved']){
+  $(selector).addEventListener('change',()=>{clearTimeout(searchTimer);offset=0;void show('library')});
+ }
  $('#library-search').addEventListener('input',event=>{query=event.target.value;offset=0;++requestVersion;clearTimeout(searchTimer);searchTimer=setTimeout(()=>show('library'),250)});
  $('#delete-project-dialog').addEventListener('cancel',event=>{if(busy)event.preventDefault()});
  $('#rename-project-dialog').addEventListener('cancel',event=>{if(busy)event.preventDefault()});

@@ -20,18 +20,19 @@ function summary(row, published = false) {
     id: published ? row.publication_id : row.project_id,
     name: project.team.name, subtitle: project.team.subtitle || "", version: project.team.version || "", logo: project.team.logo || "",
     operativeCount: project.operatives.length, accent: project.layout.accent,
+    contestEntry: row.contest_entry,
     updatedAt: published ? row.published_at : row.updated_at, approval: approval(row),
     ...(published ? {} : { revision: row.revision, publicationId: row.publication_id, publishedAt: row.published_at })
   };
 }
 
 async function drafts(client, owner) {
-  const { rows } = await client.query(`SELECT project_id, revision, updated_at, publication_id, published_at, approved_at, approval_revision,
+  const { rows } = await client.query(`SELECT project_id, revision, updated_at, publication_id, published_at, contest_entry, approved_at, approval_revision,
     project->'team' AS team, jsonb_array_length(project->'operatives') AS count,
     project->'layout'->>'accent' AS accent FROM studio_projects WHERE owner_id=$1 AND deleted_at IS NULL ORDER BY updated_at DESC`, [owner]);
   return rows.map(row => ({ id: row.project_id, name: row.team.name, subtitle: row.team.subtitle || "",
     version: row.team.version || "", logo: row.team.logo || "", operativeCount: row.count, accent: row.accent, revision: row.revision,
-    updatedAt: row.updated_at, publicationId: row.publication_id, publishedAt: row.published_at, approval: approval(row) }));
+    updatedAt: row.updated_at, publicationId: row.publication_id, publishedAt: row.published_at, contestEntry: row.contest_entry, approval: approval(row) }));
 }
 
 async function draft(client, owner, id) {
@@ -47,9 +48,11 @@ function ownerControls(row, owner, superAdmin = false) {
 
 const author = row => ({ id: row.owner_id, name: row.author_name });
 
-async function library(client, search, offset, limit = 32, owner = null, superAdmin = false) {
-  const where = "studio_projects.deleted_at IS NULL AND published IS NOT NULL AND strpos(lower((published->'team'->>'name') || ' ' || COALESCE(published->'team'->>'subtitle','')),lower($1))>0";
-  const { rows } = await client.query(`SELECT owner_id, project_id, revision, publication_id, published_at, approved_at, approval_revision, published->'team' AS team,
+async function library(client, search, offset, limit = 32, owner = null, superAdmin = false, filters = {}) {
+  const where = "studio_projects.deleted_at IS NULL AND published IS NOT NULL AND strpos(lower((published->'team'->>'name') || ' ' || COALESCE(published->'team'->>'subtitle','')),lower($1))>0"
+    + (filters.contest ? " AND contest_entry" : "")
+    + (filters.approved ? " AND approved_at IS NOT NULL" : "");
+  const { rows } = await client.query(`SELECT owner_id, project_id, revision, publication_id, published_at, contest_entry, approved_at, approval_revision, published->'team' AS team,
     jsonb_array_length(published->'operatives') AS count, published->'layout'->>'accent' AS accent,
     users.name AS author_name FROM studio_projects JOIN users ON users.id=studio_projects.owner_id
     WHERE ${where} ORDER BY published_at DESC, publication_id LIMIT $2 OFFSET $3`, [search, limit, offset]);
@@ -57,7 +60,7 @@ async function library(client, search, offset, limit = 32, owner = null, superAd
   const ratings = await reviews.summaries(client, rows.map(row=>row.publication_id));
   const commentCounts = await comments.counts(client, rows.map(row=>row.publication_id));
   return { teams: rows.map(row => ({ id: row.publication_id, name: row.team.name, subtitle: row.team.subtitle || "",
-    version: row.team.version || "", logo: row.team.logo || "", operativeCount: row.count, accent: row.accent, updatedAt: row.published_at, approval: approval(row),
+    version: row.team.version || "", logo: row.team.logo || "", operativeCount: row.count, accent: row.accent, updatedAt: row.published_at, contestEntry: row.contest_entry, approval: approval(row),
     author: author(row), ratingSummary: ratings[row.publication_id], commentCount:commentCounts[row.publication_id]||0, ...ownerControls(row, owner, superAdmin) })), total: count.rows[0].total };
 }
 
@@ -92,7 +95,7 @@ async function rename(client, owner, id, name, revision) {
 
 // The router supplies a transaction. The lock covers first saves as well as
 // existing rows, so two tabs cannot both create revision 1 for the same draft.
-async function save(client, owner, project, revision, publish, recoveryId) {
+async function save(client, owner, project, revision, publish, recoveryId, contestEntry) {
   const quotas = require('../../resources/quotas');
   await quotas.lock(client, owner);
   // Approval is server-owned metadata, never an author-controlled JSON field.
@@ -124,14 +127,16 @@ async function save(client, owner, project, revision, publish, recoveryId) {
   await quotas.spend(client, owner, 'studioSaveHour', 3600, '', limits);
   const now = new Date().toISOString();
   const { rows: saved } = await client.query(`INSERT INTO studio_projects
-    (owner_id, project_id, project, revision, updated_at, publication_id, published, published_at, published_revision)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (owner_id,project_id) DO UPDATE SET
+    (owner_id, project_id, project, revision, updated_at, publication_id, published, published_at, published_revision, contest_entry)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (owner_id,project_id) DO UPDATE SET
     project=EXCLUDED.project, revision=EXCLUDED.revision, updated_at=EXCLUDED.updated_at,
-    publication_id=EXCLUDED.publication_id, published=EXCLUDED.published, published_at=EXCLUDED.published_at, published_revision=EXCLUDED.published_revision
+    publication_id=EXCLUDED.publication_id, published=EXCLUDED.published, published_at=EXCLUDED.published_at, published_revision=EXCLUDED.published_revision,
+    contest_entry=EXCLUDED.contest_entry
     RETURNING *`, [owner, project.team.id, project, revision + 1, now,
     previous?.publication_id || (publish ? randomUUID() : null),
     publish ? project : previous?.published || null,
-    publish ? now : previous?.published_at || null, (previous?.published_revision || 0) + (publish ? 1 : 0)]);
+    publish ? now : previous?.published_at || null, (previous?.published_revision || 0) + (publish ? 1 : 0),
+    (publish ? contestEntry : undefined) ?? previous?.contest_entry ?? false]);
   return summary(saved[0]);
 }
 

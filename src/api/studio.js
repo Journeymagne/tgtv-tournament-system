@@ -62,12 +62,17 @@ async function save(ctx, publishing = false) {
   if (recoveryId !== undefined && (typeof recoveryId !== "string" || !PROJECT_ID.test(recoveryId) || recoveryId === ctx.params.id)) {
     throw new HttpError(400, "Некорректный идентификатор копии правок.");
   }
-  return store.save(ctx.client, ctx.user.id, project, ctx.body.revision, publishing, recoveryId);
+  const contestEntry = ctx.body.contestEntry;
+  if (contestEntry !== undefined && (!publishing || typeof contestEntry !== "boolean")) {
+    throw new HttpError(400, "Отметку конкурса можно задать при публикации.");
+  }
+  return store.save(ctx.client, ctx.user.id, project, ctx.body.revision, publishing, recoveryId, contestEntry);
 }
 async function library(ctx) {
   const offset = Number(ctx.query.get("offset") || 0);
   if (!Number.isSafeInteger(offset) || offset < 0) throw new HttpError(400, "Некорректная страница.");
-  return store.library(ctx.client, (ctx.query.get("q") || "").slice(0, 200), offset, 32, libraryOwner(ctx), canDeletePublication(ctx));
+  const filters = { contest: ctx.query.get("contest") === "true", approved: ctx.query.get("approved") === "true" };
+  return store.library(ctx.client, (ctx.query.get("q") || "").slice(0, 200), offset, 32, libraryOwner(ctx), canDeletePublication(ctx), filters);
 }
 
 function canDeletePublication(ctx) {
