@@ -2,6 +2,10 @@
 
 KT Companion release history, newest first.
 
+## 1.10.17 — 9 December 2026
+
+- Password recovery now tells signed-in users when their account has no recovery email or the address still needs confirmation. Signed-out users can see when to contact an administrator for help.
+
 ## 1.10.16 — 9 December 2026
 
 - Kill Team Studio authors can mark a team as a contest entry when first publishing it or change the mark when updating an existing publication. Contest entries carry a badge in the library. The contest and Seal of Approval filters can be used separately or together.

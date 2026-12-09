@@ -14,8 +14,10 @@
       bindHint: "Мы отправим ссылку для подтверждения. Адрес нужен для восстановления доступа и не появится в публичном профиле.",
       changeHint: "Новый адрес заменит текущий после подтверждения. После смены почты потребуется войти заново.",
       resend: "Отправить ещё раз", cancel: "Отменить", signIn: "Войти в аккаунт", needLogin: "Войдите, чтобы добавить или изменить почту.",
-      forgot: "Восстановление пароля", forgotLink: "Забыли пароль?", forgotHint: "Укажите подтверждённую почту аккаунта. Если адрес не был подтверждён, обратитесь к администратору.",
-      request: "Получить ссылку", requested: "Если адрес связан с подтверждённым аккаунтом, мы отправим письмо. Проверьте входящие и спам; повторить запрос можно через минуту.",
+      forgot: "Восстановление пароля", forgotLink: "Забыли пароль?", forgotHint: "Введите подтверждённую почту аккаунта. Если вы не привязывали почту, обратитесь к администратору.",
+      noRecoveryEmail: "Почта для восстановления не найдена. Чтобы восстановить пароль, обратитесь к администратору.",
+      unconfirmedRecoveryEmail: "Почта ещё не подтверждена. Откройте письмо для подтверждения адреса или обратитесь к администратору.",
+      request: "Получить ссылку", requested: "Если вы подтвердили этот адрес, проверьте входящие и папку «Спам». Запрос можно повторить через минуту. Если вы не привязали или не подтвердили почту, обратитесь к администратору.",
       verificationRequested: "Запрос принят. Проверьте входящие и спам. Повторить отправку можно через минуту.",
       verify: "Подтверждение почты", verifyHint: "Нажмите кнопку, чтобы подтвердить этот адрес для аккаунта. Если вы не запрашивали письмо, закройте страницу.",
       verifyAction: "Подтвердить адрес", verified: "Почта подтверждена. Для восстановления доступа используйте этот адрес.",
@@ -38,8 +40,10 @@
       bindHint: "We will send a confirmation link. Your address is used for account recovery and stays off your public profile.",
       changeHint: "Your new address replaces the current one after confirmation. You will need to sign in again after changing it.",
       resend: "Send again", cancel: "Cancel", signIn: "Sign in", needLogin: "Sign in to add or change your email.",
-      forgot: "Password recovery", forgotLink: "Forgot password?", forgotHint: "Enter your confirmed account email. If you never confirmed it, contact an administrator.",
-      request: "Get reset link", requested: "If this address belongs to a confirmed account, we will send an email. Check your inbox and spam; wait one minute before retrying.",
+      forgot: "Password recovery", forgotLink: "Forgot password?", forgotHint: "Enter your confirmed account email. If you never linked an email, contact an administrator.",
+      noRecoveryEmail: "No recovery email found. Contact an administrator to reset your password.",
+      unconfirmedRecoveryEmail: "Your email is awaiting confirmation. Open the confirmation email or contact an administrator.",
+      request: "Get reset link", requested: "If you confirmed this address, check your inbox and spam folder. You can try again in a minute. If you never linked or confirmed an email, contact an administrator.",
       verificationRequested: "Request received. Check your inbox and spam. Wait one minute before retrying.",
       verify: "Confirm email", verifyHint: "Click below to confirm this address for your account. If you did not request this email, close this page.",
       verifyAction: "Confirm address", verified: "Email confirmed. You can now use this address to recover access.",
@@ -119,6 +123,16 @@
       if (completed) { $("content").innerHTML = "<p>" + t(completed) + "</p>" + loginLink(); return; }
       if (mode === "invalid") { $("content").innerHTML = "<p>" + t("expired") + '</p><a href="#forgot">' + t("forgotLink") + "</a>"; return; }
       if (mode === "forgot") {
+        const session = await window.KTCompanion?.ready?.catch(() => null);
+        if (ownGeneration !== generation) return;
+        if (session?.user) {
+          const account = await api("/api/auth/email").catch(() => null);
+          if (ownGeneration !== generation) return;
+          if (account && !account.email) {
+            $("content").textContent = t(account.pendingEmail ? "unconfirmedRecoveryEmail" : "noRecoveryEmail");
+            return;
+          }
+        }
         $("content").innerHTML = '<p class="subtle">' + t("forgotHint") + '</p><form id="email-form">' + field("email", "email", "email", "email") + '<button>' + t("request") + "</button></form>";
         wireForm(async data => { await api("/api/auth/password/forgot", "POST", data); notice(t("requested")); });
       } else if (mode === "verify") {
