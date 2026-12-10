@@ -123,9 +123,23 @@
     updateHeight();
     new ResizeObserver(updateHeight).observe(mounts[0]);
   }
+  function accountReturnUrl(next) {
+    // Older sign-in links can wrap the original destination in several account URLs.
+    while (next) {
+      let target;
+      try { target = new URL(next, location.origin); }
+      catch { return null; }
+      if (!["http:", "https:"].includes(target.protocol) || target.origin !== location.origin || target.username || target.password) return null;
+      if (!["/account", "/account/", "/account/index.html"].includes(target.pathname)) return target.href;
+      next = target.searchParams.get("next");
+      if (!next) return location.origin + "/account";
+    }
+    return null;
+  }
   function loginUrl(next = location.href) {
     const destination = new URL('/account', location.origin);
-    destination.searchParams.set("next", new URL(next, location.origin).href);
+    const target = accountReturnUrl(next);
+    if (target && target !== destination.href) destination.searchParams.set("next", target);
     return destination.href;
   }
   function setTournamentHeader(profile = null, menu = null) {
@@ -184,7 +198,7 @@
     if (!helpStyle) {
       const style = document.createElement('link');
       style.rel = 'stylesheet';
-      style.href = '/portal-help.css?v=shared-95ad560c2694';
+      style.href = '/portal-help.css?v=shared-a026932f049c';
       style.onload = mountVerifiedHelp;
       style.onerror = () => { style.remove(); helpStyle = null; };
       helpStyle = style;
@@ -192,7 +206,7 @@
     }
     if (!mountHelp && !helpScript) {
       const script = document.createElement('script');
-      script.src = '/portal-help.js?v=shared-95ad560c2694';
+      script.src = '/portal-help.js?v=shared-a026932f049c';
       script.onerror = () => { script.remove(); helpScript = null; };
       helpScript = script;
       document.head.append(script);
@@ -316,9 +330,9 @@
     setUser(null);
     for (const account of accounts) account.closest('.companion-account-bar').querySelector('.companion-account-status').textContent = "Не удалось проверить вход. Обновите страницу.";
   });
-  window.KTCompanion = { ready, session, setUser, changed, loginUrl, returnAfterLogin, serviceUrl, setTournamentHeader, brandLogoUrl, registerPortalHelp };
+  window.KTCompanion = { ready, session, setUser, changed, loginUrl, accountReturnUrl, returnAfterLogin, serviceUrl, setTournamentHeader, brandLogoUrl, registerPortalHelp };
   if (active !== 'tournament' && mounts[0]) {
-    const script = document.createElement('script'); script.src='/companion-notifications.js?v=shared-95ad560c2694'; document.head.append(script);
+    const script = document.createElement('script'); script.src='/companion-notifications.js?v=shared-a026932f049c'; document.head.append(script);
   }
   const exports = document.querySelector(".studio-export-menu");
   if (exports) {

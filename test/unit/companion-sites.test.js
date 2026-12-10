@@ -94,8 +94,36 @@ test("login and logout use one host-only cookie across all service paths", () =>
   assert.equal(sessionToken({ headers: { cookie: "kt_sid=old-shared" } }), undefined);
 });
 
-test("login returns to an exact service origin and rejects external or deceptive destinations", async () => {
+async function openCompanionShell(location) {
   const source = fs.readFileSync(path.join(__dirname, "../../public/companion-shell.js"), "utf8");
+  const events = new EventTarget();
+  const root = { URL, URLSearchParams, location, KT_SITES: { subdomains: false, urls: sites.urls, current: "tournament" },
+    document: { body: { dataset: { companionSection: "tournament" } }, querySelectorAll: () => [], querySelector: () => null, addEventListener() {} },
+    fetch: async () => ({ ok: true, json: async () => ({ user: { id: 7, name: "User" } }) }),
+    CustomEvent: class extends Event { constructor(type, options = {}) { super(type); this.detail = options.detail; } },
+    addEventListener: events.addEventListener.bind(events), dispatchEvent: events.dispatchEvent.bind(events) };
+  root.window = root;
+  vm.runInNewContext(source, root);
+  await root.KTCompanion.ready;
+  return root.KTCompanion;
+}
+
+test("account links keep one return destination, including for nested bookmarks", async () => {
+  const atlas = "https://ktcompanion.ru/killzone-studio/atlas.html?zone=Volkus+2025&map=1#map";
+  const shell = await openCompanionShell(new URL(atlas));
+  const single = shell.loginUrl();
+  assert.equal(new URL(single).searchParams.get("next"), atlas);
+  assert.equal(shell.loginUrl(single), single);
+  const old = new URL("https://ktcompanion.ru/account/index.html");
+  old.searchParams.set("next", single);
+  assert.equal(shell.loginUrl(old), single);
+  assert.equal(shell.accountReturnUrl(old), atlas);
+  assert.equal(shell.loginUrl("/account/"), "https://ktcompanion.ru/account");
+  old.searchParams.set("next", "https://example.org/");
+  assert.equal(shell.accountReturnUrl(old), null);
+});
+
+test("login returns to an exact service origin and rejects external or deceptive destinations", async () => {
   for (const [next, allowed] of [
     ["https://ktcompanion.ru/studio?resume=guest#editor", true],
     ["https://ktcompanion.ru/faq#entry=community-018", true],
@@ -109,17 +137,10 @@ test("login returns to an exact service origin and rejects external or deceptive
     ["https://user@studio.ktcompanion.ru/", false],
     ["javascript:alert(1)", false]
   ]) {
-    const redirects = [], events = new EventTarget(), location = new URL("https://ktcompanion.ru/tournament?next=" + encodeURIComponent(next));
+    const redirects = [], location = new URL("https://ktcompanion.ru/tournament?next=" + encodeURIComponent(next));
     location.replace = value => redirects.push(value);
-    const root = { URL, URLSearchParams, location, KT_SITES: { subdomains: false, urls: sites.urls, current: "tournament" },
-      document: { body: { dataset: { companionSection: "tournament" } }, querySelectorAll: () => [], querySelector: () => null, addEventListener() {} },
-      fetch: async () => ({ ok: true, json: async () => ({ user: { id: 7, name: "User" } }) }),
-      CustomEvent: class extends Event { constructor(type, options = {}) { super(type); this.detail = options.detail; } },
-      addEventListener: events.addEventListener.bind(events), dispatchEvent: events.dispatchEvent.bind(events) };
-    root.window = root;
-    vm.runInNewContext(source, root);
-    await root.KTCompanion.ready;
-    assert.equal(root.KTCompanion.returnAfterLogin(), allowed, next);
+    const shell = await openCompanionShell(location);
+    assert.equal(shell.returnAfterLogin(), allowed, next);
     assert.equal(redirects.length, allowed ? 1 : 0, next);
   }
 });

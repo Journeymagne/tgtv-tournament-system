@@ -2,6 +2,11 @@
 
 KT Companion release history, newest first.
 
+## 1.10.19 — 10 December 2026
+
+- Signing in through an old link with several nested redirects now takes you back to the original page. Atlas links keep the selected map.
+- The sign-in page now asks search engines to exclude it from results. The atlas, map editor and tier lists each specify a canonical address.
+
 ## 1.10.18 — 10 December 2026
 
 - The map catalog and tournament table settings now include Hivesprawl with six numbered layouts. Each map can be opened at full size.

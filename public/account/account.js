@@ -5,11 +5,6 @@
     const response=await fetch(path,{credentials:'same-origin',...options,headers:{'Content-Type':'application/json',...options.headers}});
     const body=await response.json();if(!response.ok)throw Error(body.error||'Не удалось выполнить запрос');return body;
   }
-  function destination(){
-    try { const next=new URL(new URLSearchParams(location.search).get('next')||'/',location.origin);
-      return next.origin===location.origin&&!next.username&&!next.password ? next.href : '/';
-    } catch { return '/'; }
-  }
   async function refresh(){
     const session=await KTCompanion.session();$('#account-login').hidden=!!session.user;$('#account-profile').hidden=!session.user;
     if(session.user){const {user}=await request('/api/account');$('#account-name').textContent=user.name;
@@ -27,7 +22,9 @@
     event.preventDefault();const button=$('#account-submit');button.disabled=true;$('#account-status').textContent='';
     try {const body=Object.fromEntries(new FormData(event.target));body.locale=KTUI?.locale()||'ru';
       await request('/api/'+(mode==='register'?'register':'login'),{method:'POST',body:JSON.stringify(body)});
-      KTCompanion.changed();location.assign(destination());
+      KTCompanion.changed();
+      const next = new URLSearchParams(location.search).get('next');
+      location.assign(KTCompanion.accountReturnUrl(next) || '/');
     }catch(error){$('#account-status').textContent=error.message;}finally{button.disabled=false;}
   });
   $('#account-profile-form').addEventListener('submit',async event=>{

@@ -167,7 +167,8 @@ const MIGRATIONS = [
   require("./migrations/167_studio_contest_entries"),
   require("./migrations/168_studio_contest_release_notes"),
   require("./migrations/169_password_recovery_release_notes"),
-  require("./migrations/170_hivesprawl_release_notes")
+  require("./migrations/170_hivesprawl_release_notes"),
+  require("./migrations/171_sign_in_indexing_release_notes")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `
