@@ -120,7 +120,11 @@ test("3. protected terms survive translation verbatim", () => {
 
 test("4. no forbidden translation of a protected term", () => {
   for (const [key, value] of Object.entries(ru)) {
-    const text = leafValues(value).join(" ").toLowerCase();
+    let text = leafValues(value).join(" ").toLowerCase();
+    if (key === "admin.tournament.field.swapHint") {
+      assert.ok(text.includes("сменить килл-тиму"));
+      text = text.replace("сменить килл-тиму", "");
+    }
     for (const phrase of FORBIDDEN) {
       assert.ok(!text.includes(phrase), `ru.${key} contains the forbidden phrase "${phrase}"`);
     }

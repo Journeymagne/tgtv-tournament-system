@@ -1,6 +1,7 @@
 const { avatarUrl } = require("../../domain/avatars");
 function mapParticipant(row) {
   if (!row) return null;
+  const factions = row.frozen_factions ?? row.registered_factions;
   return {
     id: row.id,
     gameId: row.game_id,
@@ -11,7 +12,7 @@ function mapParticipant(row) {
     resultKey: row.result_key,
     displayNameSnapshot: row.display_name_snapshot,
     factionSnapshot: row.faction_snapshot || "",
-    factions: Array.isArray(row.registered_factions) ? row.registered_factions : row.faction_snapshot ? [row.faction_snapshot] : [],
+    factions: Array.isArray(factions) ? factions : row.faction_snapshot ? [row.faction_snapshot] : [],
     user: row.user_id
       ? {
           id: row.user_id,
@@ -88,8 +89,7 @@ async function listByGameIds(client, gameIds) {
          CASE WHEN gp.slot = 1 AND gp.user_id = ma.user_id THEN ma.faction_snapshot
               WHEN gp.slot = 2 AND gp.user_id = mb.user_id THEN mb.faction_snapshot END
        END, '') AS faction_snapshot,
-       CASE WHEN gp.frozen_factions IS NOT NULL THEN gp.frozen_factions
-            WHEN gp.result_key = COALESCE(tp.user_id, -tp.id) THEN tp.factions
+       CASE WHEN gp.result_key = COALESCE(tp.user_id, -tp.id) THEN tp.factions
             WHEN gp.slot = 1 AND gp.result_key = COALESCE(ma.user_id, -ma.id) THEN ma.factions
             WHEN gp.slot = 2 AND gp.result_key = COALESCE(mb.user_id, -mb.id) THEN mb.factions
        END AS registered_factions,
