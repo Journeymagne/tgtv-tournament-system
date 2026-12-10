@@ -2,7 +2,7 @@
 
 KT Companion release history, newest first.
 
-## 1.10.20 — 10 December 2026
+## 1.10.20 — 11 December 2026
 
 - Organizers can allow 1 to 5 swaps per player in the tournament format settings. Swaps can unlock after one loss, after two losses or at any time. Losses count from the start of the tournament.
 - During the tournament, players can change their kill team in My registration and see how many swaps they have left. After two confirmations, the new kill team takes effect next round. Earlier matches keep their original teams and results.

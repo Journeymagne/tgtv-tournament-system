@@ -1,8 +1,8 @@
 const { defaultPages } = require("../../domain/documentation");
 
 const releaseNotes = {
-  "ru": "## 1.10.20 — 10 декабря 2026\n\n- В настройках формата организатор может разрешить от 1 до 5 Swap на игрока и выбрать условие: после первого поражения, после двух поражений или когда угодно. Поражения считаются с начала турнира.\n- После старта участник может сменить килл-тиму во вкладке «Моя регистрация». Там виден остаток Swap. После двойного подтверждения новая килл-тима вступает в игру со следующего тура. В предыдущих матчах сохраняются прежние команды и результаты.",
-  "en": "## 1.10.20 — 10 December 2026\n\n- Organizers can allow 1 to 5 swaps per player in the tournament format settings. Swaps can unlock after one loss, after two losses or at any time. Losses count from the start of the tournament.\n- During the tournament, players can change their kill team in My registration and see how many swaps they have left. After two confirmations, the new kill team takes effect next round. Earlier matches keep their original teams and results."
+  "ru": "## 1.10.20 — 11 декабря 2026\n\n- В настройках формата организатор может разрешить от 1 до 5 Swap на игрока и выбрать условие: после первого поражения, после двух поражений или когда угодно. Поражения считаются с начала турнира.\n- После старта участник может сменить килл-тиму во вкладке «Моя регистрация». Там виден остаток Swap. После двойного подтверждения новая килл-тима вступает в игру со следующего тура. В предыдущих матчах сохраняются прежние команды и результаты.",
+  "en": "## 1.10.20 — 11 December 2026\n\n- Organizers can allow 1 to 5 swaps per player in the tournament format settings. Swaps can unlock after one loss, after two losses or at any time. Losses count from the start of the tournament.\n- During the tournament, players can change their kill team in My registration and see how many swaps they have left. After two confirmations, the new kill team takes effect next round. Earlier matches keep their original teams and results."
 };
 
 module.exports = {
