@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { normalizeFactions, calculateTournamentResult, validateResultFactions } = require("../../src/domain/tournaments/factions");
+const { normalizeFactions, calculateTournamentResult, validateResultFactions, gameFactionChoices } = require("../../src/domain/tournaments/factions");
 const { normalizeNewTournament, normalizeTournamentPatch } = require("../../src/domain/tournaments/input");
 const { rosterForViewer } = require("../../src/domain/tournaments/privacy");
 const { matchParticipant, participantIdentity } = require("../../src/domain/tournaments/results");
@@ -66,6 +66,17 @@ test("custom factions resolve by publication ID and preserve earlier selections"
   assert.throws(() => validateResultFactions({ customAllowed: true, factionCount: 1 }, officialInstead, players), /registered faction/);
   body.scores[7].faction = value;
   assert.throws(() => calculateTournamentResult(body, tournament, players));
+});
+
+test("Swap events limit score entry and its picker to the factions for the match round", () => {
+  const tournament = { factionCount: 1, swapLimit: 2 };
+  const player = { userId: 9, factions: ["Kommandos"] };
+  const score = faction => ({ scores: { 9: { faction } } });
+  assert.deepEqual(gameFactionChoices(tournament, player.factions), { factions: ["Kommandos"] });
+  assert.doesNotThrow(() => validateResultFactions(tournament, score("Kommandos"), [player]));
+  assert.throws(() => validateResultFactions(tournament, score("Kasrkin"), [player]), /registered faction/);
+  assert.deepEqual(gameFactionChoices({ ...tournament, swapLimit: 0 }, player.factions), {});
+  assert.doesNotThrow(() => validateResultFactions({ ...tournament, swapLimit: 0 }, score("Kasrkin"), [player]));
 });
 
 test("hidden and historical participants do not leak additional factions", () => {

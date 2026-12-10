@@ -53,14 +53,14 @@ function calculateTournamentResult(body, tournament, participants) {
 }
 
 function gameFactionChoices(tournament, factions = [], snapshot) {
-  if (tournament.factionCount > 1 || (tournament.customAllowed && factions.some(customTeams.parse))) return { factions };
+  if (tournament.swapLimit > 0 || tournament.factionCount > 1 || (tournament.customAllowed && factions.some(customTeams.parse))) return { factions };
   // An organizer may switch a live seat from a custom team back to an official one.
   if (tournament.customAllowed && customTeams.parse(snapshot)) return { faction: factions[0] || "" };
   return {};
 }
 
 function validateResultFactions(tournament, result, participants) {
-  const restrictAll = tournament.factionCount > 1 || tournament.pairingType === "wtc_doubles";
+  const restrictAll = tournament.swapLimit > 0 || tournament.factionCount > 1 || tournament.pairingType === "wtc_doubles";
   for (const participant of participants) {
     const factions = registeredFactions(participant);
     const restrict = restrictAll || (tournament.customAllowed && factions.some(customTeams.parse));

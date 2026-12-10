@@ -271,6 +271,8 @@ function tournamentSummaryView(tournament) {
     customAllowed: tournament.customAllowed === true,
     tacOpChoice: tournament.tacOpChoice === true,
     requireResultConfirmation: tournament.requireResultConfirmation === true,
+    swapLimit: tournament.swapLimit ?? 0,
+    swapRequiredLosses: tournament.swapRequiredLosses ?? 1,
     rulesSummary: tournament.rulesSummary,
     // An uploaded PDF is served by its own route rather than inlined here: the
     // same summary object rides along with every game of the tournament, so a

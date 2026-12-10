@@ -10,6 +10,7 @@ const pairingWarnings = require("./pairing-warnings");
 const { clearPreparedRounds, requirePreparedFirstRound } = require("./tournament-preparation");
 const tournamentsRepo = require("../db/repositories/tournaments");
 const roundsRepo = require("../db/repositories/tournament-rounds");
+const swapRounds = require("../db/repositories/tournament-swap-rounds");
 const tablesRepo = require("../db/repositories/tournament-tables");
 const { saveTableImage } = require("./tournament-table-images");
 const pairingLog = require("./team-pairing-log");
@@ -244,6 +245,9 @@ async function updateRoster({ client, user, params, body }) {
       const factions = normalizeFactions(entry, tournament, {
         approved, allowEmpty: member.isProxy, existing: registeredFactions(member)
       });
+      if (JSON.stringify(factions) !== JSON.stringify(registeredFactions(member))) {
+        await swapRounds.supersedeSelections(client, tournament, null, member.id);
+      }
       await client.query(
         "UPDATE tournament_team_roster_members SET faction_snapshot = $2, factions = $3::text[], updated_at = NOW() WHERE id = $1",
         [member.id, factions[0] || "", factions]
@@ -260,6 +264,7 @@ async function updateRoster({ client, user, params, body }) {
       const current = activeRosterMembers(roster).find((item) => item.slot === member.slot);
       if (current && current.userId === member.userId && Boolean(current.isProxy) === member.isProxy) {
         if (JSON.stringify(registeredFactions(current)) !== JSON.stringify(member.factions)) {
+          await swapRounds.supersedeSelections(client, tournament, null, current.id);
           await client.query(
             "UPDATE tournament_team_roster_members SET faction_snapshot = $2, factions = $3::text[], updated_at = NOW() WHERE id = $1",
             [current.id, member.factionSnapshot, member.factions]
@@ -659,6 +664,7 @@ async function generateRound(client, tournament, user, body = {}) {
     blueprint.pairings.map(match => pairingWarnings.team({ ...match, roundNumber: blueprint.roundNumber }, rosters)),
     matches.map(match => pairingWarnings.team(match, rosters)), tournament.venueMode);
   if (prepared) await clearPreparedRounds(client, tournament);
+  else await swapRounds.changeRoundFactions(client, tournament.id, blueprint.roundNumber);
   const round = await roundsRepo.insert(client, {
     tournamentId: tournament.id,
     roundNumber: blueprint.roundNumber,
@@ -1358,6 +1364,17 @@ async function createPersonalGames(client, context, assignments, user, body = {}
   await audit(client, context.tournament, user, "personal_games_create", { entityType: "team_match", entityId: context.match.id, metadata: { assignments, logAssignments: pairingLog.assignmentDetails(context, assignments, roundTables) } });
 }
 
+function roundRoster(roster, games, playerIndex, admin) {
+  if (!roster) return roster;
+  const members = roster.members?.map(member => {
+    const link = games.find(game => (playerIndex === 0 ? game.rosterAMemberId : game.rosterBMemberId) === member.id);
+    const player = link?.game?.players?.[playerIndex];
+    if (!player?.frozenFactions || member.factionHidden) return member;
+    return { ...member, factionSnapshot: player.faction, factions: player.frozenFactions };
+  });
+  return { ...roster, members, paid: admin ? roster.paid : undefined };
+}
+
 function redactTeamMatch(match, rosterA, rosterB, user) {
   const admin = Boolean(canManageTournament(user, match.tournamentId));
   const side = rosterA?.captainUserId === user?.id ? "a" : rosterB?.captainUserId === user?.id ? "b" : null;
@@ -1383,8 +1400,8 @@ function redactTeamMatch(match, rosterA, rosterB, user) {
     shieldBMemberId: canInspectChoices || shieldsRevealed || side === "b" ? match.shieldBMemberId : null,
     swordAMemberId: canInspectChoices || swordsRevealed || side === "a" ? match.swordAMemberId : null,
     swordBMemberId: canInspectChoices || swordsRevealed || side === "b" ? match.swordBMemberId : null,
-    rosterA: rosterA ? { ...rosterA, paid: admin ? rosterA.paid : undefined } : rosterA,
-    rosterB: rosterB ? { ...rosterB, paid: admin ? rosterB.paid : undefined } : rosterB
+    rosterA: roundRoster(rosterA, match.games || [], 0, admin),
+    rosterB: roundRoster(rosterB, match.games || [], 1, admin)
   };
 }
 
@@ -1421,7 +1438,7 @@ async function tournamentData(client, tournament, user, { includeAudit = false }
       sourceType: "team_match_game",
       sourceId: matchIdForLink(matches, link),
       players: (link.game.players?.length ? link.game.players : playerMembers.map((member) => ({ id: member ? participantResultKey(member) : null, userId: member?.userId, name: member?.displayNameSnapshot || "Player", faction: member?.factionSnapshot || "", hasProfile: Boolean(member?.userId), isProxy: Boolean(member?.isProxy) })))
-        .map((player, index) => ({ ...player, ...gameFactionChoices(tournament, registeredFactions(playerMembers[index] || {}), player.faction) })),
+        .map((player, index) => ({ ...player, ...gameFactionChoices(tournament, player.frozenFactions || registeredFactions(playerMembers[index] || {}), player.faction) })),
       teamTournamentGame: { ...link, missionLocked: matches.find((match) => match.id === link.teamMatchId)?.pairingVersion === 2 }
     });
   });
@@ -1475,7 +1492,7 @@ async function attachTeamGameDetails(client, games) {
     `SELECT l.*, tm.tournament_id, tm.round_number, tm.phase, tm.roster_a_id, tm.roster_b_id, tm.pairing_version,
             ra.name AS roster_a_name, ra.team_id AS team_a_id, ra.team_name_snapshot AS team_a_name, ra.captain_user_id AS captain_a_id,
             rb.name AS roster_b_name, rb.team_id AS team_b_id, rb.team_name_snapshot AS team_b_name, rb.captain_user_id AS captain_b_id,
-            t.slug AS tournament_slug, t.name AS tournament_name, t.venue_mode, t.season_id, t.faction_count, t.custom_allowed, t.approved_ops_id, t.tac_op_choice, t.require_result_confirmation,
+            t.slug AS tournament_slug, t.name AS tournament_name, t.venue_mode, t.season_id, t.faction_count, t.custom_allowed, t.swap_limit, t.approved_ops_id, t.tac_op_choice, t.require_result_confirmation,
             t.provider_id, ${tournamentsRepo.providerSummarySql('t.provider_id')}
      FROM tournament_team_match_games l
      JOIN tournament_team_matches tm ON tm.id = l.team_match_id
@@ -1495,7 +1512,7 @@ async function attachTeamGameDetails(client, games) {
   return games.map((game) => {
     const link = linkByGameId.get(game.id);
     if (!link) return game;
-    const factionSettings = { factionCount: link.faction_count || 1, customAllowed: link.custom_allowed === true };
+    const factionSettings = { factionCount: link.faction_count || 1, customAllowed: link.custom_allowed === true, swapLimit: link.swap_limit };
     return {
       ...game,
       resultPlayerIds: (participantsByGameId.get(game.id) || []).map((participant) => participant.resultKey),
@@ -1723,6 +1740,7 @@ async function handleGameRequest(context, action) {
     if (!permissions.canReview) throw new HttpError(403, permissions.requiresCaptainReview ? "The opposing captain must confirm this result" : "The opposing player or captain must confirm this result");
     const input = await require("./pre-match").resultBody(client, game, game.pendingResult.result, tournament, participants);
     const pendingResult = calculateTournamentResult({ ...input, tiebreakers: { enabled: false } }, tournament, participants);
+    if (tournament.swapLimit > 0) validateResultFactions(tournament, pendingResult, participants);
     await applyFinalGameResult(client, tournament, game, pendingResult, user.id);
     await recomputeTeamMatch(client, match.id);
   } else if (action === "reject") {
@@ -1868,6 +1886,7 @@ async function rollbackLatestRound(client, tournament, user) {
     missions: round.metadata?.missions, endsAt: round.metadata?.endsAt || null,
     matchups: matches.map(match => ({ rosterAId: match.rosterAId, rosterBId: match.rosterBId, lineNumber: match.lineNumber })) };
   await tournamentsRepo.update(client, tournament.id, { roundDraft: draft });
+  if (round.startedAt) await swapRounds.changeRoundFactions(client, tournament.id, round.roundNumber, true);
   await gamesRepo.removeBySourceIds(client, "team_match_game", matches.map((match) => match.id));
   await teamMatchesRepo.removeByRound(client, round.id);
   await roundsRepo.remove(client, round.id);

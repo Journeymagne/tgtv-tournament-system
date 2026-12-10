@@ -138,6 +138,24 @@ async function reviewSoloCup(count = 4, overrides = {}, factions = []) {
   return { tournament, started: await closeAndStart(tournament), params: { id: String(tournament.id) } };
 }
 
+test("Swap settings persist at creation and can be edited in progress by the organizer and administrator", async () => {
+  const { tournament, started, params } = await reviewSoloCup(4, { swapLimit: 5, swapRequiredLosses: 0 });
+  assert.equal(started.tournament.swapLimit, 5);
+  assert.equal(started.tournament.swapRequiredLosses, 0);
+  const owner = await createUser("Swap organizer");
+  const outsider = await createUser("Swap spectator");
+  await client.query("UPDATE tournaments SET owner_user_id=$2 WHERE id=$1", [tournament.id, owner.id]);
+  const change = (user, body) => tournamentsApi.updateAdmin({ client, params, user, body });
+  await assert.rejects(change(outsider, { swapLimit: 3 }), { status: 403 });
+  await change(owner, { swapLimit: 3, swapRequiredLosses: 2 });
+  const detail = await tournamentsApi.getPublic({ client, user: outsider, params: { slug: tournament.slug } });
+  assert.equal(detail.tournament.swapLimit, 3);
+  assert.equal(detail.tournament.swapRequiredLosses, 2);
+  const disabled = await change(root, { swapLimit: 0 });
+  assert.equal(disabled.tournament.swapLimit, 0);
+  assert.equal(disabled.tournament.swapRequiredLosses, 2);
+});
+
 test("Approved Ops 2026 conceals both choices through concurrent confirmations and binds the revealed choices to the score", async () => {
   const preMatch = require("../../src/api/pre-match");
   const { started } = await reviewSoloCup(4, { tacOpChoice: true });
@@ -716,6 +734,40 @@ test("Swiss generation uses the displayed standings after opponents leave", asyn
   assert.deepEqual(next.rounds.at(-1).matches.map(m => [m.participantAId, m.participantBId]), [
     [matches[1].participantAId, matches[2].participantAId], [matches[0].participantAId, matches[2].participantBId]
   ]);
+});
+
+test("a roster member's Swap uses personal table losses and preserves the played game's faction", async () => {
+  const { params, started, tables } = await reviewTeamCup("shield_sword", false);
+  const registration = transactionalApi(require("../../src/api/my-registration"));
+  await tournamentsApi.updateAdmin({ client, user: root, params, body: { swapLimit: 1, swapRequiredLosses: 1 } });
+  let loser, originalGameId;
+  for (const match of started.teamMatches) {
+    const paired = await inTransaction(client, () => teamTournamentsApi.manualPairings({ client, user: root,
+      params: { ...params, matchId: String(match.id) }, body: { pairings: match.rosterA.members.map((member, index) => ({
+        rosterAMemberId: member.id, rosterBMemberId: match.rosterB.members[index].id,
+        tableId: match.tableIds[index], mission: match.missions[index].critOp
+      })) } }));
+    for (const link of paired.teamMatch.games) {
+      const [winnerId, loserId] = link.game.playerIds;
+      const gameScores = scores(winnerId, loserId);
+      gameScores[loserId].faction = "Kasrkin";
+      await inTransaction(client, () => teamTournamentsApi.handleGameRequest({ client, user: root,
+        params: { id: String(link.gameId) }, body: { scores: gameScores } }, "admin-save"));
+      if (loser) continue;
+      originalGameId = link.gameId;
+      loser = { id: loserId };
+      assert.equal((await registration.get({ client, user: { id: winnerId }, params })).swap.canUse, false);
+      const form = await registration.get({ client, user: loser, params });
+      assert.equal(form.swap.losses, 1);
+      const queued = await registration.swap({ client, user: loser, params, body: { version: form.version, factions: ["Kommandos"] } });
+      assert.equal(queued.swap.remaining, 0);
+      assert.deepEqual(queued.swap.currentFactions, ["Kasrkin"]);
+    }
+  }
+  await tournamentsApi.generateNextRoundAdmin({ client, user: root, params, body: { tables } });
+  assert.deepEqual((await registration.get({ client, user: loser, params })).factions, ["Kommandos"]);
+  const oldGame = await gamesApi.getOne({ client, user: root, params: { id: String(originalGameId) } });
+  assert.equal(oldGame.game.result.scores[loser.id].faction, "Kasrkin");
 });
 
 for (const pairingType of ["shield_sword", "sword_shield_classic"]) {

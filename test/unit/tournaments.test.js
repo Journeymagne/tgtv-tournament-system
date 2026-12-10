@@ -86,6 +86,20 @@ test("tournaments can be published without a scheduled start date in either venu
   }
 });
 
+test("Swap settings are opt-in and accept only the supported integer limits and loss conditions", () => {
+  const defaults = normalizeNewTournament({}, 1, "cup");
+  assert.equal(defaults.swapLimit, 0);
+  assert.equal(defaults.swapRequiredLosses, 1);
+  for (const swapLimit of [0, 1, 2, 3, 4, 5]) {
+    for (const swapRequiredLosses of [0, 1, 2]) {
+      const settings = { swapLimit, swapRequiredLosses };
+      assert.deepEqual(normalizeTournamentPatch(settings), settings);
+    }
+  }
+  for (const swapLimit of [-1, 6, 1.5, null, true]) assert.throws(() => normalizeTournamentPatch({ swapLimit }));
+  for (const swapRequiredLosses of [-1, 3, null, true]) assert.throws(() => normalizeTournamentPatch({ swapRequiredLosses }));
+});
+
 test("optional tournament start dates still reject invalid values", () => {
   assert.throws(() => normalizeTournamentPatch({ startsAt: "not-a-date" }), /Start date must be valid/);
   assert.equal(normalizeTournamentPatch({ startsAt: "" }).startsAt, null);

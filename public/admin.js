@@ -985,6 +985,21 @@ function adminTournamentSetupForm(data, { active, creating, canApplyTiebreakers 
             tournament.requireResultConfirmation === true, textLockAttrs)}
           ${tournamentFormatCheckbox("customAllowed", "tournaments.factions.customAllowed",
             tournament.customAllowed, tournament.startedAt ? "disabled" : lockAttrs)}
+          ${tournamentFormatCheckbox("swapEnabled", "admin.tournament.field.swap", tournament.swapLimit > 0, textLockAttrs)}
+          <div class="grid-2 tournament-setup-grid" data-swap-settings ${tournament.swapLimit > 0 ? "" : "hidden"}>
+            <div class="field">
+              <label for="tournament-swap-limit">${t("admin.tournament.field.swapLimit")}</label>
+              <select id="tournament-swap-limit" name="swapLimit" ${textLockAttrs}>
+                ${[1, 2, 3, 4, 5].map(limit => `<option value="${limit}" ${(tournament.swapLimit || 1) === limit ? "selected" : ""}>${limit}</option>`).join("")}
+              </select>
+            </div>
+            <div class="field">
+              <label for="tournament-swap-condition">${t("admin.tournament.field.swapCondition")}</label>
+              <select id="tournament-swap-condition" name="swapRequiredLosses" ${textLockAttrs}>
+                ${[1, 2, 0].map(losses => `<option value="${losses}" ${(tournament.swapRequiredLosses ?? 1) === losses ? "selected" : ""}>${t("admin.tournament.swap.losses." + losses)}</option>`).join("")}
+              </select>
+            </div>
+          </div>
         </div>
       `)}
       ${adminTournamentSetupPanel("registration", active, adminRegistrationFieldEditor(tournament, Boolean(lockAttrs)))}
@@ -1686,6 +1701,12 @@ function wireAdminTournamentFormBehavior() {
   document.querySelectorAll(".admin-tournament-form").forEach((form) => {
     wireTournamentLogo(form);
     wireAdminRegistrationFields(form);
+    const swapEnabled = form.elements.swapEnabled;
+    if (swapEnabled) {
+      onLive(swapEnabled, "change", () => {
+        form.querySelector("[data-swap-settings]").hidden = !swapEnabled.checked;
+      });
+    }
     for (const button of form.querySelectorAll("[data-format-help]")) {
       onLive(button, "click", () => {
         const hint = form.querySelector("#" + button.getAttribute("aria-controls"));
@@ -2349,6 +2370,11 @@ function adminTournamentBodyFromForm(form, options = {}) {
   setFormValue(body, form, "startsAt");
   if (form.elements.customAllowed && !form.elements.customAllowed.disabled) body.customAllowed = form.elements.customAllowed.checked;
   if (form.elements.factionCount && !form.elements.factionCount.disabled) body.factionCount = Number(form.elements.factionCount.value);
+  const swapEnabled = form.elements.swapEnabled;
+  if (swapEnabled && !swapEnabled.disabled) {
+    body.swapLimit = swapEnabled.checked ? Number(form.elements.swapLimit.value) : 0;
+    if (swapEnabled.checked) body.swapRequiredLosses = Number(form.elements.swapRequiredLosses.value);
+  }
   if (form.elements.registrationLimit && !form.elements.registrationLimit.disabled) {
     body.registrationLimit = form.elements.registrationLimit.value.trim() === "" ? null : Number(form.elements.registrationLimit.value);
   }

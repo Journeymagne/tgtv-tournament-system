@@ -240,7 +240,9 @@ function applyLiveRefresh(target, data) {
     Object.assign(state.me, { isAdmin, isSuperAdmin, managedTournamentIds, providerMemberships, capabilities });
   }
   // Keep the player's draft while the registration is still editable. Saving checks the form version.
-  if (target.kind === "tournament" && state.tournamentInfoTab === "my-registration" && canOpenMyRegistration(data)) return;
+  if (target.kind === "tournament" && state.tournamentInfoTab === "my-registration" && canOpenMyRegistration(data)
+      && ((!data.tournament.startedAt && !state.publicTournamentDetail?.tournament?.startedAt)
+        || target.root.querySelector("[data-swap-editing]"))) return;
   const restore = preserveTeamPairingDrafts();
   if (target.kind === "tournament") renderPublicTournament(data, true);
   else if (target.kind === "pairing") {
@@ -468,8 +470,8 @@ async function api(path, options = {}) {
     if (data.compactTeamTournament) {
       const rosters = new Map((data.rosters || []).map(roster => [roster.id, roster]));
       for (const match of data.teamMatches || []) {
-        match.rosterA = rosters.get(match.rosterAId) || null;
-        match.rosterB = rosters.get(match.rosterBId) || null;
+        match.rosterA ??= rosters.get(match.rosterAId) || null;
+        match.rosterB ??= rosters.get(match.rosterBId) || null;
       }
       for (const round of data.rounds || []) round.matches = data.teamMatches.filter(match => match.roundId === round.id);
     }
@@ -2226,7 +2228,7 @@ function wireTournamentEditButtons(root = document) {
   });
 }
 
-function tournamentRegistrationFieldsHtml(tournament, answers = {}) {
+function tournamentRegistrationFieldsHtml(tournament, answers = {}, readOnly = false) {
   return (tournament.registrationFields || []).filter(field => field.visible).map(field => {
     const value = answers[field.id];
     const key = escapeHtml(field.id);
@@ -2234,6 +2236,7 @@ function tournamentRegistrationFieldsHtml(tournament, answers = {}) {
     const hintId = `tournament-registration-hint-${key}`;
     const hint = field.hint ? `<p class="field-help" id="${hintId}">${escapeHtml(field.hint)}</p>` : "";
     const attributes = `id="${id}" name="${id}" data-registration-answer="${key}"`
+      + (readOnly ? " disabled" : "")
       + (field.required ? " required" : "")
       + (hint ? ` aria-describedby="${hintId}"` : "");
     const title = escapeHtml(field.title) + (field.required ? ` <small>(${t("tournaments.registration.required")})</small>` : "");
@@ -2259,9 +2262,15 @@ function myRegistrationTitle() {
 
 function canOpenMyRegistration(data) {
   const tournament = data.tournament;
-  if (!state.me || tournament.startedAt || !["draft", "registration_open", "registration_closed"].includes(tournament.status)) return false;
-  if (tournament.participantMode !== "team") return Boolean(tournament.viewer?.participantId);
+  if (!state.me) return false;
+  const live = tournament.status === "in_progress" && tournament.swapLimit > 0;
+  if (!live && (tournament.startedAt || !["draft", "registration_open", "registration_closed"].includes(tournament.status))) return false;
+  if (tournament.participantMode !== "team") {
+    const id = tournament.viewer?.participantId;
+    return Boolean(id) && (!live || data.participants?.some(p => p.id === id && ["active", "joined", "pending_placement"].includes(p.status)));
+  }
   return (data.rosters || []).some(roster => !["withdrawn", "finished"].includes(roster.status)
+    && (!live || (roster.status === "active" && !roster.isReserve))
     && roster.members?.some(member => member.userId === state.me.id && !member.endedAt));
 }
 
@@ -2271,12 +2280,16 @@ async function wireMyRegistration(panel, tournament, saved = false) {
     const model = await api(path);
     if (!panel.isConnected) return;
     panel.innerHTML = `<form class="tournament-registration-form">
-      ${tournamentFactionFields(tournament, "faction", model)}
-      ${tournamentRegistrationFieldsHtml({ registrationFields: model.fields }, model.answers)}
-      <button class="primary-button" type="submit">${t("common.save")}</button>
+      ${tournamentFactionFields(tournament, "faction", model, { disabled: Boolean(model.swap) })}
+      ${tournamentRegistrationFieldsHtml({ registrationFields: model.fields }, model.answers, Boolean(model.swap))}
+      ${model.swap ? '<div class="row-actions" data-swap-actions></div>' : `<button class="primary-button" type="submit">${t("common.save")}</button>`}
       <p role="status" aria-live="polite">${saved ? adminLabel("Изменения сохранены", "Changes saved") : ""}</p>
     </form>`;
     const form = panel.querySelector("form");
+    if (model.swap) {
+      wireRegistrationSwap(form, path, model, () => wireMyRegistration(panel, tournament));
+      return;
+    }
     form.addEventListener("submit", async event => {
       event.preventDefault();
       const button = form.querySelector('[type="submit"]');
@@ -2307,6 +2320,81 @@ async function wireMyRegistration(panel, tournament, saved = false) {
   } catch (error) {
     if (panel.isConnected) panel.textContent = error.message;
   }
+}
+
+function wireRegistrationSwap(form, path, model, reload) {
+  const { swap } = model;
+  const useLabel = adminLabel("Использовать Swap", "Use Swap");
+  const actions = form.querySelector("[data-swap-actions]");
+  const status = form.querySelector('[role="status"]');
+  const selectors = Array.from(form.querySelectorAll("team-picker select"));
+  const remaining = adminLabel(`Осталось ${swap.remaining} из ${swap.limit}`, `${swap.remaining} of ${swap.limit} left`);
+  actions.innerHTML = `<button type="button" class="primary-button" data-use-swap aria-describedby="swap-balance" ${swap.canUse ? "" : "disabled"}>${useLabel}</button>
+    <span class="field-help" id="swap-balance">${escapeHtml(remaining)}</span>`;
+  if (swap.pending) {
+    const teams = tournamentFactionsLabel(model);
+    status.textContent = adminLabel(`С тура ${swap.effectiveRound} — ${teams}.`, `From round ${swap.effectiveRound}: ${teams}.`);
+  } else if (swap.effectiveRound == null) {
+    status.textContent = adminLabel("Следующего тура нет.", "There is no upcoming round.");
+  } else if (swap.remaining > 0 && swap.losses < swap.requiredLosses) {
+    status.textContent = swap.requiredLosses === 1
+      ? adminLabel("Swap откроется после первого поражения.", "Swap unlocks after your first loss.")
+      : adminLabel("Swap откроется после двух поражений.", "Swap unlocks after two losses.");
+  }
+
+  const use = actions.querySelector("[data-use-swap]");
+  use.onclick = async () => {
+    if (!swap.canUse || use.disabled) return;
+    use.disabled = true;
+    form.dataset.swapEditing = "";
+    const accepted = await confirmAction({ title: useLabel,
+      message: adminLabel(`Выбрать другую команду на тур ${swap.effectiveRound}?`, `Choose a different team for round ${swap.effectiveRound}?`),
+      confirmLabel: adminLabel("Выбрать команду", "Choose team"), danger: false });
+    if (!form.isConnected) return;
+    if (!accepted) { delete form.dataset.swapEditing; use.disabled = false; use.focus(); return; }
+    selectors.forEach((select, i) => { select.disabled = !model.factions[i]; });
+    actions.innerHTML = `<button class="primary-button" type="submit" disabled>${t("common.save")}</button>
+      <button class="small-button" type="button" data-cancel-swap>${t("common.cancel")}</button>
+      <span class="field-help">${escapeHtml(remaining)}</span>`;
+    actions.querySelector("[data-cancel-swap]").onclick = reload;
+    const submit = actions.querySelector('[type="submit"]');
+    const changedSlots = () => model.factions.map((value, i) => selectors[i].value !== value ? i : -1).filter(i => i >= 0);
+    form.onchange = () => {
+      const changed = changedSlots();
+      submit.disabled = changed.length !== 1 || !selectors[changed[0]].value || new Set(factionsFromForm(form, "faction")).size !== model.factions.length;
+      selectors.forEach((select, i) => { select.disabled = !model.factions[i] || (changed.length === 1 && i !== changed[0]); });
+    };
+    status.textContent = "";
+    queueMicrotask(() => form.querySelector('team-picker input:not(:disabled)')?.focus());
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (submit.disabled || changedSlots().length !== 1) return;
+      submit.disabled = true;
+      const factions = factionsFromForm(form, "faction");
+      const slot = changedSlots()[0];
+      const team = KTCustomKillTeams.display(factions[slot]);
+      const previous = KTCustomKillTeams.display(model.factions[slot]);
+      const confirmed = await confirmAction({ title: adminLabel("Подтвердить Swap?", "Confirm Swap?"),
+        message: adminLabel(`С тура ${swap.effectiveRound}: ${previous} → ${team}.`, `From round ${swap.effectiveRound}: ${previous} → ${team}.`),
+        note: adminLabel(`Будет использован 1 Swap. Останется ${swap.remaining - 1} из ${swap.limit}.`, `This uses 1 Swap. ${swap.remaining - 1} of ${swap.limit} will remain.`),
+        confirmLabel: adminLabel("Подтвердить Swap", "Confirm Swap"), danger: false });
+      if (!form.isConnected) return;
+      if (!confirmed) { submit.disabled = false; submit.focus(); return; }
+      const cancel = actions.querySelector("[data-cancel-swap]");
+      cancel.disabled = true;
+      selectors.forEach(select => { select.disabled = true; });
+      try {
+        await api(path + "/swap", { method: "POST", body: { version: model.version, factions } });
+        if (form.isConnected) await reload();
+      } catch (error) {
+        if (!form.isConnected) return;
+        status.textContent = error.message;
+        cancel.textContent = adminLabel("Обновить заявку", "Reload registration");
+        cancel.disabled = false;
+      }
+    };
+  };
+  form.onsubmit = event => event.preventDefault();
 }
 
 function tournamentRegistrationAnswersFromForm(form) {
@@ -4217,7 +4305,7 @@ function loadAdminUi() {
   if (adminUiPromise) return adminUiPromise;
   adminUiPromise = new Promise((resolve) => {
     const script = document.createElement("script");
-    script.src = "/admin.js?v=tournament-1.10.15";
+    script.src = "/admin.js?v=tournament-swap-1";
     // Resolves either way: a failed load leaves the placeholder below in
     // charge, so the rest of the page still renders for the administrator.
     script.onload = () => resolve(window.TGTV_ADMIN || null);
@@ -7887,7 +7975,7 @@ function renderTournamentResultForm(data, match, options = {}) {
   const { admin = false, publicRoute = false, returnTo = "" } = options;
   const tournament = data.tournament || {};
   const game = { ...tournamentGameLike(match), tournament };
-  if ((tournament.factionCount || 1) === 1) {
+  if ((tournament.factionCount || 1) === 1 && !tournament.swapLimit) {
     for (const player of game.players) {
       if (!tournament.customAllowed || !player.factions.some(KTCustomKillTeams.parse)) delete player.factions;
     }

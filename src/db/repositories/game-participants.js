@@ -88,7 +88,8 @@ async function listByGameIds(client, gameIds) {
          CASE WHEN gp.slot = 1 AND gp.user_id = ma.user_id THEN ma.faction_snapshot
               WHEN gp.slot = 2 AND gp.user_id = mb.user_id THEN mb.faction_snapshot END
        END, '') AS faction_snapshot,
-       CASE WHEN gp.result_key = COALESCE(tp.user_id, -tp.id) THEN tp.factions
+       CASE WHEN gp.frozen_factions IS NOT NULL THEN gp.frozen_factions
+            WHEN gp.result_key = COALESCE(tp.user_id, -tp.id) THEN tp.factions
             WHEN gp.slot = 1 AND gp.result_key = COALESCE(ma.user_id, -ma.id) THEN ma.factions
             WHEN gp.slot = 2 AND gp.result_key = COALESCE(mb.user_id, -mb.id) THEN mb.factions
        END AS registered_factions,

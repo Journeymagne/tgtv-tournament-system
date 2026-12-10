@@ -5,6 +5,7 @@ const { canManageTournament, canFinishTournament, tournamentPermissions } = requ
 const tournamentsRepo = require("../db/repositories/tournaments");
 const participantsRepo = require("../db/repositories/tournament-participants");
 const roundsRepo = require("../db/repositories/tournament-rounds");
+const swapRounds = require("../db/repositories/tournament-swap-rounds");
 const matchesRepo = require("../db/repositories/tournament-matches");
 const tablesRepo = require("../db/repositories/tournament-tables");
 const auditRepo = require("../db/repositories/tournament-audit-events");
@@ -491,7 +492,7 @@ async function updateAdmin({ client, user, params, body }) {
   const seasonOnly = user.isSuperAdmin && Object.keys(body).length > 0 && Object.keys(body).every(key => key === "seasonId");
   if (!seasonOnly) assertEditableSetup(tournament);
   if (tournament.status === TOURNAMENT_STATUSES.IN_PROGRESS) {
-    const allowed = new Set(["description", "rulesSummary", "rulesLink", "logoData", "startsAt", "tournamentRules", "venueAddress", "pairingMode", "tacOpChoice", "requireResultConfirmation", ...(user.isSuperAdmin ? ["seasonId"] : []), ...(tournament.participantMode === "team" ? ["captainPairingEnabled", "teamTiebreakerOrder"] : [])]);
+    const allowed = new Set(["description", "rulesSummary", "rulesLink", "logoData", "startsAt", "tournamentRules", "venueAddress", "pairingMode", "tacOpChoice", "requireResultConfirmation", "swapLimit", "swapRequiredLosses", ...(user.isSuperAdmin ? ["seasonId"] : []), ...(tournament.participantMode === "team" ? ["captainPairingEnabled", "teamTiebreakerOrder"] : [])]);
     for (const key of Object.keys(body || {})) {
       if (!allowed.has(key)) throw new HttpError(409, "Tournament setup is locked after start");
     }
@@ -838,6 +839,7 @@ async function updateParticipant({ client, user, params, body }) {
   if (Object.hasOwn(body, "userId") || Object.hasOwn(body, "proxy")) {
     const updated = await require("./tournament-participant-replacement").replaceParticipant(
       client, tournament, participant, user, body);
+    if (updated.userId !== participant.userId) await swapRounds.supersedeSelections(client, tournament, participant.id, null);
     await clearPreparedRounds(client, tournament);
     await audit(client, tournament, user, "participant_replace", {
       entityType: "participant", entityId: participant.id, before: participant, after: updated,
@@ -858,6 +860,9 @@ async function updateParticipant({ client, user, params, body }) {
       allowEmpty: true, existing: registeredFactions(participant), approved: await registrationCatalog(client, tournament, [body])
     });
     patch.faction = patch.factions[0] || "";
+    if (JSON.stringify(patch.factions) !== JSON.stringify(registeredFactions(participant))) {
+      await swapRounds.supersedeSelections(client, tournament, participant.id, null);
+    }
   }
   if (Object.prototype.hasOwnProperty.call(body, "factionRules")) {
     patch.factionRules = normalizeFactionRules(body.factionRules);
@@ -2007,6 +2012,11 @@ async function syncSingleElimination(client, tournament, user, match, winnerPart
       updatedChild.participantAId &&
       updatedChild.participantBId
     ) {
+      const childRound = (await roundsRepo.listByTournament(client, tournament.id)).find(round => round.id === child.roundId);
+      if (childRound?.status === ROUND_STATUSES.NOT_READY) {
+        await swapRounds.changeRoundFactions(client, tournament.id, child.roundNumber);
+        await roundsRepo.update(client, child.roundId, { status: ROUND_STATUSES.ACTIVE, startedAt: nowIso() });
+      }
       await matchesRepo.update(client, child.id, {
         status: MATCH_STATUSES.ACTIVE
       });
@@ -2046,6 +2056,7 @@ async function syncSingleElimination(client, tournament, user, match, winnerPart
 }
 
 async function persistSwissRound(client, tournament, roundBlueprint) {
+  await swapRounds.changeRoundFactions(client, tournament.id, roundBlueprint.roundNumber);
   const round = await roundsRepo.insert(client, {
     tournamentId: tournament.id,
     roundNumber: roundBlueprint.roundNumber,
@@ -2187,6 +2198,7 @@ async function generateSingleEliminationNextRound(client, tournament, user, roun
     metadata: { format: "single_elimination", mission: nextRound.mission || null, endsAt: nextRound.endsAt || null },
     startedAt: nowIso()
   });
+  await swapRounds.changeRoundFactions(client, tournament.id, nextRound.roundNumber);
   for (const match of nextRound.matches) {
     await matchesRepo.update(client, match.id, {
       participantAId: match.participantAId || null,
@@ -2315,6 +2327,7 @@ async function rollbackLatestRoundAdmin({ client, user, params, body = {} }) {
 
   const matches = await matchesRepo.listByRound(client, round.id);
   assertRoundCanRollback(round, matches);
+  await swapRounds.changeRoundFactions(client, tournament.id, round.roundNumber, true);
   const draft = rollbackRoundDraft(round, matches);
   await gamesRepo.removeBySourceIds(
     client,
@@ -2504,6 +2517,7 @@ async function confirmResult({ client, user, params }) {
   const input = await preMatchResultBody(client, tournament, match, match.pendingResult.result, [participantA, participantB]);
   const confirmedResult = input === match.pendingResult.result ? input :
     calculateTournamentResult(input, tournament, [participantA, participantB]);
+  if (tournament.swapLimit > 0) validateResultFactions(tournament, confirmedResult, [participantA, participantB]);
   const completed = await completeMatch(
     client,
     tournament,

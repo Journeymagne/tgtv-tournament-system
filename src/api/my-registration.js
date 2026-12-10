@@ -1,9 +1,12 @@
 const { createHash } = require("node:crypto");
+const { isDeepStrictEqual } = require("node:util");
 const { HttpError, ValidationError } = require("../http/io");
 const { requirePositiveIntId } = require("./params");
 const tournaments = require("../db/repositories/tournaments");
+const swaps = require("../db/repositories/tournament-swaps");
 const { registrationCatalog } = require("../db/repositories/approved-kill-teams");
-const { normalizeFactions } = require("../domain/tournaments/factions");
+const { normalizeFactions, registeredFactions } = require("../domain/tournaments/factions");
+const customTeams = require("../../public/custom-kill-teams");
 const { registrationAnswerSnapshot } = require("../domain/tournaments/registration-fields");
 
 async function ownEntry(client, tournament, userId) {
@@ -20,16 +23,20 @@ async function ownEntry(client, tournament, userId) {
         AND tm.ended_at IS NULL AND tm.role = 'leader')) AS can_answer
     FROM tournament_team_rosters r JOIN tournament_team_roster_members m ON m.roster_id = r.id
     WHERE r.tournament_id = $1 AND m.user_id = $2 AND m.ended_at IS NULL
-      AND r.status NOT IN ('withdrawn','finished')`, params);
+      AND r.status NOT IN ('withdrawn','finished')
+      AND ($3 = false OR (r.status = 'active' AND NOT r.is_reserve))`, [...params, tournament.status === "in_progress"]);
   return rows[0];
 }
 
-async function load(ctx, editing) {
+async function load(ctx, operation) {
   const { client, params, user } = ctx;
   const id = requirePositiveIntId(params.id, 404, "Tournament not found");
-  const tournament = await (editing ? tournaments.lockById : tournaments.findById)(client, id);
+  const tournament = await (operation === "get" ? tournaments.findById : tournaments.lockById)(client, id);
   if (!tournament) throw new HttpError(404, "Tournament not found");
-  if (tournament.startedAt || !["draft", "registration_open", "registration_closed"].includes(tournament.status)) {
+  const live = tournament.status === "in_progress" && tournament.swapLimit > 0;
+  const beforeStart = !tournament.startedAt && ["draft", "registration_open", "registration_closed"].includes(tournament.status);
+  if (operation === "swap" && !live) throw new HttpError(409, "Swap is not available in this tournament");
+  if (!beforeStart && (!live || operation === "edit")) {
     throw new HttpError(409, "Registration can only be edited before the tournament starts");
   }
   const entry = await ownEntry(client, tournament, user.id);
@@ -37,19 +44,24 @@ async function load(ctx, editing) {
   const fields = entry.can_answer ? tournament.registrationFields.filter(field => field.visible) : [];
   const visible = new Set(fields.map(field => field.id));
   const answers = Object.fromEntries(entry.answers.filter(answer => visible.has(answer.id)).map(answer => [answer.id, answer.value]));
-  const factions = entry.factions?.length ? entry.factions : entry.faction ? [entry.faction] : [];
+  const currentFactions = registeredFactions(entry);
+  const selection = live ? await swaps.selection(client, tournament, user.id, entry, currentFactions) : null;
+  const factions = selection?.factions ?? currentFactions;
   const version = createHash("sha256").update(JSON.stringify([entry.id, entry.member_id, fields,
-    tournament.factionCount, tournament.customAllowed, factions, answers, entry.can_answer])).digest("hex");
-  return { tournament, entry, visible, form: { fields, answers, factions, canEditAnswers: Boolean(entry.can_answer), version } };
+    tournament.factionCount, tournament.customAllowed, factions, answers, entry.can_answer,
+    ...(selection ? [selection.swap, selection.history[0]?.id] : [])])).digest("hex");
+  const form = { fields, answers, factions, canEditAnswers: !live && Boolean(entry.can_answer), version };
+  if (selection) form.swap = selection.swap;
+  return { tournament, entry, visible, form, history: selection?.history };
 }
 
 async function get(ctx) {
-  return (await load(ctx, false)).form;
+  return (await load(ctx, "get")).form;
 }
 
 async function update(ctx) {
   const { client, body } = ctx;
-  const { tournament, entry, visible, form } = await load(ctx, true);
+  const { tournament, entry, visible, form } = await load(ctx, "edit");
   if (body.version !== form.version) throw new HttpError(409, "The registration changed. Reload the form.");
   const factions = normalizeFactions(body, tournament, {
     existing: form.factions, approved: await registrationCatalog(client, tournament, [body])
@@ -73,4 +85,28 @@ async function update(ctx) {
   return { saved: true };
 }
 
-module.exports = { get, update };
+async function swap(ctx) {
+  const { client, user, body } = ctx;
+  const { tournament, entry, form, history } = await load(ctx, "swap");
+  if (!Array.isArray(body.factions) || Object.keys(body).some(key => !["factions", "version"].includes(key))) {
+    throw new ValidationError("Choose a replacement team");
+  }
+  if (body.version !== form.version) {
+    const previous = history.find(row => row.request_version === body.version);
+    if (previous && isDeepStrictEqual(previous.next_factions, body.factions)) return form;
+    throw new HttpError(409, "The registration changed. Reload the form.");
+  }
+  if (!form.swap.canUse) throw new HttpError(409, "Swap is not available for this player");
+  const factions = normalizeFactions(body, tournament, {
+    existing: form.factions, approved: await registrationCatalog(client, tournament, [body])
+  });
+  const identity = value => customTeams.parse(value)?.id || value;
+  if (factions.length !== form.factions.length ||
+      factions.filter((value, index) => identity(value) !== identity(form.factions[index])).length !== 1) {
+    throw new ValidationError("Replace exactly one registered team");
+  }
+  await swaps.insert(client, tournament.id, user.id, entry, form, factions);
+  return get(ctx);
+}
+
+module.exports = { get, update, swap };

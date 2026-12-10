@@ -31,6 +31,7 @@ module.exports = [
   {method:'GET',path:'/api/admin/tournaments/:id/audit',handler:tournaments.auditPage,auth:'user',permission:'tournament.manage'},
   { method: "GET", path: "/api/admin/tournaments/:id/registration-answers/:kind/:entryId", handler: tournamentRegistration.getAnswers, auth: "user", permission: "tournament.manage" },
   { method: "GET", path: "/api/tournaments/:id/my-registration", handler: myRegistration.get, auth: "user", permission: "tournament.participate" },
+  { method: "POST", path: "/api/tournaments/:id/my-registration/swap", handler: myRegistration.swap, auth: "user", permission: "tournament.participate", tx: true },
   { method: "PATCH", path: "/api/tournaments/:id/my-registration", handler: myRegistration.update, auth: "user", tx: true },
   ...require("./miniapp").routes,
   ...require("./telegram").routes,

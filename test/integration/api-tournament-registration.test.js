@@ -186,3 +186,61 @@ test("My registration updates the existing seat before start and protects its pr
   await expect(entrant.http.get(path + "/my-registration"), 409);
   await expect(entrant.http.patch(path + "/my-registration", { ...change, version: saved.version }), 409);
 });
+
+test("a confirmed personal loss unlocks Swap, concurrent retries spend it once, and the next round gets the team", async () => {
+  const tournament = await cup({ swapLimit: 2, swapRequiredLosses: 1, requireResultConfirmation: true });
+  const players = [];
+  for (const name of ["PlayerAlpha", "PlayerBravo", "PlayerCharlie", "PlayerDelta"]) {
+    const player = await register(name);
+    await expect(join(player, tournament));
+    players.push(player);
+  }
+  const path = `/api/tournaments/${tournament.id}`;
+  const registration = path + "/my-registration";
+  const swap = registration + "/swap";
+  await expect(admin.http.post(base(tournament) + "/registration/close"));
+  await expect(admin.http.post(base(tournament) + "/rounds/next"));
+  const started = await expect(admin.http.post(base(tournament) + "/start"));
+  const [first, other] = started.rounds[0].matches;
+  const winner = players.find(player => player.id === first.participantA.userId);
+  const loser = players.find(player => player.id === first.participantB.userId);
+  const score = (match) => ({ scores: {
+    [match.participantA.userId]: { crit: 5, kill: 5, tac: 5, primary: "crit", faction: "Kommandos", tacOp: "" },
+    [match.participantB.userId]: { crit: 1, kill: 1, tac: 1, primary: "crit", faction: "Kommandos", tacOp: "" }
+  } });
+  await expect(winner.http.post(path + `/matches/${first.id}/result`, score(first)));
+  const pending = await expect(loser.http.get(registration));
+  assert.equal(pending.swap.losses, 0);
+  assert.equal(pending.swap.canUse, false);
+  await expect(loser.http.post(swap, { version: pending.version, factions: ["Kasrkin"] }), 409);
+  await expect(loser.http.post(path + `/matches/${first.id}/confirm-result`));
+  let form = await expect(loser.http.get(registration));
+  assert.equal(form.swap.losses, 1);
+  assert.equal(form.swap.effectiveRound, 2);
+  const change = { version: form.version, factions: ["Kasrkin"] };
+  await expect(admin.http.post(swap, change), 403);
+  await expect(loser.http.patch(registration, change), 409);
+  await expect(loser.http.post(swap, { ...change, factions: ["Kommandos"] }), 400);
+  await expect(loser.http.post(swap, { ...change, registrationAnswers: {} }), 400);
+  const repeated = await Promise.all([expect(loser.http.post(swap, change)), expect(loser.http.post(swap, change))]);
+  for (const updated of repeated) {
+    assert.equal(updated.swap.remaining, 1);
+    assert.deepEqual(updated.swap.currentFactions, ["Kommandos"]);
+    assert.deepEqual(updated.factions, ["Kasrkin"]);
+  }
+  await expect(loser.http.post(swap, { ...change, factions: ["Pathfinders"] }), 409);
+  await expect(admin.http.patch(base(tournament), { swapRequiredLosses: 2 }));
+  assert.equal((await expect(loser.http.get(registration))).swap.canUse, false);
+  await expect(admin.http.patch(base(tournament), { swapRequiredLosses: 1 }));
+  form = await expect(loser.http.get(registration));
+  const final = await expect(loser.http.post(swap, { version: form.version, factions: ["Pathfinders"] }));
+  assert.equal(final.swap.remaining, 0);
+  await expect(loser.http.post(swap, { version: final.version, factions: ["Kasrkin"] }), 409);
+  await expect(admin.http.post(base(tournament) + `/matches/${other.id}/result`, score(other)));
+  const next = await expect(admin.http.post(base(tournament) + "/rounds/next"));
+  const entrant = next.participants.find(p => p.userId === loser.id);
+  assert.deepEqual(entrant.factions, ["Pathfinders"]);
+  const firstGame = await getPool().query("SELECT result FROM games WHERE id=$1", [first.gameId]);
+  assert.equal(firstGame.rows[0].result.scores[loser.id].faction, "Kommandos");
+  assert.deepEqual((await expect(loser.http.get(registration))).swap.currentFactions, ["Pathfinders"]);
+});

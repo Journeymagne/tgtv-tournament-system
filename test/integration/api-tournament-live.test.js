@@ -109,6 +109,47 @@ test("images survive terrain changes; compact replies do not repeat image data o
   assert.equal(cached.status, 304);
 });
 
+test("team Swap preserves original factions on a legacy game and restores the registration on round rollback", async () => {
+  const tournament = await cup();
+  const registration = require("../../src/api/my-registration");
+  const swapRounds = require("../../src/db/repositories/tournament-swap-rounds");
+  const gameParticipants = require("../../src/db/repositories/game-participants");
+  await cups.updateAdmin(context(tournament, { swapLimit: 2, swapRequiredLosses: 0 }));
+  for (const n of [1, 2, 3, 4]) {
+    const group = await club(n);
+    await teams.registerRoster(context(tournament, group.body));
+  }
+  await cups.closeRegistration(context(tournament));
+  await cups.generateNextRoundAdmin(context(tournament, { tables: tableSetup }));
+  const started = await cups.startAdmin(context(tournament));
+  const match = started.teamMatches[0];
+  const [a, b] = [match.rosterA.members[0], match.rosterB.members[0]];
+  const owner = context(tournament, {}, { id: a.userId });
+  const game = await games.insert(client, { sourceType: "team_match_game", sourceId: match.id,
+    sourceSlot: 1, playerIds: [a.userId, b.userId] });
+  await matches.insertGameLink(client, { teamMatchId: match.id, gameId: game.id, slot: 1,
+    rosterAMemberId: a.id, rosterBMemberId: b.id, mission: {} });
+  const form = await registration.get(owner);
+  await registration.swap({ ...owner, body: { version: form.version, factions: ["Kasrkin"] } });
+  await swapRounds.changeRoundFactions(client, tournament.id, 2);
+  const entrant = await client.query("SELECT factions FROM tournament_team_roster_members WHERE id=$1", [a.id]);
+  assert.deepEqual(entrant.rows[0].factions, ["Kasrkin"]);
+  const [recorded] = await gameParticipants.listByGameIds(client, [game.id]);
+  assert.equal(recorded.factionSnapshot, "Kommandos");
+  assert.deepEqual(recorded.factions, ["Kommandos"]);
+  const compact = await cups.getAdmin({ ...context(tournament), query: new URLSearchParams("compact=1") });
+  const historical = compact.teamMatches.find(row => row.id === match.id);
+  assert.deepEqual(historical.rosterA.members.find(member => member.id === a.id).factions, ["Kommandos"]);
+  assert.equal(historical.rosterB, undefined);
+  const [detail] = await teams.attachTeamGameDetails(client, [game]);
+  assert.deepEqual(detail.players[0].factions, ["Kommandos"]);
+  await swapRounds.changeRoundFactions(client, tournament.id, 2, true);
+  const restored = await registration.get(owner);
+  assert.deepEqual(restored.swap.currentFactions, ["Kommandos"]);
+  assert.deepEqual(restored.factions, ["Kasrkin"]);
+  assert.equal(restored.swap.remaining, 1);
+});
+
 test("team deadlines persist through prepared rounds and rollback; roster search uses the existing public contact", async () => {
   const tournament = await cup();
   const groups = [await club(1), await club(2), await club(3), await club(4)];

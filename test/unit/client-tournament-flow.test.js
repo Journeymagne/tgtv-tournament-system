@@ -28,7 +28,8 @@ test("each format option has its own accessible hint in both languages", () => {
     for (const [name, key] of [
       ["tacOpChoice", "admin.tournament.field.tacOpChoice"],
       ["requireResultConfirmation", "admin.tournament.field.requireResultConfirmation"],
-      ["customAllowed", "tournaments.factions.customAllowed"]
+      ["customAllowed", "tournaments.factions.customAllowed"],
+      ["swapEnabled", "admin.tournament.field.swap"]
     ]) {
       const html = checkbox(name, key, false, "");
       const id = "format-" + name + "-hint";

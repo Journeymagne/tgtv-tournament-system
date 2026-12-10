@@ -279,7 +279,9 @@ async function listGameLinksForMatches(client, teamMatchIds) {
                 CASE WHEN gp.slot = 1 AND gp.user_id = ma.user_id THEN ma.faction_snapshot
                      WHEN gp.slot = 2 AND gp.user_id = mb.user_id THEN mb.faction_snapshot END
               END, ''),
-              'isProxy', gp.is_proxy, 'hasProfile', gp.user_id IS NOT NULL) ORDER BY gp.slot)
+              'isProxy', gp.is_proxy, 'hasProfile', gp.user_id IS NOT NULL)
+              || CASE WHEN gp.frozen_factions IS NULL THEN '{}'::jsonb
+                 ELSE jsonb_build_object('frozenFactions', gp.frozen_factions) END ORDER BY gp.slot)
              FROM game_participants gp WHERE gp.game_id = g.id) AS game_players,
             tt.table_number, tt.killzone, tt.deployment, tr.metadata->'tables' AS round_tables
      FROM tournament_team_match_games l

@@ -180,6 +180,16 @@ function normalizeTournamentPatch(body = {}, current = {}) {
     patch.customAllowed = body.customAllowed;
   }
   if (Object.hasOwn(body, "factionCount")) patch.factionCount = normalizeFactionCount(body.factionCount);
+  if (Object.hasOwn(body, "swapLimit")) {
+    if (!Number.isInteger(body.swapLimit) || body.swapLimit < 0 || body.swapLimit > 5) {
+      throw new ValidationError("Swap limit must be an integer between 0 and 5");
+    }
+    patch.swapLimit = body.swapLimit;
+  }
+  if (Object.hasOwn(body, "swapRequiredLosses")) {
+    if (![0, 1, 2].includes(body.swapRequiredLosses)) throw new ValidationError("Choose a valid Swap condition");
+    patch.swapRequiredLosses = body.swapRequiredLosses;
+  }
   if (Object.hasOwn(body, "requireResultConfirmation")) {
     if (typeof body.requireResultConfirmation !== "boolean") throw new ValidationError("Result confirmation must be enabled or disabled");
     patch.requireResultConfirmation = body.requireResultConfirmation;
@@ -359,6 +369,8 @@ function normalizeNewTournament(body = {}, ownerUserId, slug) {
     tacOpChoice: patch.tacOpChoice === true,
     customAllowed: patch.customAllowed === true,
     requireResultConfirmation: patch.requireResultConfirmation === true,
+    swapLimit: patch.swapLimit ?? 0,
+    swapRequiredLosses: patch.swapRequiredLosses ?? 1,
     rulesSummary: patch.rulesSummary || "",
     rulesLink: patch.rulesLink || "",
     logoData: patch.logoData || null,
