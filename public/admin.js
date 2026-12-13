@@ -2742,9 +2742,20 @@ async function submitAdminTournamentParticipant(form) {
   const userId = Number(formData.get("userId") || 0);
   if (userId) body.userId = userId;
   try {
-    await api(`/api/admin/tournaments/${tournament.id}/participants`, { method: "POST", body });
+    const { participant } = await api(`/api/admin/tournaments/${tournament.id}/participants`, { method: "POST", body });
     form.reset();
     await refreshTournamentParticipantView(tournament);
+    if (participant.status === "pending_placement") {
+      setMessage(t("admin.tournament.participants.waiting", { player: participant.displayName }));
+    } else if (participant.status === "active") {
+      const round = tournamentPreviewRound(currentTournamentDetail()?.rounds);
+      const match = round?.matches.find(m => m.participantAId === participant.id || m.participantBId === participant.id);
+      if (match?.participantA && match.participantB) {
+        setMessage(t("admin.tournament.participants.paired", {
+          number: round.roundNumber, first: match.participantA.displayName, second: match.participantB.displayName
+        }));
+      }
+    }
   } catch (err) {
     setMessage(err.message, true);
   }

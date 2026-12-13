@@ -1874,7 +1874,76 @@ test("withdrawn tournament participants are hidden from rosters and counts", asy
   assert.equal(listed.participantCount, 1);
 });
 
-test("Swiss late participant входит только в следующий сгенерированный раунд", async () => {
+test("two new Swiss players start a game immediately without changing existing pairings or a replacement", async () => {
+  const { tournament, started, params } = await reviewSoloCup(4, { venueMode: "tts" });
+  const [played, open] = started.rounds[0].matches;
+  const deadline = "2027-01-15T14:00:00.000Z";
+  await tournamentsApi.updateRoundDeadlineAdmin({ client, user: root,
+    params: { ...params, roundId: String(open.roundId) }, body: { endsAt: deadline, expectedEndsAt: null } });
+  const score = match => tournamentsApi.saveMatchResultAdmin({ client, user: root,
+    params: { ...params, matchId: String(match.id) },
+    body: { scores: scores(match.participantA.userId, match.participantB.userId) } });
+  await score(played);
+  const first = await addUserParticipant(tournament, await createUser("Late One"));
+  assert.equal(first.status, "pending_placement");
+  const replacement = await createUser("Replacement");
+  await tournamentsApi.updateParticipant({ client, user: root, params: { ...params, participantId: String(open.participantAId) },
+    body: { userId: replacement.id } });
+  const before = await tournamentsApi.getAdmin({ client, user: root, params });
+  assert.equal(before.rounds[0].matches.length, 2);
+  assert.equal(before.rounds[0].matches[1].participantA.userId, replacement.id);
+  assert.equal(before.rounds[0].matches[1].gameId, open.gameId);
+  assert.equal(before.participants.find(p => p.id === first.id).status, "pending_placement");
+
+  const second = await addUserParticipant(tournament, await createUser("Late Two"));
+  assert.equal(second.status, "active");
+  const current = await tournamentsApi.getAdmin({ client, user: root, params });
+  const [round] = current.rounds;
+  assert.equal(current.rounds.length, 1);
+  assert.equal(round.metadata.endsAt, deadline);
+  assert.deepEqual(round.metadata.activatedParticipantIds, [first.id, second.id]);
+  assert.equal(round.matches.length, 3);
+  assert.deepEqual(round.matches.slice(0, 2), before.rounds[0].matches);
+  const pair = round.matches[2];
+  assert.equal(pair.status, "active");
+  assert.equal(pair.roundNumber, 1);
+  assert.equal(pair.roundId, open.roundId);
+  assert.deepEqual([pair.participantAId, pair.participantBId], [first.id, second.id]);
+  assert.deepEqual((await gamesRepo.findById(client, pair.gameId)).playerIds, [first.userId, second.userId]);
+  for (const player of [first, second]) {
+    const placed = current.participants.find(p => p.id === player.id);
+    assert.equal(placed.status, "active");
+    assert.ok(placed.placedAt);
+    assert.equal(current.standings.find(row => row.participantId === player.id).matchPoints, 0);
+  }
+  assert.equal((await score(round.matches[1])).rounds[0].status, "active");
+  const finished = await score(pair);
+  assert.equal(finished.rounds[0].status, "completed");
+  assert.equal(finished.standings.find(row => row.participantId === first.id).matchPoints, 3);
+  await assert.rejects(addUnregisteredParticipant(tournament, "Between rounds"), { status: 409 });
+  const next = await tournamentsApi.generateNextRoundAdmin({ client, user: root, params });
+  const seats = next.rounds[1].matches.flatMap(m => [m.participantAId, m.participantBId]);
+  for (const player of [first, second]) assert.equal(seats.filter(id => id === player.id).length, 1);
+});
+
+test("new Swiss pairs can join the final active round and get separate tables without changing the bye", async () => {
+  const { tournament, started, params } = await reviewSoloCup(5, { venueMode: "irl", swissRoundCount: 1 });
+  const first = await addUnregisteredParticipant(tournament, "New guest");
+  const second = await addUserParticipant(tournament, await createUser("New player"));
+  const third = await addUnregisteredParticipant(tournament, "Third guest");
+  const fourth = await addUnregisteredParticipant(tournament, "Fourth guest");
+  const view = await tournamentsApi.getAdmin({ client, user: root, params });
+  const [round] = view.rounds;
+  assert.deepEqual(round.matches.slice(0, 3), started.rounds[0].matches);
+  assert.deepEqual(round.matches.slice(3).map(m => [m.participantAId, m.participantBId]),
+    [[first.id, second.id], [third.id, fourth.id]]);
+  assert.deepEqual(round.metadata.activatedParticipantIds, [first.id, second.id, third.id, fourth.id]);
+  const games = round.matches.filter(m => !m.isBye);
+  assert.ok(games.every(m => m.gameId && m.tableId && m.status === "active"));
+  assert.equal(new Set(games.map(m => m.tableId)).size, games.length);
+});
+
+test("a single unpaired Swiss entrant remains eligible for the next generated round", async () => {
   const users = [];
   for (const name of ["Alpha", "Bravo", "Charlie", "Delta", "Echo"]) {
     users.push(await createUser(name));
@@ -3452,7 +3521,7 @@ function editablePairingBody(preview) {
   })) };
 }
 
-test("an organizer can place late entrants, remove an open pairing and leave other entrants waiting", async () => {
+test("an organizer can edit automatic pairings, place a waiting player and roll back all late entrants", async () => {
   const { tournament, started, params } = await reviewSoloCup();
   const round = started.rounds[0];
   const lateA = await addUserParticipant(tournament, await createUser("Late Alpha"));
@@ -3467,7 +3536,6 @@ test("an organizer can place late entrants, remove an open pairing and leave oth
   const body = editablePairingBody(preview);
   const removed = body.matchups.shift();
   body.removedMatchIds = [removed.matchId];
-  body.matchups.push({ participantAId: lateA.id, participantBId: lateB.id });
   const saved = await tournamentsApi.updateActivePairingsAdmin({ ...context, body });
   await assert.rejects(() => tournamentsApi.updateActivePairingsAdmin({ ...context, body }), { status: 409 });
   const players = new Map(saved.participants.map(p => [p.id, p]));
@@ -3483,7 +3551,11 @@ test("an organizer can place late entrants, remove an open pairing and leave oth
   assert.ok(!await gamesRepo.findById(client, round.matches.find(m => m.id === removed.matchId).gameId));
   assert.ok(matches.some(m => m.participantAId === lateA.id && m.participantBId === lateB.id && m.gameId));
   const reopened = await tournamentsApi.getActivePairingsAdmin(context);
-  await tournamentsApi.updateActivePairingsAdmin({ ...context, body: editablePairingBody(reopened) });
+  const placement = editablePairingBody(reopened);
+  placement.matchups.push({ participantAId: waiting.id, participantBId: removed.participantAId });
+  const edited = await tournamentsApi.updateActivePairingsAdmin({ ...context, body: placement });
+  assert.equal(edited.participants.find(p => p.id === waiting.id).status, "active");
+  assert.ok(edited.rounds[0].matches.some(m => m.participantAId === waiting.id && m.gameId));
   await tournamentsApi.rollbackLatestRoundAdmin({ client, user: root, params, body: { roundId: round.id } });
   const restored = await tournamentsApi.getAdmin({ client, user: root, params });
   for (const p of [lateA, lateB, waiting]) assert.equal(restored.participants.find(player => player.id === p.id).status, "pending_placement");

@@ -648,21 +648,20 @@ function withRegistrationStatus(handlerStatus) {
   return (ctx) => setRegistration({ ...ctx, status: handlerStatus });
 }
 
-async function assertParticipantAddAllowed(client, tournament, source) {
+async function participantAddRound(client, tournament, source) {
   if (tournament.participantMode === "team") {
     throw new HttpError(409, "Register a roster for this team tournament");
   }
-  if (tournament.status !== TOURNAMENT_STATUSES.IN_PROGRESS) return;
+  if (tournament.status !== TOURNAMENT_STATUSES.IN_PROGRESS) return null;
   if (source === "self_join") throw new HttpError(409, "Registration is closed after tournament start");
   if (tournament.format !== TOURNAMENT_FORMATS.SWISS) {
     throw new HttpError(409, "Late placement is available only for Swiss tournaments");
   }
-  const rounds = await roundsRepo.listByTournament(client, tournament.id);
-  const activeRound = rounds.find((round) => round.status === ROUND_STATUSES.ACTIVE);
-  if (!activeRound) throw new HttpError(409, "Late placement is blocked until the next round exists");
-  if (activeRound.roundNumber >= tournament.swissRoundCount) {
-    throw new HttpError(409, "Late placement is blocked because there is no next Swiss round");
+  const round = (await roundsRepo.listByTournament(client, tournament.id)).at(-1);
+  if (tournament.roundDraft || round?.status !== ROUND_STATUSES.ACTIVE) {
+    throw new HttpError(409, "Late placement requires an active Swiss round");
   }
+  return round;
 }
 
 async function assertParticipantCapacityAllowed(client, tournament, additionalCount = 1) {
@@ -692,7 +691,7 @@ async function assertParticipantCapacityAllowed(client, tournament, additionalCo
 }
 
 async function createParticipant(client, tournament, user, body, source, capacityChecked = false) {
-  await assertParticipantAddAllowed(client, tournament, source);
+  const round = await participantAddRound(client, tournament, source);
   if (!capacityChecked) await assertParticipantCapacityAllowed(client, tournament);
   const registrationAnswers = source === "self_join" || Object.hasOwn(body, "registrationAnswers")
     ? registrationAnswerSnapshot(tournament.registrationFields, body.registrationAnswers)
@@ -702,13 +701,11 @@ async function createParticipant(client, tournament, user, body, source, capacit
     allowEmpty: source !== "self_join", approved: await registrationCatalog(client, tournament, [body])
   });
   const displayName = normalizeParticipantName(body.displayName || body.name || linkedUser?.name);
-  const status =
-    tournament.status === TOURNAMENT_STATUSES.IN_PROGRESS
-      ? PARTICIPANT_STATUSES.PENDING_PLACEMENT
-      : PARTICIPANT_STATUSES.JOINED;
+  const status = round ? PARTICIPANT_STATUSES.PENDING_PLACEMENT : PARTICIPANT_STATUSES.JOINED;
   const seed = (await participantsRepo.maxSeed(client, tournament.id)) + 1;
+  let participant;
   try {
-    const participant = await participantsRepo.insert(client, {
+    participant = await participantsRepo.insert(client, {
       tournamentId: tournament.id,
       userId: linkedUser?.id || null,
       displayName,
@@ -721,12 +718,29 @@ async function createParticipant(client, tournament, user, body, source, capacit
       source,
       seed
     });
-    await clearPreparedRounds(client, tournament);
-    return participant;
   } catch (err) {
     if (err.code === "23505") throw new HttpError(409, "Participant already exists");
     throw err;
   }
+  if (round) return pairNewParticipant(client, tournament, user, round, participant);
+  await clearPreparedRounds(client, tournament);
+  return participant;
+}
+
+async function pairNewParticipant(client, tournament, user, round, participant) {
+  // The tournament lock serializes additions. Use join order, independent of seeding.
+  const participants = await participantsRepo.lockByTournament(client, tournament.id);
+  const matches = await matchesRepo.listByRound(client, round.id);
+  const waiting = participants.find(player => player.id !== participant.id &&
+    player.status === PARTICIPANT_STATUSES.PENDING_PLACEMENT && !participantHasGeneratedMatch(player.id, matches));
+  if (!waiting) return participant;
+
+  const usedTables = new Set(matches.map(match => match.tableId).filter(Boolean));
+  const tables = await ensureTablesForPairings(client, tournament, usedTables.size + 1);
+  const table = tables.find(item => !usedTables.has(item.id));
+  const plan = { participantAId: waiting.id, participantBId: participant.id, tableId: table?.id ?? null };
+  const activated = await saveActivePairings(client, user, { tournament, round, participants, matches, tables }, [plan]);
+  return activated.find(player => player.id === participant.id);
 }
 
 async function participantLinkedUser(client, user, body, source) {
@@ -788,7 +802,7 @@ async function withdraw({ client, user, params }) {
 async function addParticipant({ client, user, params, body }) {
   const tournament = await requireTournament(client, params.id, { forUpdate: true });
   assertEditableSetup(tournament);
-  const participant = await createParticipant(client, tournament, null, body, "admin_manual");
+  const participant = await createParticipant(client, tournament, user, body, "admin_manual");
   await audit(client, tournament, user, "participant_add", {
     entityType: "participant",
     entityId: participant.id,
@@ -1100,7 +1114,8 @@ async function getActivePairingsAdmin({ client, user, params }) {
 }
 
 async function updateActivePairingsAdmin({ client, user, params, body = {} }) {
-  const { tournament, round, participants, matches, tables, revision } = await activePairingsContext(client, user, params, true);
+  const context = await activePairingsContext(client, user, params, true);
+  const { tournament, round, participants, matches, tables, revision } = context;
   if (body.expectedRevision !== revision) throw new HttpError(409, "Round changed. Reopen the pairing editor and try again");
   if (!Array.isArray(body.matchups) || body.matchups.length > 128 ||
       Object.keys(body).some(key => !["matchups", "expectedRevision", "endsAt", "removedMatchIds"].includes(key))) {
@@ -1149,6 +1164,11 @@ async function updateActivePairingsAdmin({ client, user, params, body = {} }) {
   pairingWarnings.assertUniquePhysicalTables([...locked, ...plans].map(match =>
     pairingWarnings.individual({ ...match, roundNumber: round.roundNumber }, participants, tables)), tournament.venueMode);
   plans.push(...deletions.map(previous => ({ previous, participantAId: null, participantBId: null, tableId: null })));
+  await saveActivePairings(client, user, context, plans, roundDeadlinePatch(tournament, body));
+  return fullView(client, tournament, user, { includeAudit: true, includePrivate: true });
+}
+
+async function saveActivePairings(client, user, { tournament, round, participants, matches, tables }, plans, deadline = {}) {
   const changed = plans.filter(plan => !plan.previous ||
     plan.previous.participantAId !== plan.participantAId || plan.previous.participantBId !== plan.participantBId ||
     plan.previous.tableId !== plan.tableId || (!plan.participantAId && !plan.participantBId));
@@ -1175,11 +1195,14 @@ async function updateActivePairingsAdmin({ client, user, params, body = {} }) {
       await ensureTournamentGame(client, tournament, match, participantA, participantB);
     }
   }
-  const newcomers = participants.filter(player => player.status === PARTICIPANT_STATUSES.PENDING_PLACEMENT && seen.has(player.id));
-  for (const player of newcomers) {
-    await participantsRepo.update(client, player.id, { status: PARTICIPANT_STATUSES.ACTIVE, placedAt: nowIso() });
+  const assigned = new Set(plans.flatMap(matchParticipantIds));
+  const newcomers = [];
+  const placedAt = nowIso();
+  for (const player of participants) {
+    if (player.status !== PARTICIPANT_STATUSES.PENDING_PLACEMENT || !assigned.has(player.id)) continue;
+    newcomers.push(await participantsRepo.update(client, player.id, { status: PARTICIPANT_STATUSES.ACTIVE, placedAt }));
   }
-  const metadata = { ...round.metadata, ...roundDeadlinePatch(tournament, body) };
+  const metadata = { ...round.metadata, ...deadline };
   if (newcomers.length) {
     metadata.activatedParticipantIds = [...new Set([...activatedParticipantIdsForRound(round, participants), ...newcomers.map(player => player.id)])];
   }
@@ -1193,7 +1216,7 @@ async function updateActivePairingsAdmin({ client, user, params, body = {} }) {
   await audit(client, tournament, user, "round_pairings_edit", {
     entityType: "round", entityId: round.id, before: { matches }, after: { matches: after }
   });
-  return fullView(client, tournament, user, { includeAudit: true, includePrivate: true });
+  return newcomers;
 }
 
 function competitiveSeedParticipants(participants) {
