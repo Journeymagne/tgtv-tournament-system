@@ -1180,6 +1180,7 @@ function adminTournamentParticipantsContent(data) {
         </div>
         ${tournamentFactionFields(tournament, "faction", {}, { optional: true })}
         ${tournamentRegistrationFieldsHtml(tournament)}
+        <div class="message" data-participant-add-feedback role="status" hidden></div>
         <button class="small-button" type="submit">${t("admin.tournament.participants.add")}</button>
       </form>
       ${canBulkAdd ? `
@@ -2728,6 +2729,15 @@ async function deleteAdminTournamentTable(tableId) {
   }
 }
 
+function participantAddFeedback(text, isError = false) {
+  const feedback = document.querySelector("[data-participant-add-feedback]");
+  if (!feedback) return;
+  feedback.textContent = text;
+  feedback.classList.toggle("error", isError);
+  feedback.classList.toggle("success", !isError);
+  feedback.hidden = false;
+}
+
 async function submitAdminTournamentParticipant(form) {
   const detail = currentTournamentDetail();
   const tournament = detail?.tournament;
@@ -2746,18 +2756,18 @@ async function submitAdminTournamentParticipant(form) {
     form.reset();
     await refreshTournamentParticipantView(tournament);
     if (participant.status === "pending_placement") {
-      setMessage(t("admin.tournament.participants.waiting", { player: participant.displayName }));
+      participantAddFeedback(t("admin.tournament.participants.waiting", { player: participant.displayName }));
     } else if (participant.status === "active") {
       const round = tournamentPreviewRound(currentTournamentDetail()?.rounds);
-      const match = round?.matches.find(m => m.participantAId === participant.id || m.participantBId === participant.id);
+      const match = round?.matches?.find(m => m.participantAId === participant.id || m.participantBId === participant.id);
       if (match?.participantA && match.participantB) {
-        setMessage(t("admin.tournament.participants.paired", {
+        participantAddFeedback(t("admin.tournament.participants.paired", {
           number: round.roundNumber, first: match.participantA.displayName, second: match.participantB.displayName
         }));
       }
     }
   } catch (err) {
-    setMessage(err.message, true);
+    participantAddFeedback(err.message, true);
   }
 }
 

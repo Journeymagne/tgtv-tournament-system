@@ -41,6 +41,34 @@ test("each format option has its own accessible hint in both languages", () => {
   }
 });
 
+test("adding a player shows the waiting name or the new match from the refreshed round next to the form", async () => {
+  const data = { tournament: { id: 39 }, rounds: [] };
+  const first = { id: 10, displayName: "Alpha", status: "pending_placement" };
+  const second = { id: 11, displayName: "Bravo", status: "active" };
+  const replies = [first, second];
+  const form = { reset() {} };
+  let feedback;
+  const refresh = async () => {
+    feedback = { hidden: true, classList: { toggle() {} } };
+    if (!replies.length) data.rounds = [{ roundNumber: 2, status: "active", matches: [{
+      participantAId: first.id, participantBId: second.id, participantA: first, participantB: second
+    }] }];
+  };
+  const submit = new Function("currentTournamentDetail", "FormData", "tournamentRegistrationAnswersFromForm",
+    "factionsFromForm", "api", "refreshTournamentParticipantView", "document", "t",
+    [functionSource("tournamentPreviewRound"), functionSource("participantAddFeedback"),
+      functionSource("submitAdminTournamentParticipant"), "return submitAdminTournamentParticipant;"].join("\n"))(
+    () => data, class { get() { return ""; } }, () => [], () => [], async () => ({ participant: replies.shift() }),
+    refresh, { querySelector: selector => selector === "[data-participant-add-feedback]" ? feedback : null },
+    (key, args) => [key.split(".").at(-1), ...Object.values(args)].join(" "));
+  await submit(form);
+  assert.equal(feedback.hidden, false);
+  assert.equal(feedback.textContent, "waiting Alpha");
+  await submit(form);
+  assert.equal(feedback.hidden, false);
+  assert.equal(feedback.textContent, "paired 2 Alpha Bravo");
+});
+
 test("round setup reserves the hidden bye recipient in player choices", () => {
   const selects = [1, 3, 2, 4].map(value => ({
     value: String(value),
