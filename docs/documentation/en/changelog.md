@@ -2,6 +2,12 @@
 
 KT Companion release history, newest first.
 
+## 1.10.21 — 18 December 2026
+
+- In individual Swiss tournaments, organizers can add two players to the current round, even if it is the final round. The entry form shows who is waiting for an opponent. When the second player joins, they get a match right away. Existing pairings, results and byes stay intact.
+- The tournament catalog is now at /tournaments. Each page of the list and each league has its own link. Existing bookmarks still work.
+- We improved search titles and descriptions for tournaments, teams, leagues and FAQ sections. We also updated the URLs that search engines use for Combat Lab and the map library.
+
 ## 1.10.20 — 11 December 2026
 
 - Organizers can allow 1 to 5 swaps per player in the tournament format settings. Swaps can unlock after one loss, after two losses or at any time. Losses count from the start of the tournament.
