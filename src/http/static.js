@@ -5,6 +5,8 @@ const { PUBLIC_DIR } = require("../config");
 const { SECURITY_HEADERS, sendText } = require("./io");
 const { MIN_COMPRESS_BYTES, negotiateEncoding, compressSync } = require("./compression");
 const { rootDocument } = require("./sites");
+const faqPages = require("../../public/faq/metadata");
+const { createHash } = require("node:crypto");
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -107,6 +109,22 @@ function loadFile(filePath, done) {
   });
 }
 
+function faqDocument(entry, page) {
+  // Keep compressed bytes and validators separate for each route sharing this file.
+  entry.variants ??= new Map();
+  if (!entry.variants.has(page.path)) {
+    const escape = value => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
+    const address = "https://ktcompanion.ru" + page.path;
+    const raw = Buffer.from(entry.raw.toString("utf8")
+      .replace(/<title>[^<]*<\/title>/, () => `<title>${escape(page.title)}</title>`)
+      .replace(/(<meta (?:property="og:title"|name="twitter:title") content=")[^"]*/g, (_, prefix) => prefix + escape(page.title))
+      .replace(/(<meta (?:property="og:description"|name="(?:twitter:)?description") content=")[^"]*/g, (_, prefix) => prefix + escape(page.description))
+      .replace(/(<link rel="canonical" href="|<meta property="og:url" content=")[^"]*/g, (_, prefix) => prefix + address));
+    entry.variants.set(page.path, { raw, etag: `"${createHash("sha256").update(raw).digest("hex")}"` });
+  }
+  return entry.variants.get(page.path);
+}
+
 function sendStatic(req, res) {
   const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
   const filePath = url.pathname === "/" ? path.join(PUBLIC_DIR, rootDocument(req)) : resolveStaticPath(url.pathname);
@@ -122,6 +140,8 @@ function sendStatic(req, res) {
     }
     if (res.headersSent) return;
 
+    if (url.pathname === "/faq/info") entry = faqDocument(entry, faqPages.info);
+    if (url.pathname === "/faq/conduct") entry = faqDocument(entry, faqPages.conduct);
     const ext = path.extname(filePath);
     // index.html carries the `?v=` markers that bust every other asset, so it
     // must never be cached itself. Assets requested with an explicit version
@@ -141,6 +161,10 @@ function sendStatic(req, res) {
       ETag: entry.etag,
       ...SECURITY_HEADERS
     };
+
+    if (url.pathname === "/killzone-studio/library.html" && url.searchParams.get("scope") === "mine") {
+      headers["X-Robots-Tag"] = "noindex, follow";
+    }
 
     // Telegram Web embeds Mini Apps. Keep the exception scoped to this HTML
     // document; the website and other pages retain their frame protection.

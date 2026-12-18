@@ -91,6 +91,21 @@ jobs:
         env:
           CI: true
 
+      - name: Check Companion canonical URLs in Chrome
+        run: |
+          npm run build:combat
+          node scripts/verify-combat-seo.mjs
+      - name: Attach Combat Lab browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: combat-seo
+          path: |
+            services/combat-lab/verify-artifacts/*.png
+            services/combat-lab/verify-artifacts/shoot-result.json
+          if-no-files-found: warn
+          retention-days: 14
+
   result:
     name: CI result
     if: always()

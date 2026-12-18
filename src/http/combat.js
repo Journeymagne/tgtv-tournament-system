@@ -97,6 +97,11 @@ function handleCombatRequest(req, res) {
   try { pathname = decodeURIComponent(url.pathname.slice("/combat".length) || "/"); }
   catch { sendText(res, 400, "Bad request"); return true; }
   if (pathname.includes("\0")) { sendText(res, 400, "Bad request"); return true; }
+  // The upstream standalone crawler files describe a different host.
+  if (pathname === "/robots.txt" || pathname === "/sitemap.xml") {
+    sendText(res, 404, "Not found");
+    return true;
+  }
   if (pathname === "/api/health") {
     const ready = buildReady();
     sendJson(res, ready ? 200 : 503, { status: ready ? "ok" : "unavailable", buildReady: ready, service: "Companion Combat Lab", snapshot: "2026-09-25", ...getCatalog().counts });

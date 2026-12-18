@@ -29,7 +29,7 @@ const { applyTournamentElo } = require("./tournament-elo");
 const { registrationCatalog, hasRegisteredCustomTeams } = require("../db/repositories/approved-kill-teams");
 const { normalizeFactions, registeredFactions, calculateTournamentResult, validateResultFactions } = require("../domain/tournaments/factions");
 const { usesSharedTeamTables, teamSizeFor } = require("../domain/team-tournaments");
-const { uniqueSlug } = require("../domain/tournaments/slug");
+const { tournamentSlug } = require("../domain/tournaments/slug");
 const { decodeDataUrl, contentVersion } = require("../domain/data-url");
 const { buildSwissNextRound } = require("../domain/tournaments/swiss");
 const pairingWarnings = require("./pairing-warnings");
@@ -458,7 +458,7 @@ async function createAdmin({ client, user, body }) {
   const context = await require('./calendar-events').tournamentCreationContext(client,user,body);
   const calendarEvent = context.event;
   user = context.user;
-  const slug = await uniqueSlug(body.slug || body.name, (candidate) =>
+  const slug = await tournamentSlug(body.slug || body.name, (candidate) =>
     tournamentsRepo.isSlugTaken(client, candidate)
   );
   const tournament = await tournamentsRepo.insert(

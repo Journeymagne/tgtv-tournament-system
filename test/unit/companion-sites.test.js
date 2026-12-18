@@ -152,7 +152,10 @@ test("canonical page redirects are permanent and preserve query strings", () => 
     ["/combat/", "/combat"],
     ["/training/index.html", "/knowthykt"],
     ["/tournaments/cup/?round=2", "/tournaments/cup?round=2"],
-    ["/teams/roster/", "/teams/roster"]
+    ["/teams/roster/", "/teams/roster"],
+    ["/tournaments/?page=2", "/tournaments?page=2"], ["/leagues/", "/leagues"],
+    ["/leagues/spring/?track=org", "/leagues/spring?track=org"],
+    ["/favicon.ico", "/brand/kt-companion/favicon.ico"]
   ]) {
     let status, headers;
     assert(handleSiteRequest(request("ktcompanion.ru", source), {

@@ -40,7 +40,10 @@ interface SeoProps {
 
 const Seo: FC<SeoProps> = ({ title, description, path }) => {
   useEffect(() => {
-    const url = `${SITE}${appPath(path)}`;
+    const canonical = new URL(appPath(path), SITE);
+    // The Companion gateway redirects only the calculator root to its slashless URL.
+    if (canonical.pathname === '/combat/') canonical.pathname = '/combat';
+    const url = canonical.href;
     document.title = title;
     upsertMeta('name', 'description', description);
     upsertLink('canonical', url);

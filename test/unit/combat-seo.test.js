@@ -13,3 +13,13 @@ test('combat initial HTML supplies one canonical description and keeps React ass
   assert.doesNotMatch(html, /ktcalc\.com/);
   assert.match(companionHtml(source, '/combat/help/'), /content="Old"/);
 });
+
+test('Companion never advertises the standalone site sitemap from nested files', () => {
+  const { handleCombatRequest } = require('../../src/http/combat');
+  for (const url of ['/combat/robots.txt', '/combat/sitemap.xml']) {
+    let status;
+    const response = { writeHead(code) { status = code; }, end() {} };
+    assert.ok(handleCombatRequest({method:'GET',url,headers:{}}, response));
+    assert.equal(status, 404);
+  }
+});

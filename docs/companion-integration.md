@@ -65,6 +65,40 @@ certificate: `/` redirects to `https://ktcompanion.ru/tournament`, and other pat
 redirect to the same path on `https://ktcompanion.ru`. The example includes an
 optional redirect block. No new service subdomains are needed.
 
+### Public search routes
+
+The rating dashboard stays at `/tournament`. Link to `/tournaments` for the
+public catalog. Its numbered pages use `?page=2` onwards. The server and the UI
+use the same public order and page size. League standings use `/leagues/:slug`
+with optional `?track=solo` or `?track=org`. Both views share the league canonical.
+Public team profiles, including the archived profiles returned by the teams API,
+use `/teams/:slug`. Do not use the directory's 200-result limit for sitemap URLs.
+
+The sitemap excludes drafts even for an authenticated manager. An anonymous
+draft request must look like a missing tournament. A manager preview stays
+private, with `noindex, nofollow` and `private, no-store`. Keep account and
+Mini App paths outside the sitemap and crawlable so that robots can see noindex.
+
+### Checking old links
+
+From an independent network, check the first response without following redirects.
+
+```sh
+curl -sS -D - -o /dev/null --max-time 15 https://rating.ktcompanion.ru/
+curl -sS -D - -o /dev/null --max-time 15 'https://rating.ktcompanion.ru/tournaments/unlimited?round=2'
+```
+
+Expect 301 to `https://ktcompanion.ru/tournament` and
+`https://ktcompanion.ru/tournaments/unlimited?round=2` respectively.
+If the request times out, check the DNS records, reachability of the old
+listener, TLS certificate and access logs before changing the application.
+The checked-in Nginx example already supplies both redirects.
+
+After a release, compare Search Console examples with the crawl date, host,
+HTTP response, robots directives and Google-selected canonical. Only redirect
+retired URLs to an equivalent replacement. Allow five minutes for cached XML
+to expire before comparing sitemap slugs to all pages of the public API.
+
 The `sid` session cookie is host-only, with `Path=/`, HttpOnly, SameSite=Lax and
 Secure in production. Login, renewal and logout use the same cookie across all
 service paths. Existing accounts remain unchanged; moving from the rating

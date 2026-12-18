@@ -18,9 +18,14 @@
  const date=s=>s?new Date(s).toLocaleDateString(window.KTUI.locale()==='en'?'en-GB':'ru-RU',{day:'numeric',month:'short',year:'numeric'}):'';
  const stamp=s=>s?`<time data-faq-date data-ui-skip datetime="${esc(s)}">${esc(date(s))}</time>`:'';
  function updateLocale(){
-  document.title=ui(state.view==='conduct'?'Code of Conduct · Thundergrounds TTS Tournament Series':state.view==='info'?'Инфо · TTS COMMUNITY FAQ':'TTS COMMUNITY FAQ · KT Companion');
-  const description=document.querySelector('meta[name="description"]');
-  if(description){description.dataset.original||=description.content;description.content=ui(description.dataset.original);}
+  const pages=window.KTFaqPages;
+  const page=Object.hasOwn(pages,state.view)?pages[state.view]:pages.library;
+  const canonical='https://ktcompanion.ru'+page.path;
+  document.title=ui(page.title);
+  document.querySelector('link[rel="canonical"]').href=canonical;
+  document.querySelector('meta[property="og:url"]').content=canonical;
+  for(const el of document.querySelectorAll('meta[property="og:title"],meta[name="twitter:title"]')) el.content=document.title;
+  for(const el of document.querySelectorAll('meta[name="description"],meta[property="og:description"],meta[name="twitter:description"]')) el.content=ui(page.description);
   document.querySelectorAll('[data-faq-date]').forEach(element=>element.textContent=date(element.getAttribute('datetime')));
   if(state.snapshot)$('snapshot-label').innerHTML=`<span>${window.KTUI.locale()==='en'?'GW: archive snapshot':'GW: снимок'}</span> ${stamp(state.snapshot)} · Community v${esc(state.communityVersion)}`;
  }

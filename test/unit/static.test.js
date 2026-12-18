@@ -230,3 +230,29 @@ test("sendStatic никогда не кэширует index.html, даже с ?v
   const res = await runSendStatic("/?v=20260905-pairing-rules");
   assert.equal(res.headers["Cache-Control"], "no-store, max-age=0");
 });
+
+test("FAQ variants keep separate titles, canonical metadata, ETags and compressed bodies", async () => {
+  const tags = new Set();
+  for (const path of ["/faq", "/faq/conduct", "/faq/info", "/faq"]) {
+    const res = fakeResponse();
+    sendStatic({url: path, headers: {host: "ktcompanion.ru", "accept-encoding": "gzip"}}, res);
+    await res.whenDone;
+    const text = (res.headers["Content-Encoding"] ? zlib.gunzipSync(res.payload) : res.payload).toString();
+    const page = Object.values(require("../../public/faq/metadata")).find(p => p.path === path);
+    assert.ok(text.includes(`<title>${page.title}</title>`));
+    assert.ok(text.includes(`name="description" content="${page.description}"`));
+    assert.ok(text.includes(`rel="canonical" href="https://ktcompanion.ru${path}"`));
+    assert.ok(text.includes(`property="og:url" content="https://ktcompanion.ru${path}"`));
+    tags.add(res.headers.ETag);
+  }
+  assert.equal(tags.size, 3);
+});
+
+test("only personal map libraries opt out of indexing", async () => {
+  const library = "/killzone-studio/library.html";
+  const mine = await runSendStatic(library + "?scope=mine");
+  assert.match(mine.headers["X-Robots-Tag"], /noindex/);
+  const open = await runSendStatic(library);
+  assert.equal(open.headers["X-Robots-Tag"], undefined);
+  assert.ok(open.payload.toString().includes('rel="canonical" href="https://ktcompanion.ru/killzone-studio/library.html"'));
+});

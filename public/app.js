@@ -1392,12 +1392,15 @@ let navigationRequestId = 0;
 async function handleHashNavigation() {
   const requestId = ++navigationRequestId;
   try {
-    const [section, league, extra] = pathSegments();
-    if (!window.location.hash && section === "leagues" && !extra) {
-      const track = new URLSearchParams(window.location.search).get("track");
-      pushAppLocation(leaguePageUrl(league, track), { replace: true });
-    }
     const route = appRouteFromHash();
+    // Keep existing bookmarks, but share the same path as the server and sitemap.
+    if (window.location.pathname === "/tournament" && route?.view === "tournaments" && !route.administrationContext) {
+      if (route.tournamentsTab === "leagues") {
+        pushAppLocation(leaguePageUrl(route.leagueSlug, route.leagueTrack), { replace: true });
+      } else if (route.tournamentsTab === "public") {
+        pushAppLocation("/tournaments", { replace: true });
+      }
+    }
     state.administrationContext = Boolean(route?.administrationContext);
     if (state.administrationContext && !canOpenAdministration()) {
       if (!state.me) { renderAuth(); return; }
@@ -1451,6 +1454,18 @@ function hashSegments() {
 function appRouteFromHash(routeSegments = null) {
   if (tournamentSlugFromLocation() || sharedChallengeTokenFromHash()) return null;
   const segments = routeSegments || hashSegments();
+  if (!segments.length && !routeSegments && typeof window !== "undefined") {
+    const [section, slug, extra] = pathSegments();
+    if (section === "tournaments" && !slug) {
+      const page = Number(new URLSearchParams(window.location.search).get("page"));
+      return { view: "tournaments", tournamentsTab: "public", page: Number.isSafeInteger(page) && page > 0 ? page : 1 };
+    }
+    if (section === "leagues" && !extra) {
+      const track = new URLSearchParams(window.location.search).get("track");
+      return { view: "tournaments", tournamentsTab: "leagues", leagueSlug: slug || "",
+        leagueTrack: slug && ["solo", "org"].includes(track) ? track : null };
+    }
+  }
   if (!segments.length) return null;
   const [section, subroute, id] = segments;
   if (section === "administration") {
@@ -1651,7 +1666,10 @@ async function applyAppRoute(route) {
       state.adminTournamentMode = "list";
       state.selectedTournamentId = null;
       state.adminTournamentDetail = null;
-      if (state.tournamentsTab === "public") await loadTournaments();
+      if (state.tournamentsTab === "public") {
+        state.tournamentsPage = route.page || 1;
+        await loadTournaments();
+      }
     }
   } else if (route.view === "teams") {
     state.teamsTab = state.me?.isAdmin ? route.teamsTab || "mine" : "mine";
@@ -1751,9 +1769,11 @@ function syncAppHash(options = {}) {
   if (state.view === "tournaments" && state.adminTournamentMode === "detail" &&
       tournamentSlugFromPath() === state.adminTournamentDetail?.tournament?.slug) return;
   const hash = appHashForState();
-  const pathname = tournamentSlugFromPath() || playerTeamSlugFromPath() ? "/tournament" : window.location.pathname;
-  if (!hash || (window.location.hash === hash && window.location.pathname === pathname)) return;
-  const url = `${pathname}${window.location.search}${hash}`;
+  if (!hash) return;
+  if (hash === "#/tournaments") return pushAppLocation(catalogPageUrl(state.tournamentsPage), options);
+  if (hash.startsWith("#/tournaments/leagues")) return pushAppLocation(leaguePageUrl(state.leagueSlug, state.leagueTrack), options);
+  const fromPublicPage = /^\/(?:tournaments|teams|leagues)(?:\/|$)/.test(window.location.pathname);
+  const url = fromPublicPage ? "/tournament" + hash : window.location.pathname + window.location.search + hash;
   pushAppLocation(url, options);
 }
 
@@ -2103,8 +2123,14 @@ function leagueHash(slug, track) {
   return `#/tournaments/leagues${path}${query}`;
 }
 
+function catalogPageUrl(page) {
+  return page > 1 ? `/tournaments?page=${page}` : "/tournaments";
+}
+
 function leaguePageUrl(slug, track) {
-  return "/tournament" + leagueHash(slug, track);
+  if (!slug) return "/leagues";
+  const query = ["solo", "org"].includes(track) ? `?track=${track}` : "";
+  return `/leagues/${encodeURIComponent(slug)}${query}`;
 }
 
 function leagueResultsActions(leagues = []) {
@@ -2713,7 +2739,7 @@ function wirePublicTournamentNav(data, options = {}) {
     render();
   });
   onLive(document.querySelector("[data-public-back]"), "click", () => {
-    navigateBack("/tournament#/tournaments");
+    navigateBack("/tournaments");
   });
   onLive(document.querySelector("[data-public-tournament-join]"), "click", async () => {
     renderTournamentJoinForm(data);
@@ -3550,7 +3576,7 @@ function activeTournamentTab(tab, canAdmin) {
 
 function tournamentPublicTabs(active) {
   return `<nav class="tabs page-tabs" aria-label="${t("nav.tournaments")}">
-    ${[["public", "/tournament#/tournaments", t("providers.tournamentTab")],
+    ${[["public", "/tournaments", t("providers.tournamentTab")],
       ["leagues", leaguePageUrl(), adminLabel("Лиги", "Leagues")],
       ["organizations", "/tournament#/tournaments/organizations", t("providers.title")]].map(([id, href, label]) =>
       `<a href="${href}" data-app-link data-app-route class="tab${active === id ? " active" : ""}"${active === id ? ' aria-current="page"' : ""}>${label}</a>`
@@ -4053,6 +4079,7 @@ function renderShell() {
       if (targetView === "top") state.leaderboardTab = "leaderboard";
       if (targetView === "games") state.gamesTab = "history";
       if (targetView === "tournaments") {
+        state.tournamentsPage = 1;
         state.tournamentsTab = "public";
         state.providerSlug = "";
         state.providerInvitationId = "";
@@ -4447,7 +4474,8 @@ function navButton(id, label) {
     (id === "games" && state.view === "gameDetail") ||
     (id === "play" && state.view === "teamPairing") ||
     (id === "tournaments" && state.view === "roster");
-  return `<a href="/tournament#/${({ play: "mygames", top: "leaderboard", statistics: "stats" })[id] || id}" data-app-link class="nav-button ${active ? "active" : ""}" data-view="${id}">${label}</a>`;
+  const href = id === "tournaments" ? "/tournaments" : `/tournament#/${({ play: "mygames", top: "leaderboard", statistics: "stats" })[id] || id}`;
+  return `<a href="${href}" data-app-link class="nav-button ${active ? "active" : ""}" data-view="${id}">${label}</a>`;
 }
 
 async function logout() {
@@ -9085,6 +9113,13 @@ function paginate(items, page, pageSize = LEADERBOARD_PAGE_SIZE) {
 function paginationMarkup(target, pageData, itemLabelKey = "leaderboard.pagination.players", disabled = false) {
   if (pageData.totalPages <= 1) return "";
   const first = pageData.total ? pageData.start + 1 : 0;
+  const control = (page, label) => {
+    const inactive = disabled || page < 1 || page > pageData.totalPages;
+    if (target === "tournaments" && !inactive) {
+      return `<a class="small-button" href="${catalogPageUrl(page)}" data-app-link data-app-route>${t(label)}</a>`;
+    }
+    return `<button class="small-button" data-pagination-target="${escapeHtml(target)}" data-pagination-page="${page}" ${inactive ? "disabled" : ""}>${t(label)}</button>`;
+  };
   return `
     <div class="pagination-row">
       <div class="pagination-summary">
@@ -9092,8 +9127,8 @@ function paginationMarkup(target, pageData, itemLabelKey = "leaderboard.paginati
         <span class="pagination-current">${t("leaderboard.pagination.page", { current: pageData.currentPage, total: pageData.totalPages })}</span>
       </div>
       <div class="pagination-actions">
-        <button class="small-button" data-pagination-target="${escapeHtml(target)}" data-pagination-page="${pageData.currentPage - 1}" ${disabled || pageData.currentPage <= 1 ? "disabled" : ""}>${t("leaderboard.pagination.previous")}</button>
-        <button class="small-button" data-pagination-target="${escapeHtml(target)}" data-pagination-page="${pageData.currentPage + 1}" ${disabled || pageData.currentPage >= pageData.totalPages ? "disabled" : ""}>${t("leaderboard.pagination.next")}</button>
+        ${control(pageData.currentPage - 1, "leaderboard.pagination.previous")}
+        ${control(pageData.currentPage + 1, "leaderboard.pagination.next")}
       </div>
     </div>
   `;
@@ -9106,7 +9141,6 @@ function wirePaginationControls() {
     'admin-users': ['adminUsersPage', () => adminUi().loadAdminUsers()],
     'admin-special-users': ['adminSpecialUsersPage', () => adminUi().loadAdminSpecialUsers()],
     'admin-teams': ['adminTeamsPage', () => adminUi().loadAdminTeams()],
-    'tournaments': ['tournamentsPage', loadTournaments],
     'my-tournaments': ['myTournamentsPage', loadTournaments],
     'admin-tournaments': ['adminTournamentsPage', () => adminUi().loadAdminTournaments()],
     'feedback': ['feedbackPage', loadFeedback],
@@ -9671,7 +9705,7 @@ function renderRosterProfile() {
   const data = state.rosterProfile;
   if (!data) {
     content.innerHTML = `<section class="card panel"><button class="ghost-button" data-roster-back>${t("common.back")}</button><p class="${state.rosterProfileError ? "message error" : "loading"}">${escapeHtml(state.rosterProfileError || t("common.loading"))}</p></section>`;
-    content.querySelector("[data-roster-back]").addEventListener("click", () => navigateBack("/tournament#/tournaments"));
+    content.querySelector("[data-roster-back]").addEventListener("click", () => navigateBack("/tournaments"));
     return;
   }
   const { roster, tournament, standing = {} } = data;

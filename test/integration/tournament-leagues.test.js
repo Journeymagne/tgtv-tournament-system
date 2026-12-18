@@ -213,3 +213,62 @@ test('an unresolved split slot reserves one place, changing the recipient moves 
   assert.equal((await choose(change.revision,dispute.candidates[1].personId)).revision,change.revision);
   assert.equal((await pool.query("SELECT count(*) AS n FROM league_place_recipients")).rows[0].n,'1');
 });
+
+test('guest SEO uses the tournaments role, the public API order and real HTTP statuses', async () => {
+  const { handleSeoRequest } = require('../../src/http/seo');
+  const domain = 'https://ktcompanion.ru';
+  async function visit(url, method = 'GET') {
+    const result = {};
+    assert.equal(await handleSeoRequest({ url, method, headers: { host: 'ktcompanion.ru' } }, {
+      writeHead(status, headers) { Object.assign(result, { status, headers }); },
+      end(text) { result.text = text; }
+    }, { withClient: tx }), true);
+    return result;
+  }
+  const draft = await cup('private-cup', 'draft');
+  const first = await cup('opening', 'registration_open');
+  const league = await make('Season', [first.id]);
+  const team = await require('../../src/db/repositories/player-teams').insert(pool, {
+    name: 'Cats & Dogs', nameKey:'cats & dogs', slug:'cats-dogs', leaderUserId:neighbor.id,
+    description:'<script>example</script>'
+  });
+  for (let i = 0; i < 20; ++i) await cup('completed-' + i);
+  const initial = await visit('/sitemap.xml');
+  assert.equal(initial.status, 200);
+  assert.doesNotMatch(initial.text, /private-cup/);
+  assert.ok(initial.text.includes('/tournaments?page=2</loc>'));
+  assert.equal((await visit('/tournaments/private-cup')).status, 404);
+  const api = require('../../src/api/tournaments');
+  for (const page of [1, 2]) {
+    const path = page === 1 ? '/tournaments' : '/tournaments?page=2';
+    const response = await visit(path + (page === 1 ? '?' : '&') + 'scope=mine&limit=1');
+    assert.equal(response.status, 200);
+    assert.ok(response.text.includes(`rel="canonical" href="${domain}${path}"`));
+    assert.ok(response.text.includes(`href="${page === 1 ? '/tournaments?page=2' : '/tournaments'}"`));
+    assert.doesNotMatch(response.text, /private-cup/);
+    const list = await tx(client => api.listPublic({ client, query: new URLSearchParams({ page }) }));
+    const slugs = [...response.text.matchAll(/<a href="\/tournaments\/([^"]+)"/g)].map(m => m[1]);
+    assert.deepEqual(slugs, list.tournaments.map(t => t.slug));
+    assert.equal(slugs.length, page === 1 ? 20 : 1);
+    if (page === 1) assert.equal(slugs[0], first.slug);
+  }
+  assert.equal((await visit('/tournaments?page=3')).status, 404);
+  for (const path of ['/leagues', '/leagues/' + league.slug, '/teams/' + team.slug]) {
+    assert.ok(initial.text.includes(`<loc>${domain}${path}</loc>`));
+    const response = await visit(path);
+    assert.equal(response.status, 200);
+    assert.ok(response.text.includes(`rel="canonical" href="${domain}${path}"`));
+    assert.ok(response.text.includes(`property="og:url" content="${domain}${path}"`));
+    assert.match(response.text, /content="index, follow"/);
+    assert.doesNotMatch(response.text, /private-cup|<script>example|leaderUserId/);
+  }
+  assert.match((await visit('/teams/cats-dogs')).text, /Cats &amp; Dogs/);
+  assert.match((await visit('/leagues/' + league.slug)).text, /href="\/tournaments\/opening"/);
+  for (const path of ['/teams/unknown', '/leagues/unknown']) assert.equal((await visit(path, 'HEAD')).status, 404);
+
+  await tournaments.update(pool, draft.id, {status: 'registration_open', publishedAt: new Date().toISOString()});
+  assert.match((await visit('/sitemap.xml')).text, /\/tournaments\/private-cup<\/loc>/);
+  const live = await visit('/tournaments/private-cup');
+  assert.equal(live.status, 200);
+  assert.match(live.text, /content="index, follow"/);
+});

@@ -49,7 +49,7 @@ test('leagues sit before organizations and open as public standings with a share
   assert.equal(parsed.track, 'org');
   assert.equal(parsed.public, true);
   assert.equal(parsed.hash, hash);
-  assert.match(parsed.tabs, /href="\/tournament#\/tournaments"[\s\S]*?tournaments\/leagues"[^>]+aria-current="page"[\s\S]*?tournaments\/organizations"/);
+  assert.match(parsed.tabs, /href="\/tournaments"[\s\S]*?href="\/leagues"[^>]+aria-current="page"[\s\S]*?tournaments\/organizations"/);
 });
 
 test('tournament backlinks support zero, one and multiple leagues', () => {
@@ -57,7 +57,7 @@ test('tournament backlinks support zero, one and multiple leagues', () => {
   assert.equal(render([]), '');
   const autumn = {slug: 'autumn', track: 'org', name: 'Autumn <Final>'};
   const action = render([autumn]);
-  assert.match(action, /href="\/tournament#\/tournaments\/leagues\/autumn\?track=org">Итоги лиги/);
+  assert.match(action, /href="\/leagues\/autumn\?track=org">Итоги лиги/);
   const menu = render([autumn, {slug: 'regional', track: 'solo', name: 'Regional'}]);
   assert.match(menu, /<summary[^>]*>Итоги лиги<\/summary>/);
   assert.match(menu, /Autumn &lt;Final&gt;/);
@@ -249,4 +249,31 @@ test('an inherited organization judge can receive a separate tournament assignme
   assert.match(playerPicker[0], /value="5">Inherited judge/);
   assert.doesNotMatch(playerPicker[0], /value="6">Assigned judge/);
   assert.match(playerPicker[0], /data-user-search-remote data-user-search-exclude="6"/);
+});
+
+test('direct public paths keep the catalog page or league track without a fragment', () => {
+  for (const [path, tab, slug, track, page] of [
+    ['/leagues', 'leagues', '', null], ['/leagues/cup?track=solo', 'leagues', 'cup', 'solo'],
+    ['/leagues/cup?track=admin', 'leagues', 'cup', null], ['/tournaments?page=2', 'public', undefined, undefined, 2]
+  ]) {
+    const route = appFunctions(['appRouteFromHash','pathSegments','hashSegments'], 'appRouteFromHash()', {
+      window: { location: new URL(path, 'https://ktcompanion.ru') },
+      tournamentSlugFromLocation: () => '', sharedChallengeTokenFromHash: () => ''
+    });
+    assert.equal(route.tournamentsTab, tab);
+    assert.equal(route.leagueSlug, slug);
+    assert.equal(route.leagueTrack, track);
+    assert.equal(route.page, page);
+  }
+});
+
+test('only the public catalog uses crawlable pagination links', () => {
+  const render = appFunctions(['paginationMarkup','catalogPageUrl','escapeHtml'], 'paginationMarkup',
+    {t: key => key, plural: () => ''});
+  const data = {currentPage: 2, totalPages: 3, start: 20, end: 40, total: 41};
+  assert.match(render('tournaments', data), /href="\/tournaments"[\s\S]*href="\/tournaments\?page=3"/);
+  for (const target of ['admin-tournaments','my-tournaments']) {
+    assert.ok(render(target, data).includes(`data-pagination-target="${target}"`));
+    assert.doesNotMatch(render(target, data), /href=/);
+  }
 });

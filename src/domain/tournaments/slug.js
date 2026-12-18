@@ -19,4 +19,10 @@ async function uniqueSlug(value, isTaken) {
   return slug;
 }
 
-module.exports = { baseSlug, uniqueSlug };
+// HTML and API routes both occupy names in the tournament slug namespace.
+const RESERVED_TOURNAMENT_SLUGS = new Set(["admin", "revision", "approved-kill-teams"]);
+function tournamentSlug(value, isTaken) {
+  return uniqueSlug(value, candidate => RESERVED_TOURNAMENT_SLUGS.has(candidate) || isTaken(candidate));
+}
+
+module.exports = { baseSlug, uniqueSlug, tournamentSlug };

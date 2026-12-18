@@ -22,6 +22,7 @@ const ALIASES = {
 function siteName(req) {
   const pathname = new URL(req.url, "http://localhost").pathname;
   if (ALIASES[pathname]) return ALIASES[pathname];
+  if (pathname === "/tournaments" || pathname === "/tournaments/") return "tournament";
   if (/^\/(?:faq|community-faq)\/(?:info|conduct)\/?$/.test(pathname)) return "faq";
   if (/^\/(tournaments|teams)\/[^/]+\/?$/.test(pathname)) return "tournament";
   if (/^\/leagues(?:\/[^/]+)?\/?$/.test(pathname)) return "tournament";
@@ -41,6 +42,7 @@ function pageDestination(req, sites = COMPANION_SITES) {
   if (!["GET", "HEAD"].includes(req.method)) return null;
   const url = new URL(req.url, "http://localhost");
   const name = siteName(req);
+  if (url.pathname === "/favicon.ico") return "/brand/kt-companion/favicon.ico";
   if (!name) return null;
   const faqPage = /^\/(?:faq|community-faq)\/(info|conduct)\/?$/.exec(url.pathname);
   let pathname = faqPage ? "/faq/" + faqPage[1] : ALIASES[url.pathname] ? SERVICE_PATHS[name] : url.pathname;
@@ -52,7 +54,9 @@ function pageDestination(req, sites = COMPANION_SITES) {
       if (host === prefix + "." + canonical.host) pathname = SERVICE_PATHS[service];
     }
   }
-  if (/^\/(tournaments|teams)\/[^/]+\/$/.test(pathname)) pathname = pathname.slice(0, -1);
+  if (/^\/(?:tournaments|leagues)(?:\/[^/]+)?\/$/.test(pathname) || /^\/teams\/[^/]+\/$/.test(pathname)) {
+    pathname = pathname.slice(0, -1);
+  }
   const target = pathname + url.search;
   if (sites && !siteOrigin(req, sites)) return new URL(target, sites.origin).href;
   return pathname === url.pathname ? null : target;

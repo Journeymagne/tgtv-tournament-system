@@ -124,7 +124,7 @@ test("robotsTxt points crawlers at the sitemap", () => {
 test("sitemapXml includes root and published tournament URLs", () => {
   const xml = sitemapXml("https://rating.ktcompanion.ru", [
     {
-      slug: "rumble-open",
+      slug: "rumble-open", status: "registration_open",
       completedAt: null,
       publishedAt: "2026-08-08T10:00:00.000Z",
       createdAt: "2026-08-07T10:00:00.000Z"
@@ -186,6 +186,75 @@ test("the on-demand bundles are not linked from any first-paint shell", () => {
 test("sitemap lists all Companion sections once using canonical paths", () => {
   const xml = sitemapXml("https://ktcompanion.ru", []);
   const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
-  assert.deepEqual(urls, ["/", "/tournament", "/initiative", "/tracker", "/studio", "/killzone-studio/", "/dice", "/faq", "/combat", "/knowthykt", "/tierlist"].map(path => "https://ktcompanion.ru" + path));
+  assert.deepEqual(urls, ["/", "/tournament", "/initiative", "/tracker", "/studio", "/killzone-studio/", "/dice", "/faq", "/combat", "/knowthykt", "/tierlist",
+    "/faq/info", "/faq/conduct", "/killzone-studio/atlas.html", "/killzone-studio/library.html", "/leagues", "/tournaments"].map(path => "https://ktcompanion.ru" + path));
   assert.equal(new Set(urls).size, urls.length);
+});
+
+test("only published statuses count towards sitemap pagination and lastmod tracks public changes", () => {
+  const origin = "https://ktcompanion.ru";
+  const events = Array.from({ length: 20 }, (_, i) => ({ slug: "cup-" + i, status: "completed" }));
+  events.push({ slug: "private", status: "draft" }, { slug: "unknown" });
+  const first = sitemapXml(origin, events);
+  assert.doesNotMatch(first, /private|unknown|page=2|<lastmod>/);
+  const publicCup = { slug: "live", status: "in_progress", publishedAt: "2026-12-01",
+    startedAt: "2026-12-08", updatedAt: "2026-12-17" };
+  const xml = sitemapXml(origin, [...events, publicCup], {
+    teams: Array.from({ length: 201 }, (_, i) => ({ slug: "club-" + i })),
+    leagues: [{ slug: "spring" }]
+  });
+  for (const path of ["/tournaments?page=2", "/teams/club-200", "/leagues/spring", "/tournaments/live"]) {
+    assert.ok(xml.includes(`<loc>${origin}${path}</loc>`));
+  }
+  assert.match(xml, /<lastmod>2026-12-08T00:00:00.000Z<\/lastmod>/);
+  assert.doesNotMatch(xml, /2026-12-17|scope=mine|\/account|\/miniapp/);
+  const changed = sitemapXml(origin, [{ ...publicCup, status: "cancelled", cancelledAt: "2026-12-09", publicEditAt: "2026-12-11" }]);
+  assert.match(changed, /<lastmod>2026-12-11T/);
+});
+
+test("tournament slugs avoid collisions with both HTML and API endpoints", async () => {
+  const { tournamentSlug, uniqueSlug } = require("../../src/domain/tournaments/slug");
+  for (const value of ["admin", "revision", "approved-kill-teams"]) {
+    assert.equal(await tournamentSlug(value.toUpperCase(), async candidate => candidate === value + "-2"), value + "-3");
+    assert.equal(await uniqueSlug(value, async () => false), value);
+  }
+});
+
+async function visit(url, query, cookie = "") {
+  const response = {};
+  const handled = await handleSeoRequest({ method: "GET", url, headers: { host: "ktcompanion.ru", cookie } },
+    { writeHead(code, headers) { Object.assign(response, {code, headers}); }, end(html) { response.html = html; } },
+    { withClient: fn => fn({ query }) });
+  assert.ok(handled);
+  return response;
+}
+
+test("unknown records return 404, database errors propagate and never masquerade as missing pages", async () => {
+  for (const url of ["/teams/missing", "/leagues/missing", "/tournaments/missing"]) {
+    const { code, html } = await visit(url, async () => ({ rows: [] }));
+    assert.equal(code, 404);
+    assert.match(html, /content="noindex, follow"/);
+    await assert.rejects(visit(url, async () => { throw Error("database offline"); }), /database offline/);
+  }
+  for (const url of ["/tournaments?page=0", "/tournaments?page=abc", "/teams/%00", "/leagues/%2F"]) {
+    assert.equal((await visit(url, () => assert.fail("no query required"))).code, 404);
+  }
+});
+
+test("public events use localized fallbacks, published venues and the actual provider", async () => {
+  const event = { name: "December Cup", slug: "cup", status: "registration_open", venue_mode: "irl",
+    starts_at: "2026-12-20T09:00:00Z", venue_address: "Club <Arena>", format: "swiss", provider_id: 7 };
+  const query = async sql => ({ rows: [sql.includes("tournament_providers") ? { provider: { name: "Club 7" } } : event] });
+  const {html} = await visit("/tournaments/cup", query);
+  const schemas = [...html.matchAll(/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/g)].map(m => JSON.parse(m[1]));
+  assert.match(schemas[0].description, /December Cup.*декабря/);
+  assert.equal(schemas[0].organizer.name, "Club 7");
+  assert.equal(schemas[0].location.address.streetAddress, "Club <Arena>");
+  assert.equal(schemas[1].itemListElement[1].item, "https://ktcompanion.ru/tournaments");
+  assert.match(html, /<dd>Club &lt;Arena&gt;<\/dd>/);
+  event.venue_mode = "tts";
+  event.provider_id = null;
+  const online = await visit("/tournaments/cup", query, "tgtv-locale=en");
+  assert.match(online.html, /December Cup.*Tabletop Simulator/);
+  assert.doesNotMatch(online.html, /"location"|"organizer"|Arena/);
 });

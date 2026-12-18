@@ -2,6 +2,8 @@ const crypto = require("node:crypto");
 const { canManageTournament } = require("../domain/access");
 
 const tournamentsRepo = require("../db/repositories/tournaments");
+const searchPages = require("../db/repositories/search-pages");
+const { catalogPage, publicPage } = require("./public-pages");
 const { SECURITY_HEADERS } = require("./io");
 const { siteOrigin } = require("./sites");
 const { SERVICE_PATHS } = require("../domain/sites");
@@ -14,7 +16,7 @@ const dictionaries = {
 const SITE_NAME = "KT Companion";
 const DEFAULT_DESCRIPTION =
   "Kill Team rankings, tournament standings, matchmaking, match results, and All Kill Team Challenge tracking.";
-const ASSET_VERSION = "swiss-late-pairs-1";
+const ASSET_VERSION = "public-catalog-1";
 const { version: SHARED_ASSET_VERSION } = require("./shared-assets.json");
 
 function requestOrigin(req) {
@@ -87,20 +89,34 @@ function eventStatusUrl(status) {
   return "https://schema.org/EventScheduled";
 }
 
-function jsonLdForTournament(origin, tournament) {
+function tournamentDescription(tournament, locale, format, starts) {
+  const copy = textFromMarkdown(tournament.description) || textFromMarkdown(tournament.rulesSummary);
+  if (copy) return metaDescription(copy);
+  const date = starts && Number.isFinite(starts.getTime())
+    ? starts.toLocaleDateString(locale, { dateStyle: "long", timeZone: "UTC" }) : "";
+  const venue = tournament.venueMode === "irl" ? tournament.venueAddress : "Tabletop Simulator";
+  return metaDescription([tournament.name, format, date, venue].filter(Boolean).join(" · "));
+}
+
+function jsonLdForTournament(origin, tournament, description) {
   const event = {
     "@context": "https://schema.org",
     "@type": "SportsEvent",
     name: tournament.name || "Kill Team tournament",
-    description: metaDescription(tournament.description || tournament.rulesSummary),
+    description,
     url: tournamentPublicUrl(origin, tournament),
     eventStatus: eventStatusUrl(tournament.status),
-    organizer: {
-      "@type": "Organization",
-      name: "KT Companion"
-    },
     sport: "Warhammer 40k Kill Team"
   };
+  if (tournament.provider?.name) {
+    event.organizer = { "@type": "Organization", name: tournament.provider.name };
+  }
+  if (tournament.venueMode === "irl" && tournament.venueAddress?.trim()) {
+    event.location = {
+      "@type": "Place",
+      address: { "@type": "PostalAddress", streetAddress: tournament.venueAddress.trim() }
+    };
+  }
   if (tournament.startsAt) event.startDate = tournament.startsAt;
   return JSON.stringify(event).replace(/</g, "\\u003c");
 }
@@ -111,7 +127,7 @@ function jsonLdForTournamentBreadcrumb(origin, tournament) {
     "@type": "BreadcrumbList",
     itemListElement: [
       { name: "KT Companion", item: `${origin}/` },
-      { name: "Kill Team tournaments", item: `${origin}/tournament` },
+      { name: "Kill Team tournaments", item: `${origin}/tournaments` },
       { name: tournament.name || "Kill Team tournament", item: tournamentPublicUrl(origin, tournament) }
     ].map((item, index) => ({ "@type": "ListItem", position: index + 1, ...item }))
   }).replace(/</g, "\\u003c");
@@ -227,7 +243,6 @@ function tournamentHtml(origin, tournament, locale) {
   const nonce = crypto.randomBytes(16).toString("base64");
   const url = tournamentPublicUrl(origin, tournament);
   const title = `${tournament.name || "Kill Team tournament"} | ${SITE_NAME}`;
-  const description = metaDescription(tournament.description || tournament.rulesSummary);
   const imageUrl = `${origin}/brand/kt-companion/social.png`;
   const team = tournament.participantMode === "team";
   const formatKey = team ? "tournaments.participantMode.team" : {
@@ -243,6 +258,11 @@ function tournamentHtml(origin, tournament, locale) {
     [labels["tournaments.card.rating"], labels[tournament.ratingPolicy === "ranked" ? "tournaments.card.ranked" : "tournaments.card.unranked"]]
   ];
   const starts = tournament.startsAt && new Date(tournament.startsAt);
+  const description = tournamentDescription(tournament, locale, format, starts);
+  if (tournament.venueMode === "irl" && tournament.venueAddress?.trim()) {
+    facts.push([locale === "ru" ? "Адрес" : "Venue", tournament.venueAddress.trim()]);
+  }
+  if (tournament.provider?.name) facts.push([locale === "ru" ? "Организатор" : "Organizer", tournament.provider.name]);
   if (starts && Number.isFinite(starts.getTime())) {
     facts.splice(2, 0, [labels["tournaments.card.starts"], starts.toLocaleString(locale, {
       year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
@@ -254,7 +274,7 @@ function tournamentHtml(origin, tournament, locale) {
 <html lang="${locale}">
   <head>
     ${baseHead({ title, description, canonical: url, imageUrl, robots: tournament.status === "draft" ? "noindex, nofollow" : undefined })}
-    <script type="application/ld+json" nonce="${escapeHtml(nonce)}">${jsonLdForTournament(origin, tournament)}</script>
+    <script type="application/ld+json" nonce="${escapeHtml(nonce)}">${jsonLdForTournament(origin, tournament, description)}</script>
     <script type="application/ld+json" nonce="${escapeHtml(nonce)}">${jsonLdForTournamentBreadcrumb(origin, tournament)}</script>
   </head>
   <body data-companion-section="tournament">
@@ -327,12 +347,29 @@ function robotsTxt(origin) {
   ].join("\n");
 }
 
-function sitemapXml(origin, tournaments) {
+function tournamentLastmod(tournament) {
+  const dates = [
+    tournament.completedAt, tournament.cancelledAt, tournament.startedAt,
+    tournament.publishedAt, tournament.publicEditAt, tournament.createdAt
+  ].filter(Boolean).map(value => new Date(value).getTime()).filter(Number.isFinite);
+  return dates.length ? new Date(Math.max(...dates)).toISOString() : null;
+}
+
+function sitemapXml(origin, tournaments, { teams = [], leagues = [] } = {}) {
+  const published = tournaments.filter(t => tournamentsRepo.PUBLISHED_STATUSES.includes(t.status));
+  const pageSize = require("../resources/pages").options().limit;
+  const paths = [
+    ...Object.values(SERVICE_PATHS), "/faq/info", "/faq/conduct",
+    "/killzone-studio/atlas.html", "/killzone-studio/library.html", "/leagues",
+    ...Array.from({ length: Math.max(1, Math.ceil(published.length / pageSize)) }, (_, i) => catalogPage(i + 1)),
+    ...teams.map(team => "/teams/" + encodeURIComponent(team.slug)),
+    ...leagues.map(league => "/leagues/" + encodeURIComponent(league.slug))
+  ];
   const urls = [
-    ...Object.values(SERVICE_PATHS).map((pathname) => ({ loc: `${origin}${pathname}`, lastmod: null })),
-    ...tournaments.map((tournament) => ({
+    ...paths.map(path => ({ loc: origin + path })),
+    ...published.map(tournament => ({
       loc: tournamentPublicUrl(origin, tournament),
-      lastmod: tournament.completedAt || tournament.publishedAt || tournament.createdAt || null
+      lastmod: tournamentLastmod(tournament)
     }))
   ];
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -356,14 +393,36 @@ async function handleSeoRequest(req, res, { withClient }) {
   }
 
   if (url.pathname === "/sitemap.xml") {
-    const tournaments = await withClient((client) => tournamentsRepo.listPublished(client));
-    sendXml(res, 200, sitemapXml(origin, tournaments), { "Cache-Control": "public, max-age=300" });
+    const entries = await withClient(searchPages.sitemap);
+    sendXml(res, 200, sitemapXml(origin, entries.tournaments, entries), { "Cache-Control": "public, max-age=300" });
+    return true;
+  }
+
+  const locale = /(?:^|;\s*)tgtv-locale=(en|ru)(?:;|$)/.exec(req.headers.cookie || "")?.[1] || "ru";
+  const page = await publicPage(url, locale, withClient);
+  if (page) {
+    const canonical = origin + page.path;
+    const head = baseHead({
+      title: `${page.title} | ${SITE_NAME}`,
+      description: metaDescription(page.description || page.title),
+      imageUrl: origin + "/brand/kt-companion/social.png",
+      canonical,
+      robots: page.missing ? "noindex, follow" : undefined
+    });
+    const links = (page.links || []).map(([path, name]) =>
+      `<li><a href="${escapeHtml(path)}">${escapeHtml(name)}</a></li>`).join("");
+    const html = `<!doctype html><html lang="${locale}"><head>${head}</head>
+      <body data-companion-section="tournament"><div data-companion-nav></div>
+      <div id="app" class="app-shell"><main class="public-tournament-layout"><section class="card panel">
+      <h1>${escapeHtml(page.title)}</h1><p>${escapeHtml(textFromMarkdown(page.description))}</p>
+      ${links ? `<ul>${links}</ul>` : ""}
+      </section></main></div>${page.missing ? "" : appScript()}</body></html>`;
+    sendHtml(res, page.missing ? 404 : 200, html, { ...SECURITY_HEADERS, "Cache-Control": "no-store" });
     return true;
   }
 
   const slug = tournamentSlugFromPath(url.pathname);
   if (slug) {
-    const locale = /(?:^|;\s*)tgtv-locale=(en|ru)(?:;|$)/.exec(req.headers.cookie || "")?.[1] || "ru";
     const tournament = await withClient(async (client) => {
       const found = await tournamentsRepo.findBySlug(client, slug);
       if (!found || tournamentsRepo.PUBLISHED_STATUSES.includes(found.status)) return found;

@@ -15,4 +15,8 @@ for (const script of [path.join(serviceRoot, "scripts/copy-rules.js"), buildScri
   if (result.error) console.error(result.error.message);
   if (result.status !== 0) process.exit(result.status || 1);
 }
+// Keep the standalone distribution intact. Companion owns its root robots and sitemap.
+for (const name of ["robots.txt", "sitemap.xml"]) {
+  require("node:fs").rmSync(path.join(serviceRoot, "build-companion", name), { force: true });
+}
 recordBuild(inputs);
