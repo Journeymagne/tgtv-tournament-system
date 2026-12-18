@@ -1376,6 +1376,7 @@ function render() {
 
 wireStatisticsOrderEvents();
 window.addEventListener("hashchange", handleHashNavigation);
+window.addEventListener("popstate", syncPublicCanonical);
 window.addEventListener("popstate", handleHashNavigation);
 document.addEventListener("click", rememberNavigationContext, true);
 document.addEventListener("click", (event) => {
@@ -1809,6 +1810,18 @@ function restoreNavigationContext(context) {
   }
 }
 
+function syncPublicCanonical() {
+  const link = document.querySelector('link[rel="canonical"]');
+  if (!link) return;
+  const { pathname, search } = window.location;
+  const page = Number(new URLSearchParams(search).get("page"));
+  const path = pathname === "/tournaments" && Number.isSafeInteger(page) ? catalogPageUrl(page) : pathname;
+  const href = new URL(path, link.href).href;
+  link.href = href;
+  const og = document.querySelector('meta[property="og:url"]');
+  if (og) og.content = href;
+}
+
 function pushAppLocation(url, options = {}) {
   const target = new URL(url, window.location.href);
   if (target.origin !== window.location.origin) return;
@@ -1820,6 +1833,7 @@ function pushAppLocation(url, options = {}) {
   const entry = { url: targetUrl, previous: options.replace ? current.previous : current.url, context: {} };
   if (options.replace) window.history.replaceState({ tgtvNavigation: entry }, "", targetUrl);
   else window.history.pushState({ tgtvNavigation: entry }, "", targetUrl);
+  syncPublicCanonical();
 }
 
 function navigateBack(fallback = "/tournament#/mygames", options = {}) {

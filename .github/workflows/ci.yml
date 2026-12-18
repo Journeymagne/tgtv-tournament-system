@@ -68,7 +68,17 @@ jobs:
       - name: Install the regional model service dependencies
         run: npm ci --prefix services/portal-help-inference --ignore-scripts
       - name: Run selected tests
+        env:
+          CI_SEO_SCREENSHOTS: ${{ runner.temp }}/seo-pages
         run: node scripts/ci-plan.js --run
+      - name: Attach public tournament screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: seo-pages
+          path: ${{ runner.temp }}/seo-pages/*.png
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Check generated shared assets and account fields
         run: npm run assets:check
 

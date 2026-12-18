@@ -100,6 +100,14 @@ test("direct draft links show private tournament details only to its managers", 
   assert.equal(organizer.headers["Cache-Control"], "private, no-store");
   assert.match(organizer.html, /Unpublished cup/);
   assert.match(organizer.html, /content="noindex, nofollow"/);
+  row.status = "registration_open";
+  for (const cookie of ["", "sid=example"]) {
+    const published = await visit(cookie);
+    assert.equal(published.status, 200);
+    assert.match(published.html, /content="index, follow"/);
+    assert.doesNotMatch(published.html, /noindex/);
+    assert.equal(published.headers["Cache-Control"], "no-store, max-age=0");
+  }
 });
 
 test("tournamentSlugFromPath accepts clean public tournament URLs", () => {
@@ -244,10 +252,10 @@ test("unknown records return 404, database errors propagate and never masquerade
 test("public events use localized fallbacks, published venues and the actual provider", async () => {
   const event = { name: "December Cup", slug: "cup", status: "registration_open", venue_mode: "irl",
     starts_at: "2026-12-20T09:00:00Z", venue_address: "Club <Arena>", format: "swiss", provider_id: 7 };
-  const query = async sql => ({ rows: [sql.includes("tournament_providers") ? { provider: { name: "Club 7" } } : event] });
+  const query = async sql => ({ rows: [sql.includes("tournament_providers") ? { provider: { name: "Club 7" } } : { ...event }] });
   const {html} = await visit("/tournaments/cup", query);
   const schemas = [...html.matchAll(/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/g)].map(m => JSON.parse(m[1]));
-  assert.match(schemas[0].description, /December Cup.*декабря/);
+  assert.match(schemas[0].description, /December Cup.*декабря.*Регистрация открыта.*Club/);
   assert.equal(schemas[0].organizer.name, "Club 7");
   assert.equal(schemas[0].location.address.streetAddress, "Club <Arena>");
   assert.equal(schemas[1].itemListElement[1].item, "https://ktcompanion.ru/tournaments");
@@ -255,6 +263,6 @@ test("public events use localized fallbacks, published venues and the actual pro
   event.venue_mode = "tts";
   event.provider_id = null;
   const online = await visit("/tournaments/cup", query, "tgtv-locale=en");
-  assert.match(online.html, /December Cup.*Tabletop Simulator/);
+  assert.match(online.html, /December Cup.*Registration open.*Tabletop Simulator/);
   assert.doesNotMatch(online.html, /"location"|"organizer"|Arena/);
 });

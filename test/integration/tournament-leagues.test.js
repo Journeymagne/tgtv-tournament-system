@@ -266,6 +266,11 @@ test('guest SEO uses the tournaments role, the public API order and real HTTP st
   assert.match((await visit('/leagues/' + league.slug)).text, /href="\/tournaments\/opening"/);
   for (const path of ['/teams/unknown', '/leagues/unknown']) assert.equal((await visit(path, 'HEAD')).status, 404);
 
+  if (process.env.CI_SEO_SCREENSHOTS) {
+    const { checkPublicPages } = await import('../helpers/public-seo-browser.mjs');
+    await checkPublicPages(require('../../server').server, league.slug, process.env.CI_SEO_SCREENSHOTS);
+  }
+
   await tournaments.update(pool, draft.id, {status: 'registration_open', publishedAt: new Date().toISOString()});
   assert.match((await visit('/sitemap.xml')).text, /\/tournaments\/private-cup<\/loc>/);
   const live = await visit('/tournaments/private-cup');

@@ -89,13 +89,13 @@ function eventStatusUrl(status) {
   return "https://schema.org/EventScheduled";
 }
 
-function tournamentDescription(tournament, locale, format, starts) {
+function tournamentDescription(tournament, locale, format, starts, status) {
   const copy = textFromMarkdown(tournament.description) || textFromMarkdown(tournament.rulesSummary);
   if (copy) return metaDescription(copy);
   const date = starts && Number.isFinite(starts.getTime())
     ? starts.toLocaleDateString(locale, { dateStyle: "long", timeZone: "UTC" }) : "";
   const venue = tournament.venueMode === "irl" ? tournament.venueAddress : "Tabletop Simulator";
-  return metaDescription([tournament.name, format, date, venue].filter(Boolean).join(" · "));
+  return metaDescription([tournament.name, format, date, status, venue].filter(Boolean).join(" · "));
 }
 
 function jsonLdForTournament(origin, tournament, description) {
@@ -258,7 +258,7 @@ function tournamentHtml(origin, tournament, locale) {
     [labels["tournaments.card.rating"], labels[tournament.ratingPolicy === "ranked" ? "tournaments.card.ranked" : "tournaments.card.unranked"]]
   ];
   const starts = tournament.startsAt && new Date(tournament.startsAt);
-  const description = tournamentDescription(tournament, locale, format, starts);
+  const description = tournamentDescription(tournament, locale, format, starts, status);
   if (tournament.venueMode === "irl" && tournament.venueAddress?.trim()) {
     facts.push([locale === "ru" ? "Адрес" : "Venue", tournament.venueAddress.trim()]);
   }

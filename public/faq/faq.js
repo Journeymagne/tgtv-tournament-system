@@ -1,7 +1,8 @@
 (function(){
  'use strict';
  const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const state={entries:[],teams:[],user:null,view:'library',source:'community',selected:new Set(),types:new Set(),topic:'',search:'',sort:'default',limit:16,saved:new Set(),savedOnly:false,submissions:[],canModerate:false,canManageRoles:false,conductEditing:false};
+ const initialView=Object.keys(window.KTFaqPages).find(view=>window.KTFaqPages[view].path===location.pathname);
+ const state={entries:[],teams:[],user:null,view:initialView||'library',source:'community',selected:new Set(),types:new Set(),topic:'',search:'',sort:'default',limit:16,saved:new Set(),savedOnly:false,submissions:[],canModerate:false,canManageRoles:false,conductEditing:false};
  const conductUrl='/faq/conduct',infoUrl='/faq/info';
  const isFaqEntry=e=>e.category==='community'||e.category==='official';
  const savedFaqCount=()=>state.saved.size;

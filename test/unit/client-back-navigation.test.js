@@ -33,13 +33,20 @@ function navigationHarness(initial = "/tournaments/cup") {
   let routed = 0;
   const pending = [];
   window.setTimeout = callback => pending.push(callback);
-  const names = ["navigationUrl", "currentNavigationEntry", "navigationContextKeys", "rememberNavigationContext",
+  const canonical = { href: new URL(initial, "https://ktcompanion.ru").href };
+  const og = { content: canonical.href };
+  const document = { querySelector(selector) {
+    if (selector === 'link[rel="canonical"]') return canonical;
+    if (selector === 'meta[property="og:url"]') return og;
+    return selectedRound ? { dataset: { tournamentRoundTab: selectedRound } } : null;
+  } };
+  const names = ["syncPublicCanonical", "catalogPageUrl", "navigationUrl", "currentNavigationEntry", "navigationContextKeys", "rememberNavigationContext",
     "restoreNavigationContext", "pushAppLocation", "navigateBack", "gameBackFallback", "gameTeamMatchId"];
   const navigation = new Function("state", "window", "document", "handleHashNavigation", "tournamentPublicPath",
     `${names.map(sourceOf).join("\n")}; return { ${names.join(",")} };`
-  )(state, window, { querySelector: () => selectedRound ? { dataset: { tournamentRoundTab: selectedRound } } : null },
+  )(state, window, document,
     () => { routed += 1; }, (slug) => `/tournaments/${slug}`);
-  return { ...navigation, state, window, entries, routed: () => routed, round: (value) => { selectedRound = value; }, settleBack: () => pending.splice(0).forEach(callback => callback()) };
+  return { ...navigation, state, window, entries, canonical, og, routed: () => routed, round: (value) => { selectedRound = value; }, settleBack: () => pending.splice(0).forEach(callback => callback()) };
 }
 
 test("Back retraces tournament, roster, team match, game and result, preserving the original tournament context", () => {
@@ -161,4 +168,23 @@ test("result and review URLs restore their screen on reload or Forward", () => {
       `${sourceOf("appHashForState")}; return appHashForState;`)(route, () => 0);
     assert.equal(hash(), `#/${mode === "edit" ? "administration/" : ""}games/game/42${mode ? `/${mode}` : ""}`);
   }
+});
+
+test("public navigation keeps the server origin, catalog page and no tracking or tab parameters", () => {
+  const nav = navigationHarness("/tournament");
+  for (const [path, canonical] of [
+    ["/tournaments?page=2&utm_source=test", "/tournaments?page=2"],
+    ["/tournaments?page=1", "/tournaments"],
+    ["/leagues/cup?track=org", "/leagues/cup"],
+    ["/teams/club#members", "/teams/club"],
+    ["/tournament#/leaderboard", "/tournament"]
+  ]) {
+    nav.pushAppLocation(path);
+    assert.equal(nav.canonical.href, "https://ktcompanion.ru" + canonical);
+    assert.equal(nav.og.content, nav.canonical.href);
+  }
+  nav.window.history.back();
+  nav.syncPublicCanonical();
+  assert.equal(nav.canonical.href, "https://ktcompanion.ru/teams/club");
+  assert.equal(nav.og.content, nav.canonical.href);
 });
