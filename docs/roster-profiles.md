@@ -15,6 +15,9 @@
   independently checks permissions. After start, non-admin changes must contain
   only `name`. Renaming preserves members, captains, prepared pairings and results.
   Finished/withdrawn rosters and completed/cancelled tournaments remain read-only.
+- Roster rights require current membership in the parent team. When the captain
+  leaves the team, captaincy is cleared in the team's rosters of unfinished
+  tournaments; the tournament organizer appoints the new captain.
 - The roster header and public/admin roster lists display the parent team's
   current logo and a separate link on its name. Missing logos use initials;
   the roster name continues to open its tournament-specific profile.
