@@ -19,9 +19,29 @@ test("By TP revisits an earlier choice to avoid a rematch at the bottom", () => 
   assert.deepEqual(ids(pairByTP(rows.slice(0, 4), new Set([playedPairKey(3, 4)]))), [[1, 3], [2, 4]]);
 });
 
-test("By TP reports when fresh opponents cannot be found", () => {
+test("By TP accepts the fewest rematches in standings order when fresh opponents run out", () => {
   const history = new Set([playedPairKey(1, 2), playedPairKey(1, 3), playedPairKey(1, 4)]);
-  assert.throws(() => pairByTP(rows.slice(0, 4), history), /without rematches/);
+  assert.deepEqual(ids(pairByTP(rows.slice(0, 4), history)), [[1, 2], [3, 4]]);
+  // Every pair of four players after three rounds: one rematch per pair is unavoidable.
+  const all = new Set([[1, 2], [3, 4], [1, 3], [2, 4], [1, 4], [2, 3]].map(([a, b]) => playedPairKey(a, b)));
+  assert.deepEqual(ids(pairByTP(rows.slice(0, 4), all)), [[1, 2], [3, 4]]);
+  // One unavoidable rematch is kept low: 5-6 is the only fresh option for the bottom.
+  const six = new Set([[1, 2], [1, 3], [1, 4], [1, 5], [1, 6]].map(([a, b]) => playedPairKey(a, b)));
+  const pairs = ids(pairByTP(rows, six));
+  assert.equal(pairs.filter(([a, b]) => six.has(playedPairKey(a, b))).length, 1);
+  assert.deepEqual(pairs, [[1, 2], [3, 4], [5, 6]]);
+});
+
+test("By TP generates a full fourth round after four players met everyone", () => {
+  const field = participants.slice(0, 4);
+  const played = (a, b) => ({ participantAId: a, participantBId: b, winnerParticipantId: a, status: "completed",
+    result: { winnerId: a, scoresByParticipantId: { [a]: { total: 12 }, [b]: { total: 8 } } } });
+  const matches = [played(1, 2), played(3, 4), played(1, 3), played(2, 4), played(1, 4), played(2, 3)];
+  const round = buildSwissNextRound({ swissRoundCount: 4, pairingMode: "by_tp" }, field, matches, 4,
+    () => { throw new Error("randomness is forbidden"); });
+  const pairs = round.matches.filter(m => !m.isBye).map(m => [m.participantAId, m.participantBId].sort());
+  assert.equal(pairs.length, 2);
+  assert.deepEqual(pairs.flat().sort(), [1, 2, 3, 4]);
 });
 
 test("By TP preview pairs adjacent seeds in round one", () => {
@@ -53,6 +73,17 @@ test("By TP applies to team rounds and never calls the random source", () => {
   const next = buildNextTeamRound(tournament, rosters, [{ rosterAId: 1, rosterBId: 2, phase: "awaiting_roll" }], 2,
     () => { throw new Error("randomness is forbidden"); });
   assert.deepEqual(next.pairings.map(p => [p.rosterAId, p.rosterBId]), [[1, 3], [2, 4]]);
+});
+
+test("By TP team rounds pair with the fewest rematches once every roster has met", () => {
+  const { buildNextTeamRound } = require("../../src/domain/team-tournaments");
+  const tournament = { participantMode: "team", format: "swiss", teamSize: 3, swissRoundCount: 4, pairingMode: "by_tp" };
+  const rosters = participants.slice(0, 4).map(({ id, seed }) => ({ id, seed }));
+  const met = [[1, 2], [3, 4], [1, 3], [2, 4], [1, 4], [2, 3]].map(([rosterAId, rosterBId]) => ({ rosterAId, rosterBId, phase: "completed" }));
+  const next = buildNextTeamRound(tournament, rosters, met, 4, () => { throw new Error("randomness is forbidden"); });
+  const pairs = next.pairings.map(p => [p.rosterAId, p.rosterBId]);
+  assert.equal(pairs.length, 2);
+  assert.deepEqual(pairs.flat().sort(), [1, 2, 3, 4]);
 });
 
 test("By TP retains removed opponents' VP when ordering the next round", () => {
