@@ -4348,7 +4348,7 @@ function loadAdminUi() {
   if (adminUiPromise) return adminUiPromise;
   adminUiPromise = new Promise((resolve) => {
     const script = document.createElement("script");
-    script.src = "/admin.js?v=tournaments-1.10.24";
+    script.src = "/admin.js?v=tournaments-1.10.25";
     // Resolves either way: a failed load leaves the placeholder below in
     // charge, so the rest of the page still renders for the administrator.
     script.onload = () => resolve(window.TGTV_ADMIN || null);
@@ -9620,11 +9620,12 @@ function tournamentTiebreakerSelects(selected = [], disabled = "") {
 }
 
 function tournamentIndividualTiebreakerFields(tournament, disabled = "") {
-  const custom = Boolean(tournament.tiebreakerOrder?.length) || !tournament.id;
+  const order = tournament.tiebreakerOrder ?? (tournament.id ? [] : TGTVTournamentResults.defaultIndividualTiebreakers);
+  const custom = order.length > 0;
   return `<div class="tournament-tiebreakers" data-standings-tiebreakers data-tiebreaker-locked="${disabled ? '1' : '0'}">
     ${tournamentTiebreakerHeading()}
     <label class="checkbox-line"><input type="checkbox" name="customIndividualTiebreakers" ${custom ? 'checked' : ''} ${disabled}> <span>${t('classic.customOrder')}</span></label>
-    ${tournamentTiebreakerSelects(tournament.tiebreakerOrder || [], disabled)}
+    ${tournamentTiebreakerSelects(order, disabled)}
     <p class="field-help">${t('admin.tournament.tiebreaker.individualHint')}</p>
   </div>`;
 }
@@ -11528,6 +11529,34 @@ function shuffleRoundSetupPairings(form, random = Math.random) {
   return true;
 }
 
+async function redrawRoundSetupPairings(form, tournament, preview) {
+  const { round, activePairings, teamRound } = preview;
+  const prefix = teamRound ? "roster" : "participant";
+  const rows = [...form.querySelectorAll(".round-setup-match-row")].map(row =>
+    ["A", "B"].map(side => row.querySelector(`[name="${prefix}${side}Id"]`))
+  ).filter(([a, b]) => !a.disabled && !b.disabled && a.value && (b.value || teamRound));
+  if (!rows.length) return false;
+  const ids = rows.flat().filter(field => field.value).map(field => Number(field.value));
+  const { pairs } = await api(`/api/admin/tournaments/${tournament.id}/rounds/shuffle`, {
+    method: "POST", body: {
+      roundNumber: round.roundNumber,
+      ...(activePairings ? { activeRoundId: round.id, expectedRevision: preview.revision } : {}),
+      ...(!teamRound ? { participantIds: ids } : {})
+    }
+  });
+  // Only replace opponents. Keep the table, mission, deadline and any incomplete rows.
+  const selected = new Set(ids);
+  if (pairs.length !== rows.length || pairs.flat().some(id => id != null && !selected.delete(id)) || selected.size) {
+    throw new Error(t("admin.roundSetup.playersChanged"));
+  }
+  const changed = rows.some(([a, b], i) => Number(a.value) !== pairs[i][0] || (Number(b.value) || null) !== pairs[i][1]);
+  rows.forEach(([a, b], i) => {
+    a.value = String(pairs[i][0]);
+    b.value = pairs[i][1] == null ? "" : String(pairs[i][1]);
+  });
+  return changed;
+}
+
 function updateRoundSetupSummary(summary, form, preview) {
   const prefix = preview.teamRound ? "roster" : "participant";
   const byes = (preview.round.matches || []).filter(match => match.isBye);
@@ -11575,12 +11604,24 @@ function wireRoundSetupModal(tournament, tables, preview = {}) {
     wireTeamTableImages(editor.closest("form"));
   });
   document.querySelector("[data-round-setup-close]")?.addEventListener("click", closeRoundSetupModal);
-  form.querySelector("[data-round-setup-shuffle]")?.addEventListener("click", () => {
-    if (!shuffleRoundSetupPairings(form)) return;
-    updatePlayers();
+  form.querySelector("[data-round-setup-shuffle]")?.addEventListener("click", async () => {
+    if (form.inert) return;
     const message = form.querySelector("[data-round-setup-message]");
-    message.classList.remove("error");
-    message.textContent = t("admin.roundSetup.shuffled");
+    form.inert = true;
+    try {
+      const changed = preview.round.roundNumber === 1
+        ? shuffleRoundSetupPairings(form)
+        : await redrawRoundSetupPairings(form, tournament, preview);
+      if (form.isConnected === false) return;
+      updatePlayers();
+      message.classList.remove("error");
+      message.textContent = t(changed ? "admin.roundSetup.shuffled" : "admin.roundSetup.samePairs");
+    } catch (err) {
+      message.classList.add("error");
+      message.textContent = err.status === 409 ? t("admin.roundSetup.playersChanged") : err.message;
+    } finally {
+      form.inert = false;
+    }
   });
   document.querySelector("[data-round-setup-add-empty]")?.addEventListener("click", () => {
     document.querySelector("[data-round-setup-list]")?.insertAdjacentHTML(
@@ -11621,6 +11662,7 @@ function wireRoundSetupModal(tournament, tables, preview = {}) {
   if (!preview.tableOnly) updateRoundSetupWarnings(tournament, tables, preview);
   document.querySelector("[data-round-setup-form]")?.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (form.inert) return;
     const message = document.querySelector("[data-round-setup-message]");
     try {
       if (event.currentTarget.querySelector("[data-image-loading]")) throw new Error(t("teams.tableImage.processing"));

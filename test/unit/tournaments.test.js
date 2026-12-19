@@ -86,6 +86,21 @@ test("tournaments can be published without a scheduled start date in either venu
   }
 });
 
+test("new individual tournaments default to head-to-head, SoS, VP and VP difference only when omitted", () => {
+  const create = options => normalizeNewTournament(options, 1, "cup");
+  const order = ["head_to_head", "strength_of_schedule", "total_vp", "vp_diff"];
+  for (const format of ["swiss", "single_elimination"]) {
+    assert.deepEqual(create({ format }).tiebreakerOrder, order);
+    for (const tiebreakerOrder of [[], ["buchholz"]]) {
+      assert.deepEqual(create({ format, tiebreakerOrder }).tiebreakerOrder, tiebreakerOrder);
+    }
+  }
+  const team = create({ format: "swiss", participantMode: "team" });
+  assert.deepEqual(team.tiebreakerOrder, []);
+  assert.equal(team.teamTiebreakerOrder, null);
+  assert.ok(!Object.hasOwn(normalizeTournamentPatch({ name: "Changed" }), "tiebreakerOrder"));
+});
+
 test("Swap settings are opt-in and accept only the supported integer limits and loss conditions", () => {
   const defaults = normalizeNewTournament({}, 1, "cup");
   assert.equal(defaults.swapLimit, 0);

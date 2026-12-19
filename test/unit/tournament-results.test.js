@@ -121,6 +121,27 @@ test('podium records contain only numbers while table columns retain their headi
   assert.match(html, /<th scope="col">results.wdl<\/th>/);
 });
 
+test('shared podium shows everyone at their published place in HTML and PNG, even beyond the top ten', () => {
+  for (const ranks of [[1, 1, 3, 3, 3, 6], [1, 2, 2, 4], [1, 2, 3, 3, 5], Array(12).fill(1)]) {
+    const data = finalData(false);
+    data.tournament.finalResults = ranks.map((rank, index) => ({ rank, participantId: index + 1 }));
+    const t = key => key;
+    const html = results.render(data, { t }).split('tournament-result-topten')[0];
+    const model = results.buildModel(data);
+    assert.equal(model.entries.length, Math.min(10, ranks.length));
+    const texts = [];
+    const ctx = { measureText: text => ({ width: String(text).length * 6 }),
+      fillText: (text, x, y) => texts.push({ text, x, y }), fillRect() {}, beginPath() {}, roundRect() {}, fill() {}, stroke() {}, moveTo() {}, lineTo() {}, arc() {} };
+    const canvas = results.createCanvas(model, { t, document: { createElement: () => ({ getContext: () => ctx }) } });
+    const labels = ['', 'results.champions', 'results.silver', 'results.bronze'];
+    const expected = ranks.filter(rank => rank <= 3).map(rank => labels[rank]);
+    assert.deepEqual(html.match(/results\.(?:champions|silver|bronze)/g), expected);
+    assert.deepEqual([...html.matchAll(/<h3>(Roster \d+)<\/h3>/g)].map(m => m[1]), expected.map((_, i) => 'Roster ' + (i + 1)));
+    assert.deepEqual(texts.map(item => item.text).filter(text => /^RESULTS\.(?:CHAMPIONS|SILVER|BRONZE)$/.test(text)), expected.map(key => key.toUpperCase()));
+    assert.ok(texts.every(({ x, y }) => x >= 0 && x < canvas.width && y >= 0 && y < canvas.height));
+  }
+});
+
 test('PNG podium logos keep their aspect ratio and omit the redundant WDL suffix', () => {
   const data = finalData(), images = [], texts = [];
   data.rosters[11].team = { logoData: '/api/team-logos/7?v=abc123' };

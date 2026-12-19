@@ -319,7 +319,7 @@ function pairByTP(rows, pairHistory) {
   return pairs;
 }
 
-function buildSwissNextRound(tournament, participants, matches, roundNumber, random = Math.random, preferredByeId = null) {
+function buildSwissNextRound(tournament, participants, matches, roundNumber, random = Math.random, preferredByeId = null, pairingIds = null) {
   const eligible = eligibleForNextRound(participants);
   validateSwiss(eligible, tournament.swissRoundCount);
   if (!Number.isInteger(roundNumber) || roundNumber < 2 || roundNumber > tournament.swissRoundCount) {
@@ -329,7 +329,9 @@ function buildSwissNextRound(tournament, participants, matches, roundNumber, ran
   const eligibleIds = new Set(eligible.map(participant => participant.id));
   const standings = buildStandings(participants, matches, tournament.tiebreakerOrder)
     .filter(row => eligibleIds.has(row.participant.id));
-  const rows = [...standings];
+  // Restrict only the draw. All prior opponents still count towards standings and SoS.
+  const rows = pairingIds ? standings.filter(row => pairingIds.has(row.participant.id)) : [...standings];
+  if (pairingIds && rows.length !== pairingIds.size) throw new ValidationError("Pairing uses an unavailable tournament participant");
   const pairHistory = playedPairs(matches);
   const roundMatches = [];
   const byTP = tournament.pairingMode === "by_tp";

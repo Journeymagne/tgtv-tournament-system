@@ -679,6 +679,10 @@ for (const legacyDraft of [false, true]) test(`a later odd Swiss draft preserves
   }
   const preview = await tournamentsApi.previewNextRoundAdmin({ client, user: root, params });
   assert.deepEqual(preview.round.matches.map(m => [m.participantAId, m.participantBId, Boolean(m.isBye)]), original);
+  const participantIds = original.filter(([, , bye]) => !bye).flatMap(([a, b]) => [a, b]);
+  const draw = await tournamentsApi.previewRoundShuffleAdmin({ client, user: root, params, body: { roundNumber: 2, participantIds } });
+  assert.deepEqual(draw.pairs, original.filter(([, , bye]) => !bye).map(([a, b]) => [a, b]));
+  assert.ok(!draw.pairs.flat().includes(byeParticipantId));
   const restored = await tournamentsApi.generateNextRoundAdmin({ client, user: root, params });
   assert.deepEqual(restored.rounds.at(-1).matches.map(m => [m.participantAId, m.participantBId, m.isBye]), original);
 });
@@ -761,6 +765,57 @@ test("miniapp cookie renewal waits before session locks during account deletion"
     await Promise.allSettled(operation ? [operation] : []);
     await server.close();
     worker.release();
+  }
+});
+
+test("Swiss redraw uses the automatic draw without saving and excludes locked matches in the active editor", async () => {
+  const { tournament, started, params } = await reviewSoloCup(8, { pairingMode: "by_tp" });
+  const play = match => tournamentsApi.saveMatchResultAdmin({ client, user: root,
+    params: { ...params, matchId: String(match.id) }, body: { scores: scores(match.participantA.userId, match.participantB.userId) } });
+  for (const match of started.rounds[0].matches) await play(match);
+  const owner = await createUser("Shuffle owner");
+  const spectator = await createUser("Shuffle spectator");
+  await client.query("UPDATE tournaments SET owner_user_id=$2 WHERE id=$1", [tournament.id, owner.id]);
+  const auto = await tournamentsApi.previewNextRoundAdmin({ client, user: root, params });
+  const expected = auto.round.matches.map(m => [m.participantAId, m.participantBId]);
+  const body = { roundNumber: 2, participantIds: expected.flat().reverse() };
+  let viewer = null;
+  const server = await require("../helpers/client").startApiServer(require("../../src/http/router").createRouter(
+    require("../../src/api/routes"), {
+      withClient: fn => fn(client),
+      withTransaction: fn => inTransaction(client, () => fn(client)),
+      loadUser: async () => viewer
+    }));
+  const post = data => fetch(`${server.baseUrl}/api/admin/tournaments/${tournament.id}/rounds/shuffle`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data)
+  });
+  try {
+    assert.equal((await post(body)).status, 401);
+    viewer = spectator;
+    assert.equal((await post(body)).status, 403);
+    viewer = owner;
+    assert.deepEqual((await (await post(body)).json()).pairs, expected);
+    viewer = root;
+    assert.equal((await post({ ...body, roundNumber: 3 })).status, 409);
+    assert.equal((await post({ ...body, participantIds: [1, 1] })).status, 400);
+    assert.equal((await tournamentsApi.getAdmin({ client, user: root, params })).rounds.length, 1);
+
+    const generated = await tournamentsApi.generateNextRoundAdmin({ client, user: root, params });
+    const round = generated.rounds.at(-1);
+    const ctx = { client, user: root, params: { ...params, roundId: String(round.id) } };
+    const before = await tournamentsApi.getActivePairingsAdmin(ctx);
+    await play(round.matches[0]);
+    const active = await tournamentsApi.getActivePairingsAdmin(ctx);
+    const redraw = { ...body, activeRoundId: round.id, expectedRevision: active.revision };
+    assert.equal((await post({ ...redraw, expectedRevision: before.revision })).status, 409);
+    assert.equal((await post(redraw)).status, 409);
+    const free = active.round.matches.flatMap(m => [m.participantAId, m.participantBId]);
+    const result = await post({ ...redraw, participantIds: free });
+    assert.equal(result.status, 200);
+    assert.deepEqual((await result.json()).pairs, expected.slice(1));
+    assert.deepEqual(await tournamentsApi.getActivePairingsAdmin(ctx), active);
+  } finally {
+    await server.close();
   }
 });
 
@@ -1150,6 +1205,27 @@ function scores(winnerId, loserId) {
   };
 }
 
+test("individual publication preserves shared places, all medals and the same ranks on recalculation", async () => {
+  const { tournament, started, params } = await reviewSoloCup(4, { swissRoundCount: 1 });
+  assert.deepEqual(tournament.tiebreakerOrder, ["head_to_head", "strength_of_schedule", "total_vp", "vp_diff"]);
+  for (const match of started.rounds[0].matches) {
+    await tournamentsApi.saveMatchResultAdmin({ client, user: root, params: { ...params, matchId: String(match.id) },
+      body: { scores: scores(match.participantA.userId, match.participantB.userId) } });
+  }
+  const { standings } = await tournamentsApi.getAdmin({ client, user: root, params });
+  const participantIds = standings.map(row => row.participantId);
+  assert.deepEqual(standings.map(row => row.rank), [1, 1, 3, 3]);
+  const published = await tournamentsApi.publishFinalStandingsAdmin({ client, user: root, params, body: { participantIds } });
+  assert.deepEqual(published.finalResults, standings);
+  const { rows } = await client.query(`SELECT a.place, p.id FROM achievements a
+    JOIN achievement_awards w ON w.achievement_id=a.id
+    JOIN tournament_participants p ON p.user_id=w.user_id AND p.tournament_id=a.tournament_id
+    WHERE a.tournament_id=$1 ORDER BY p.id`, [tournament.id]);
+  assert.deepEqual(rows, standings.map(row => ({ place: row.rank, id: row.participantId })).sort((a, b) => a.id - b.id));
+  const recalculated = await tournamentsApi.recalculateStandingsAdmin({ client, user: root, params, body: { replacePublished: true } });
+  assert.deepEqual(recalculated.finalResults, published.finalResults);
+});
+
 test("individual Excel export uses persisted results, is admin-only and rejects team events", async () => {
   const { createRouter } = require("../../src/http/router");
   const routes = require("../../src/api/routes");
@@ -1170,7 +1246,8 @@ test("individual Excel export uses persisted results, is admin-only and rejects 
   }
   const current = await tournamentsApi.getAdmin({ client, user: root, params: { id: String(tournament.id) } });
   const participantIds = current.standings.map(row => row.participantId).reverse();
-  await tournamentsApi.publishFinalStandingsAdmin({ client, user: root, params: { id: String(tournament.id) }, body: { participantIds } });
+  const published = await tournamentsApi.publishFinalStandingsAdmin({ client, user: root, params: { id: String(tournament.id) }, body: { participantIds } });
+  assert.deepEqual(published.finalResults.map(row => row.rank), [1, 2, 3, 4]);
   let viewer = null;
   const server = await startApiServer(createRouter(routes, {
     withClient: fn => fn(client), withTransaction: fn => fn(client), loadUser: async () => viewer
@@ -1449,8 +1526,12 @@ test("single elimination activates child matches and closes with the computed st
   const medals = await client.query("SELECT place, emoji FROM achievements WHERE tournament_id=$1 ORDER BY place", [tournament.id]);
   assert.deepEqual(medals.rows.map((row) => row.emoji), ["🥇", "🥈", "🥉"]);
   const podiumAwards = await client.query(
-    "SELECT a.place, w.user_id, p.id AS participant_id FROM achievements a JOIN achievement_awards w ON w.achievement_id=a.id JOIN tournament_participants p ON p.user_id=w.user_id AND p.tournament_id=a.tournament_id WHERE a.tournament_id=$1 ORDER BY a.place", [tournament.id]);
-  for (const row of podiumAwards.rows) assert.equal(row.participant_id, computedOrder[row.place - 1]);
+    "SELECT a.place, p.id AS participant_id FROM achievements a JOIN achievement_awards w ON w.achievement_id=a.id JOIN tournament_participants p ON p.user_id=w.user_id AND p.tournament_id=a.tournament_id WHERE a.tournament_id=$1 ORDER BY p.id", [tournament.id]);
+  // Identical semi-final losses leave both players in third place.
+  assert.deepEqual(view.standings.map(row => row.rank), [1, 2, 3, 3, 5, 5, 5, 5]);
+  assert.deepEqual(podiumAwards.rows,
+    view.standings.filter(row => row.rank <= 3).map(row => ({ place: row.rank, participant_id: row.participantId }))
+      .sort((a, b) => a.participant_id - b.participant_id));
 
   assert.deepEqual(
     published.tournament.finalResults.map((row) => row.participantId),
@@ -2560,6 +2641,22 @@ test("round rollback is blocked after a match result is submitted", async () => 
   );
 });
 
+test("redrawing a rolled back semifinal keeps the winners in their bracket slots", async () => {
+  const { started, params } = await reviewSoloCup(8, { format: "single_elimination", singleEliminationSize: 8 });
+  const context = { client, user: root, params };
+  let view = started;
+  for (const match of started.rounds[0].matches) {
+    view = await tournamentsApi.saveMatchResultAdmin({
+      ...context, params: { ...params, matchId: String(match.id) },
+      body: { scores: scores(match.participantA.userId, match.participantB.userId) }
+    });
+  }
+  const expected = view.rounds[1].matches.map(m => [m.participantAId, m.participantBId]);
+  await tournamentsApi.rollbackLatestRoundAdmin(context);
+  const draw = await tournamentsApi.previewRoundShuffleAdmin({ ...context, body: { roundNumber: 2 } });
+  assert.deepEqual(draw.pairs, expected);
+});
+
 test("single-elimination round can be returned to draft and activated again", async () => {
   const tournament = await createPublishedTournament();
   await fillSingleEliminationTournament(tournament, 0);
@@ -3024,6 +3121,11 @@ for (const venueMode of ["tts", "irl"]) test(`team round tables are editable per
   const preview = await tournamentsApi.previewNextRoundAdmin({ client, user: root, params });
   assert.equal(preview.round.roundNumber, 2);
   assert.deepEqual(terrain(preview.tables), firstTables);
+  const redraw = await tournamentsApi.previewRoundShuffleAdmin({ client, user: root, params, body: { roundNumber: 2 } });
+  const rosterPairs = preview.round.matches.map(m => [m.rosterAId, m.rosterBId]);
+  assert.deepEqual(redraw.pairs.flat().sort((a, b) => a - b), rosterPairs.flat().sort((a, b) => a - b));
+  assert.ok(redraw.pairs.every(([a, b]) => !started.teamMatches.some(m =>
+    [m.rosterAId, m.rosterBId].includes(a) && [m.rosterAId, m.rosterBId].includes(b))));
   for (const invalid of [null, firstTables.slice(0, 2),
     firstTables.map((table, index) => ({ ...table, deployment: index === 0 ? 7 : table.deployment }))]) {
     await assert.rejects(() => tournamentsApi.generateNextRoundAdmin({ client, user: root, params, body: { tables: invalid } }), /three|deployment/i);

@@ -1087,6 +1087,8 @@ const TGTV_I18N_EN = {
   "admin.roundSetup.addEmpty": "Create empty pairing",
   "admin.roundSetup.shuffle": "Shuffle pairings",
   "admin.roundSetup.shuffled": "Pairings shuffled. Save to apply the changes.",
+  "admin.roundSetup.samePairs": "The draw returned the same pairings.",
+  "admin.roundSetup.playersChanged": "The players or round have changed. Reopen the pairing editor.",
   "admin.roundSetup.submit": "Generate round",
   "admin.roundSetup.regenerateSubmit": "Regenerate round",
   "admin.roundSetup.clear": "Clear",

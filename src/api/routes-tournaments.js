@@ -344,6 +344,14 @@ module.exports = [
   },
   {
     method: "POST",
+    path: "/api/admin/tournaments/:id/rounds/shuffle",
+    handler: tournaments.previewRoundShuffleAdmin,
+    permission: "tournament.manage",
+    auth: "user",
+    tx: true
+  },
+  {
+    method: "POST",
     path: "/api/admin/tournaments/:id/start",
     handler: tournaments.startAdmin,
     auth: "admin",

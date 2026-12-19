@@ -11,6 +11,24 @@ const participants = Array.from({ length: 6 }, (_, index) => ({
 const rows = participants.map(participant => ({ participant }));
 const ids = pairs => pairs.map(pair => pair.map(row => row.participant.id));
 
+test("redrawing round three pairs two of three undefeated players and avoids rematches", () => {
+  const players = Array.from({ length: 10 }, (_, i) => ({ id: i + 1, status: "active", seed: i + 1 }));
+  const games = [[9, 6], [8, 5], [10, 2], [1, 3], [4, 7], [8, 1], [9, 4], [10, 3], [2, 5], [6, 7]]
+    .map(([a, b]) => ({ participantAId: a, participantBId: b, status: "completed", winnerParticipantId: a, result: {} }));
+  const history = new Set(games.map(m => playedPairKey(m.participantAId, m.participantBId)));
+  const pool = new Set(players.map(p => p.id));
+  for (const tiebreakerOrder of [[], ["head_to_head", "strength_of_schedule", "total_vp", "vp_diff"]]) {
+    const tournament = { swissRoundCount: 3, pairingMode: "backet_random", tiebreakerOrder };
+    for (const choice of [0, 0.27, 0.71, 0.99]) {
+      const automatic = buildSwissNextRound(tournament, players, games, 3, () => choice);
+      const redraw = buildSwissNextRound(tournament, players, games, 3, () => choice, null, pool);
+      assert.deepEqual(redraw, automatic);
+      assert.equal(redraw.matches.filter(m => m.participantAId >= 8 && m.participantBId >= 8).length, 1);
+      assert.ok(redraw.matches.every(m => !history.has(playedPairKey(m.participantAId, m.participantBId))));
+    }
+  }
+});
+
 test("By TP pairs from top to bottom and skips past opponents", () => {
   assert.deepEqual(ids(pairByTP(rows, new Set([playedPairKey(1, 2)]))), [[1, 3], [2, 4], [5, 6]]);
 });

@@ -2,6 +2,12 @@
 
 KT Companion release history, newest first.
 
+## 1.10.25 — 20 December 2026
+
+- “Shuffle pairings” pairs players at random in round one. From round two onward, it follows the automatic pairing rules. Matches with results and assigned tables stay in place.
+- New individual tournaments use Head to Head → SoS → VP Total → VP Diff as the default tiebreaker order. Team and doubles defaults stay the same.
+- Players tied on all selected criteria now share a place when results are published. Podium cards and the exported results image show everyone who shares a podium place.
+
 ## 1.10.24 — 19 December 2026
 
 - By TP now minimizes rematches in individual and team tournaments. Judges can review highlighted rematches and adjust pairings manually.

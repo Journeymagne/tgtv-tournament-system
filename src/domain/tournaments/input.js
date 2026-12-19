@@ -1,6 +1,7 @@
 const { isDeepStrictEqual } = require("node:util");
 const { ValidationError } = require("../../http/io");
 const { seasons, currentSeason, DEFAULT_APPROVED_OPS } = require("../../../public/game-data");
+const { defaultIndividualTiebreakers } = require("../../../public/tournament-results");
 const { normalizeApprovedOpsId } = require("../scoring");
 const { normalizeTeamLogo } = require("../player-teams");
 const { normalizeRegistrationFields } = require("./registration-fields");
@@ -385,7 +386,7 @@ function normalizeNewTournament(body = {}, ownerUserId, slug) {
     swissRoundCount: patch.swissRoundCount || null,
     singleEliminationSize: patch.singleEliminationSize || null,
     pairingMode: patch.pairingMode || "backet_random",
-    tiebreakerOrder: patch.tiebreakerOrder || [],
+    tiebreakerOrder: patch.tiebreakerOrder ?? (patch.participantMode === PARTICIPANT_MODES.TEAM ? [] : [...defaultIndividualTiebreakers]),
     ratingPolicy: patch.ratingPolicy || "ranked",
     challengeCreditPolicy: patch.challengeCreditPolicy || "count",
     approvedOpsId: patch.approvedOpsId || DEFAULT_APPROVED_OPS,

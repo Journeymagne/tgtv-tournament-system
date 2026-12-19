@@ -1102,6 +1102,8 @@ const TGTV_I18N_RU = {
   "admin.roundSetup.addEmpty": "Создать пустую пару",
   "admin.roundSetup.shuffle": "Перемешать пары",
   "admin.roundSetup.shuffled": "Пары перемешаны. Сохраните, чтобы применить изменения.",
+  "admin.roundSetup.samePairs": "Жеребьёвка дала те же пары.",
+  "admin.roundSetup.playersChanged": "Состав участников или тур изменился. Откройте редактор пар заново.",
   "admin.roundSetup.submit": "Сгенерировать раунд",
   "admin.roundSetup.regenerateSubmit": "Перегенерировать раунд",
   "admin.roundSetup.clear": "Очистить",

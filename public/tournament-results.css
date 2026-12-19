@@ -21,6 +21,11 @@
 .tournament-result-card-footer { position: relative; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--line); font-size: 11px; color: var(--muted); }
 .tournament-result-card-footer strong { font-size: 14px; color: var(--ink); }
 .tournament-result-runners { display: grid; gap: 16px; }
+.tournament-result-place { grid-column: 1 / -1; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.tournament-result-place > .tournament-result-runner { display: flex; flex-direction: column; }
+.tournament-result-place > .is-champion { border-color: var(--accent); }
+.tournament-result-place > .is-champion :is(.tournament-result-watermark, .tournament-result-card-heading > span) { color: var(--accent-text); }
+.tournament-result-place .tournament-result-members { max-width: none; }
 .tournament-result-runner { min-height: 160px; padding: 22px; }
 .tournament-result-runner .tournament-result-watermark { top: 17px; left: 22px; right: auto; font-size: 29px; font-weight: 650; opacity: 1; color: var(--muted); letter-spacing: -.04em; }
 .tournament-result-runner .tournament-result-card-heading { padding-top: 40px; }

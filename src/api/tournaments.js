@@ -31,7 +31,6 @@ const { normalizeFactions, registeredFactions, calculateTournamentResult, valida
 const { usesSharedTeamTables, teamSizeFor } = require("../domain/team-tournaments");
 const { tournamentSlug } = require("../domain/tournaments/slug");
 const { decodeDataUrl, contentVersion } = require("../domain/data-url");
-const { buildSwissNextRound } = require("../domain/tournaments/swiss");
 const pairingWarnings = require("./pairing-warnings");
 const { recalculateCompletedGameRatings } = require("./rating-replay");
 const {
@@ -48,6 +47,7 @@ const {
 const {
   TOURNAMENT_STATUSES,
   TOURNAMENT_FORMATS,
+  SWISS_ENTRY_LIMITS,
   PARTICIPANT_STATUSES,
   ROUND_STATUSES,
   MATCH_STATUSES
@@ -1655,6 +1655,49 @@ async function prepareNextRoundSetup(client, tournament, user, rounds, matches, 
   };
 }
 
+async function previewRoundShuffleAdmin({ client, user, params, body = {} }) {
+  const round = requirePositiveIntId(body.roundNumber, 400, "Invalid round number");
+  const active = body.activeRoundId == null ? null : await activePairingsContext(client, user, {
+    id: params.id, roundId: body.activeRoundId
+  });
+  const tournament = active?.tournament ?? await requireTournament(client, params.id);
+  if (!canManageTournament(user, tournament)) throw new HttpError(403, "Tournament access required");
+  if (round < 2 || tournament.status !== TOURNAMENT_STATUSES.IN_PROGRESS) {
+    throw new HttpError(409, "Only later rounds of a running tournament can be redrawn");
+  }
+  const changed = () => { throw new HttpError(409, "Round changed. Reopen the pairing editor and try again"); };
+  if (active && (active.round.roundNumber !== round || active.revision !== body.expectedRevision)) changed();
+  if (tournament.participantMode === "team") {
+    // A rollback draft contains saved pairings. A fresh draw must ignore them.
+    const preview = await require("./team-tournaments").previewNextRound(client, { ...tournament, roundDraft: null });
+    if (preview.round.roundNumber !== round) changed();
+    return { pairs: preview.round.matches.map(m => [m.rosterAId, m.rosterBId]) };
+  }
+  const matches = await matchesRepo.listByTournament(client, tournament.id);
+  if (!active) {
+    const rounds = await roundsRepo.listByTournament(client, tournament.id);
+    if (tournament.format === TOURNAMENT_FORMATS.SINGLE_ELIMINATION) {
+      const { nextRound, nextMatches } = assertNextSingleEliminationRoundAllowed(rounds, matches);
+      if (nextRound.roundNumber !== round) changed();
+      return { pairs: nextMatches.map(m => [m.participantAId, m.participantBId]) };
+    }
+    if (assertNextSwissRoundAllowed(tournament, rounds, matches) !== round) changed();
+  }
+  const ids = body.participantIds;
+  if (!Array.isArray(ids) || ids.length < 2 || ids.length > SWISS_ENTRY_LIMITS.max || ids.length % 2 ||
+      ids.some(id => !Number.isSafeInteger(id) || id <= 0)) {
+    throw new ValidationError("Provide complete pairings with distinct players");
+  }
+  const pairingIds = new Set(ids);
+  if (pairingIds.size !== ids.length) throw new ValidationError("Each player can appear only once in the round");
+  if (active && active.matches.some(match => !pairingIsEditable(match) && matchParticipantIds(match).some(id => pairingIds.has(id)))) changed();
+  const participants = active?.participants ?? await participantsRepo.listByTournament(client, tournament.id);
+  const draw = await require("../resources/workers").run("swiss", {
+    tournament, participants, matches: matches.filter(match => match.roundNumber < round), round, pairingIds
+  });
+  return { pairs: draw.matches.map(m => [m.participantAId, m.participantBId]) };
+}
+
 async function previewNextRoundAdmin({ client, user, params }) {
   const tournament = await requireTournament(client, params.id);
   if (![TOURNAMENT_STATUSES.REGISTRATION_CLOSED, TOURNAMENT_STATUSES.IN_PROGRESS].includes(tournament.status)) {
@@ -1999,9 +2042,12 @@ async function publishFinalStandingsAdmin({ client, user, params, body, requireS
   if (verify) assertStandingsRevision(tournament, standings, body?.standingsRevision);
   const byParticipantId = new Map(standings.map((row) => [row.participant.id, row]));
   const participantIds = finalStandingsOrderFromBody(body, standings);
-  const finalResults = participantIds.map((participantId, index) =>
-    finalResultFromStanding(byParticipantId.get(participantId), index + 1)
-  );
+  // The normal form submits the calculated order, including players who share a place.
+  const manualOrder = participantIds.some((id, index) => id !== standings[index].participant.id);
+  const finalResults = participantIds.map((participantId, index) => {
+    const row = byParticipantId.get(participantId);
+    return finalResultFromStanding(row, manualOrder ? index + 1 : row.rank);
+  });
 
   for (const row of standings) {
     if (["active", "pending_placement"].includes(row.participant.status)) {
@@ -2672,6 +2718,7 @@ module.exports = {
   updateSeeds,
   regenerateSeeds,
   previewNextRoundAdmin,
+  previewRoundShuffleAdmin,
   startAdmin,
   generateNextRoundAdmin,
   rollbackLatestRoundAdmin,

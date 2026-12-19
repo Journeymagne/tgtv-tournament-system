@@ -178,7 +178,8 @@ const MIGRATIONS = [
   require("./migrations/178_training_english_release_notes"),
   require("./migrations/179_clear_stale_roster_captains"),
   require("./migrations/180_preserve_challenge_ratings"),
-  require("./migrations/181_tournament_integrity_release_notes")
+  require("./migrations/181_tournament_integrity_release_notes"),
+  require("./migrations/182_tournament_pairings_release_notes")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `

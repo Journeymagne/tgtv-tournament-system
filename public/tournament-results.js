@@ -4,6 +4,7 @@
   else root.TGTVTournamentResults = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
+  const defaultIndividualTiebreakers = Object.freeze(['head_to_head', 'strength_of_schedule', 'total_vp', 'vp_diff']);
   const number = value => Number.isFinite(Number(value)) ? Number(value) : 0;
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   const signed = value => number(value) > 0 ? `+${number(value)}` : String(number(value));
@@ -36,7 +37,8 @@
     const team = tournament.participantMode === 'team';
     const entities = new Map((team ? data.rosters || [] : data.participants || []).map(entity => [Number(entity.id), entity]));
     const all = [...published].sort((a, b) => number(a.rank) - number(b.rank));
-    const entries = all.slice(0, 10).map(row => {
+    // A tie on the podium can extend past the ten rows shown in the table.
+    const ranked = all.filter((row, index) => index < 10 || number(row.rank) <= 3).map(row => {
       const id = Number(team ? row.rosterId : row.participantId), entity = entities.get(id) || {};
       const teamName = entity.team?.name || entity.teamNameSnapshot || entity.name || '';
       const logo = team && (entity.team && Object.hasOwn(entity.team, 'logoData') ? entity.team.logoData : entity.teamLogoSnapshot);
@@ -47,9 +49,12 @@
         showGp: !team || tournament.pairingType !== 'sword_shield_classic',
         wins: number(row.wins), draws: number(row.draws), losses: number(row.losses) };
     });
+    const entries = ranked.slice(0, 10);
+    const podium = [1, 2, 3].map(place => ranked.filter(row => row.rank === place)).filter(group => group.length);
     const personalWinners = team ? (data.individualStandings || []).filter(row => number(row.rank) === 1 && number(row.gamesPlayed) + number(row.byes) > 0)
       .map(row => ({ name: row.name || '', rosters: (row.rosterNames || []).join(' · '), tp: number(row.matchPoints), gp: number(row.totalGp), diff: number(row.gpDiff) })) : [];
     return { name: tournament.name || '', slug: tournament.slug || String(tournament.id || 'tournament'), team, entries, personalWinners,
+      podium, sharedPodium: podium.some(group => group.length > 1),
       entryCount: all.length, playerCount: team ? (data.individualStandings || []).length : all.length,
       roundCount: (data.rounds || []).filter(round => round.status === 'completed').length,
       season: String(tournament.seasonId || ''), venue: tournament.venueMode || '', completedAt: tournament.completedAt,
@@ -59,6 +64,9 @@
   const trophy = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 3h8v7a4 4 0 0 1-8 0V3Zm0 2H4v4a4 4 0 0 0 4 4m8-8h4v4a4 4 0 0 1-4 4M12 14v5m-4 2h8"/></svg>';
   const star = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="m12 2 3 6.2 6.8 1-4.9 4.7 1.2 6.8-6.1-3.2-6.1 3.2 1.2-6.8L2.2 9.2l6.8-1L12 2Z"/></svg>';
   function label(row, t) { return row.name || t('results.unknown'); }
+  function medalLabel(row, t) {
+    return t(row.rank === 1 ? 'results.champions' : row.rank === 2 ? 'results.silver' : 'results.bronze');
+  }
   function formatDate(value, locale) {
     if (!value || !Number.isFinite(Date.parse(value))) return '';
     return new Intl.DateTimeFormat(locale || 'ru', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(value));
@@ -70,22 +78,24 @@
     const model = buildModel(data);
     if (!model) return '';
     const gpLabel = model.team ? 'GP' : 'VP';
-    const champion = model.entries[0];
     const avatar = row => `<span class="tournament-result-avatar" aria-hidden="true">${row.logo ? `<img src="${escape(row.logo)}" alt="" decoding="async">` : escape(row.initials)}</span>`;
-    const podium = (row, main) => `<section class="tournament-result-card ${main ? 'tournament-result-champion' : 'tournament-result-runner'}">
-      <div class="tournament-result-card-heading"><span>${main ? trophy : ''}${escape(t(main ? 'results.champions' : row.rank === 2 ? 'results.silver' : 'results.bronze'))}</span><strong>${row.tp} TP</strong></div>
+    const card = row => `<section class="tournament-result-card ${row.rank === 1 && !model.sharedPodium ? 'tournament-result-champion' : 'tournament-result-runner'}${row.rank === 1 ? ' is-champion' : ''}">
+      <div class="tournament-result-card-heading"><span>${row.rank === 1 ? trophy : ''}${escape(medalLabel(row, t))}</span><strong>${row.tp} TP</strong></div>
       <span class="tournament-result-watermark" aria-hidden="true">${String(row.rank).padStart(2, '0')}</span>
       ${avatar(row)}<h3>${escape(label(row, t))}</h3>
-      ${main && row.members.length ? `<p class="tournament-result-members">${row.members.map(escape).join(' · ')}</p>` : ''}
+      ${row.rank === 1 && row.members.length ? `<p class="tournament-result-members">${row.members.map(escape).join(' · ')}</p>` : ''}
       <div class="tournament-result-card-footer"><span>${record(row)}</span>${row.showGp ? `<strong>${row.gp} ${gpLabel}</strong>` : ''}</div>
     </section>`;
     const table = rows => `<div class="tournament-result-table-wrap" data-table-viewport><table class="tournament-result-table"><caption class="visually-hidden">${escape(t(model.team ? 'results.topTeams' : 'results.topPlayers'))}</caption><thead><tr><th scope="col">#</th><th scope="col">${escape(t(model.team ? 'results.roster' : 'results.player'))}</th><th scope="col">TP</th>${model.showGp ? `<th scope="col">${gpLabel}</th>` : ''}<th scope="col">${escape(t('results.wdl'))}</th></tr></thead><tbody>${rows.map(row => `<tr data-result-entry="${row.id}" class="${row.rank === 1 ? 'is-champion' : ''}"><td>${String(row.rank).padStart(2, '0')}</td><th scope="row">${escape(label(row, t))}</th><td>${row.tp}</td>${model.showGp ? `<td>${row.gp}</td>` : ''}<td>${record(row)}</td></tr>`).join('')}</tbody></table></div>`;
+    const podium = model.sharedPodium
+      ? model.podium.map(group => `<div class="tournament-result-place">${group.map(card).join('')}</div>`).join('')
+      : `${card(model.entries[0])}<div class="tournament-result-runners">${model.podium.flat().slice(1).map(card).join('')}</div>`;
     const winners = model.personalWinners;
     return `<section class="tournament-results" aria-label="${escape(t('results.title'))}">
       <div class="tournament-results-toolbar"><span class="status completed">${escape(t('results.completed'))}</span><button type="button" class="primary-button" data-tournament-results-download>${escape(t('results.download'))}</button></div>
       <p class="tournament-result-eyebrow">${escape(t('results.final'))}</p><h2>${escape(t('results.title'))}</h2>
       <h3 class="tournament-result-event-name">${escape(model.name)}</h3><p class="tournament-result-meta">${escape(metadata(model, locale))}</p>
-      <div class="tournament-result-podium">${podium(champion, true)}<div class="tournament-result-runners">${model.entries.slice(1, 3).map(row => podium(row, false)).join('')}</div></div>
+      <div class="tournament-result-podium">${podium}</div>
       ${winners.length ? `<section class="tournament-result-card tournament-result-personal">${star}<div><p class="tournament-result-eyebrow">${escape(t('results.personalWinner'))}</p><h3>${winners.map(row => escape(label(row, t))).join(' · ')}</h3><p class="tournament-result-meta">${escape([...new Set(winners.map(row => row.rosters).filter(Boolean))].join(' · '))}</p></div><div class="tournament-result-personal-score"><strong>${winners[0].tp} <small>TP</small></strong><span>${winners[0].gp} Total GP · <em>${signed(winners[0].diff)} Diff GP</em></span></div></section>` : ''}
       <section class="tournament-result-card tournament-result-topten"><h3>${escape(t(model.team ? 'results.topTeams' : 'results.topPlayers'))}</h3><div class="tournament-result-tables">${table(model.entries.slice(0, 5))}${model.entries.length > 5 ? table(model.entries.slice(5)) : ''}</div></section>
       <footer class="tournament-result-summary"><span>${model.entryCount} ${escape(t(model.team ? 'results.rosters' : 'results.players'))}${model.team ? ` · ${model.playerCount} ${escape(t('results.players'))}` : ''} · ${model.roundCount} ${escape(t('results.rounds'))}</span><span>${escape(t('results.published'))} ${escape(formatDate(model.completedAt, locale))}</span></footer>
@@ -113,13 +123,27 @@
       if (current || !output.length) output.push(current.trimEnd());
       return output;
     }
-    const champion = model.entries[0], heroLines = lines(label(champion, t), 445, 58, 750);
+    const champion = model.sharedPodium ? null : model.entries[0];
+    const heroLines = champion ? lines(label(champion, t), 445, 58, 750) : [];
     const titleLines = lines(model.name, 1112, 18, 650);
     const headHeight = 192 + titleLines.length * 25;
-    const heroHeight = Math.max(334, 176 + heroLines.length * 65 + (champion.members.length ? lines(champion.members.join(' · '), 605, 13).length * 20 : 0));
-    const runners = model.entries.slice(1, 3);
-    const runnerHeights = runners.map(row => Math.max(154, 95 + lines(label(row, t), 335, 23, 650).length * 28));
-    const podiumHeight = Math.max(heroHeight, runnerHeights.reduce((sum, height) => sum + height, 0) + Math.max(0, runners.length - 1) * 16);
+    const heroHeight = champion ? Math.max(334, 176 + heroLines.length * 65 + (champion.members.length ? lines(champion.members.join(' · '), 605, 13).length * 20 : 0)) : 0;
+    // Shared places get a full row per medal, wrapped to at most three cards per line.
+    const cardRows = [];
+    for (const group of model.podium) {
+      if (champion && group[0].rank === 1) continue;
+      for (let i = 0; i < group.length; i += 3) {
+        const cards = group.slice(i, i + 3);
+        const width = champion ? 416 : (1112 - 16 * (cards.length - 1)) / cards.length;
+        const height = Math.max(154, ...cards.map(row => {
+          const nameHeight = lines(label(row, t), width - 48, 23, 650).length * 28;
+          const members = row.rank === 1 ? row.members.join(' · ') : '';
+          return 108 + nameHeight + (members ? lines(members, width - 48, 13).length * 18 : 0);
+        }));
+        cardRows.push({ cards, width, height });
+      }
+    }
+    const podiumHeight = Math.max(heroHeight, cardRows.reduce((sum, row) => sum + row.height + 16, -16));
     const winnerName = model.personalWinners.map(row => label(row, t)).join(' · ');
     const personalHeight = model.personalWinners.length ? Math.max(90, 52 + lines(winnerName, 690, 25, 700).length * 31 + lines([...new Set(model.personalWinners.map(row => row.rosters))].join(' · '), 690, 12).length * 17) : 0;
     const columns = [model.entries.slice(0, 5), model.entries.slice(5)].filter(rows => rows.length);
@@ -159,26 +183,33 @@
     text(model.name, 44, 180, 18, palette.ink, 650, 1112, 25);
     text(metadata(model, locale), 44, 184 + titleLines.length * 25, 11, palette.muted, 500, 1112);
     let y = headHeight + 32;
-    const heroWidth = runners.length ? 680 : 1112;
-    box(44, y, heroWidth, podiumHeight, palette.accent);
-    text(t('results.champions').toUpperCase(), 72, y + 25, 11, palette.accent, 700, heroWidth - 150);
-    text(`${champion.tp} TP`, 44 + heroWidth - 100, y + 25, 18, palette.ink, 650);
-    text(label(champion, t), 72, y + 76, 58, palette.ink, 750, 445, 65);
-    circle(champion, 44 + heroWidth - 155, y + 110, 100, true);
-    if (champion.members.length) text(champion.members.join(' · '), 72, y + 87 + heroLines.length * 65, 13, palette.muted, 500, heroWidth - 56, 20);
-    line(72, y + podiumHeight - 58, heroWidth - 56);
-    text(record(champion), 72, y + podiumHeight - 37, 11, palette.muted);
-    if (champion.showGp) text(`${champion.gp} ${model.team ? 'GP' : 'VP'}`, 44 + heroWidth - 100, y + podiumHeight - 37, 14, palette.ink, 650);
+    if (champion) {
+      const heroWidth = cardRows.length ? 680 : 1112;
+      box(44, y, heroWidth, podiumHeight, palette.accent);
+      text(medalLabel(champion, t).toUpperCase(), 72, y + 25, 11, palette.accent, 700, heroWidth - 150);
+      text(`${champion.tp} TP`, 44 + heroWidth - 100, y + 25, 18, palette.ink, 650);
+      text(label(champion, t), 72, y + 76, 58, palette.ink, 750, 445, 65);
+      circle(champion, 44 + heroWidth - 155, y + 110, 100, true);
+      if (champion.members.length) text(champion.members.join(' · '), 72, y + 87 + heroLines.length * 65, 13, palette.muted, 500, heroWidth - 56, 20);
+      line(72, y + podiumHeight - 58, heroWidth - 56);
+      text(record(champion), 72, y + podiumHeight - 37, 11, palette.muted);
+      if (champion.showGp) text(`${champion.gp} ${model.team ? 'GP' : 'VP'}`, 44 + heroWidth - 100, y + podiumHeight - 37, 14, palette.ink, 650);
+    }
     let runnerY = y;
-    runners.forEach((row, i) => {
-      box(740, runnerY, 416, runnerHeights[i]);
-      text(String(row.rank).padStart(2, '0'), 764, runnerY + 18, 29, palette.muted, 650);
-      circle(row, 1090, runnerY + 19, 38);
-      text(t(row.rank === 2 ? 'results.silver' : 'results.bronze').toUpperCase(), 764, runnerY + 54, 10, palette.muted, 600);
-      const height = text(label(row, t), 764, runnerY + 75, 23, palette.ink, 650, 335, 28);
-      text(`${row.tp} TP${row.showGp ? ` · ${row.gp} ${model.team ? 'GP' : 'VP'}` : ''}`, 764, runnerY + 79 + height, 11, palette.muted);
-      runnerY += runnerHeights[i] + 16;
-    });
+    for (const { cards, width, height } of cardRows) {
+      cards.forEach((row, i) => {
+        const x = champion ? 740 : 44 + i * (width + 16);
+        const color = row.rank === 1 ? palette.accent : palette.muted;
+        box(x, runnerY, width, height, row.rank === 1 ? palette.accent : palette.line);
+        text(String(row.rank).padStart(2, '0'), x + 24, runnerY + 18, 29, color, 650);
+        circle(row, x + width - 66, runnerY + 19, 38, row.rank === 1);
+        text(medalLabel(row, t).toUpperCase(), x + 24, runnerY + 54, 10, color, 600);
+        const nameHeight = text(label(row, t), x + 24, runnerY + 75, 23, palette.ink, 650, width - 48, 28);
+        if (row.rank === 1 && row.members.length) text(row.members.join(' · '), x + 24, runnerY + 77 + nameHeight, 13, palette.muted, 500, width - 48, 18);
+        text(`${row.tp} TP${row.showGp ? ` · ${row.gp} ${model.team ? 'GP' : 'VP'}` : ''}`, x + 24, runnerY + height - 26, 11, palette.muted);
+      });
+      runnerY += height + 16;
+    }
     y += podiumHeight + 20;
     if (personalHeight) {
       box(44, y, 1112, personalHeight);
@@ -220,7 +251,7 @@
   async function download(data, options = {}) {
     const model = buildModel(data), doc = options.document || document;
     const logos = new Map();
-    const sources = [...new Set((model?.entries || []).slice(0, 3).map(row => row.logo).filter(Boolean))];
+    const sources = [...new Set((model?.podium || []).flat().map(row => row.logo).filter(Boolean))];
     await Promise.all(sources.map(src => new Promise(resolve => {
       const image = doc.createElement('img');
       const finish = () => { clearTimeout(timer); image.onload = image.onerror = null; resolve(); };
@@ -236,5 +267,5 @@
     try { doc.body.appendChild(link); link.click(); }
     finally { link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
   }
-  return { isReady, buildModel, render, createCanvas, download };
+  return { defaultIndividualTiebreakers, isReady, buildModel, render, createCanvas, download };
 });

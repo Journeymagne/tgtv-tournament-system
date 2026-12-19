@@ -28,6 +28,20 @@ test('all team formats share checkbox and priority controls, with WTC Doubles fi
     }
   }
 });
+test('individual creation form preselects the default priorities and respects existing settings', () => {
+  const render = new Function('TGTVTournamentResults', 't', 'tournamentTiebreakerHeading', 'tournamentTiebreakerSelects',
+    `${sourceOf(app, 'tournamentIndividualTiebreakerFields')}; return tournamentIndividualTiebreakerFields;`)(
+    require('../../public/tournament-results'), key => key, () => '', order => JSON.stringify(order));
+  const form = render({});
+  assert.match(form, /name="customIndividualTiebreakers" checked/);
+  assert.ok(form.includes('["head_to_head","strength_of_schedule","total_vp","vp_diff"]'));
+  assert.ok(render({ id: 1, tiebreakerOrder: ['total_primary'] }).includes('["total_primary"]'));
+  for (const tournament of [{ id: 2 }, { id: 3, tiebreakerOrder: [] }]) {
+    assert.doesNotMatch(render(tournament), /checked/);
+    assert.ok(render(tournament).includes('[]'));
+  }
+});
+
 test('custom-order checkbox hides and disables fields consistently without unlocking fixed formats', () => {
   const sync = new Function(`${sourceOf(app, 'syncTournamentTiebreakerFields')}; return syncTournamentTiebreakerFields;`)();
   const checkbox = { checked: false }, list = {}, selects = [{}, {}];

@@ -397,7 +397,39 @@ test("shuffle redistributes individuals and team rosters across pairs without ch
   assert.equal(shuffleUi({ querySelectorAll: () => [] }), false);
 });
 
-test("shuffle in preparation and active pairing editors refreshes controls and warnings without saving", () => {
+test("later rounds request server pairings, keep incomplete rows and reject stale players before applying any change", async () => {
+  for (const teamRound of [false, true]) {
+    const values = [["1", "2"], ["3", "4"], ...(teamRound ? [["5", ""]] : [["", "5"]])];
+    const rows = values.map(pair => {
+      const fields = pair.map(value => ({ value }));
+      return { fields, querySelector: selector => fields[selector.includes("AId") ? 0 : 1] };
+    });
+    const form = { querySelectorAll: selector => { assert.equal(selector, ".round-setup-match-row"); return rows; } };
+    const preview = { teamRound, round: { roundNumber: 3, id: 91 }, activePairings: !teamRound, revision: "current" };
+    let pairs = [[1, 3], [2, 4], ...(teamRound ? [[5, null]] : [])];
+    const api = async (path, options) => {
+      assert.equal(path, "/api/admin/tournaments/23/rounds/shuffle");
+      assert.equal(options.method, "POST");
+      assert.deepEqual(options.body, teamRound ? { roundNumber: 3 } : {
+        roundNumber: 3, activeRoundId: 91, expectedRevision: "current",
+        participantIds: rows.slice(0, 2).flatMap(row => row.fields.map(field => Number(field.value)))
+      });
+      return { pairs };
+    };
+    const redraw = new Function("api", "t", functionSource("redrawRoundSetupPairings") + "; return redrawRoundSetupPairings;")(api, key => key);
+    const run = () => redraw(form, { id: 23 }, preview);
+    assert.equal(await run(), true);
+    const read = () => rows.map(row => row.fields.map(field => field.value));
+    const expected = [["1", "3"], ["2", "4"], values[2]];
+    assert.deepEqual(read(), expected);
+    assert.equal(await run(), false);
+    pairs = [[1, 2], [3, 99], ...pairs.slice(2)];
+    await assert.rejects(run, /playersChanged/);
+    assert.deepEqual(read(), expected);
+  }
+});
+
+test("first-round shuffle in preparation and active pairing editors refreshes controls and warnings without saving", async () => {
   for (const preview of [{ prepared: true }, { activePairings: true }]) {
     const fields = ["1", "2", "3", "4"].map((value, index) => ({ name: `participant${index % 2 ? "B" : "A"}Id`, value }));
     let shuffleHandler, refreshes = 0, warnings = 0;
@@ -411,10 +443,10 @@ test("shuffle in preparation and active pairing editors refreshes controls and w
       functionSource("roundSetupShuffleFields") + "\n" + functionSource("wireRoundSetupModal") + "; return wireRoundSetupModal;"
     )(document, () => {}, () => {}, () => { refreshes++; }, () => { warnings++; }, () => {},
       form => shuffleUi(form, () => 0), key => key);
-    wire({ venueMode: "irl" }, [], preview);
+    wire({ venueMode: "irl" }, [], { ...preview, round: { roundNumber: 1, matches: [] } });
     assert.equal(button.disabled, false);
     const previousRefreshes = refreshes, previousWarnings = warnings;
-    shuffleHandler();
+    await shuffleHandler();
     assert.deepEqual(fields.map(field => field.value), ["2", "3", "4", "1"]);
     assert.equal(refreshes, previousRefreshes + 1);
     assert.equal(warnings, previousWarnings + 1);
