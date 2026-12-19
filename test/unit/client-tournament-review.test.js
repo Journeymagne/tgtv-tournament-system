@@ -9,10 +9,10 @@ function sourceOf(name) {
   return body;
 }
 
-function adminMatchRenderer() {
+function adminMatchRenderer(state = {}) {
   return new Function("state", "t", "escapeHtml", "publicMatchScore", "TGTVMapCatalog", "tournamentParticipantProfileLink", "tournamentMatchStatusLabel", "pairingWarningsMarkup", "individualPairingWarnings",
-    `${["matchPreviewMission", "matchSetupMeta", "mapLayoutLabel", "teamTableImageMarkup", "publicMatchMarkup"].map(sourceOf).join("\n")}; ${sourceOf("tournamentGameDetailsLink")}; ${sourceOf("adminTournamentMatchMarkup")}; return adminTournamentMatchMarkup;`
-  )({}, (key, args) => args?.layout || key, String, () => "13:12", require("../../public/map-catalog"), player => player?.displayName || "", String, () => "", () => []);
+    `${["matchPreviewMission", "matchSetupMeta", "mapLayoutLabel", "teamTableImageMarkup", "publicMatchMarkup"].map(sourceOf).join("\n")}; ${sourceOf("tournamentGameDetailsLink")}; ${sourceOf("adminCompletedMatchEditable")}; ${sourceOf("adminTournamentMatchMarkup")}; return adminTournamentMatchMarkup;`
+  )(state, (key, args) => args?.layout || key, String, () => "13:12", require("../../public/map-catalog"), player => player?.displayName || "", String, () => "", () => []);
 }
 
 test("expanded match shows the assigned layout or the map recorded with the score", () => {
@@ -94,4 +94,50 @@ test("results resolved during loading open details for the selected game instead
     assert.equal(h.state.selectedGameId, 11);
     assert.equal(h.state.gameDetailMode, "");
   }
+});
+
+function publicActions(me) {
+  return new Function("state", "t", `${sourceOf("publicMatchActions")}; return publicMatchActions;`)({ me }, key => key);
+}
+
+test("public match buttons follow the player recorded for the match, not the seat", () => {
+  const actions = publicActions({ id: 7 });
+  const tournament = { status: "in_progress", viewer: { participantId: 21 } };
+  // Seat 21 was taken over by user 7, but the match still belongs to user 5.
+  const replaced = { id: 3, participantAId: 21, participantBId: 22, participantA: { id: 21, userId: 5 }, participantB: { id: 22, userId: 6 } };
+  for (const status of ["active", "pending_confirmation"]) {
+    assert.equal(actions({ ...replaced, status, pendingResult: { result: {}, submittedBy: 6 } }, tournament), "");
+  }
+  const own = { ...replaced, participantA: { id: 21, userId: 7 } };
+  assert.match(actions({ ...own, status: "active" }, tournament), /data-public-tournament-result="3"/);
+  assert.match(actions({ ...own, status: "pending_confirmation", pendingResult: { result: {}, submittedBy: 6 } }, tournament), /data-public-tournament-review="3"/);
+  assert.match(actions({ ...own, status: "pending_confirmation", pendingResult: { result: {}, submittedBy: 7 } }, tournament), /play.action.editResult/);
+  // A frozen identity keeps the original player's buttons after the seat changes hands.
+  assert.match(publicActions({ id: 5 })({ ...replaced, status: "active" }, { ...tournament, viewer: {} }), /data-public-tournament-result="3"/);
+  for (const status of ["registration_closed", "completed", "cancelled"]) {
+    assert.equal(actions({ ...own, status: "active" }, { ...tournament, status }), "");
+  }
+  assert.equal(publicActions(null)({ ...own, status: "active" }, tournament), "");
+  assert.equal(actions({ ...own, status: "active", isBye: true }, tournament), "");
+});
+
+test("admin match buttons match what the server accepts", () => {
+  const render = adminMatchRenderer();
+  const base = { id: 9, roundId: 1, roundNumber: 1, participantA: { displayName: "Alpha" }, participantB: { displayName: "Beta" } };
+  const data = (tournament, matches = []) => ({ tournament: { id: 6, format: "swiss", status: "in_progress", ...tournament },
+    rounds: [{ id: 1, roundNumber: 1, matches: [base] }, ...(matches.length ? [{ id: 2, roundNumber: 2, matches }] : [])] });
+  const result = /data-admin-tournament-match-result="9"/;
+  for (const status of ["registration_closed", "completed", "cancelled"]) {
+    assert.doesNotMatch(render({ ...base, status: "active" }, data({ status })), result);
+  }
+  assert.match(render({ ...base, status: "completed" }, data()), result);
+  assert.doesNotMatch(render({ ...base, status: "completed" }, data({}, [{ id: 10, roundNumber: 2, status: "active" }])), result);
+  const bracket = { format: "single_elimination" };
+  assert.match(render({ ...base, status: "completed" }, data(bracket, [{ id: 10, roundNumber: 2, sourceMatchAId: 9, status: "not_ready" }])), result);
+  assert.doesNotMatch(render({ ...base, status: "completed" }, data(bracket, [{ id: 10, roundNumber: 2, sourceMatchAId: 9, status: "active" }])), result);
+  const pending = { ...base, status: "pending_confirmation", pendingResult: { result: { scores: {} }, submittedBy: 4 } };
+  assert.match(render(pending, data()), /data-admin-tournament-match-review="9"/);
+  const own = adminMatchRenderer({ me: { id: 4 } })(pending, data());
+  assert.doesNotMatch(own, /data-admin-tournament-match-review/);
+  assert.match(own, result);
 });

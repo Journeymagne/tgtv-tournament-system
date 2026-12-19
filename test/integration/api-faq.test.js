@@ -282,3 +282,25 @@ test('pending corrections cannot republish a deleted card', async () => {
   assert.equal((await expect(client().request('GET', '/api/faq'))).entries.some(e => e.id === entry.id), false);
   await expect(player.http.request('POST', '/api/faq/submissions', ruling({ entryId: entry.id })), 404);
 });
+
+test('card discussions page past the first hundred questions', async () => {
+  const entryId = seed.entries.filter(e => e.category === 'community')[3].id;
+  await getPool().query(`INSERT INTO faq_questions(id,entry_id,author_id,body,created_at)
+    SELECT gen_random_uuid(),$1,$2,'Question '||lpad(n::text,3,'0'),NOW()-INTERVAL '1 day'+n*INTERVAL '1 second'
+    FROM generate_series(1,120) n`, [entryId, player.id]);
+  const path = '/api/faq/entries/' + entryId + '/questions';
+  const first = await expect(client().request('GET', path));
+  assert.equal(first.questions.length, 50);
+  assert.deepEqual(first.pagination, { currentPage: 1, totalPages: 3, total: 120, start: 0, end: 50 });
+  assert.equal(first.questions[0].body, 'Question 001');
+  const last = await expect(client().request('GET', path + '?page=3'));
+  assert.equal(last.questions.length, 20);
+  assert.equal(last.questions.at(-1).body, 'Question 120');
+  const wide = await expect(client().request('GET', path + '?limit=100&page=2'));
+  assert.deepEqual(wide.questions.map(q => q.body), Array.from({ length: 20 }, (_, i) => 'Question ' + String(i + 101)));
+  assert.equal((await expect(client().request('GET', path + '?page=1000000'))).pagination.currentPage, 3);
+  await expect(client().request('GET', path + '?limit=101'), 400);
+  const [card] = (await expect(client().request('GET', '/api/faq?savedOnly=1&saved=' + encodeURIComponent(entryId)))).entries;
+  assert.equal(card.id, entryId);
+  assert.equal(card.questionCount, 120);
+});

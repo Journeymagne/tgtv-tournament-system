@@ -156,14 +156,15 @@ async function reviseSubmission({client,user,params,body}){
  if(s.author_id!==user.id)throw new HttpError(403,'This is another account’s submission');if(s.status!=='needs_changes')throw new HttpError(409,'Заявка не ожидает правок.');
  const data=content(body,{submission:true});await client.query("UPDATE faq_submissions SET content=$2,status='pending',decided_at=NULL,decided_by=NULL WHERE id=$1",[s.id,JSON.stringify(data)]);return {ok:true};
 }
-async function questions({client,user,params}){
+async function questions({client,user,params,query=new URLSearchParams()}){
  const e=await entry(client,params.id);if(e.status!=='published'&&!canModerate(user))throw new HttpError(404,'FAQ entry not found');
- const {rows}=await client.query(`SELECT q.id,q.body,q.reply,q.created_at,q.replied_at,q.author_id,q.replied_by,
+ const pageQuery=new URLSearchParams(query);if(!pageQuery.has('limit'))pageQuery.set('limit','50');
+ const {rows,pagination}=await require('../resources/pages').select(client,`SELECT q.id,q.body,q.reply,q.created_at,q.replied_at,q.author_id,q.replied_by,
  q.revision,q.updated_at,q.reply_updated_at,u.name author,m.name moderator,
  u.avatar_version author_avatar_version,m.avatar_version moderator_avatar_version
  FROM faq_questions q LEFT JOIN users u ON u.id=q.author_id LEFT JOIN users m ON m.id=q.replied_by
- WHERE q.entry_id=$1 AND NOT q.hidden ORDER BY q.created_at,q.id LIMIT 100`,[params.id]);
- return {questions:rows.map(({author_avatar_version,moderator_avatar_version,...q})=>({...q,
+ WHERE q.entry_id=$1 AND NOT q.hidden ORDER BY q.created_at,q.id`,[params.id],pageQuery);
+ return {pagination,questions:rows.map(({author_avatar_version,moderator_avatar_version,...q})=>({...q,
   authorAvatarUrl:avatarUrl(q.author_id,author_avatar_version),moderatorAvatarUrl:avatarUrl(q.replied_by,moderator_avatar_version),
   canEdit:!!user&&q.author_id===user.id,canDelete:!!user&&(q.author_id===user.id||canModerate(user)),
   canReply:canModerate(user),canEditReply:canModerate(user)&&!!q.reply,canDeleteReply:canModerate(user)&&!!q.reply}))};

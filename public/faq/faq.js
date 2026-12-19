@@ -13,7 +13,7 @@
  const typeNames=['RAW','Правка','Спор','Произвол','GW'];
  const statusNames={pending:'На рассмотрении',accepted:'Опубликовано',rejected:'Отклонено',needs_changes:'Нужна доработка'};
  let edit=null,detailId=null,renderSequence=0,previewTimer,toastTimer,roleUsers=[];
- let questionRows=[],editingQuestionId=null,editingReplyId=null,pendingQuestionDelete=null,questionLoadSequence=0;
+ let questionRows=[],questionPagination=null,questionPage=1,editingQuestionId=null,editingReplyId=null,pendingQuestionDelete=null,questionLoadSequence=0;
  let pendingEntryDelete=null;
  const ui=s=>window.KTUI.text(s);
  const date=s=>s?new Date(s).toLocaleDateString(window.KTUI.locale()==='en'?'en-GB':'ru-RU',{day:'numeric',month:'short',year:'numeric'}):'';
@@ -163,7 +163,7 @@
  async function openDetail(id,discussion=false){let e;try{e=await fullEntry(id);}catch(error){toast(error.message);return;}
   if(e.category==='conduct'){if($('detail-dialog').open)$('detail-dialog').close();setView('conduct',{navigate:new URLSearchParams(location.hash.slice(1)).get('entry')!==id});history.replaceState(null,'',conductUrl+'#conduct-'+encodeURIComponent(id));document.getElementById('conduct-'+id)?.scrollIntoView({block:'start'});return;}
   if(e.category==='info'){if($('detail-dialog').open)$('detail-dialog').close();setView('info',{navigate:new URLSearchParams(location.hash.slice(1)).get('entry')!==id});history.replaceState(null,'',infoUrl+'#info-'+encodeURIComponent(id));document.getElementById('info-'+id)?.scrollIntoView({block:'start'});return;}
-  detailId=id;questionRows=[];editingQuestionId=null;editingReplyId=null;renderDetail();if(!$('detail-dialog').open)$('detail-dialog').showModal();
+  detailId=id;questionRows=[];questionPagination=null;questionPage=1;editingQuestionId=null;editingReplyId=null;renderDetail();if(!$('detail-dialog').open)$('detail-dialog').showModal();
   history.replaceState(null,'',location.pathname+location.search+'#entry='+encodeURIComponent(id));await loadQuestions();if(discussion)$('discussion-section')?.scrollIntoView({behavior:'smooth'});
  }
  function renderDetail(){
@@ -179,11 +179,15 @@
   list.innerHTML=questionRows.length?questionRows.map(q=>{
    const editing=editingQuestionId===q.id,replyEditing=editingReplyId===q.id;
    return `<article class="question-item" data-question="${esc(q.id)}"><header>${questionAuthor(q.author||'Удалённый аккаунт',q.authorAvatarUrl)}<span class="comment-date">${stamp(q.created_at)}${q.updated_at?' · изменён':''}</span></header>${editing?`<form class="question-edit-form" data-question-id="${esc(q.id)}" data-revision="${q.revision}"><label for="question-edit-${esc(q.id)}">Изменить комментарий</label><textarea id="question-edit-${esc(q.id)}" rows="3" maxlength="2000" minlength="3" required>${esc(q.body)}</textarea><div class="comment-form-actions"><button class="primary" type="submit">Сохранить</button><button class="secondary" type="button" data-cancel-question="${esc(q.id)}">Отмена</button></div></form>`:`<div class="question-text" data-ui-skip>${esc(q.body)}</div>`}${!editing&&(q.canEdit||q.canDelete)?`<div class="comment-actions">${q.canEdit?`<button type="button" data-edit-question="${esc(q.id)}">Изменить</button>`:''}${q.canDelete?`<button type="button" class="comment-delete" data-delete-question="${esc(q.id)}">Удалить</button>`:''}</div>`:''}${q.reply?`<div class="moderator-reply question-reply"><header>${questionAuthor(q.moderator||'FAQ Moderator',q.moderatorAvatarUrl)}<span class="comment-date">FAQ Moderator · ${stamp(q.replied_at)}${q.reply_updated_at?' · изменён':''}</span></header><div class="question-text" data-ui-skip>${esc(q.reply)}</div>${q.canEditReply||q.canDeleteReply?`<div class="comment-actions">${q.canEditReply&&!replyEditing?`<button type="button" data-edit-reply="${esc(q.id)}">Изменить ответ</button>`:''}${q.canDeleteReply?`<button type="button" class="comment-delete" data-delete-reply="${esc(q.id)}">Удалить ответ</button>`:''}</div>`:''}</div>`:''}${q.canReply&&(!q.reply||replyEditing)?`<form class="reply-form" data-question-id="${esc(q.id)}" data-revision="${q.revision}"><label for="reply-${esc(q.id)}">${q.reply?'Изменить ответ модератора':'Ответ модератора'}</label><textarea id="reply-${esc(q.id)}" rows="3" maxlength="5000" minlength="3" required placeholder="Ответ модератора">${esc(q.reply)}</textarea><div class="comment-form-actions"><button class="secondary" type="submit">${q.reply?'Сохранить ответ':'Ответить'}</button>${q.reply?`<button class="secondary" type="button" data-cancel-reply="${esc(q.id)}">Отмена</button>`:''}</div></form>`:''}</article>`;
-  }).join(''):'<p class="filter-hint">Пока нет вопросов. Здесь можно уточнить применение этого рулинга.</p>';
+  }).join('')+questionPageControls():'<p class="filter-hint">Пока нет вопросов. Здесь можно уточнить применение этого рулинга.</p>';
+ }
+ function questionPageControls(){
+  const p=questionPagination;if(!p||p.totalPages<=1)return '';
+  return `<div class="row-actions question-pages" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:center;margin-top:12px"><button type="button" class="secondary" data-question-page="${p.currentPage-1}" ${p.currentPage===1?'disabled':''}>← Назад</button><span>${p.currentPage} / ${p.totalPages}</span><button type="button" class="secondary" data-question-page="${p.currentPage+1}" ${p.currentPage===p.totalPages?'disabled':''}>Далее →</button></div>`;
  }
  async function loadQuestions(){const id=detailId,sequence=++questionLoadSequence;if(!id)return;try{
-  const r=await api('/api/faq/entries/'+encodeURIComponent(id)+'/questions');if(detailId!==id||sequence!==questionLoadSequence||!$('question-list'))return;
-  questionRows=r.questions;renderQuestions();
+  const r=await api('/api/faq/entries/'+encodeURIComponent(id)+'/questions?limit=50&page='+questionPage);if(detailId!==id||sequence!==questionLoadSequence||!$('question-list'))return;
+  questionRows=r.questions;questionPagination=r.pagination||null;questionPage=questionPagination?.currentPage||1;renderQuestions();
  }catch(e){toast(e.message);}}
  function confirmQuestionDelete(id,reply=false){
   const q=questionRows.find(q=>q.id===id);if(!q)return;
@@ -267,6 +271,7 @@ if(!requireUser())return;if(['create','edit','review'].includes(mode)&&!state.ca
    if(b.dataset.source){state.source=b.dataset.source;state.limit=16;render();return;}
    if(b.dataset.team){setTeam(b.dataset.team);return;}
    if(b.dataset.type){state.types.has(b.dataset.type)?state.types.delete(b.dataset.type):state.types.add(b.dataset.type);state.limit=16;render();return;}
+   if(b.dataset.questionPage){questionPage=Number(b.dataset.questionPage);b.disabled=true;await loadQuestions();$('discussion-section')?.scrollIntoView({block:'start'});return;}
    if(b.dataset.bookmark){toggleBookmark(b.dataset.bookmark);if($('detail-dialog').open)await loadQuestions();return;}
    if(b.dataset.open){await openDetail(b.dataset.open);return;}
    if(b.dataset.discuss){await openDetail(b.dataset.discuss,true);return;}
@@ -295,7 +300,7 @@ if(!requireUser())return;if(['create','edit','review'].includes(mode)&&!state.ca
  });
  document.addEventListener('submit',async event=>{
   if(event.target.id==='editor-form'){event.preventDefault();await saveEditor();return;}
-  if(event.target.id==='ask-form'){event.preventDefault();const button=event.target.querySelector('button');button.disabled=true;try{await api('/api/faq/entries/'+encodeURIComponent(detailId)+'/questions',{method:'POST',body:JSON.stringify({body:$('ask-body').value})});$('ask-body').value='';await loadQuestions();await refresh();toast('Вопрос отправлен.');}catch(e){toast(e.message);}finally{button.disabled=false;}return;}
+  if(event.target.id==='ask-form'){event.preventDefault();const button=event.target.querySelector('button');button.disabled=true;try{await api('/api/faq/entries/'+encodeURIComponent(detailId)+'/questions',{method:'POST',body:JSON.stringify({body:$('ask-body').value})});$('ask-body').value='';questionPage=1000000;await loadQuestions();await refresh();toast('Вопрос отправлен.');}catch(e){toast(e.message);}finally{button.disabled=false;}return;}
   if(event.target.matches('.question-edit-form,.reply-form')){event.preventDefault();const form=event.target,button=form.querySelector('button[type="submit"]'),isReply=form.matches('.reply-form');button.disabled=true;try{
    await api('/api/faq/questions/'+form.dataset.questionId,{method:'PATCH',body:JSON.stringify({[isReply?'reply':'body']:form.querySelector('textarea').value,revision:Number(form.dataset.revision)})});
    if(isReply)editingReplyId=null;else editingQuestionId=null;await loadQuestions();toast(isReply?'Ответ модератора сохранён.':'Комментарий изменён.');
@@ -330,7 +335,7 @@ if(!requireUser())return;if(['create','edit','review'].includes(mode)&&!state.ca
  $('edit-team-add').onchange=()=>{const v=$('edit-team-add').value;if(v&&!edit.teams.includes(v)){if(v==='Все команды')edit.teams=['Все команды'];else{edit.teams=edit.teams.filter(t=>t!=='Все команды');edit.teams.push(v);}renderEditTeams();updatePreview();}$('edit-team-add').value='';};
  $('upload-image').onclick=()=>$('image-file').click();$('image-file').onchange=async()=>{try{await addImage($('image-file').files[0]);}catch(e){$('editor-status').textContent=e.message;}$('image-file').value='';};
  $('reject-submission').onclick=()=>saveEditor('rejected');$('return-submission').onclick=()=>saveEditor('needs_changes');$('role-search').oninput=renderRoles;
- $('detail-dialog').addEventListener('close',()=>{detailId=null;questionRows=[];editingQuestionId=null;editingReplyId=null;questionLoadSequence++;if($('question-delete-dialog').open)$('question-delete-dialog').close();if(new URLSearchParams(location.hash.slice(1)).has('entry'))history.replaceState(null,'',location.pathname+location.search);});
+ $('detail-dialog').addEventListener('close',()=>{detailId=null;questionRows=[];questionPagination=null;questionPage=1;editingQuestionId=null;editingReplyId=null;questionLoadSequence++;if($('question-delete-dialog').open)$('question-delete-dialog').close();if(new URLSearchParams(location.hash.slice(1)).has('entry'))history.replaceState(null,'',location.pathname+location.search);});
  $('question-delete-dialog').addEventListener('close',()=>{pendingQuestionDelete=null;});
  $('entry-delete-dialog').addEventListener('close',()=>{pendingEntryDelete=null;});
  $('editor-dialog').addEventListener('close',()=>{edit=null;renderSequence++;});
