@@ -1,6 +1,26 @@
 const { HttpError, ValidationError } = require("../http/io");
 const recordedParticipants = require("../db/repositories/game-participants");
 const { matchParticipant, participantIdentity, participantResultKey } = require("../domain/tournaments/results");
+const { tournamentMatchResultRevision } = require("./views");
+
+const REVISION_PATTERN = /^[a-f0-9]{64}$/;
+
+function requireExpectedMatchRevision(body) {
+  if (!Object.hasOwn(body || {}, "expectedMatchRevision")) {
+    throw new HttpError(400, "Refresh the match and review its result before trying again");
+  }
+}
+
+// Compare the match revision the client reviewed with the locked match.
+function assertTournamentMatchRevision(match, expected) {
+  if (expected === undefined) return;
+  if (typeof expected !== "string" || !REVISION_PATTERN.test(expected)) {
+    throw new HttpError(400, "Invalid expected match revision");
+  }
+  if (tournamentMatchResultRevision(match) !== expected) {
+    throw new HttpError(409, "The match result changed. Refresh and review it before trying again");
+  }
+}
 
 function registeredFactionsForRecordedSide(match, participant, saved) {
   const frozen = participant && match.participantSnapshots?.[participant.id];
@@ -38,6 +58,7 @@ async function resolveTournamentResultSides(client, match, participants) {
 }
 
 function assertTournamentResultContext(body, match, sides) {
+  if (Object.hasOwn(body, "expectedMatchRevision")) assertTournamentMatchRevision(match, body.expectedMatchRevision);
   if (Object.hasOwn(body, "expectedGameId") &&
       (!Number.isSafeInteger(body.expectedGameId) || body.expectedGameId !== match.gameId)) {
     throw new HttpError(409, "The tournament game changed. Reopen its result form");
@@ -76,4 +97,5 @@ async function attachRecordedMatchIdentities(client, matches, participants) {
   });
 }
 
-module.exports = { resolveTournamentResultSides, assertTournamentResultContext, attachRecordedMatchIdentities, registeredFactionsForRecordedSide };
+module.exports = { resolveTournamentResultSides, assertTournamentResultContext, attachRecordedMatchIdentities, registeredFactionsForRecordedSide,
+  requireExpectedMatchRevision, assertTournamentMatchRevision };

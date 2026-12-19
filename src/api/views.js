@@ -79,6 +79,16 @@ function gameResultRevision(game) {
   })).digest('hex');
 }
 
+function tournamentMatchResultRevision(match) {
+  // The seat pairing and result state a player or judge reviewed. Viewer-specific
+  // and identity-snapshot fields are excluded so every reader gets the same value.
+  return require('node:crypto').createHash('sha256').update(JSON.stringify({
+    id: match.id, gameId: match.gameId ?? null, status: match.status,
+    participantAId: match.participantAId ?? null, participantBId: match.participantBId ?? null,
+    pendingResult: match.pendingResult ?? null, result: match.result ?? null
+  })).digest('hex');
+}
+
 function gameView(game, people) {
   game = { ...game, publicId: publicId('game', game.id), resultRevision: gameResultRevision(game) };
   if (Array.isArray(game.players) && game.players.length) {
@@ -211,6 +221,7 @@ function tournamentMatchView(match, participantById = new Map()) {
     sourceMatchBId: match.sourceMatchBId,
     winnerParticipantId: match.winnerParticipantId,
     pendingResult,
+    resultRevision: tournamentMatchResultRevision(match),
     result: match.result,
     matchPoints: match.matchPoints,
     elo: match.elo,
@@ -388,6 +399,7 @@ module.exports = {
   challengeView,
   gameView,
   gameResultRevision,
+  tournamentMatchResultRevision,
   feedbackView,
   challengeProgressView,
   userSummary,
