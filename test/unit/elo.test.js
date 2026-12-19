@@ -37,3 +37,26 @@ test("победа над сильным даёт больше, чем над с
   assert.ok(overStronger > overWeaker);
   assert.ok(overStronger <= ELO_K);
 });
+
+test("удалённый соперник остаётся с рейтингом на момент игры", () => {
+  const { calculateParticipantElo, frozenRatingParticipant } = require("../../src/domain/elo");
+  const recorded = { 7: { before: 1000, after: 1029, delta: 29 }, 9: { before: 1400, after: 1371, delta: -29 } };
+  const participants = [{ userId: 7, resultKey: 7 }, { userId: null, resultKey: 9 }]
+    .map(participant => frozenRatingParticipant(participant, recorded));
+  assert.equal(participants[1].fixedRating, 1400);
+  const elo = calculateParticipantElo(participants, new Map([[7, 1000]]), { winnerId: 7 });
+  assert.deepEqual(elo[7], { before: 1000, after: 1029, delta: 29 });
+  assert.deepEqual(elo[9], recorded[9]);
+});
+
+test("гость, прокси и удалённый аккаунт без записанного Elo считаются как раньше", () => {
+  const { calculateParticipantElo, frozenRatingParticipant } = require("../../src/domain/elo");
+  const recorded = { [-3]: { before: 1200, after: 1200, delta: 0 } };
+  for (const opponent of [{ userId: null, resultKey: -3 }, { userId: null, resultKey: 9, isProxy: true }, { userId: null, resultKey: 9 }]) {
+    const participant = frozenRatingParticipant(opponent, recorded);
+    assert.equal(participant.fixedRating, undefined);
+  }
+  const elo = calculateParticipantElo([{ userId: 7, resultKey: 7 }, { userId: null, resultKey: -3 }], new Map([[7, 1000]]), { winnerId: 7 });
+  assert.deepEqual(elo[-3], { before: 1000, after: 1000, delta: 0, fixed: true });
+  assert.equal(elo[7].delta, 16);
+});

@@ -7,6 +7,16 @@ function calculateElo(ratingA, ratingB, scoreA) {
   return { deltaA, deltaB: -deltaA };
 }
 
+// A deleted account is no longer in the rating table. Its opponents are rated
+// against the rating it had when the game was played, kept in the game's Elo.
+function frozenRatingParticipant(participant, recordedElo) {
+  if (participant.isProxy || participant.userId != null || !(Number(participant.resultKey) > 0)) return participant;
+  const recorded = recordedElo?.[participant.resultKey];
+  const before = Number(recorded?.before);
+  if (!recorded || !Number.isFinite(before)) return participant;
+  return { ...participant, fixedRating: before, recordedEntry: recorded };
+}
+
 // Result keys identify both registered players and guests; user IDs identify
 // accounts whose ratings can actually change. Never discard the guest's slot.
 function calculateParticipantElo(participants, ratings, result) {
@@ -19,13 +29,14 @@ function calculateParticipantElo(participants, ratings, result) {
   }
   if (participants.some((p) => p.isProxy) &&
       !participants.some((p) => !p.isProxy && p.userId && p.resultKey === winner)) return null;
-  const beforeA = a.userId ? ratings.get(a.userId) : UNREGISTERED_OPPONENT_RATING;
-  const beforeB = b.userId ? ratings.get(b.userId) : UNREGISTERED_OPPONENT_RATING;
+  const fixed = (participant) => Number.isFinite(participant.fixedRating) ? participant.fixedRating : UNREGISTERED_OPPONENT_RATING;
+  const beforeA = a.userId ? ratings.get(a.userId) : fixed(a);
+  const beforeB = b.userId ? ratings.get(b.userId) : fixed(b);
   const scoreA = winner === a.resultKey ? 1 : winner === b.resultKey ? 0 : 0.5;
   const { deltaA, deltaB } = calculateElo(beforeA, beforeB, scoreA);
   const entry = (participant, before, delta) => participant.userId
     ? { before, after: before + delta, delta }
-    : { before, after: before, delta: 0, fixed: true };
+    : participant.recordedEntry || { before, after: before, delta: 0, fixed: true };
   return {
     k: ELO_K,
     [a.resultKey]: entry(a, beforeA, deltaA),
@@ -33,4 +44,4 @@ function calculateParticipantElo(participants, ratings, result) {
   };
 }
 
-module.exports = { ELO_K, UNREGISTERED_OPPONENT_RATING, calculateElo, calculateParticipantElo };
+module.exports = { ELO_K, UNREGISTERED_OPPONENT_RATING, calculateElo, calculateParticipantElo, frozenRatingParticipant };

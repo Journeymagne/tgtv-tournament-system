@@ -1,7 +1,7 @@
 const usersRepo = require("../db/repositories/users");
 const gamesRepo = require("../db/repositories/games");
 const tournamentMatchesRepo = require("../db/repositories/tournament-matches");
-const { calculateParticipantElo } = require("../domain/elo");
+const { calculateParticipantElo, frozenRatingParticipant } = require("../domain/elo");
 const { HttpError } = require("../http/io");
 
 function eloDeltaFor(game, userId, mode) {
@@ -63,10 +63,12 @@ function isRankedGame(game, tournamentPolicies) {
   return Boolean(game.elo);
 }
 
-function replayGame(game, ratings) {
-  const participants = game.ratingParticipants?.length
+function replayGame(game, ratings, recordedElo) {
+  const participants = (game.ratingParticipants?.length
     ? game.ratingParticipants
-    : (game.playerIds || []).map((id) => ({ userId: id, resultKey: id }));
+    // Without participant rows, an ID missing from the rating table is a deleted account.
+    : (game.playerIds || []).map((id) => ({ userId: ratings.has(id) ? id : null, resultKey: id })))
+    .map((participant) => frozenRatingParticipant(participant, recordedElo));
   const elo = calculateParticipantElo(participants, ratings, game.result);
   if (elo) for (const p of participants) {
     if (p.userId) ratings.set(p.userId, elo[p.resultKey].after);
@@ -130,8 +132,8 @@ async function recalculateCompletedGameRatings(client, options = {}) {
   for (const game of replayGames) {
     const venue = usersRepo.normalizeVenueMode(game.venueMode);
     const ranked = isRankedGame(game, tournamentPolicies);
-    const venueElo = ranked ? replayGame(game, ratings[venue]) : null;
-    const combinedElo = includeCombined && ranked ? replayGame(game, ratings.combined) : null;
+    const venueElo = ranked ? replayGame(game, ratings[venue], game.elo) : null;
+    const combinedElo = includeCombined && ranked ? replayGame(game, ratings.combined, game.elo?.combined) : null;
     const elo = venueElo && includeCombined ? { ...venueElo, combined: combinedElo } : venueElo;
     await gamesRepo.updateElo(client, game.id, elo);
   }
