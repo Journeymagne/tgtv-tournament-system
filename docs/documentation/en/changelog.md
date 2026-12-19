@@ -2,6 +2,11 @@
 
 KT Companion release history, newest first.
 
+## 1.10.26 — 20 December 2026
+
+- Platform administrators can open the assistant with the “?” button, ask questions about the site and draft a support request.
+- In the assistant settings, the super administrator can test and enable a shared model through the server in the Netherlands. Both Responses and Chat Completions are supported.
+
 ## 1.10.25 — 20 December 2026
 
 - “Shuffle pairings” pairs players at random in round one. From round two onward, it follows the automatic pairing rules. Matches with results and assigned tables stay in place.
