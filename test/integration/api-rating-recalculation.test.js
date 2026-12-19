@@ -145,3 +145,48 @@ test("guest rating documentation upgrade preserves custom edits and is repeatabl
     assert.deepEqual((await client.query("SELECT locale, markdown, version FROM documentation_pages WHERE page_id = 'mmr' ORDER BY locale")).rows, first);
   }, true);
 });
+
+test("deleting an account keeps its opponents' Elo: replay uses its rating at the time of each game", async () => {
+  const registered = await createClient(server.baseUrl).post("/api/register", {
+    name: "StrongOpponent", password: "rating-test-password", confirmPassword: "rating-test-password", telegramContact: "@StrongOpponent"
+  });
+  assert.equal(registered.status, 201);
+  const strong = registered.body.user;
+  await pool.query("UPDATE users SET rating=1400, rating_tts=1400, rating_irl=1400, rating_combined=1400 WHERE id=$1", [strong.id]);
+  const expectedDelta = calculateElo(1000, 1400, 1).deltaA;
+  const upset = await run(async client => {
+    const { body: { tournament } } = await cups.createAdmin({ client, user: root, body: {
+      tacOpChoice: false, name: "Deleted opponent cup", description: "Rating regression", startsAt: "2026-09-19T12:00:00Z",
+      rulesSummary: "Approved Ops", format: "swiss", swissRoundCount: 1, venueMode: "irl", ratingPolicy: "ranked"
+    } });
+    const ctx = body => ({ client, user: root, params: { id: tournament.id }, body });
+    await cups.publishAdmin(ctx({ status: "registration_open" }));
+    const seats = [];
+    for (const body of [{ userId: alpha.id }, { userId: strong.id }, { displayName: "Guest three" }, { displayName: "Guest four" }]) {
+      seats.push((await cups.addParticipant(ctx(body))).body.participant.id);
+    }
+    await cups.closeRegistration(ctx());
+    await cups.generateNextRoundAdmin(ctx({ matchups: [
+      { participantAId: seats[0], participantBId: seats[1] }, { participantAId: seats[2], participantBId: seats[3] }
+    ] }));
+    const match = (await cups.startAdmin(ctx())).rounds[0].matches.find(m => m.participantAId === seats[0]);
+    await cups.saveMatchResultAdmin({ ...ctx({ scores: scores(alpha.id, strong.id) }), params: { id: tournament.id, matchId: match.id } });
+    return games.findById(client, match.gameId);
+  }, true);
+  assert.equal(upset.elo[alpha.id].delta, expectedDelta);
+  assert.equal(upset.elo.combined[alpha.id].delta, expectedDelta);
+
+  const deleted = await admin.del(`/api/admin/users/${strong.id}`);
+  assert.equal(deleted.status, 200, JSON.stringify(deleted.body));
+  // Any later ranked result replays the whole rating history.
+  await run(client => require("../../src/api/rating-replay").recalculateCompletedGameRatings(client), true);
+
+  const replayed = await run(client => games.findById(client, upset.id));
+  assert.equal(replayed.elo[alpha.id].delta, expectedDelta);
+  assert.equal(replayed.elo[strong.id].before, 1400);
+  assert.equal(replayed.elo.combined[alpha.id].delta, expectedDelta);
+  assert.equal(replayed.elo.combined[strong.id].before, 1400);
+  const ratings = (await run(client => users.findById(client, alpha.id))).ratings;
+  assert.equal(ratings.irl, 1000 + expectedDelta);
+  assert.equal(ratings.combined, 1000 + expectedDelta);
+});

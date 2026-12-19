@@ -2441,7 +2441,8 @@ async function completeMatch(
   const finalResult = resultForTournament(tournament, result, user?.id || null);
   if (replaceCompleted) await reverseMatchElo(client, tournament, match);
   const game = await ensureTournamentGame(client, tournament, match, participantA, participantB);
-  const elo = await applyTournamentElo(client, tournament, [participantA, participantB], finalResult);
+  const elo = await applyTournamentElo(client, tournament, [participantA, participantB], finalResult,
+    replaceCompleted ? match.elo : null);
   const updatedGame = await gamesRepo.saveFinalResult(client, game.id, {
     result: finalResult,
     elo,
