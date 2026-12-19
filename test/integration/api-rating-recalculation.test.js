@@ -176,8 +176,8 @@ test("deleting an account keeps its opponents' Elo: replay uses its rating at th
   assert.equal(upset.elo[alpha.id].delta, expectedDelta);
   assert.equal(upset.elo.combined[alpha.id].delta, expectedDelta);
 
-  const deleted = await admin.del(`/api/admin/users/${strong.id}`);
-  assert.equal(deleted.status, 200, JSON.stringify(deleted.body));
+  // Accounts are deleted only by the platform owner outside the API.
+  await run(client => require("../../src/api/admin").deleteUser({ client, user: root, params: { id: String(strong.id) } }), true);
   // Any later ranked result replays the whole rating history.
   await run(client => require("../../src/api/rating-replay").recalculateCompletedGameRatings(client), true);
 
