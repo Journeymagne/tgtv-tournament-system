@@ -274,22 +274,33 @@ function pairScoreBrackets(rows, pairHistory, random) {
   return pairs;
 }
 
+// Pairs top to bottom in standings order. When every option repeats an earlier
+// meeting, accept the fewest rematches instead of failing, so the judge always gets
+// automatic pairings to review; rematch warnings are shown for each such pair.
 function pairByTP(rows, pairHistory) {
-  let steps = 0;
-  function search(remaining) {
-    if (!remaining.length) return [];
-    if (++steps > 100000) return null;
-    const [first, ...rest] = remaining;
-    for (let index = 0; index < rest.length; index += 1) {
-      if (pairHistory.has(playedPairKey(first.participant.id, rest[index].participant.id))) continue;
-      const tail = search(rest.filter((_, otherIndex) => otherIndex !== index));
-      if (tail) return [[first, rest[index]], ...tail];
-    }
-    return null;
+  for (let allowed = 0; allowed <= Math.floor(rows.length / 2); allowed += 1) {
+    let steps = 0;
+    let exhausted = false;
+    const search = (remaining, budget) => {
+      if (!remaining.length) return [];
+      if (++steps > 100000) {
+        exhausted = true;
+        return null;
+      }
+      const [first, ...rest] = remaining;
+      for (let index = 0; index < rest.length; index += 1) {
+        const repeat = repeatPenalty(first, rest[index], pairHistory);
+        if (repeat > budget) continue;
+        const tail = search(rest.filter((_, otherIndex) => otherIndex !== index), budget - repeat);
+        if (tail) return [[first, rest[index]], ...tail];
+        if (exhausted) return null;
+      }
+      return null;
+    };
+    const pairs = search(rows, allowed);
+    if (pairs) return pairs;
   }
-  const pairs = search(rows);
-  if (!pairs) throw new ValidationError("By TP could not create pairings without rematches; adjust pairings manually or choose Backet Random");
-  return pairs;
+  throw new ValidationError("By TP could not create pairings");
 }
 
 function buildSwissNextRound(tournament, participants, matches, roundNumber, random = Math.random, preferredByeId = null) {
@@ -323,11 +334,13 @@ function buildSwissNextRound(tournament, participants, matches, roundNumber, ran
     });
   }
 
-  let pairs = tournament.pairingMode === "by_tp" ? pairByTP(rows, pairHistory) : pairScoreBrackets(rows, pairHistory, random);
+  const byTP = tournament.pairingMode === "by_tp";
+  let pairs = byTP ? pairByTP(rows, pairHistory) : pairScoreBrackets(rows, pairHistory, random);
   const bracketRepeats = pairs.reduce((total, [rowA, rowB]) => total + repeatPenalty(rowA, rowB, pairHistory), 0);
   // A score bracket can contain only previous opponents, especially after draws.
   // Search the whole field before accepting a rematch; score proximity is secondary.
-  if (bracketRepeats > 0) {
+  // By TP already searched the whole field for the fewest rematches, without randomness.
+  if (bracketRepeats > 0 && !byTP) {
     const alternative = minimumRepeatPairing(rows, pairHistory, random);
     if (alternative.repeats < bracketRepeats) {
       const standingsIndex = new Map(rows.map((row, index) => [row.participant.id, index]));

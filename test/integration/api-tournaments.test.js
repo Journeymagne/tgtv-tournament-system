@@ -785,6 +785,40 @@ test("Swiss generation uses the displayed standings after opponents leave", asyn
   ]);
 });
 
+test("By TP prepares automatic pairings with the fewest rematches once four players have met everyone", async () => {
+  const { params } = await reviewSoloCup(4, { pairingMode: "by_tp", swissRoundCount: 4 });
+  const playRound = async (view) => {
+    for (const match of view.rounds.at(-1).matches.filter(m => !m.isBye)) {
+      await tournamentsApi.saveMatchResultAdmin({ client, user: root, params: { ...params, matchId: String(match.id) },
+        body: { scores: scores(match.participantA.userId, match.participantB.userId) } });
+    }
+  };
+  let view = await tournamentsApi.getAdmin({ client, user: root, params });
+  for (let round = 1; round <= 3; round += 1) {
+    await playRound(view);
+    if (round < 3) view = await tournamentsApi.generateNextRoundAdmin({ client, user: root, params });
+  }
+  view = await tournamentsApi.getAdmin({ client, user: root, params });
+  const played = new Set(view.rounds.flatMap(round => round.matches)
+    .map(m => [m.participantAId, m.participantBId].sort((a, b) => a - b).join("-")));
+  assert.equal(played.size, 6, "every pair of the four players has met");
+
+  const preview = await tournamentsApi.previewNextRoundAdmin({ client, user: root, params });
+  const proposed = preview.round.matches.filter(m => !m.isBye);
+  assert.equal(proposed.length, 2);
+  assert.ok(proposed.every(m => m.participantAId && m.participantBId));
+
+  // The judge swaps opponents by hand before generating the round.
+  const [first, second] = proposed;
+  const matchups = [
+    { participantAId: first.participantAId, participantBId: second.participantAId },
+    { participantAId: first.participantBId, participantBId: second.participantBId }
+  ];
+  const next = await tournamentsApi.generateNextRoundAdmin({ client, user: root, params, body: { matchups } });
+  assert.deepEqual(next.rounds.at(-1).matches.map(m => [m.participantAId, m.participantBId]),
+    matchups.map(m => [m.participantAId, m.participantBId]));
+});
+
 test("a roster member's Swap uses personal table losses and preserves the played game's faction", async () => {
   const { params, started, tables } = await reviewTeamCup("shield_sword", false);
   const registration = transactionalApi(require("../../src/api/my-registration"));
