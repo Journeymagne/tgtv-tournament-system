@@ -50,13 +50,17 @@ async function repairActive(client, userId, profile, catalog) {
   }
   return active;
 }
-async function syncJourney(client, profile, catalog) {
+function journeyChange(profile, catalog) {
   const journey = progression(profile.stats, catalog.questions, profile.rank_tier, profile.curriculum || teams.LEGACY_CURRICULUM);
   // This durable marker survives course changes, qualification and inbox cleanup.
   // A player receives this notice only once for the lifetime of their account.
-  const key = 'once';
   const notify = journey.recertification && !profile.recertification_key;
-  if (journey.rank.tier !== profile.rank_tier || notify) {
+  return { journey, notify, changed: journey.rank.tier !== profile.rank_tier || notify };
+}
+async function syncJourney(client, profile, catalog) {
+  const { journey, notify, changed } = journeyChange(profile, catalog);
+  const key = 'once';
+  if (changed) {
     await client.query(`UPDATE knowthykt.training_profiles SET rank_tier=$2,recertification_key=$3 WHERE user_id=$1`,
       [profile.user_id, journey.rank.tier, notify ? key : profile.recertification_key]);
     profile.rank_tier = journey.rank.tier;
@@ -74,7 +78,7 @@ async function syncJourney(client, profile, catalog) {
   }
   return journey;
 }
-async function syncTeams(client, profile, catalog) {
+function teamAwardsChange(profile, catalog) {
   const awards = { ...profile.team_awards };
   let changed = false;
   for (const course of teams.progress(catalog.questions, profile.stats, awards)) {
@@ -83,19 +87,36 @@ async function syncTeams(client, profile, catalog) {
       changed = true;
     }
   }
+  return { awards, changed };
+}
+async function syncTeams(client, profile, catalog) {
+  const { awards, changed } = teamAwardsChange(profile, catalog);
   if (changed) {
     await client.query('UPDATE knowthykt.training_profiles SET team_awards=$2 WHERE user_id=$1', [profile.user_id, JSON.stringify(awards)]);
     profile.team_awards = awards;
   }
   return teams.progress(catalog.questions, profile.stats, awards);
 }
-async function syncAllJourneys(client, catalog) {
+const SYNC_BATCH_SIZE = 500;
+async function syncAllJourneys(client, catalog, { batchSize = SYNC_BATCH_SIZE } = {}) {
   // Caller holds the exclusive bank lock. Preserve titles before changing the
   // curriculum, then notify affected accounts after it changes, including offline users.
-  const { rows } = await client.query('SELECT * FROM knowthykt.training_profiles ORDER BY user_id FOR UPDATE');
-  for (const profile of rows) {
-    await syncJourney(client, profile, catalog);
-    await syncTeams(client, profile, catalog);
+  // Every training write takes the shared bank lock first, so stats cannot change
+  // while this runs. Profiles are read in pages without row locks; only those whose
+  // title, notice or awards actually change are locked, re-read and written.
+  let after = 0;
+  for (;;) {
+    // SELECT *: older migrations call this before later profile columns exist.
+    const { rows } = await client.query('SELECT * FROM knowthykt.training_profiles WHERE user_id>$1 ORDER BY user_id LIMIT $2', [after, batchSize]);
+    for (const candidate of rows) {
+      if (!journeyChange(candidate, catalog).changed && !teamAwardsChange(candidate, catalog).changed) continue;
+      const { rows: [profile] } = await client.query('SELECT * FROM knowthykt.training_profiles WHERE user_id=$1 FOR UPDATE', [candidate.user_id]);
+      if (!profile) continue;
+      await syncJourney(client, profile, catalog);
+      await syncTeams(client, profile, catalog);
+    }
+    if (rows.length < batchSize) return;
+    after = rows.at(-1).user_id;
   }
 }
 async function state(client, user, profile, bankVersion, catalog) {

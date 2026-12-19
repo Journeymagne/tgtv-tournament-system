@@ -1298,9 +1298,21 @@ function adminTournamentRoundsPanel(data) {
   `;
 }
 
+// Mirrors assertCompletedMatchEditable: a later Swiss round or an activated
+// bracket child locks a completed result on the server.
+function adminCompletedMatchEditable(match, data = {}) {
+  if (match.status !== "completed") return true;
+  const matches = (data.rounds || []).flatMap(round => round.matches || []);
+  if (data.tournament?.format === "swiss") return !matches.some(item => item.roundNumber > match.roundNumber);
+  return !matches.some(item => (item.sourceMatchAId === match.id || item.sourceMatchBId === match.id) && item.status !== "not_ready");
+}
+
 function adminTournamentMatchMarkup(match, data = {}) {
-  const canResult = ["active", "pending_confirmation", "completed"].includes(match.status) && !match.isBye && match.participantA && match.participantB;
-  const canReview = canResult && data.tournament?.status === "in_progress" && match.status === "pending_confirmation" && match.pendingResult?.result;
+  const canResult = data.tournament?.status === "in_progress" &&
+    ["active", "pending_confirmation", "completed"].includes(match.status) && !match.isBye && match.participantA && match.participantB &&
+    adminCompletedMatchEditable(match, data);
+  const ownSubmission = Boolean(state.me?.id) && match.pendingResult?.submittedBy === state.me.id;
+  const canReview = canResult && match.status === "pending_confirmation" && match.pendingResult?.result && !ownSubmission;
   const canReset = data.tournament?.status === "in_progress" && data.tournament?.format === "swiss" &&
     data.tournament?.participantMode !== "team" && !data.tournament?.roundDraft &&
     data.rounds?.[data.rounds.length - 1]?.id === match.roundId && !match.isBye &&
