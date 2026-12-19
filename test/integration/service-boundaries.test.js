@@ -91,18 +91,12 @@ test('scoped services share sessions, save prepared rounds and survive a tournam
     playerUsers.push((await ok(player.post('/api/register', registration('ServicePlayer' + index)), 201)).user);
   }
   for (const route of ['/api/session', '/api/me', '/api/notifications', '/api/studio/drafts', '/api/faq', '/api/knowthykt/progress']) await ok(admin.get(route));
-  await t.test('portal help and its feedback receipts work through the gateway with the accounts database role', async () => {
-    const chat = '/api/account/portal-help', submit = chat + '/feedback';
-    const question = { locale: 'en', message: 'Where is the tournament calendar?' };
-    await ok(createClient(origin).post(chat, question), 401);
-    await ok(players[0].post(chat, question), 403);
-    const answer = await ok(admin.post(chat, question));
-    assert.equal(answer.kind, 'generate');
-    assert.equal(answer.messages[0].role, 'system');
+  await t.test('feedback receipts work through the gateway with the accounts database role', async () => {
+    const submit = '/api/feedback';
     const draft = { screen: 'Calendar', description: 'The month selector is blank.', clientRequestId: randomUUID() };
-    await ok(players[0].post(submit, draft), 403);
-    const ticket = (await ok(admin.post(submit, draft), 201)).feedback;
-    assert.equal((await ok(admin.post(submit, draft), 201)).feedback.id, ticket.id);
+    await ok(createClient(origin).post(submit, draft), 401);
+    const ticket = (await ok(players[0].post(submit, draft), 201)).feedback;
+    assert.equal((await ok(players[0].post(submit, draft), 201)).feedback.id, ticket.id);
     assert.equal((await ok(admin.get('/api/admin/feedback'))).feedback.filter(item => item.id === ticket.id).length, 1);
   });
   const weapons = '/api/account/weapon-profiles/shoot';

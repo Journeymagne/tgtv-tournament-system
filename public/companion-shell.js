@@ -31,8 +31,6 @@
   let tournamentHeader;
   const accounts = [];
   const mounts = [...document.querySelectorAll("[data-companion-nav]")];
-  const hasPortalHelp = mounts.length > 0 && window.self === window.top;
-  let helpSession = null, helpStyle, helpScript, mountHelp;
   let sessionVersion = 0, latestSession;
   const mainContent = document.querySelector('#app, main, #studio-workspace, #root');
   if (mainContent && !document.querySelector('.skip-link')) {
@@ -161,67 +159,13 @@
     tournamentHeader.mount.classList.toggle("companion-tournament-header", Boolean(profile));
     return true;
   }
-  function adminAccountId(value) {
-    return value?.isAdmin === true && value.id != null ? String(value.id) : null;
-  }
-  function removePortalHelp() {
-    helpSession?.controller.abort();
-    helpSession = null;
-  }
   function invalidateSession() {
     sessionVersion++;
     latestSession = null;
-    removePortalHelp();
-  }
-  function mountVerifiedHelp() {
-    if (!helpSession || helpSession.mounted || !mountHelp || !helpStyle?.sheet) return;
-    const { accountId, controller } = helpSession;
-    helpSession.mounted = true;
-    mountHelp(accountId, controller.signal, () => {
-      if (controller.signal.aborted) return;
-      invalidateSession();
-      void session().catch(() => {});
-    }, helpSession.canManage);
-  }
-  function registerPortalHelp(mount) {
-    mountHelp = mount;
-    mountVerifiedHelp();
-  }
-  function syncPortalHelp(verifiedUser) {
-    if (!hasPortalHelp) return;
-    const accountId = adminAccountId(verifiedUser);
-    const canManage = verifiedUser?.isSuperAdmin === true;
-    if ((helpSession?.accountId ?? null) !== accountId || (helpSession && helpSession.canManage !== canManage)) {
-      removePortalHelp();
-      if (accountId !== null) helpSession = { accountId, canManage, controller: new AbortController(), mounted: false };
-    }
-    if (!helpSession) return;
-    if (!helpStyle) {
-      const style = document.createElement('link');
-      style.rel = 'stylesheet';
-      style.href = '/portal-help.css?v=shared-f83eb8552e1a';
-      style.onload = mountVerifiedHelp;
-      style.onerror = () => { style.remove(); helpStyle = null; };
-      helpStyle = style;
-      document.head.append(style);
-    }
-    if (!mountHelp && !helpScript) {
-      const script = document.createElement('script');
-      script.src = '/portal-help.js?v=shared-f83eb8552e1a';
-      script.onerror = () => { script.remove(); helpScript = null; };
-      helpScript = script;
-      document.head.append(script);
-    }
-    mountVerifiedHelp();
   }
   function setUser(value) {
-    // Tournament screens also publish /api/me. Revoke immediately on a change
-    // and let a fresh shared session authorize a newly announced administrator.
-    const accountId = adminAccountId(value);
-    const verifiedAdmin = accountId !== null && helpSession?.accountId === accountId;
-    if (!verifiedAdmin) invalidateSession();
+    invalidateSession();
     publishUser(value);
-    if (hasPortalHelp && accountId !== null && !verifiedAdmin) void session().catch(() => {});
   }
   function publishUser(value) {
     const previousId = user?.id;
@@ -298,14 +242,12 @@
       result = await response.json();
     } catch (error) {
       if (version !== sessionVersion) return latestSession || { user: user ?? null };
-      if (response?.status === 401 || response?.status === 403) removePortalHelp();
       throw error;
     }
     if (version !== sessionVersion) return latestSession || { user: user ?? null };
     const changedAccount = user !== undefined && (user?.id ?? null) !== (result.user?.id ?? null);
     const changedFAQAccess = active === "faq" && user !== undefined &&
       ["isAdmin", "isSuperAdmin", "isFAQModerator"].some(flag => Boolean(user?.[flag]) !== Boolean(result.user?.[flag]));
-    syncPortalHelp(result.user);
     publishUser(result.user);
     if ((window.KTAccount?.id != null && String(result.user?.id) !== String(window.KTAccount.id)) ||
         (["tournament", "faq", "training"].includes(active) && changedAccount) || changedFAQAccess) location.reload();
@@ -331,9 +273,9 @@
     setUser(null);
     for (const account of accounts) account.closest('.companion-account-bar').querySelector('.companion-account-status').textContent = "Не удалось проверить вход. Обновите страницу.";
   });
-  window.KTCompanion = { ready, session, setUser, changed, loginUrl, accountReturnUrl, returnAfterLogin, serviceUrl, setTournamentHeader, brandLogoUrl, registerPortalHelp };
+  window.KTCompanion = { ready, session, setUser, changed, loginUrl, accountReturnUrl, returnAfterLogin, serviceUrl, setTournamentHeader, brandLogoUrl };
   if (active !== 'tournament' && mounts[0]) {
-    const script = document.createElement('script'); script.src='/companion-notifications.js?v=shared-f83eb8552e1a'; document.head.append(script);
+    const script = document.createElement('script'); script.src='/companion-notifications.js?v=shared-0ee5b8bb7cee'; document.head.append(script);
   }
   const exports = document.querySelector(".studio-export-menu");
   if (exports) {

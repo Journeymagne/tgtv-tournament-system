@@ -2,6 +2,10 @@
 
 KT Companion release history, newest first.
 
+## 1.10.27 — 20 December 2026
+
+- Removed the floating “?” button from the administrator interface. Use the Feedback section to contact support.
+
 ## 1.10.26 — 20 December 2026
 
 - Platform administrators can open the assistant with the “?” button, ask questions about the site and draft a support request.

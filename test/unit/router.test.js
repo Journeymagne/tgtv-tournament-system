@@ -87,26 +87,6 @@ const noDbDeps = {
   loadUser: async () => null
 };
 
-test("only a global administrator can use either widget endpoint", async () => {
-  const routes = require("../../src/api/routes");
-  for (const pathname of ["/api/account/portal-help", "/api/account/portal-help/feedback"]) {
-    const route = routes.find(r => r.method === "POST" && r.path === pathname);
-    assert.ok(route);
-    let called = 0;
-    const handler = ({ user }) => { assert.equal(user.isAdmin, true); called++; return { ok: true }; };
-    for (const [user, status] of [[null, 401], [{ id: 24, isAdmin: false, capabilities: { canOpenAdministration: true } }, 403], [{ id: 25, isAdmin: true }, 200]]) {
-      const res = await callRouter([{ ...route, handler }], { ...noDbDeps, loadUser: async () => user }, "POST", pathname, {});
-      assert.equal(res.status, status);
-    }
-    assert.equal(called, 1);
-  }
-  const feedback = routes.find(r => r.method === "POST" && r.path === "/api/feedback");
-  const widget = routes.find(r => r.path === "/api/account/portal-help/feedback");
-  assert.equal(feedback.auth, "user");
-  assert.equal(widget.handler, feedback.handler);
-  assert.equal(widget.tx, true);
-});
-
 test("обработчик отдаёт 200 с телом", async () => {
   const routes = [{ method: "GET", path: "/api/ping", handler: async () => ({ pong: true }) }];
   const res = await callRouter(routes, noDbDeps, "GET", "/api/ping");
@@ -552,16 +532,4 @@ test("Blocker 2: тело запроса читается до получени�
   await pending;
 
   assert.deepEqual(calls, ["transaction"]);
-});
-
-test('only the super administrator can obtain a provider settings grant', async () => {
-  const path = '/api/account/portal-help/settings-grant';
-  const route = require('../../src/api/routes').find(r => r.path === path);
-  assert.equal(route.permission, 'super');
-  for (const [user, status] of [[null, 401], [{ id: 1 }, 403], [{ id: 2, isAdmin: true }, 403],
-    [{ id: 3, isAdmin: true, isSuperAdmin: true }, 200]]) {
-    const res = await callRouter([{ ...route, handler: () => ({ body: { ok: true } }) }],
-      { ...noDbDeps, loadUser: async () => user }, 'POST', path, {});
-    assert.equal(res.status, status);
-  }
 });

@@ -65,8 +65,6 @@ jobs:
           cache: npm
       - name: Install application dependencies without calculator build
         run: npm ci --ignore-scripts
-      - name: Install the regional model service dependencies
-        run: npm ci --prefix services/portal-help-inference --ignore-scripts
       - name: Run selected tests
         env:
           CI_SEO_SCREENSHOTS: ${{ runner.temp }}/seo-pages

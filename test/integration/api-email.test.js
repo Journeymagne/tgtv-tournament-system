@@ -153,57 +153,6 @@ async function feedbackJobs() {
   return rows;
 }
 
-test("portal help admits only admins and saves the confirmed draft with one owner notification", async () => {
-  const chat = "/api/account/portal-help", submit = chat + "/feedback";
-  const owner = await signup(), admin = await signup("HelpAdmin", "help-admin@example.com");
-  await confirm(owner);
-  await grantOwner(pool, { id: owner.body.user.id });
-  const adminId = admin.body.user.id;
-  const problem = "В карточке турнира не открывается вкладка участников.";
-  const ask = (cookie, message, extra = {}) => request(chat, "POST", { locale: "ru", message, ...extra }, cookie);
-  const draft = { screen: "Турниры", clientRequestId: crypto.randomUUID(), expectedAccountId: adminId };
-  assert.equal((await ask(undefined, problem)).status, 401);
-  assert.equal((await request(submit, "POST", { ...draft, description: problem })).status, 401);
-  assert.equal((await ask(admin.cookie, problem)).status, 403);
-  assert.equal((await request(submit, "POST", { ...draft, description: problem }, admin.cookie)).status, 403);
-
-  await pool.query("UPDATE users SET is_admin=TRUE WHERE id=$1", [adminId]);
-  assert.equal((await ask(admin.cookie, problem, { expectedAccountId: owner.body.user.id })).status, 409);
-  const prompt = "Где найти календарь турниров?";
-  const regionOrigin = "https://ktcompanion.ru";
-  process.env.PORTAL_HELP_GRANT_SECRET = crypto.randomBytes(32).toString("hex");
-  const answer = await regionalRequest(chat, { message: prompt, locale: "ru" }, "ktcompanion.ru", regionOrigin, admin.cookie);
-  assert.equal(answer.status, 200);
-  assert.equal(answer.body.kind, "generate");
-  assert.ok(answer.body.sources.length);
-  const grant = require("../../src/portal-help/grant").verifyGrant(answer.body.grant, process.env.PORTAL_HELP_GRANT_SECRET, regionOrigin);
-  assert.equal(grant.sub, String(adminId));
-  assert.equal(grant.sourceCount, answer.body.sources.length);
-  assert.deepEqual(grant.messages, answer.body.messages);
-  delete process.env.PORTAL_HELP_GRANT_SECRET;
-  const report = await ask(admin.cookie, problem);
-  assert.equal(report.body.draftDescription, problem);
-  const confirmation = await ask(admin.cookie, "Создайте обращение по этой проблеме.", { history: [problem], previousIssue: report.body.draftDescription });
-  assert.equal(confirmation.body.kind, "support");
-  assert.equal(confirmation.body.draftDescription, problem);
-  assert.equal((await pool.query("SELECT COUNT(*)::int AS count FROM feedback")).rows[0].count, 0);
-  assert.deepEqual(await feedbackJobs(), []);
-
-  const body = { ...draft, description: confirmation.body.draftDescription };
-  const first = await request(submit, "POST", body, admin.cookie);
-  const retry = await request(submit, "POST", body, admin.cookie);
-  assert.equal(first.status, 201);
-  assert.equal(retry.body.feedback.id, first.body.feedback.id);
-  const list = await request("/api/admin/feedback", "GET", undefined, owner.cookie);
-  assert.equal(list.status, 200);
-  assert.equal(list.body.feedback.length, 1);
-  assert.equal(list.body.feedback[0].description, problem);
-  const jobs = await feedbackJobs();
-  assert.equal(jobs.length, 1);
-  assert.equal(jobs[0].user_id, owner.body.user.id);
-  assert.ok(decrypt(jobs[0].payload).text.includes(problem));
-});
-
 test("new feedback emails the verified platform owner in their language and quotes player input safely", async () => {
   const owner = await signup(), reporter = await signup("OtherAdmin", "admin@example.com");
   await confirm(owner);

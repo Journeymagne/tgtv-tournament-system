@@ -1,5 +1,5 @@
 {
-  "version": "shared-f83eb8552e1a",
+  "version": "shared-0ee5b8bb7cee",
   "assets": [
     "miniapp/app.js",
     "training/app.js",
@@ -12,9 +12,6 @@
     "companion-i18n.js",
     "companion-auth.js",
     "companion-notifications.js",
-    "portal-help.js",
-    "portal-help.css",
-    "portal-help-provider.js",
     "companion-notifications.css",
     "companion/css/common.css",
     "companion/css/base.css",
