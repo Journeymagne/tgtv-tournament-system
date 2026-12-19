@@ -92,7 +92,10 @@ test('expiry, account suspension and owner protections take effect on existing s
   await expect(admin.http.patch(`/api/admin/users/${owner.id}/permissions`,{isAdmin:false}),403);
   await expect(admin.http.post(`/api/admin/users/${owner.id}/reset-password`),403);
   await expect(owner.http.patch(`/api/admin/users/${owner.id}/permissions`,{isAdmin:false}),400);
-  await expect(owner.http.del(`/api/admin/users/${owner.id}`),400);
+  await expect(owner.http.del(`/api/admin/users/${owner.id}`),404);
+  // Accounts are deleted only on request by the platform owner outside the API.
+  await expect(owner.http.del(`/api/admin/users/${player.id}`),404);
+  assert.equal((await getPool().query('SELECT count(*)::int n FROM users WHERE id=$1',[player.id])).rows[0].n,1);
   await expect(admin.http.patch(`/api/admin/users/${player.id}/suspension`,{until:new Date(Date.now()+60000).toISOString(),reason:'Test suspension'}));
   await expect(player.http.get('/api/me')).then(result=>assert.equal(result.user,null));
   await expect(player.http.post('/api/login',{name:player.name,password:'password123'}),403);
@@ -129,7 +132,7 @@ test('ordinary admins edit all global grants but only the owner can revoke admin
   const {rows}=await getPool().query("SELECT before,after FROM administrative_audit_events WHERE event_type='user_permissions_changed' AND actor_user_id=$1 AND entity_id=$2 ORDER BY id",[admin.id,String(player.id)]);
   assert.ok(rows.some(row=>row.after.isAdmin===true&&row.after.canCreateTournaments===true&&row.after.isFAQModerator===true));
   await expect(admin.http.post(`/api/admin/users/${owner.id}/reset-password`),403);
-  await expect(admin.http.del(`/api/admin/users/${admin.id}`),403);
+  await expect(admin.http.del(`/api/admin/users/${admin.id}`),404);
 });
 
 test('the special-user list filters every global/scoped role before paging and omits ordinary players',async()=>{

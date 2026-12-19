@@ -1623,21 +1623,6 @@ function wireAdminUserRowControls() {
       await adminPatch(checkbox.dataset.adminToggle, { isAdmin: checkbox.checked });
     });
   });
-  document.querySelectorAll("[data-delete-user]").forEach((button) => {
-    button.addEventListener("click", async () => {
-      const user = state.adminUsers.find((item) => item.id === Number(button.dataset.deleteUser));
-      if (!await confirmDelete(t("dialog.admin.deleteUser", { name: user?.name || "" }))) return;
-      try {
-        await api(`/api/admin/users/${button.dataset.deleteUser}`, { method: "DELETE" });
-        await refresh();
-        await loadAdminUsers();
-        await loadTop();
-        renderShell();
-      } catch (err) {
-        setMessage(err.message, true);
-      }
-    });
-  });
   wireLeaderboardProfiles();
 }
 
@@ -3222,16 +3207,6 @@ async function showRoleUser(id) {
     dialog.querySelector('[data-dialog-actions]').prepend(quotas);
   }
   const run=async action=>{try{await action();await refresh();await loadAdminUsers();if(state.adminPeopleTab==='administrators')await loadAdminSpecialUsers();renderShell();}catch(err){dialog.querySelector('[data-dialog-error]').textContent=err.message;}};
-  if (state.me.isSuperAdmin && !user.isSuperAdmin && id !== state.me.id) {
-    const remove = document.createElement('button');
-    remove.type = 'button'; remove.className = 'danger-button';
-    remove.textContent = adminLabel('Удалить аккаунт', 'Delete account');
-    dialog.querySelector('[data-dialog-actions]').prepend(remove);
-    remove.onclick = async () => {
-      if (!await confirmDelete(t('dialog.admin.deleteUser', { name: user.name }))) return;
-      await run(async () => { await api(`/api/admin/users/${id}`, { method: 'DELETE' }); dialog.close(); });
-    };
-  }
   dialog.querySelectorAll('[data-role-tournament]').forEach(link=>link.addEventListener('click',()=>dialog.close()));
   dialog.querySelector('[data-user-permissions]')?.addEventListener('submit',event=>{event.preventDefault();const form=new FormData(event.currentTarget);run(async()=>{await api(`/api/admin/users/${id}/permissions`,{method:'PATCH',body:adminPermissionsPayload(form,user,state.me)});dialog.close();});});
   dialog.querySelector('[data-role-reset]')?.addEventListener('click',async()=>{if(!await confirmAction({message:t('dialog.admin.resetPassword'),confirmLabel:t('profile.admin.resetPassword')}))return;run(async()=>{const result=await api(`/api/admin/users/${id}/reset-password`,{method:'POST'});dialog.querySelector('[data-role-password]').textContent=result.password || adminLabel('Запрос на восстановление принят. Проверьте подтверждённую почту.', 'Recovery requested. Check the confirmed email.');});});
