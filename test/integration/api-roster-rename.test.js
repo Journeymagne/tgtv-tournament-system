@@ -172,3 +172,26 @@ test("invalid or duplicate names fail without changes, and historical rosters re
     await expect(rename(leader, "Frozen"), 409);
   }
 });
+
+test("a captain who leaves the team loses captaincy and roster rights; the organizer appoints the next captain", async () => {
+  const captain = players[0];
+  assert.equal((await profile(captain)).viewer.canRename, true);
+  await expect(captain.http.post(`/api/teams/${roster.teamId}/leave`));
+  const { rows: [stored] } = await getPool().query("SELECT captain_user_id FROM tournament_team_rosters WHERE id=$1", [roster.id]);
+  assert.equal(stored.captain_user_id, null);
+  assert.equal((await profile(captain)).viewer.canRename, false);
+  await expect(rename(captain, "Renamed after leaving"), 403);
+  await expect(captain.http.post(`${url()}/withdraw`), 403);
+  await expect(captain.http.del(url()), 403);
+  // Existing rosters with a stale captain no longer grant rights either.
+  await getPool().query("UPDATE tournament_team_rosters SET captain_user_id=$2 WHERE id=$1", [roster.id, captain.id]);
+  await expect(rename(captain, "Stale captain"), 403);
+  await expect(captain.http.post(`${url()}/withdraw`), 403);
+  await getPool().query("UPDATE tournament_team_rosters SET captain_user_id=NULL WHERE id=$1", [roster.id]);
+  const remaining = (await profile(admin)).roster.members.filter(member => !member.endedAt && member.userId);
+  const next = remaining[0];
+  const updated = await expect(admin.http.patch(url(), { captainUserId: next.userId }));
+  assert.equal(updated.roster.captainUserId, next.userId);
+  const nextCaptain = players.find(person => person.id === next.userId);
+  assert.equal((await expect(rename(nextCaptain, "Renamed by new captain"))).roster.name, "Renamed by new captain");
+});

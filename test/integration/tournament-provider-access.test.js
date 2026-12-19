@@ -202,3 +202,47 @@ test('personal ownership and provider staff privileges are independent', async (
   assert.equal(rights.canManageJudges(await access.hydrate(pool,author),personal.id),true);
   assert.equal(personal.provider,null);
 });
+
+test('a Mini App result locks the organization before its tournament, like the site', async () => {
+  const body = { tacOpChoice:false, name:'Lock order cup', description:'Lock order regression', startsAt:'2026-09-19T12:00:00Z',
+    rulesSummary:'Approved Ops', format:'swiss', swissRoundCount:1, venueMode:'tts', ratingPolicy:'ranked', providerId };
+  const {body:{tournament}} = await create(admin, body);
+  const ctx = (client, extra = {}) => ({ client, user: admin, params: { id: tournament.id }, body: {}, ...extra });
+  const players = [];
+  for (let index = 0; index < 4; index++) players.push(await users.insert(pool,{name:`LockPlayer${index}`,passwordHash:'s:h',rating:1000}));
+  const started = await transaction(async client => {
+    await tournaments.publishAdmin(ctx(client, { body: { status: 'registration_open' } }));
+    for (const player of players) await tournaments.addParticipant(ctx(client, { body: { userId: player.id } }));
+    await tournaments.closeRegistration(ctx(client));
+    await tournaments.generateNextRoundAdmin(ctx(client));
+    return tournaments.startAdmin(ctx(client));
+  });
+  const match = started.rounds[0].matches[0];
+  const a = { id: match.participantA.userId }, b = { id: match.participantB.userId };
+  const results = require('../../src/api/game-results');
+  const params = { id: String(match.gameId), action: 'result' };
+  const { game } = await transaction(client => results.gameDetail({ client, user: a, params }));
+  const resultBody = { revision: game.revision, scores: {
+    [a.id]: { crit: 6, kill: 6, tac: 6, primary: 'crit', faction: 'Kasrkin', tacOp: '' },
+    [b.id]: { crit: 1, kill: 1, tac: 1, primary: 'crit', faction: 'Legionaries', tacOp: '' }
+  } };
+
+  const holder = await pool.connect();
+  try {
+    await holder.query('BEGIN');
+    // A site operation on this organization holds its lock and will next lock the tournament.
+    await holder.query('SELECT id FROM tournament_providers WHERE id=$1 FOR UPDATE', [providerId]);
+    const miniApp = transaction(client => results.changeResult({ client, user: a, params, body: resultBody }));
+    miniApp.catch(() => {});
+    await new Promise(resolve => setTimeout(resolve, 300));
+    // The waiting Mini App request must not hold the tournament yet.
+    await holder.query("SET LOCAL lock_timeout = '1s'");
+    await holder.query('SELECT id FROM tournaments WHERE id=$1 FOR UPDATE', [tournament.id]);
+    await holder.query('COMMIT');
+    const saved = await miniApp;
+    assert.equal(saved.game.status, 'completed');
+  } finally {
+    await holder.query('ROLLBACK').catch(() => {});
+    holder.release();
+  }
+});

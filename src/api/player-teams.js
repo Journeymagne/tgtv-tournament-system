@@ -326,6 +326,14 @@ async function leaveMembership(client, team, membership, actor, reason) {
        AND t.status IN ('draft','registration_open','registration_closed')`,
     [team.id, membership.userId, actor.id]
   );
+  // The organizer appoints a new captain for an unfinished event.
+  await client.query(
+    `UPDATE tournament_team_rosters r SET captain_user_id = NULL, updated_at = NOW()
+     FROM tournaments t
+     WHERE r.tournament_id = t.id AND r.team_id = $1 AND r.captain_user_id = $2
+       AND t.status IN ('draft','registration_open','registration_closed','in_progress')`,
+    [team.id, membership.userId]
+  );
   await client.query(
     `UPDATE tournament_team_rosters r SET status = 'incomplete', updated_at = NOW()
      WHERE r.team_id = $1 AND r.status = 'registered'

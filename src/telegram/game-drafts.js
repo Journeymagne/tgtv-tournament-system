@@ -171,7 +171,11 @@ async function readDraft(client, { user, link, token }) {
 async function lockContext(client, current) {
   // The rating lock already precedes actor/link/draft locks. Match website order
   // for tournament/pairing/game, then protect the small recorded context itself.
-  if (current.tournament_id) await client.query('SELECT id FROM tournaments WHERE id=$1 FOR UPDATE', [current.tournament_id]);
+  if (current.tournament_id) {
+    // Organization before tournament, as in tournamentAccess on the site.
+    await require('../db/repositories/tournaments').lockProviderForTournament(client, current.tournament_id);
+    await client.query('SELECT id FROM tournaments WHERE id=$1 FOR UPDATE', [current.tournament_id]);
+  }
   if (current.team_match_id) await client.query('SELECT id FROM tournament_team_matches WHERE id=$1 FOR UPDATE', [current.team_match_id]);
   await client.query('SELECT id FROM games WHERE id=$1 FOR UPDATE', [current.id]);
   await client.query('SELECT id FROM game_participants WHERE game_id=$1 ORDER BY slot FOR SHARE', [current.id]);

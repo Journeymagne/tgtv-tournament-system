@@ -30,8 +30,12 @@ async function gameDetail(ctx) {
 async function changeResult(ctx) {
   await require('../db/rating-write-lock').acquireRatingWriteLock(ctx.client);
   const initial = await games.getOne(ctx);
-  // Preserve the Mini App's tournament -> game locking and revision contract.
-  if (initial.game.tournament?.id) await ctx.client.query('SELECT id FROM tournaments WHERE id=$1 FOR UPDATE', [initial.game.tournament.id]);
+  // Preserve the Mini App's tournament -> game locking and revision contract. Like the
+  // site, lock an organization's tournament after the organization, never before it.
+  if (initial.game.tournament?.id) {
+    await require('../db/repositories/tournaments').lockProviderForTournament(ctx.client, initial.game.tournament.id);
+    await ctx.client.query('SELECT id FROM tournaments WHERE id=$1 FOR UPDATE', [initial.game.tournament.id]);
+  }
   await games.lockGame(ctx.client, ctx.params.id);
   const { game } = await gameDetail(ctx);
   if (typeof ctx.body.revision !== 'string' || ctx.body.revision !== game.revision) throw new HttpError(409, 'Результат изменился. Обновите матч перед сохранением.');
