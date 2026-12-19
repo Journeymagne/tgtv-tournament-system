@@ -27,6 +27,14 @@ function canFinishTournament(user, tournament) {
     || user.organizedTournamentIds?.includes(tournamentId(tournament))));
 }
 
+// Deleting a tournament removes its games and replays ratings. Only the organizer
+// level may delete, and a completed tournament is history: only the super admin.
+function canDeleteTournament(user, tournament) {
+  if (!user) return false;
+  if (tournament?.status === 'completed') return Boolean(user.isSuperAdmin);
+  return canFinishTournament(user, tournament);
+}
+
 function canCreateTournament(user, {providerId = null} = {}) {
   if (!user) return false;
   if (isPlatformAdmin(user)) return true;
@@ -57,6 +65,7 @@ function tournamentPermissions(user, tournament) {
   return {
     canAdmin,
     canFinish: canFinishTournament(user, tournament),
+    canDelete: canDeleteTournament(user, tournament),
     canManageJudges: canManageJudges(user, tournament),
     role: user?.isSuperAdmin ? "super_admin" : organizer ? "organizer" : canAdmin ? "judge" : "player"
   };
@@ -76,5 +85,5 @@ function userCapabilities(user) {
   };
 }
 
-module.exports = { isPlatformAdmin, canManageTournament, canManageJudges, canFinishTournament, canCreateTournament,
+module.exports = { isPlatformAdmin, canManageTournament, canManageJudges, canFinishTournament, canDeleteTournament, canCreateTournament,
   canOpenAdministration, tournamentPermissions, userCapabilities, canCreateLeague, canManageLeague };

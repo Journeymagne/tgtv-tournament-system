@@ -601,12 +601,12 @@ function adminTournamentMenu(data, editButton = "") {
             </button>` : ""}
           </div>
           ${maintenance ? `<div class="tournament-settings-group">${maintenance}</div>` : ""}
-          <div class="tournament-settings-group">
+          ${tournament.viewer?.canDelete ? `<div class="tournament-settings-group">
             <button type="button" data-admin-tournament-action="delete">
               <svg class="inline-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>
               ${t("admin.tournament.detail.delete")}
             </button>
-          </div>
+          </div>` : ""}
         </div>
       </details>
     </div>
