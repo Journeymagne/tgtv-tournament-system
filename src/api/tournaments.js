@@ -1,7 +1,7 @@
 const { registrationAnswerSnapshot } = require("../domain/tournaments/registration-fields");
 const { opsForGame } = require("../../public/game-data");
 const { HttpError, ValidationError } = require("../http/io");
-const { canManageTournament, canFinishTournament, tournamentPermissions } = require("../domain/access");
+const { canManageTournament, canFinishTournament, canDeleteTournament, tournamentPermissions } = require("../domain/access");
 const tournamentsRepo = require("../db/repositories/tournaments");
 const participantsRepo = require("../db/repositories/tournament-participants");
 const roundsRepo = require("../db/repositories/tournament-rounds");
@@ -563,8 +563,13 @@ async function updateAdmin({ client, user, params, body }) {
   return { tournament: { ...tournamentSummaryView(updated), registrationFields: updated.registrationFields }, preparationChanged };
 }
 
-async function deleteAdmin({ client, params }) {
+async function deleteAdmin({ client, user, params }) {
   const tournament = await requireTournament(client, params.id, { forUpdate: true });
+  if (!canDeleteTournament(user, tournament)) {
+    throw new HttpError(403, tournament.status === TOURNAMENT_STATUSES.COMPLETED
+      ? "Only the super administrator can delete a completed tournament"
+      : "Only the organizer can delete this tournament");
+  }
   if (tournament.participantMode === "team") {
     const teamTournaments = require("./team-tournaments");
     const deletedGames = await teamTournaments.deleteTournamentGames(client, tournament.id);
