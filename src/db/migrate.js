@@ -174,7 +174,8 @@ const MIGRATIONS = [
   require("./migrations/174_tournament_swap_release_notes"),
   require("./migrations/175_public_pages_swiss_release_notes"),
   require("./migrations/176_training_blades_of_khaine"),
-  require("./migrations/177_blades_of_khaine_release_notes")
+  require("./migrations/177_blades_of_khaine_release_notes"),
+  require("./migrations/178_training_english_release_notes")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `

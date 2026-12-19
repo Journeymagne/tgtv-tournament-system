@@ -5,6 +5,18 @@
   const entries = [
     {
       date: '2026-12-19',
+      version: '1.10.23',
+      ru: { title: 'Английская версия тренажёра', items: [
+        'Перевели подписи к статистике, результаты, историю сессий, источники и сообщения об ошибках.',
+        'Обновили английские формулировки KT-018 и KT-026. История сохраняет прежние версии вопросов.'
+      ] },
+      en: { title: 'English translation updates', items: [
+        'Statistics, results, session history, sources and error messages now have English labels.',
+        'Updated the English wording of KT-018 and KT-026. Past sessions keep the original question versions.'
+      ] }
+    },
+    {
+      date: '2026-12-19',
       version: '1.10.22',
       ru: { title: 'Blades of Khaine', items: [
         'В новом курсе 98 вопросов по правилам команды и FAQ на русском и английском.',

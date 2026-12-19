@@ -221,17 +221,32 @@
     "section": "Page 2: Shoot; Fight"
   },
   "kt-018": {
-    "original": "[\"Основы\",\"Как трактуется натуральная 1 при обычном броске атаки или защиты, до применения специальных правил сохранения кубиков?\",\"Как критический успех\",\"Как провал\",\"Как успех при наличии укрытия\",\"Как возможность автоматически бросить ещё один кубик\",\"Натуральная 1 не проходит обычную проверку атаки или защиты. Специальные правила могут отдельно менять то, какие результаты сохраняются.\",\"Стр. 2: Shoot; Fight\"]",
+    "original": "[\"Основы\",\"Как трактуется единица на кубе при броске атаки или защиты, до применения специальных правил сохранения кубиков?\",\"Как критический успех\",\"Как провал\",\"Как успех при наличии укрытия\",\"Как возможность автоматически бросить ещё один кубик\",\"Натуральная единица не проходит обычную проверку атаки или защиты. Специальные правила могут отдельно менять то, какие результаты сохраняются.\",\"Стр. 2: Shoot; Fight\"]",
     "topic": "Basics",
-    "question": "How is a natural 1 treated on a normal attack or defense roll, before special dice retention rules apply?",
+    "question": "How do you treat a roll of 1 on an attack or defence die before applying any special rules for retaining dice?",
     "options": [
-      "Like a critical success",
-      "Like a failure",
-      "Like success with cover",
-      "As an option to automatically roll another die"
+      "As a critical success",
+      "As a fail",
+      "As a success if the operative has cover",
+      "As a chance to roll another die automatically"
     ],
-    "explanation": "A natural 1 fails a normal attack or defense check. Special rules may separately change which results are saved.",
-    "section": "Page 2: Shoot; Fight"
+    "explanation": "A roll of 1 normally fails on an attack or defence die. Special rules can change which results you retain.",
+    "section": "Page 2: Shoot; Fight",
+    "versions": [
+      {
+        "original": "[\"Основы\",\"Как трактуется натуральная 1 при обычном броске атаки или защиты, до применения специальных правил сохранения кубиков?\",\"Как критический успех\",\"Как провал\",\"Как успех при наличии укрытия\",\"Как возможность автоматически бросить ещё один кубик\",\"Натуральная 1 не проходит обычную проверку атаки или защиты. Специальные правила могут отдельно менять то, какие результаты сохраняются.\",\"Стр. 2: Shoot; Fight\"]",
+        "topic": "Basics",
+        "question": "How is a natural 1 treated on a normal attack or defense roll, before special dice retention rules apply?",
+        "options": [
+          "Like a critical success",
+          "Like a failure",
+          "Like success with cover",
+          "As an option to automatically roll another die"
+        ],
+        "explanation": "A natural 1 fails a normal attack or defense check. Special rules may separately change which results are saved.",
+        "section": "Page 2: Shoot; Fight"
+      }
+    ]
   },
   "kt-019": {
     "original": "[\"Стрельба\",\"Цель находится в укрытии и получает обычный cover save, без улучшений от Vantage или других правил. Что она может сделать с одним кубиком защиты?\",\"Сохранить его как критический успех\",\"Добавить его к трём обычным кубикам\",\"Сохранить его как обычный успех без броска\",\"Заменить его автоматическим провалом противника\",\"Один из кубиков защиты можно не бросать и сразу сохранить как обычный успех. Это заменяет бросок этого кубика, а не добавляет новый.\",\"Стр. 2: Shoot, шаг 4\"]",
@@ -325,17 +340,32 @@
     "section": "Page 3: Weapon Rules - Silent"
   },
   "kt-026": {
-    "original": "[\"Основы\",\"Во втором turning point Анна имела инициативу. В третьем итоговые результаты бросков на инициативу, после всех изменений и перебросов, равны 4. Кто решает, у кого будет инициатива?\",\"Анна, потому что имела её раньше\",\"Соперник Анны, у которого раньше её не было\",\"Игрок с большим числом CP\",\"Никто: оба обязаны повторять бросок до разных результатов\",\"При равенстве результатов решение принимает игрок без инициативы в предыдущем turning point. Он может выбрать любого игрока.\",\"Стр. 1: Strategy Phase\"]",
+    "original": "[\"Основы\",\"Во втором turning point Анна имела инициативу. В третьем оба итоговых значения кубов на инициативу, после всех изменений и перебросов, равны 4. Кто решает, у кого будет инициатива?\",\"Анна, потому что имела её раньше\",\"Соперник Анны, у которого раньше её не было\",\"Игрок с большим числом CP\",\"Никто: оба обязаны повторять бросок до разных результатов\",\"При равенстве результатов решение принимает игрок без инициативы в предыдущем turning point. Он может выбрать любого игрока.\",\"Стр. 1: Strategy Phase\"]",
     "topic": "Basics",
-    "question": "In the second turning point Anna had the initiative. In the third, the final results of initiative rolls, after all changes and re-rolls, are 4. Who decides who will have initiative?",
+    "question": "Anna had the initiative in the second turning point. In the third, both players roll a 4 for initiative after all modifiers and re-rolls. Who decides which player has the initiative?",
     "options": [
-      "Anna, because she had initiative previously",
-      "Anna’s opponent, who did not have initiative previously",
+      "Anna, because she had the initiative last time",
+      "Anna’s opponent, who did not have the initiative last time",
       "The player with more CP",
-      "Neither: both must re-roll until the results differ"
+      "Neither player. Both must re-roll until the results differ."
     ],
-    "explanation": "In case of equality of results, the decision is made by the player without initiative in the previous turning point. He can choose any player.",
-    "section": "Page 1: Strategy Phase"
+    "explanation": "On a tie, the player who did not have the initiative in the previous turning point decides. They can choose either player.",
+    "section": "Page 1: Strategy Phase",
+    "versions": [
+      {
+        "original": "[\"Основы\",\"Во втором turning point Анна имела инициативу. В третьем итоговые результаты бросков на инициативу, после всех изменений и перебросов, равны 4. Кто решает, у кого будет инициатива?\",\"Анна, потому что имела её раньше\",\"Соперник Анны, у которого раньше её не было\",\"Игрок с большим числом CP\",\"Никто: оба обязаны повторять бросок до разных результатов\",\"При равенстве результатов решение принимает игрок без инициативы в предыдущем turning point. Он может выбрать любого игрока.\",\"Стр. 1: Strategy Phase\"]",
+        "topic": "Basics",
+        "question": "In the second turning point Anna had the initiative. In the third, the final results of initiative rolls, after all changes and re-rolls, are 4. Who decides who will have initiative?",
+        "options": [
+          "Anna, because she had initiative previously",
+          "Anna’s opponent, who did not have initiative previously",
+          "The player with more CP",
+          "Neither: both must re-roll until the results differ"
+        ],
+        "explanation": "In case of equality of results, the decision is made by the player without initiative in the previous turning point. He can choose any player.",
+        "section": "Page 1: Strategy Phase"
+      }
+    ]
   },
   "kt-027": {
     "original": "[\"Основы\",\"Началась Strategy phase второго turning point. Вы не получили инициативу. Сколько CP вы получаете в эту фазу по базовым правилам?\",\"0 CP\",\"1 CP\",\"2 CP\",\"3 CP\",\"Начиная со второго turning point игрок без инициативы получает 2 CP. Игрок с инициативой получает 1 CP.\",\"Стр. 1: Strategy Phase\"]",

@@ -77,4 +77,37 @@ test('browser localization helper exports the same behavior and trainer scripts 
   vm.runInContext(fs.readFileSync(require.resolve('../../public/training/question-language'), 'utf8'), context);
   assert.equal(context.KTTrainingQuestionLanguage.localize(bank[0], 'en', translations).question, translations[bank[0].id].question);
   new vm.Script(fs.readFileSync(require.resolve('../../public/training/app'), 'utf8'));
+  new vm.Script(fs.readFileSync(require.resolve('../../public/training/moderation'), 'utf8'));
+});
+
+test('English training UI translates progress, question counts, review labels and validation errors', () => {
+  const window = { KTAppearance: { locale: 'en' }, addEventListener() {} };
+  const document = { title: 'Тренажёр правил Kill Team — KT Companion',
+    head: { querySelectorAll: () => [] },
+    body: { dataset: { companionSection: 'training' }, querySelectorAll: () => [] },
+    createTreeWalker: () => ({ nextNode: () => null }) };
+  const context = vm.createContext({ window, document, NodeFilter: { SHOW_TEXT: 4 },
+    MutationObserver: class { observe() {} }, queueMicrotask: fn => fn() });
+  for (const script of ['companion-i18n', 'training/i18n']) {
+    vm.runInContext(fs.readFileSync(require.resolve('../../public/' + script), 'utf8'), context);
+  }
+  const { text } = window.KTUI;
+  assert.equal(document.title, 'Kill Team rules trainer — KT Companion');
+  assert.equal(text('ТОЧНОСТЬ'), 'ACCURACY');
+  assert.equal(text('20 верных из 22 ответов'), '20 of 22 correct');
+  assert.equal(text('0 верных из 1 ответов'), '0 of 1 correct');
+  assert.equal(text('1 вопросов · ещё не изучали'), '1 question · not yet studied');
+  assert.equal(text('Вопрос 4: ошибка'), 'Question 4: incorrect');
+  assert.equal(text('Вопрос: от 5 до 4000 символов.'), 'Question must be 5–4000 characters long.');
+  const intro = fs.readFileSync(require.resolve('../../public/training/app'), 'utf8').match(/<h1>KNOW THY .*?<\/h1><p>([^<]+)<\/p>/)[1];
+  assert.equal(text(intro), 'Check your rules knowledge, review tricky situations and prepare for your next game.');
+  for (const sample of ['409 вопросов · Kill Team 2024', 'УРОВЕНЬ 03', '12 проверено', '10 верно',
+    'Blades of Khaine · Veteran · 4 из 20 ответов', '98 из 408 вопросов', '11 записей · последние 100',
+    'Разберите 1 ошибок ниже. Вопросы доступны и в разделе «База вопросов».', 'Уровень 2 · Жалоб: 3',
+    'Точность по теме — 91%. Повторите вопросы этой темы и закрепите знания.', 'Вопрос снят с выдачи и отправлен на модерацию.',
+    ...bank.flatMap(q => [q.source.title, ...(q.references || []).map(ref => ref.title)])]) {
+    assert.doesNotMatch(text(sample), /[а-яё]/i, sample);
+  }
+  window.KTAppearance.locale = 'ru';
+  assert.equal(text('20 верных из 22 ответов'), '20 верных из 22 ответов');
 });

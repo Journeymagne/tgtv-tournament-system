@@ -2,6 +2,10 @@
 
 KT Companion release history, newest first.
 
+## 1.10.23 — 19 December 2026
+
+- Know Thy Kill Team now shows statistics, training history, results, sources and error messages in English when you select English. We updated two question translations and removed the progress reminder from the training header.
+
 ## 1.10.22 — 19 December 2026
 
 - Know Thy Kill Team now offers a Blades of Khaine course with 98 questions in English and Russian, including scenarios from the FAQ. Choose one of four difficulty levels or mix them in a single session. Answer every question correctly at least once to earn the title.
