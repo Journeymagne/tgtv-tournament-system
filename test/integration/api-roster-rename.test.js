@@ -218,20 +218,18 @@ test("a captain who leaves the team loses captaincy and roster rights; the organ
   assert.equal(replacement.roster.captainUserId, remaining[1].userId);
 });
 
-test("removing a captain only makes the rosters they left incomplete, including both doubles formats", async () => {
+for (const pairingType of ["doubles", "wtc_doubles"]) test(`${pairingType}: removing a captain only makes the roster they left incomplete`, async () => {
   const pairs = [];
-  for (const pairingType of ["doubles", "wtc_doubles"]) {
-    const { tournament } = await expect(admin.http.post("/api/admin/tournaments", {
-      name: `Pairs ${pairingType}`, startsAt: "2026-09-20T10:00:00.000Z", participantMode: "team",
-      format: "swiss", teamSize: 2, pairingType, venueMode: "irl", swissRoundCount: 1
+  const { tournament } = await expect(admin.http.post("/api/admin/tournaments", {
+    name: `Pairs ${pairingType}`, startsAt: "2026-09-20T10:00:00.000Z", participantMode: "team",
+    format: "swiss", teamSize: 2, pairingType, venueMode: "irl", swissRoundCount: 1
+  }), 201);
+  for (const offset of [0, 2]) {
+    const { roster: pair } = await expect(admin.http.post(`/api/admin/tournaments/${tournament.id}/rosters`, {
+      teamId: roster.teamId, name: `Pair ${offset}`, captainUserId: players[offset].id,
+      members: players.slice(offset, offset + 2).map(person => ({ userId: person.id, faction: "Kommandos" }))
     }), 201);
-    for (const offset of [0, 2]) {
-      const { roster: pair } = await expect(admin.http.post(`/api/admin/tournaments/${tournament.id}/rosters`, {
-        teamId: roster.teamId, name: `Pair ${offset}`, captainUserId: players[offset].id,
-        members: players.slice(offset, offset + 2).map(person => ({ userId: person.id, faction: "Kommandos" }))
-      }), 201);
-      pairs.push({ id: pair.id, affected: offset === 0 });
-    }
+    pairs.push({ id: pair.id, affected: offset === 0 });
   }
   const { rows: [membership] } = await getPool().query(
     "SELECT id FROM player_team_memberships WHERE team_id=$1 AND user_id=$2 AND ended_at IS NULL", [roster.teamId, players[0].id]);
