@@ -243,10 +243,13 @@ test('training scope withdraws excluded killzones while preserving earned progre
 
   assert.deepEqual(await migrate(pool), MIGRATIONS.filter(m => m.version >= 66).map(m => m.version));
   const catalog = await catalogStore.load(pool);
-  assert.equal(catalog.revision, beforeRevision + 3, 'scope withdrawal, team-bank import and Approved Ops 2026 each publish a revision');
+  assert.equal(catalog.revision, beforeRevision + 4, 'scope withdrawal, two team imports and Approved Ops 2026 each publish a revision');
   assert.equal(catalog.questions.filter(q => !q.team && !q.course).length, 300, 'archived core IDs remain available for historical answers');
   assert.equal(catalog.active.filter(q => !q.team).length, 284);
-  assert.deepEqual(catalog.active.filter(q => q.team === 'hand-of-the-archon').map(q => q.id), bank.teamQuestions.map(q => q.id));
+  for (const team of ['hand-of-the-archon', 'blades-of-khaine']) {
+    assert.deepEqual(catalog.active.filter(q => q.team === team).map(q => q.id),
+      bank.teamQuestions.filter(q => q.team === team).map(q => q.id));
+  }
   assert.deepEqual(catalog.questions.filter(q => q.status === 'deleted' && !retiredTacIds.includes(q.id)).map(q => q.id), excludedIds);
   const afterQuestions = (await pool.query('SELECT * FROM knowthykt.training_questions ORDER BY id')).rows;
   for (const question of beforeQuestions) {

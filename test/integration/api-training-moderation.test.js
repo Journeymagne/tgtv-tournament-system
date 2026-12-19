@@ -291,7 +291,7 @@ test('core selection starts a short session containing only new questions and mi
   assert.deepEqual(new Set(result.state.active.items.map(i => i.questionId)), new Set([fresh, wrong]));
 });
 
-for (const team of ['core', 'hand-of-the-archon']) test(`${team} mistakes return in short sessions until corrected, then the pool is exhausted`, async () => {
+for (const team of ['core', 'hand-of-the-archon', 'blades-of-khaine']) test(`${team} mistakes return in short sessions until corrected, then the pool is exhausted`, async () => {
   const user = await actor();
   const questions = (await request('questions')).questions.filter(q =>
     require('../../public/training/team-courses').matches(q, team, 'mixed', 'legacy') && q.status === 'active');

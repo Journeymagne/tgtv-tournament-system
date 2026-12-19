@@ -56,7 +56,7 @@
   } };
   try {
     const [bank, identity, translations] = await Promise.all([api.questions(), window.KTCompanion.ready.catch(() => ({ user: null })),
-      fetch('/training/questions-en.json?v=1.10.7').then(response => { if (!response.ok) throw Error('Could not load question translations.'); return response.json(); })]);
+      fetch('/training/questions-en.json?v=1.10.22').then(response => { if (!response.ok) throw Error('Could not load question translations.'); return response.json(); })]);
     questionTranslations = translations;
     if (sessionIdentity === undefined) sessionIdentity = identity.user?.id ?? null;
     if (!Array.isArray(bank.questions)) throw Error('Не удалось загрузить банк вопросов.');
@@ -108,7 +108,7 @@
   const answered = session => session.items.filter(item => item.selected !== null).length;
   const badge = level => `<span class="badge level-${level}"><span>${'ⅠⅡⅢⅣ'[level - 1]}</span> ${levelNames[level]}</span>`;
   const sourceLink = q => `<a class="source-link" href="${esc(q.source.url)}" target="_blank" rel="noopener noreferrer">${esc(q.source.title)} · ${esc(q.source.section)} <span aria-hidden="true">↗</span></a>`
-    + (q.references || []).map(ref => `<a class="source-link additional-source" href="${esc(ref.url)}" target="_blank" rel="noopener noreferrer" data-ui-skip>Wahapedia · ${esc(ref.title)} ↗</a>`).join('');
+    + (q.references || []).map(ref => `<a class="source-link additional-source" href="${esc(ref.url)}" target="_blank" rel="noopener noreferrer" data-ui-skip>${/^https:\/\/(?:www\.)?wahapedia\.ru\//i.test(ref.url) ? 'Wahapedia · ' : ''}${esc(ref.title)} ↗</a>`).join('');
   function notify(text) {
     clearTimeout(toastTimer);
     $('#toast').textContent = text;

@@ -5147,5 +5147,1279 @@
     ],
     "explanation": "Remove both Plan markers, including the carried one. The friendly-controlled marker scores 1 VP; the enemy-controlled marker scores 0. Total: 1 VP.",
     "section": "Intercept Enemy Plans — Victory Points — control and removal of all Plan markers"
+  },
+  "bok-001": {
+    "original": "[\"Archetypes\",\"Вы выставляете экзарха Dire Avenger, двух Dire Avenger Warriors, трёх Howling Banshees и двух Striking Scorpions. Какой выбор архетипов у этой команды?\",\"Только Seek & Destroy, поскольку нет единоличного большинства\",\"Любой из четырёх архетипов\",\"Seek & Destroy, Security или Recon\",\"Только Security, поскольку экзарх — Dire Avenger\",\"С учётом экзарха счёт по аспектам 3–3–2. При равенстве лидирующих аспектов можно выбрать любой из их архетипов. Seek & Destroy доступен при любом составе.\",\"PDF, с. 3 · Archetypes\"]",
+    "topic": "Archetypes",
+    "question": "You deploy a Dire Avenger Exarch, two Dire Avenger Warriors, three Howling Banshees and two Striking Scorpions. Which archetypes can you choose from?",
+    "options": [
+      "Only Seek & Destroy because there is no outright majority",
+      "Any of the four",
+      "Seek & Destroy, Security or Recon",
+      "Only Security because the Exarch is a Dire Avenger"
+    ],
+    "explanation": "Counting the Exarch gives a 3–3–2 split. Either tied Aspect can supply its archetype. Seek & Destroy is always available.",
+    "section": "Archetypes · p. 3"
+  },
+  "bok-002": {
+    "original": "[\"Operatives • Dire Avenger Exarch\",\"Вы хотите выставить экзарха Dire Avenger с shimmershield. Какой комплект разрешён?\",\"Twin shuriken catapult и shimmershield\",\"Diresword и shimmershield\",\"Shuriken catapult, fists и shimmershield\",\"Shuriken pistol и shimmershield\",\"Щит занимает то же место в комплекте, что и пистолет. В пару к нему берут diresword или power weapon.\",\"PDF, с. 3 · Operatives • Dire Avenger Exarch\"]",
+    "topic": "Operatives • Dire Avenger Exarch",
+    "question": "You want a Dire Avenger Exarch with a shimmershield. Which loadout is legal?",
+    "options": [
+      "Twin shuriken catapult and shimmershield",
+      "Diresword and shimmershield",
+      "Shuriken catapult, fists and shimmershield",
+      "Shuriken pistol and shimmershield"
+    ],
+    "explanation": "The shield occupies the pistol slot. Pair it with a diresword or power weapon.",
+    "section": "Operatives • Dire Avenger Exarch · p. 3"
+  },
+  "bok-003": {
+    "original": "[\"Defence Tactics\",\"Dire Avenger Warrior оспаривает маркер цели. Он начинает Fight с противником, который сам маркер не оспаривает. Какое правило получают fists?\",\"Balanced\",\"Rending\",\"Никакого дополнительного правила\",\"Ceaseless\",\"Достаточно того, что сам Dire Avenger оспаривает маркер. В этой ситуации Defence Tactics распространяется и на его оружие ближнего боя.\",\"PDF, с. 1 · Defence Tactics\"]",
+    "topic": "Defence Tactics",
+    "question": "A Dire Avenger Warrior contests an objective marker and fights an enemy that does not. What do the Warrior’s fists gain?",
+    "options": [
+      "Balanced",
+      "Rending",
+      "No additional rule",
+      "Ceaseless"
+    ],
+    "explanation": "The Avenger contests the marker, so Defence Tactics applies to the Warrior’s melee weapons too.",
+    "section": "Defence Tactics · p. 1"
+  },
+  "bok-004": {
+    "original": "[\"Shimmershield\",\"Экзарх взял shimmershield. Противник стреляет из оружия с Piercing 1. Какого из союзников защитит щит?\",\"Любого воина, если экзарх видит стрелка\",\"Видимого экзарху воина в 3″ от него\",\"Скрытую от экзарха стеной банши в 1″ от него\",\"Видимого экзарху скорпиона в 2″ от него\",\"Проверьте расстояние и видимость от экзарха до цели выстрела. Если оба условия выполнены, при этой стрельбе Piercing игнорируется.\",\"PDF, с. 1 · Shimmershield\"]",
+    "topic": "Shimmershield",
+    "question": "An Exarch has a shimmershield. An enemy fires a Piercing 1 weapon. Which ally does the shield protect?",
+    "options": [
+      "Any Warrior if the Exarch sees the shooter",
+      "A visible Warrior 3″ away",
+      "A Banshee 1″ away hidden from the Exarch by a wall",
+      "A Scorpion visible to the Exarch 2″ away"
+    ],
+    "explanation": "Check visibility and distance from the Exarch to the target. A visible ally within 2″ ignores Piercing for that shot.",
+    "section": "Shimmershield · p. 1"
+  },
+  "bok-005": {
+    "original": "[\"Banshee Mask\",\"Howling Banshee Warrior выполняет Fight. У противника базовый Hit 3+ в ближнем бою, он уже ранен. На какой результат он попадает при отсутствии других модификаторов?\",\"6+\",\"4+\",\"5+\",\"3+\",\"Ранение и Banshee Mask ухудшают Hit на единицу, но между собой не складываются. Для этого боя достаточно результата 4+.\",\"PDF, с. 2 · Banshee Mask\"]",
+    "topic": "Banshee Mask",
+    "question": "A Howling Banshee Warrior fights an injured enemy whose base melee Hit is 3+. With no other modifiers, what does the enemy need to hit?",
+    "options": [
+      "6+",
+      "4+",
+      "5+",
+      "3+"
+    ],
+    "explanation": "The penalties from injury and Banshee Mask do not stack. Hit worsens by one to 4+.",
+    "section": "Banshee Mask · p. 2"
+  },
+  "bok-006": {
+    "original": "[\"Mandiblasters\",\"Противник с двумя оставшимися ранами начинает Fight против Striking Scorpion Warrior. Может ли скорпион сразу вывести его из строя с помощью Mandiblasters?\",\"Да, если скорпион сохранил хотя бы один успех\",\"Да, сразу после броска кубиков атаки\",\"Да, до броска кубиков атаки\",\"Нет, сейчас скорпион отвечает на чужой Fight\",\"Mandiblasters срабатывают, когда сам скорпион выполняет Fight. Ответные удары в чужом действии этого условия не выполняют.\",\"PDF, с. 2 · Mandiblasters\"]",
+    "topic": "Mandiblasters",
+    "question": "An enemy with two wounds left initiates a Fight against a Striking Scorpion Warrior. Can the Scorpion immediately incapacitate it with Mandiblasters?",
+    "options": [
+      "Yes, with at least one retained success",
+      "Yes, just after rolling attack dice",
+      "Yes, before rolling attack dice",
+      "No, the Scorpion is retaliating"
+    ],
+    "explanation": "Mandiblasters trigger when the Scorpion performs the Fight action. Here the enemy performed it.",
+    "section": "Mandiblasters · p. 2"
+  },
+  "bok-008": {
+    "original": "[\"Acrobatic\",\"Банши с Move 7″ использует Acrobatic при Charge. До позиции, в которой можно закончить Charge, нужно пройти 8″ по горизонтали. Достаточно ли дальности?\",\"Да, при Charge всегда доступны 9″\",\"Да, если маршрут проходит через противника\",\"Да, если банши заканчивает движение на той же высоте\",\"Нет, предел такого Charge — 7″\",\"Acrobatic позволяет обойти ограничения на маршрут, но ограничивает дальность Charge текущим значением Move. Здесь нужен лишний дюйм.\",\"PDF, с. 4 · Acrobatic\"]",
+    "topic": "Acrobatic",
+    "question": "A Banshee with Move 7″ uses Acrobatic during a Charge. The nearest legal end position requires 8″ of horizontal movement. Can she reach it?",
+    "options": [
+      "Yes, a Charge always allows 9″",
+      "Yes, if she passes through an enemy",
+      "Yes, if she finishes at the same height",
+      "No, this Charge is capped at 7″"
+    ],
+    "explanation": "Acrobatic opens up more routes but caps Charge distance at the current Move stat. She is 1″ short.",
+    "section": "Acrobatic · p. 4"
+  },
+  "bok-009": {
+    "original": "[\"Scream-that-steals\",\"Противник начал Fight против банши. В начале шага Resolve Attack Dice у банши есть обычный успех, которым можно заблокировать успех противника. Что она может сделать с ним через Scream-that-steals?\",\"Сохранить его и заставить противника пропустить первый удар\",\"Повысить его до критического успеха\",\"Потратить его на блок до первого удара противника\",\"Нанести им урон до первого удара противника\",\"Техника работает и при ответных ударах. В начале разрешения кубиков банши может разыграть один успех вне очереди, потратив его на блок.\",\"PDF, с. 4 · Scream-that-steals\"]",
+    "topic": "Scream-that-steals",
+    "question": "An enemy initiates a Fight against a Banshee. At the start of Resolve Attack Dice she has a normal success that can block an enemy success. What can Scream-that-steals do with it?",
+    "options": [
+      "Keep it and force the enemy to skip the first strike",
+      "Upgrade it to a critical success",
+      "Block before the enemy’s first strike",
+      "Deal damage before the enemy’s first strike"
+    ],
+    "explanation": "The technique also works while retaliating. One success can be resolved early to block.",
+    "section": "Scream-that-steals · p. 4"
+  },
+  "bok-010": {
+    "original": "[\"Shriek-that-kills\",\"У банши с mirrorswords нет пистолета. Перед ней допустимая цель в 5″. Может ли экзарх выполнить Shoot с помощью Shriek-that-kills и сколько кубиков бросит?\",\"Да, 6 кубиков\",\"Нет, для техники нужен пистолет\",\"Да, 4 кубика по профилю пистолета\",\"Да, 5 кубиков\",\"Техника даёт собственный профиль дальнего боя до конца Shoot. У него пять атак и дальность 6″.\",\"PDF, с. 4 · Shriek-that-kills\"]",
+    "topic": "Shriek-that-kills",
+    "question": "A Howling Banshee Exarch with mirrorswords has no pistol. A valid target is 5″ away. Can she Shoot using Shriek-that-kills and how many dice would she roll?",
+    "options": [
+      "Yes, six",
+      "No, the technique requires a pistol",
+      "Yes, four using the pistol profile",
+      "Yes, five"
+    ],
+    "explanation": "The technique supplies a ranged weapon for that Shoot action. It has five attacks and a range of 6″.",
+    "section": "Shriek-that-kills · p. 4"
+  },
+  "bok-011": {
+    "original": "[\"Death of a Thousand Blades\",\"В пределах 2″ от основной цели стоят три противника. Каждый подходит как вторичная цель для Torrent. Скольких оперативников суммарно может атаковать Dire Avenger одним Shoot с Death of a Thousand Blades?\",\"Одного\",\"Двоих\",\"Четверых\",\"Троих\",\"Техника разрешает выбрать одну вторичную цель. Вместе с основной это две цели, даже если рядом есть другие подходящие оперативники.\",\"PDF, с. 5 · Death of a Thousand Blades\"]",
+    "topic": "Death of a Thousand Blades",
+    "question": "Three enemies within 2″ of the primary target all qualify as secondary targets for Torrent. How many operatives in total can a Dire Avenger shoot with Death of a Thousand Blades in one Shoot action?",
+    "options": [
+      "One",
+      "Two",
+      "Four",
+      "Three"
+    ],
+    "explanation": "The technique allows one secondary target in addition to the primary target.",
+    "section": "Death of a Thousand Blades · p. 5"
+  },
+  "bok-012": {
+    "original": "[\"Unstinting, Immovable\",\"При защите Dire Avenger сохранил один обычный успех и выбросил два провала. Каким станет итог после применения Unstinting, Immovable?\",\"Два обычных успеха\",\"Три обычных успеха\",\"Один обычный успех и повторный бросок двух кубиков\",\"Один критический и один обычный успех\",\"Один провал сбрасывают, второй сохраняют как обычный успех. Первоначальный успех остаётся.\",\"PDF, с. 5 · Unstinting, Immovable\"]",
+    "topic": "Unstinting, Immovable",
+    "question": "A Dire Avenger has one normal defence success and two failed rolls. What is the result after using Unstinting, Immovable?",
+    "options": [
+      "Two normal successes",
+      "Three normal successes",
+      "One normal success and two re-rolls",
+      "One critical and one normal success"
+    ],
+    "explanation": "Discard one fail to retain the other as a normal success. Keep the original success.",
+    "section": "Unstinting, Immovable · p. 5"
+  },
+  "bok-013": {
+    "original": "[\"Patient Stalk, Sudden Blow\",\"Скорпион с приказом Conceal применил Patient Stalk, Sudden Blow во время Reposition. Он прошёл через зоны контроля двух противников и закончил движение вне обеих зон. Как можно нанести урон этой техникой?\",\"После движения каждый из двоих получает D3+2\",\"Каждый получает 2 урона в момент сближения\",\"Один бросок D3+2 делится между обоими\",\"После движения один выбранный противник получает D3+2\",\"После перемещения выберите одного из тех, в чью зону контроля заходил скорпион. Только эта модель получает урон.\",\"PDF, с. 6 · Patient Stalk, Sudden Blow\"]",
+    "topic": "Patient Stalk, Sudden Blow",
+    "question": "A concealed Scorpion uses Patient Stalk, Sudden Blow during Reposition. It moves within control range of two enemies and ends outside both ranges. How can the technique deal damage?",
+    "options": [
+      "Both suffer D3+2 after the move",
+      "Each suffers 2 on approach",
+      "Split one D3+2 roll between both",
+      "One chosen enemy suffers D3+2 after the move"
+    ],
+    "explanation": "After moving, choose one enemy whose control range the Scorpion entered. Only that operative suffers the damage.",
+    "section": "Patient Stalk, Sudden Blow · p. 6"
+  },
+  "bok-014": {
+    "original": "[\"Strike and Fade\",\"Скорпион с приказом Engage вывел противника из строя ответным ударом. До ближайшего другого противника 4″. Что позволяет сделать Strike and Fade?\",\"Выполнить бесплатный Reposition вместо смены приказа\",\"Сменить приказ только в собственной активации\",\"Сменить приказ на Conceal и по желанию выполнить бесплатный Dash\",\"Выполнить Dash, сохранив Engage\",\"Техника доступна и при ответных ударах. Если в пределах 3″ больше нет противников, приказ меняется, а Dash остаётся на выбор игрока.\",\"PDF, с. 6 · Strike and Fade\"]",
+    "topic": "Strike and Fade",
+    "question": "A Scorpion on Engage incapacitates an enemy while retaliating. The nearest remaining enemy is 4″ away. What does Strike and Fade allow?",
+    "options": [
+      "A free Reposition instead of changing order",
+      "An order change only in its own activation",
+      "Change to Conceal and optionally perform a free Dash",
+      "Dash while keeping Engage"
+    ],
+    "explanation": "Retaliation qualifies. With no enemy within 3″ the order changes and the Dash is optional.",
+    "section": "Strike and Fade · p. 6"
+  },
+  "bok-015": {
+    "original": "[\"Forewarned\",\"В готового к активации воина стреляют. На кубиках защиты выпали 1, 1 и 2. Какие кубики разрешает перебросить Forewarned за эту защиту?\",\"Обе единицы и двойку\",\"Обе единицы\",\"Одну единицу и двойку\",\"Только один кубик, даже если два результата совпадают\",\"Игрок выбирает одно выпавшее значение. Можно перебросить любое число кубиков с этим значением.\",\"PDF, с. 7 · Forewarned\"]",
+    "topic": "Forewarned",
+    "question": "A ready Warrior is shot. The defence dice show 1, 1 and 2. Which dice can Forewarned re-roll together?",
+    "options": [
+      "Both 1s and the 2",
+      "Both 1s",
+      "One 1 and the 2",
+      "Only one die even if two results match"
+    ],
+    "explanation": "Choose one numerical result. You can re-roll any number of dice showing that result.",
+    "section": "Forewarned · p. 7"
+  },
+  "bok-016": {
+    "original": "[\"Dance of Death\",\"Два союзника разных аспектов стоят ровно в 6″ и видят друг друга. Что позволяет сделать Dance of Death?\",\"Переместить каждого на 6″ в любом направлении\",\"Поменять их местами\",\"Поставить обоих рядом в прежней позиции одного из них\",\"Поменять их местами только при одинаковых приказах\",\"Каждая модель занимает прежнее место другой. Уловка проверяет взаимную видимость и расстояние. Приказы и аспекты могут различаться.\",\"PDF, с. 8 · Dance of Death\"]",
+    "topic": "Dance of Death",
+    "question": "Two allies of different Aspects are exactly 6″ apart and visible to each other. What can Dance of Death do?",
+    "options": [
+      "Move each 6″ in any direction",
+      "Swap their positions",
+      "Place both together at one starting position",
+      "Swap them only if their orders match"
+    ],
+    "explanation": "Each takes the other’s previous location. Mutual visibility and distance matter. Their orders and Aspects can differ.",
+    "section": "Dance of Death · p. 8"
+  },
+  "bok-017": {
+    "original": "[\"Ruthless Poise • Khaine’s Vengeance\",\"Действуют Ruthless Poise и Khaine’s Vengeance. Dire Avenger Warrior собирается выполнить Shoot из shuriken catapult. У него две допустимые цели, одна ready, другая expended. Против какой из них катапульта получит Ceaseless благодаря этим уловкам?\",\"Только против expended\",\"Только против ready\",\"Против обеих целей\",\"Ни против одной из целей\",\"Khaine’s Vengeance даёт Ceaseless при стрельбе по expended. Ruthless Poise применяется в Fight против ready и на этот выстрел не влияет.\",\"PDF, с. 8 · Ruthless Poise • Khaine’s Vengeance\"]",
+    "topic": "Ruthless Poise • Khaine’s Vengeance",
+    "question": "Ruthless Poise and Khaine’s Vengeance are active. A Dire Avenger Warrior is about to Shoot with a shuriken catapult. One valid target is ready and the other expended. Against which target do the ploys grant Ceaseless?",
+    "options": [
+      "Only the expended one",
+      "Only the ready one",
+      "Both",
+      "Neither"
+    ],
+    "explanation": "Khaine’s Vengeance applies when shooting an expended target. Ruthless Poise applies when fighting a ready enemy.",
+    "section": "Ruthless Poise • Khaine’s Vengeance · p. 8"
+  },
+  "bok-018": {
+    "original": "[\"Rune of Prophecy\",\"Вы проигрываете бросок инициативы 3 против 4. Rune of Prophecy доступна. Как можно попытаться изменить исход?\",\"После броска вычесть D3 из результата соперника\",\"Поменять местами результаты двух игроков\",\"Перебросить кубик соперника\",\"После броска прибавить D3 к своему результату\",\"Руна один раз за бой меняет ваш результат на D3 в выбранную сторону. Здесь прибавление даёт шанс сравнять счёт или выйти вперёд.\",\"PDF, с. 9 · Rune of Prophecy\"]",
+    "topic": "Rune of Prophecy",
+    "question": "You are losing the initiative roll-off 3 to 4. Rune of Prophecy is available. How can you try to change the outcome?",
+    "options": [
+      "Subtract D3 from the opponent’s result",
+      "Swap the results",
+      "Re-roll the opponent’s die",
+      "Add D3 to your own result after rolling"
+    ],
+    "explanation": "Once per battle the rune adjusts your own result by D3 in either direction. Adding can produce a tie or a win.",
+    "section": "Rune of Prophecy · p. 9"
+  },
+  "bok-019": {
+    "original": "[\"Rune of Foresight\",\"При раскрытии снаряжения для Rune of Foresight выпало 2 на D3. Когда вы получите дополнительное командное очко?\",\"В Strategy phase второго раунда\",\"Сразу при раскрытии снаряжения\",\"В Strategy phase каждого раунда, начиная со второго\",\"В конце второго раунда\",\"Результат D3 задаёт номер раунда. В его стратегической фазе команда получает ровно одно дополнительное CP.\",\"PDF, с. 10 · Rune of Foresight\"]",
+    "topic": "Rune of Foresight",
+    "question": "You roll a 2 on the D3 when revealing Rune of Foresight. When do you gain the additional CP?",
+    "options": [
+      "In the second turning point’s Strategy phase",
+      "Immediately on reveal",
+      "In every Strategy phase from the second onwards",
+      "At the end of the second turning point"
+    ],
+    "explanation": "The D3 selects the turning point. Gain one extra CP in its Strategy phase.",
+    "section": "Rune of Foresight · p. 10"
+  },
+  "bok-020": {
+    "original": "[\"Rune of Shielding\",\"При стрельбе по вашему воину два незаблокированных кубика атаки наносят по 3 нормального урона. Сколько урона получит воин, если применить Rune of Shielding и других защитных эффектов нет?\",\"2\",\"0\",\"3\",\"5\",\"Один раз за бой руна позволяет проигнорировать нормальный урон от одного кубика атаки. Второй кубик нанесёт все 3 урона.\",\"PDF, с. 10 · Rune of Shielding\"]",
+    "topic": "Rune of Shielding",
+    "question": "Two unblocked attack dice each inflict 3 Normal Dmg when shooting your Warrior. How much damage gets through if you use Rune of Shielding and have no other defensive effects?",
+    "options": [
+      "2",
+      "0",
+      "3",
+      "5"
+    ],
+    "explanation": "Once per battle, the rune ignores the Normal Dmg of one attack die. The other inflicts all 3 damage.",
+    "section": "Rune of Shielding · p. 10"
+  },
+  "bok-021": {
+    "original": "[\"Aspect Techniques • состав при расстановке\",\"Вы выставили семь скорпионов и экзарха-банши. Экзарх выбыл в первом раунде. Во втором один скорпион уже применил Patient Stalk, Sudden Blow. Может ли другой повторить эту технику в своей активации?\",\"Да, теперь все выжившие одного аспекта\",\"Да, если второй скорпион — последний готовый оперативник\",\"Да, поскольку началась другая активация\",\"Нет, лимит определил состав, выбранный для расстановки\",\"Для двойного применения одного приёма все выставленные оперативники должны принадлежать одному аспекту. Потеря единственной банши не меняет исходный состав.\",\"PDF, с. 3 · Aspect Techniques • состав при расстановке\"]",
+    "topic": "Aspect Techniques • Deployment",
+    "question": "You deployed seven Scorpions and a Banshee Exarch. The Exarch was incapacitated in turning point one. In turning point two a Scorpion uses Patient Stalk, Sudden Blow. Can another repeat it in its activation?",
+    "options": [
+      "Yes, all survivors share an Aspect",
+      "Yes, if it is the last ready operative",
+      "Yes, a new activation has started",
+      "No, the deployment roster determines the limit"
+    ],
+    "explanation": "The higher limit requires every operative selected for deployment to share an Aspect. Losing the only Banshee does not change that selection.",
+    "section": "Aspect Techniques • Deployment · p. 3"
+  },
+  "bok-022": {
+    "original": "[\"Aspect Techniques • Acrobatic • Rain of Tears\",\"Вся команда состоит из банши. Одна из них использовала Acrobatic при Charge, а затем нанесла критический удар в Fight. Противник выжил. Может ли она сразу применить Rain of Tears?\",\"Да, поскольку техники разные\",\"Да, но после этого ни одна банши не сможет использовать Acrobatic в раунде\",\"Да, только если это первый Rain of Tears в раунде\",\"Нет, она уже применила технику в этой активации\",\"Одноаспектный состав повышает раундовый лимит каждого приёма. Лимит одной техники за активацию сохраняется.\",\"PDF, с. 3, 4 · Aspect Techniques • Acrobatic • Rain of Tears\"]",
+    "topic": "Aspect Techniques • Acrobatic • Rain of Tears",
+    "question": "Your whole team consists of Banshees. One uses Acrobatic to Charge, then strikes critically in a Fight. The enemy survives. Can she immediately use Rain of Tears?",
+    "options": [
+      "Yes, they are different techniques",
+      "Yes, but nobody else can use Acrobatic this turning point",
+      "Yes, only if Rain of Tears has not been used this turning point",
+      "No, she already used a technique this activation"
+    ],
+    "explanation": "A single Aspect raises the per-technique allowance for the turning point. Only one technique is allowed in an activation.",
+    "section": "Aspect Techniques • Acrobatic • Rain of Tears · p. 3"
+  },
+  "bok-023": {
+    "original": "[\"Aspect Techniques • One with the Gloom\",\"В команде одни скорпионы. В этом раунде каждый из двух разных скорпионов в своей активации использовал One with the Gloom. Третий скорпион, ещё не применявший технику, начинает активацию. Какие техники у него доступны?\",\"В том числе One with the Gloom, поскольку он сам её не использовал\",\"Никакие, обе техники команды на раунд уже потрачены\",\"Другие техники скорпиона, если выполнены их условия и позволяют лимиты Aspect Techniques\",\"Только One with the Gloom, поскольку команда выбрала её первой\",\"У отряда из одних скорпионов каждую технику можно применить дважды за раунд. Оба применения One with the Gloom уже потрачены. В этой активации скорпион может использовать одну из оставшихся доступных техник.\",\"PDF, с. 3, 7 · Aspect Techniques • One with the Gloom\"]",
+    "topic": "Aspect Techniques • One with the Gloom",
+    "question": "Your team consists only of Scorpions. Two used One with the Gloom in separate activations this turning point. A third begins its activation having used no technique. Which techniques are available?",
+    "options": [
+      "One with the Gloom too, as this Scorpion has not used it",
+      "None, the team has spent both uses for the turning point",
+      "Other Scorpion techniques whose conditions and faction limits are met",
+      "Only One with the Gloom because it was chosen first"
+    ],
+    "explanation": "Each technique has two uses this turning point. Both uses of One with the Gloom are spent. This Scorpion may use one other available technique during its activation.",
+    "section": "Aspect Techniques • One with the Gloom · p. 3"
+  },
+  "bok-024": {
+    "original": "[\"The Woe • остаток движения\",\"У банши было 9″ на Charge. Она прошла 6″, затем в Fight вывела цель из строя и вышла из зон контроля. Других действий и техник не было. На какую дальность она может объявить второй Charge через The Woe?\",\"Ровно 1″, поскольку для второго Charge берётся только бонус к Move\",\"До 3″, если хватает для законного завершения Charge\",\"До 9″, как новый Charge\",\"До 7″, как её Move\",\"Второй Charge использует остаток дистанции первого. После 6″ из 9″ на следующий рывок остаётся 3″.\",\"PDF, с. 3 · The Woe • остаток движения\"]",
+    "topic": "The Woe • Remaining movement",
+    "question": "A Banshee had 9″ for a Charge and moved 6″. She then incapacitated her opponent in a Fight and is clear of enemy control ranges. There were no other actions or techniques. How far can she Charge with The Woe?",
+    "options": [
+      "Exactly 1″ using only the Charge bonus",
+      "Up to 3″ if she can finish legally",
+      "Up to 9″ as a new Charge",
+      "Up to her Move of 7″"
+    ],
+    "explanation": "The second Charge uses the distance left from the first. Moving 6″ out of 9″ leaves 3″.",
+    "section": "The Woe • Remaining movement · p. 3"
+  },
+  "bok-025": {
+    "original": "[\"The Woe • порядок действий\",\"Экзарх-банши начала активацию с Shoot, затем выполнила Charge и в Fight вывела цель из строя. От дистанции первого Charge осталось 2″. В зону контроля другого противника можно попасть, только пройдя минимум 3″. Можно ли применить The Woe?\",\"Можно применить технику, потратив ещё 1 AP\",\"Можно выполнить второй Charge на оставшуюся дистанцию\",\"Применить технику в этой активации уже нельзя\",\"Можно выполнить второй Charge, если первый Shoot не нанёс урона\",\"Есть две причины, по которым второй Charge невозможен. До розыгрыша The Woe банши успела выполнить лишнее действие Shoot. Кроме того, оставшихся 2″ не хватит, чтобы закончить Charge в зоне контроля хотя бы одного противника.\",\"PDF, с. 3 · The Woe • порядок действий\"]",
+    "topic": "The Woe • Action order",
+    "question": "A Banshee Exarch began with Shoot, then Charged and incapacitated the target in a Fight. She has 2″ of Charge movement left and needs at least 3″ to reach another enemy’s control range. Can she use The Woe?",
+    "options": [
+      "Yes, for an extra AP",
+      "Yes, Charge with the remaining distance",
+      "No, she cannot use it this activation",
+      "Yes, if her Shoot action dealt no damage"
+    ],
+    "explanation": "The earlier Shoot action breaks the required sequence. In addition, 2″ is insufficient to end the Charge within any enemy’s control range.",
+    "section": "The Woe • Action order · p. 3"
+  },
+  "bok-028": {
+    "original": "[\"Rules Commentary • Rain of Tears\",\"Критический удар банши оставил цель в живых. Банши объявляет Rain of Tears, но Chain Snare противника успешно запрещает бесплатный Fall Back. Как продолжить?\",\"Заменить Fall Back на бесплатный Dash\",\"Закончить бой, оставить банши на месте и считать технику использованной\",\"Закончить бой и вернуть технику, поскольку перемещения не было\",\"Продолжить бой оставшимися кубиками и вернуть технику\",\"В FAQ отдельно разобран запрет на отступление. Он останавливает перемещение. Обмен ударами завершается, а применение техники расходуется.\",\"PDF, с. 12, 4 · Rules Commentary • Rain of Tears\"]",
+    "topic": "Rules Commentary • Rain of Tears",
+    "question": "A Banshee strikes critically and the enemy survives. She declares Rain of Tears, but the enemy’s Chain Snare prevents the free Fall Back. What happens?",
+    "options": [
+      "Replace Fall Back with a free Dash",
+      "End the fight, stay in place and count the technique as used",
+      "End the fight and refund the technique because she did not move",
+      "Continue with the remaining dice and refund the technique"
+    ],
+    "explanation": "The FAQ confirms that preventing the move leaves the Banshee in place. The fight sequence ends and the technique is spent.",
+    "section": "Rules Commentary • Rain of Tears · p. 12"
+  },
+  "bok-030": {
+    "original": "[\"Acrobatic • маршрут Charge\",\"Банши с Acrobatic хочет закончить Charge в зоне контроля второго противника. Единственный путь в пределах её Move проходит через зону контроля первого противника и его базу. Как банши может выполнить Charge?\",\"Пройти сквозь первого и закончить вне зон контроля всех врагов\",\"Войти в зону контроля первого, но обязательно закончить рядом с ним\",\"Пройти только в обход обеих моделей, игнорируя лишь высоту\",\"Пройти сквозь первого противника, покинуть его зону контроля и закончить в зоне контроля второй цели\",\"Техника разрешает проходить сквозь противников и покидать их зоны контроля при Charge. Конечная позиция всё ещё должна удовлетворять требованиям Charge.\",\"PDF, с. 4 · Acrobatic • маршрут Charge\"]",
+    "topic": "Acrobatic • Charge path",
+    "question": "A Banshee using Acrobatic wants to end a Charge within the second enemy’s control range. The only route within her Move crosses the first enemy’s control range and base. How can she Charge?",
+    "options": [
+      "Pass through the first and finish outside all enemy control ranges",
+      "Enter the first enemy’s range and finish beside it as required",
+      "Go around both models, ignoring only height",
+      "Pass through the first enemy, leave its range and finish in the second enemy’s control range"
+    ],
+    "explanation": "Acrobatic allows movement through enemies and leaving their control ranges during a Charge. The final position must still be legal.",
+    "section": "Acrobatic • Charge path · p. 4"
+  },
+  "bok-031": {
+    "original": "[\"Rules Commentary • The Slicing Hurricane\",\"Dire Avenger Exarch с катапультой и 3 AP начинает Reposition с The Slicing Hurricane. Может ли он в одном месте маршрута выполнить Shoot, сместиться и выполнить второй Shoot до окончания того же Reposition?\",\"Да, если в обеих точках модель можно поставить и оба Shoot допустимы\",\"Нет, второй Shoot допустим только после окончания Reposition\",\"Да, но второй Shoot должен быть строго из первой точки\",\"Нет, при одном Reposition разрешён только один Shoot\",\"Экзарх вправе стрелять дважды за активацию. FAQ разрешает оба выстрела во время одного Reposition. Точка каждого выстрела должна подходить для размещения модели.\",\"PDF, с. 12, 1, 5 · Rules Commentary • The Slicing Hurricane\"]",
+    "topic": "Rules Commentary • The Slicing Hurricane",
+    "question": "A Dire Avenger Exarch with a catapult and 3 AP uses The Slicing Hurricane during Reposition. Can the Exarch Shoot, move further and Shoot again before that Reposition ends?",
+    "options": [
+      "Yes, if both positions allow placement and both shots are legal",
+      "No, the second shot must wait until after Reposition",
+      "Yes, but only from the same position",
+      "No, only one shot per Reposition"
+    ],
+    "explanation": "The Exarch can Shoot twice. The FAQ permits both shots within one Reposition, at points where the operative can be placed.",
+    "section": "Rules Commentary • The Slicing Hurricane · p. 12"
+  },
+  "bok-035": {
+    "original": "[\"Vigilance of the Avenger • оружие экзарха\",\"Два варианта сборки Dire Avenger Exarch дают ему соответственно twin shuriken catapult или shuriken pistol с diresword. С какой сборкой он получит Lethal 5+ для Shoot через Vigilance of the Avenger?\",\"С обеими сборками\",\"С обеими, если цель в пределах 8″\",\"Только с twin shuriken catapult\",\"Только с пистолетом, если цель в пределах 6″\",\"Техника перечисляет две катапульты. Пистолет относится к сюрикенному оружию, но в список для Vigilance не входит.\",\"PDF, с. 5 · Vigilance of the Avenger • оружие экзарха\"]",
+    "topic": "Vigilance of the Avenger • Exarch weapons",
+    "question": "A Dire Avenger Exarch can take a twin shuriken catapult or a shuriken pistol with a diresword. Which loadout gains Lethal 5+ when shooting with Vigilance of the Avenger?",
+    "options": [
+      "Both loadouts",
+      "Both if the target is within 8″",
+      "Only the twin shuriken catapult",
+      "Only the pistol if the target is within 6″"
+    ],
+    "explanation": "The technique names the two catapult profiles. The pistol is outside that list.",
+    "section": "Vigilance of the Avenger • Exarch weapons · p. 5"
+  },
+  "bok-036": {
+    "original": "[\"Raging Heat of the Dying Flame\",\"Раненый Dire Avenger применил Raging Heat of the Dying Flame. В следующем раунде его атакуют до начала его новой активации. Применяется ли штраф от ранения к его оружию при ответных ударах?\",\"Игрок всё ещё может игнорировать штраф\",\"Игнорировать штраф можно только при стрельбе\",\"Штраф вернулся при смене раунда\",\"Штраф вернулся после окончания предыдущей активации\",\"Эффект длится до начала следующей активации именно этого оперативника. Он охватывает и изменения характеристик оружия от ранения.\",\"PDF, с. 6 · Raging Heat of the Dying Flame\"]",
+    "topic": "Raging Heat of the Dying Flame",
+    "question": "An injured Dire Avenger uses Raging Heat of the Dying Flame. In the next turning point the Avenger is attacked before its next activation. Does the injury penalty apply to its weapon when retaliating?",
+    "options": [
+      "The player can still ignore it",
+      "It can only be ignored when shooting",
+      "It returned when the turning point changed",
+      "It returned at the end of the previous activation"
+    ],
+    "explanation": "The effect lasts until the start of this operative’s next activation and covers weapon stat changes from injury.",
+    "section": "Raging Heat of the Dying Flame · p. 6"
+  },
+  "bok-038": {
+    "original": "[\"Rules Commentary • Strike and Fade\",\"Скорпион с Engage выполнил условия Strike and Fade. Оперативник противника на Guard может прервать его перед бесплатным Dash. Какой приказ будет у скорпиона в это окно?\",\"Engage до конца Dash\",\"Уже Conceal, поскольку смена приказа предшествует возможному прерыванию\",\"Приказ выбирает владелец скорпиона после атаки с Guard\",\"Ещё Engage, поскольку Guard прерывает технику до смены приказа\",\"По FAQ сначала меняется приказ, затем появляется возможность прервать активацию перед Dash. Допустимость цели проверяют с новым приказом.\",\"PDF, с. 12, 6 · Rules Commentary • Strike and Fade\"]",
+    "topic": "Rules Commentary • Strike and Fade",
+    "question": "A Scorpion on Engage qualifies for Strike and Fade. An enemy on Guard can interrupt before the free Dash. Which order does the Scorpion have at that point?",
+    "options": [
+      "Engage until the Dash ends",
+      "Conceal, because the order changes before the interruption",
+      "Its player decides after the Guard attack",
+      "Engage, because Guard precedes the change"
+    ],
+    "explanation": "The FAQ places the order change before the opportunity to interrupt the Dash. Check target eligibility using the new order.",
+    "section": "Rules Commentary • Strike and Fade · p. 12"
+  },
+  "bok-039": {
+    "original": "[\"Strike and Fade • дистанция\",\"Скорпион добил противника в Fight. Другой вражеский оперативник стоит ровно в 3″ за сплошной стеной. Скорпион его не видит. Можно ли разыграть Strike and Fade?\",\"Нет, противник находится в пределах 3″\",\"Да, если поменять приказ и отказаться от Dash\",\"Да, поскольку в зоне контроля скорпиона никого нет\",\"Да, стена исключает его из проверки расстояния\",\"Для условия достаточно вражеской модели в пределах 3″, включая ровно 3″. Видимость и наличие зоны контроля не меняют эту проверку.\",\"PDF, с. 6 · Strike and Fade • дистанция\"]",
+    "topic": "Strike and Fade • Distance",
+    "question": "A Scorpion incapacitates an enemy in a Fight. Another enemy is exactly 3″ away behind a solid wall and out of sight. Can it use Strike and Fade?",
+    "options": [
+      "No, that enemy is within 3″",
+      "Yes, by changing order and skipping the Dash",
+      "Yes, its control range is clear",
+      "Yes, the wall excludes the enemy"
+    ],
+    "explanation": "Exactly 3″ counts as within 3″. Visibility and control range do not affect this distance check.",
+    "section": "Strike and Fade • Distance · p. 6"
+  },
+  "bok-040": {
+    "original": "[\"Scorpion’s Eye • профиль пистолета\",\"Экзарх-скорпион взял twin shuriken pistols. Игрок выбирает именно профиль twin shuriken pistols для Shoot. Может ли Scorpion’s Eye добавить ему Seek Light?\",\"Да, только по цели с приказом Conceal\",\"Да, если перебросить хотя бы один кубик за Ceaseless\",\"Нет, техника указывает профиль shuriken pistol\",\"Да, потому что два пистолета включают хотя бы один\",\"В карточке экзарха это два разных профиля. Scorpion’s Eye называет одиночный shuriken pistol.\",\"PDF, с. 6, 2 · Scorpion’s Eye • профиль пистолета\"]",
+    "topic": "Scorpion’s Eye • Pistol profile",
+    "question": "A Scorpion Exarch selects the twin shuriken pistols profile for Shoot. Can Scorpion’s Eye give that profile Seek Light?",
+    "options": [
+      "Yes, only against Conceal",
+      "Yes, after at least one Ceaseless re-roll",
+      "No, the technique specifies the shuriken pistol profile",
+      "Yes, a pair includes a single pistol"
+    ],
+    "explanation": "The datacard lists separate profiles. Scorpion’s Eye specifies the single shuriken pistol.",
+    "section": "Scorpion’s Eye • Pistol profile · p. 6"
+  },
+  "bok-041": {
+    "original": "[\"One with the Gloom • исключение 2″\",\"Скорпион под One with the Gloom находится в укрытии с Conceal. Два стрелка его видят. Первый в 5″ с Seek, второй в 1,5″; оба вне зоны контроля. Кто может выбрать скорпиона целью при отсутствии других ограничений?\",\"Ни один\",\"Оба\",\"Только первый\",\"Только второй\",\"Защита техники имеет приоритет над Seek. Для стрельбы с дистанции в пределах 2″ в тексте сделано прямое исключение.\",\"PDF, с. 7 · One with the Gloom • исключение 2″\"]",
+    "topic": "One with the Gloom • The 2″ exception",
+    "question": "A concealed Scorpion in cover has One with the Gloom. Two shooters see it. The first is 5″ away with Seek, the other is 1.5″ away. Both are outside control range. Who can target it if nothing else interferes?",
+    "options": [
+      "Neither",
+      "Both",
+      "Only the first",
+      "Only the second"
+    ],
+    "explanation": "The technique takes precedence over Seek. The explicit exception for shooters within 2″ lets the second shooter target the Scorpion.",
+    "section": "One with the Gloom • The 2″ exception · p. 7"
+  },
+  "bok-042": {
+    "original": "[\"One with the Gloom • Dance of Death\",\"Скорпион с Conceal применил One with the Gloom. До его следующей активации Dance of Death меняет его местами с союзником. Из новой позиции он виден стрелку в 6″ и полностью открыт. Действует ли запрет выбирать его целью?\",\"Да, укрытие проверяется только при объявлении техники\",\"Нет, поскольку Dance of Death автоматически меняет приказ\",\"Да, смена места через Dance of Death сохраняет укрытие из прежней позиции\",\"Нет, в новой позиции скорпион без укрытия\",\"Длительность эффекта и условия защиты проверяются отдельно. Техника ещё действует, но защищает от выбора целью только при сочетании Conceal и укрытия.\",\"PDF, с. 7, 8 · One with the Gloom • Dance of Death\"]",
+    "topic": "One with the Gloom • Dance of Death",
+    "question": "A concealed Scorpion uses One with the Gloom. Before its next activation, Dance of Death swaps it with an ally. It is now in the open, visible to a shooter 6″ away. Is it still protected from selection?",
+    "options": [
+      "Yes, cover is checked only when declared",
+      "No, Dance of Death changes its order automatically",
+      "Yes, the swap preserves cover from its old position",
+      "No, it lacks cover in the new position"
+    ],
+    "explanation": "The effect is still active but protection requires both Conceal and cover at the time of targeting.",
+    "section": "One with the Gloom • Dance of Death · p. 7"
+  },
+  "bok-043": {
+    "original": "[\"Merciless Strikes • окно применения\",\"Скорпион выполняет Fight. Первым успехом он наносит нормальный удар, вторым — критический. До этого критических ударов в этой последовательности не было. Когда он может объявить Merciless Strikes?\",\"При втором ударе, поскольку это его первый критический удар в этой последовательности\",\"Только при первом ударе вообще\",\"До броска кубиков атаки\",\"При любом более позднем критическом ударе по своему выбору\",\"Условие привязано к первому нанесённому критическому удару. Обычный удар перед ним это окно не расходует.\",\"PDF, с. 7 · Merciless Strikes • окно применения\"]",
+    "topic": "Merciless Strikes • Timing",
+    "question": "A Scorpion performs Fight. Its first strike is normal and its second is critical. There have been no earlier critical strikes in this sequence. When can it declare Merciless Strikes?",
+    "options": [
+      "On the second strike, its first critical strike this sequence",
+      "Only on the very first strike",
+      "Before rolling attack dice",
+      "On any later critical strike of its choice"
+    ],
+    "explanation": "The trigger is the first critical strike. An earlier normal strike does not use that opportunity.",
+    "section": "Merciless Strikes • Timing · p. 7"
+  },
+  "bok-044": {
+    "original": "[\"Mandiblasters • Merciless Strikes\",\"Скорпион выполняет Fight и использует Mandiblasters. Противник выжил. Позже скорпион впервые наносит в этом бою критический удар. Может ли он объявить Merciless Strikes, если в активации других техник не было?\",\"Да, Mandiblasters — способность оперативника и лимит техник свободен\",\"Нет, урон от Mandiblasters уже считается критическим ударом\",\"Да, только если отказаться от уже нанесённого урона Mandiblasters\",\"Нет, Mandiblasters расходуют технику активации\",\"Mandiblasters наносят урон в начале броска, а Merciless Strikes применяют при разрешении первого критического удара. Это разные правила с разными условиями.\",\"PDF, с. 2, 7 · Mandiblasters • Merciless Strikes\"]",
+    "topic": "Mandiblasters • Merciless Strikes",
+    "question": "A Scorpion uses Mandiblasters in a Fight. The enemy survives. The Scorpion then makes its first critical strike. Can it use Merciless Strikes if it has used no other technique this activation?",
+    "options": [
+      "Yes, Mandiblasters is an operative ability and the technique is available",
+      "No, Mandiblasters already counts as a critical strike",
+      "Yes, only by reversing the Mandiblasters damage",
+      "No, Mandiblasters uses the technique allowance"
+    ],
+    "explanation": "Mandiblasters deals damage at the start of the roll. Merciless Strikes triggers on the first critical strike. The two rules have separate triggers.",
+    "section": "Mandiblasters • Merciless Strikes · p. 2"
+  },
+  "bok-045": {
+    "original": "[\"Forewarned • Contempt\",\"Противник стреляет в готового Dire Avenger. Вы применяете Contempt, а Forewarned уже действует. После броска защиты у вас две двойки. Можно ли их перебросить за Forewarned?\",\"Нет, Forewarned перестаёт действовать сразу после объявления Contempt\",\"Да, Contempt запрещает противнику перебрасывать его кубики атаки\",\"Да, но только одну из двух двоек\",\"Нет, Contempt запрещает все перебросы до конца стрельбы\",\"Contempt ограничивает бросок атакующего. Свой бросок защиты готовый оперативник может изменить по Forewarned.\",\"PDF, с. 7, 9 · Forewarned • Contempt\"]",
+    "topic": "Forewarned • Contempt",
+    "question": "A ready Dire Avenger is shot. You use Contempt while Forewarned is active. You roll two 2s in defence. Can you re-roll them with Forewarned?",
+    "options": [
+      "No, Forewarned ends as soon as Contempt is declared",
+      "Yes, Contempt prevents enemy attack dice re-rolls",
+      "Yes, but just one of them",
+      "No, Contempt prevents all re-rolls until shooting ends"
+    ],
+    "explanation": "Contempt restricts the attacker. The ready defender can use Forewarned on its defence dice.",
+    "section": "Forewarned • Contempt · p. 7"
+  },
+  "bok-047": {
+    "original": "[\"Contempt • инициатор Fight\",\"Ваш воин начал Fight. Противник только что бросил кубики атаки на Retaliate и собирается сделать переброс. Можно ли сейчас запретить его с помощью Contempt?\",\"Нет, ваш воин сам начал Fight\",\"Да, если противник использует правило оружия, а не уловку\",\"Да, если ваш воин получил хотя бы один критический успех\",\"Да, до любого переброса противника в ближнем бою\",\"В ближнем бою Contempt доступна, когда ваш оперативник выполняет Retaliate. Здесь Retaliate выполняет противник.\",\"PDF, с. 9 · Contempt • инициатор Fight\"]",
+    "topic": "Contempt • Who initiated the Fight?",
+    "question": "Your Warrior initiated a Fight. The enemy just rolled attack dice to retaliate and wants to re-roll. Can you stop the re-roll with Contempt?",
+    "options": [
+      "No, your Warrior initiated the Fight",
+      "Yes, if it comes from a weapon rule rather than a ploy",
+      "Yes, if your Warrior has a critical success",
+      "Yes, before any enemy melee re-roll"
+    ],
+    "explanation": "In melee your operative must be retaliating to use Contempt. Here the enemy is retaliating.",
+    "section": "Contempt • Who initiated the Fight? · p. 9"
+  },
+  "bok-050": {
+    "original": "[\"Fading Light • момент применения\",\"Воин начинает активацию в зоне контроля и хочет потратить на Fall Back на 1 AP меньше. В какой момент нужно объявить Fading Light, чтобы получить скидку на этот Fall Back?\",\"После завершения Fall Back, чтобы вернуть уже потраченное очко\",\"До начала Fall Back, в своей активации\",\"В середине Fall Back, сразу после выхода из зоны контроля\",\"В начале следующей активации этого воина\",\"Уловку объявляют перед действием или после действия в своей активации. Чтобы скидка покрыла запланированный Fall Back, она должна действовать к моменту оплаты.\",\"PDF, с. 9 · Fading Light • момент применения\"]",
+    "topic": "Fading Light • Timing",
+    "question": "A Warrior starts its activation within enemy control range and wants to spend 1 less AP on Fall Back. When must it use Fading Light to get the discount?",
+    "options": [
+      "After Fall Back to recover an AP",
+      "Before Fall Back during its activation",
+      "During Fall Back just after leaving control range",
+      "At the start of its next activation"
+    ],
+    "explanation": "Play the ploy before or after an action in the operative’s activation. The reduction must be in effect when paying for Fall Back.",
+    "section": "Fading Light • Timing · p. 9"
+  },
+  "bok-052": {
+    "original": "[\"Rune of Shielding • Mandiblasters\",\"В зеркальной игре вражеский скорпион нанёс вашему воину 2 урона от Mandiblasters, затем отдельным обычным ударом нанёс ещё 4. На какую часть можно потратить Rune of Shielding?\",\"Только на 4 урона от обычного удара\",\"Только на 2 урона от Mandiblasters\",\"На все 6, поскольку это один Fight\",\"На любые 2 из суммарных 6\",\"Руна срабатывает, когда кубик атаки наносит Normal Dmg. Урон Mandiblasters наносит способность до разрешения кубиков, а обычный удар подходит под условие руны.\",\"PDF, с. 10, 2 · Rune of Shielding • Mandiblasters\"]",
+    "topic": "Rune of Shielding • Mandiblasters",
+    "question": "In a mirror match an enemy Scorpion deals 2 damage with Mandiblasters and then 4 with a normal strike. Which damage can Rune of Shielding ignore?",
+    "options": [
+      "Only the 4 from the normal strike",
+      "Only the 2 from Mandiblasters",
+      "All 6 because it is one Fight",
+      "Any 2 of the 6"
+    ],
+    "explanation": "The rune triggers on an attack die inflicting Normal Dmg. Mandiblasters deals ability damage before dice are resolved. The normal strike qualifies.",
+    "section": "Rune of Shielding • Mandiblasters · p. 10"
+  },
+  "bok-053": {
+    "original": "[\"Operatives • Howling Banshee Exarch\",\"Вы хотите, чтобы экзарх-банши могла бросать triskele и сохранила power weapon для ближнего боя. Какой комплект нужно записать в ростер?\",\"Triskele, power weapon и shuriken pistol\",\"Mirrorswords и triskele\",\"Triskele и power weapon\",\"Triskele и executioner\",\"Triskele с power weapon — самостоятельный вариант комплекта. Пистолет с triskele образует другой вариант и не даёт дополнительного power weapon.\",\"PDF, с. 3 · Operatives • Howling Banshee Exarch\"]",
+    "topic": "Operatives • Howling Banshee Exarch",
+    "question": "Your Banshee Exarch wants to throw a triskele and keep a power weapon for melee. Which loadout should you select?",
+    "options": [
+      "Triskele, power weapon and shuriken pistol",
+      "Mirrorswords and triskele",
+      "Triskele and power weapon",
+      "Triskele and executioner"
+    ],
+    "explanation": "Triskele and power weapon is a complete option. The pistol and triskele loadout supplies no additional power weapon.",
+    "section": "Operatives • Howling Banshee Exarch · p. 3"
+  },
+  "bok-054": {
+    "original": "[\"Howling Banshee Exarch • профили оружия\",\"У экзарха-банши есть один критический успех, который она может потратить на удар по противнику с 7 ранами. Какое её оружие способно вывести его из строя этим ударом при отсутствии защиты от урона?\",\"Triskele в ближнем бою\",\"Executioner\",\"Power weapon\",\"Mirrorswords\",\"У executioner критический урон равен 7. Для mirrorswords и power weapon он равен 6, для triskele в ближнем бою — 5.\",\"PDF, с. 1 · Howling Banshee Exarch • профили оружия\"]",
+    "topic": "Howling Banshee Exarch • Weapon profiles",
+    "question": "A Banshee Exarch can strike with one critical success against an enemy with 7 wounds remaining. Which weapon can incapacitate it in that strike without defensive effects?",
+    "options": [
+      "Triskele in melee",
+      "Executioner",
+      "Power weapon",
+      "Mirrorswords"
+    ],
+    "explanation": "The executioner deals 7 critical damage. Mirrorswords and power weapon deal 6, and triskele deals 5 in melee.",
+    "section": "Howling Banshee Exarch • Weapon profiles · p. 1"
+  },
+  "bok-055": {
+    "original": "[\"Striking Scorpion Exarch • комплекты оружия\",\"Экзарху-скорпиону нужен профиль ближнего боя одновременно с Brutal и Lethal 5+. Какой комплект даёт оба правила?\",\"Shuriken pistol и scorpion’s claw and chainsword\",\"Twin shuriken pistols и twin chainswords\",\"Twin shuriken pistols и biting blade\",\"Shuriken pistol и biting blade\",\"Сочетание Brutal и Lethal 5+ принадлежит профилю когтя с мечом. Эта сборка включает одиночный пистолет.\",\"PDF, с. 2, 3 · Striking Scorpion Exarch • комплекты оружия\"]",
+    "topic": "Striking Scorpion Exarch • Loadouts",
+    "question": "A Scorpion Exarch needs a melee profile with both Brutal and Lethal 5+. Which loadout provides both?",
+    "options": [
+      "Shuriken pistol and scorpion’s claw and chainsword",
+      "Twin shuriken pistols and twin chainswords",
+      "Twin shuriken pistols and biting blade",
+      "Shuriken pistol and biting blade"
+    ],
+    "explanation": "The claw and chainsword profile has both rules. This loadout includes a single pistol.",
+    "section": "Striking Scorpion Exarch • Loadouts · p. 2"
+  },
+  "bok-056": {
+    "original": "[\"Striking Scorpion Warrior • April ’26 errata\",\"Противник стреляет в трёх разных Warriors. У скорпиона, банши и Dire Avenger выпало по обычной тройке на защите. Без укрытия и модификаторов кто сохраняет её как успех?\",\"Только скорпион\",\"Только Dire Avenger\",\"Все трое\",\"Скорпион и банши\",\"Апрельская правка дала рядовому скорпиону Save 3+. У рядовых банши и Dire Avenger Save 4+.\",\"PDF, с. 2, 11 · Striking Scorpion Warrior • April ’26 errata\"]",
+    "topic": "Striking Scorpion Warrior • April ’26 errata",
+    "question": "A Scorpion, a Banshee and a Dire Avenger, all Warriors, are shot separately. Each rolls a 3 on a defence die. Who retains it as a success without cover or modifiers?",
+    "options": [
+      "Only the Scorpion",
+      "Only the Dire Avenger",
+      "All three",
+      "The Scorpion and Banshee"
+    ],
+    "explanation": "The April update gave the Scorpion Warrior a 3+ Save. Both other Warriors save on 4+.",
+    "section": "Striking Scorpion Warrior • April ’26 errata · p. 2"
+  },
+  "bok-057": {
+    "original": "[\"Defence Tactics • цель стрельбы\",\"Dire Avenger стоит вдали от всех маркеров и выбирает цель для Shoot. Какой выбор даст его катапульте Balanced через Defence Tactics?\",\"Любой противник с приказом Engage\",\"Противник, оспаривающий один из ваших маркеров миссии\",\"Противник в пределах 2″ от другого Dire Avenger\",\"Противник, оспаривающий только свой маркер миссии\",\"При стрельбе достаточно, чтобы выбранный враг оспаривал маркер цели или один из ваших маркеров миссии. В этом случае стрелку самому стоять у маркера не нужно.\",\"PDF, с. 1 · Defence Tactics • цель стрельбы\"]",
+    "topic": "Defence Tactics • Shooting target",
+    "question": "A Dire Avenger far from all markers is choosing a target for Shoot. Which target grants the catapult Balanced through Defence Tactics?",
+    "options": [
+      "Any enemy on Engage",
+      "An enemy contesting one of your mission markers",
+      "An enemy within 2″ of another Dire Avenger",
+      "An enemy contesting only its own mission marker"
+    ],
+    "explanation": "Shooting an enemy contesting an objective or one of your mission markers qualifies even if the shooter is far away.",
+    "section": "Defence Tactics • Shooting target · p. 1"
+  },
+  "bok-058": {
+    "original": "[\"Defence Tactics • Fight у маркера\",\"Противник оспаривает маркер цели. Dire Avenger сам маркер не оспаривает и вступает в Fight с этим противником. Получит ли его оружие Balanced за положение врага?\",\"Да, но только при ответных ударах\",\"Да, если противник ещё готов к активации\",\"Да, любой бой за маркер даёт Balanced\",\"Нет, положение врага учитывается при стрельбе по нему\",\"Для ближнего боя достаточно, чтобы маркер оспаривал сам Dire Avenger. В этом примере у маркера только противник, а действие — Fight.\",\"PDF, с. 1 · Defence Tactics • Fight у маркера\"]",
+    "topic": "Defence Tactics • Fighting near a marker",
+    "question": "An enemy contests an objective marker. A Dire Avenger does not contest it but fights that enemy. Does the enemy’s position grant Balanced?",
+    "options": [
+      "Yes, only when retaliating",
+      "Yes, if the enemy is ready",
+      "Yes, any fight over a marker qualifies",
+      "No, the enemy’s position matters when shooting it"
+    ],
+    "explanation": "In melee the Avenger must contest the marker. Only the enemy contests it here.",
+    "section": "Defence Tactics • Fighting near a marker · p. 1"
+  },
+  "bok-059": {
+    "original": "[\"Shimmershield • Forewarned\",\"Готовая банши стоит на виду в 2″ от экзарха со щитом. Другой видимый союзник, скорпион, стоит там же, но он уже активировался. Действует Forewarned. Если противник отдельно выстрелит в каждого из оружия с Piercing 1, какую защиту получит каждый?\",\"Оба проигнорируют Piercing, переброс Forewarned получит только банши\",\"Скорпион проигнорирует Piercing, а банши получит только переброс\",\"Оба проигнорируют Piercing и оба смогут использовать Forewarned\",\"Только банши проигнорирует Piercing, а переброс получат оба\",\"Щиту важны видимость и расстояние до союзника. Forewarned отдельно проверяет готовность оперативника, в которого стреляют.\",\"PDF, с. 1, 7 · Shimmershield • Forewarned\"]",
+    "topic": "Shimmershield • Forewarned",
+    "question": "A ready Banshee and an expended Scorpion are both visible to a shield-bearing Exarch within 2″. Forewarned is active. An enemy shoots each separately with Piercing 1. What protection applies?",
+    "options": [
+      "Both ignore Piercing, only the Banshee gets the re-roll",
+      "The Scorpion ignores Piercing and the Banshee only gets the re-roll",
+      "Both ignore Piercing and both get the re-roll",
+      "Only the Banshee ignores Piercing and both get the re-roll"
+    ],
+    "explanation": "The shield checks visibility and distance. Forewarned separately checks whether the target is ready.",
+    "section": "Shimmershield • Forewarned · p. 1"
+  },
+  "bok-061": {
+    "original": "[\"Mandiblasters • момент нанесения урона\",\"Скорпион сам начинает Fight против противника с 2 оставшимися ранами. Оба готовы бросить кубики атаки. В какой момент скорпион может вывести цель из строя с помощью Mandiblasters?\",\"После бросков, только если у него есть успех\",\"В начале шага броска кубиков атаки, до бросков\",\"После разрешения всех кубиков\",\"После первого блока противника\",\"Mandiblasters наносят 2 урона в начале Roll Attack Dice, ещё до броска. Даже если цель выведена из строя, бросок важен для способностей, срабатывающих перед снятием модели. Например, Death Korps Bruiser может ударить одним из своих неразыгранных успехов, если он у него есть.\",\"PDF, с. 2 · Mandiblasters • момент нанесения урона\"]",
+    "topic": "Mandiblasters • Damage timing",
+    "question": "A Scorpion initiates a Fight against an enemy with 2 wounds remaining. Both are about to roll attack dice. When can Mandiblasters incapacitate the target?",
+    "options": [
+      "After rolling, only with a success",
+      "At the start of Roll Attack Dice, before rolling",
+      "After all dice are resolved",
+      "After the enemy’s first block"
+    ],
+    "explanation": "Mandiblasters deals 2 damage at the start of Roll Attack Dice. Even if that incapacitates the target, the roll matters for abilities that trigger before removal. A Death Korps Bruiser, for example, can strike with an unresolved success if it has one.",
+    "section": "Mandiblasters • Damage timing · p. 2"
+  },
+  "bok-062": {
+    "original": "[\"Aspect Techniques • чужая активация\",\"В одной вражеской активации противник с разрешением на два Fight сначала дерётся с одной банши, затем с другой. Первая применила Scream-that-steals. Ваша команда состоит только из банши, и это было первое применение техники в раунде. Может ли вторая банши тоже применить её в этой активации?\",\"Да, это другая банши и второе применение за раунд\",\"Нет, в текущей вражеской активации техника уже применена\",\"Да, потому что ответные удары не учитываются в лимите активации\",\"Да, если вторая банши ещё готова\",\"Лимит одной техники относится ко всей текущей активации. Смена защищающейся модели и одноаспектный состав не открывают второе окно.\",\"PDF, с. 3, 4 · Aspect Techniques • чужая активация\"]",
+    "topic": "Aspect Techniques • Enemy activation",
+    "question": "In one enemy activation an opponent allowed to Fight twice fights two different Banshees in turn. The first used Scream-that-steals. Your entire team consists of Banshees and this was its first use this turning point. Can the second Banshee use it in the same activation?",
+    "options": [
+      "Yes, a different Banshee can use it a second time",
+      "No, a technique was already used in this enemy activation",
+      "Yes, retaliation is exempt from the activation limit",
+      "Yes, if the second Banshee is ready"
+    ],
+    "explanation": "The allowance covers the entire activation. Changing defenders and fielding one Aspect do not create another opportunity.",
+    "section": "Aspect Techniques • Enemy activation · p. 3"
+  },
+  "bok-063": {
+    "original": "[\"Aspect Techniques • контрдействие\",\"В своей активации Dire Avenger смешанной команды использовал Raging Heat of the Dying Flame. Позже в том же раунде он законно выполняет Shoot как контрдействие. Vigilance of the Avenger ещё свободна. Может ли он применить её к катапульте?\",\"Да, только если сначала снять эффект Raging Heat\",\"Нет, до следующей активации разрешена только одна техника на оперативника\",\"Нет, пока длится эффект Raging Heat\",\"Да, первую технику он применил в своей активации, а вторую применит при контрдействии\",\"Активация Dire Avenger уже закончилась. Во время отдельного контрдействия он может применить Vigilance of the Avenger, даже если эффект Raging Heat of the Dying Flame ещё действует.\",\"PDF, с. 3, 5, 6 · Aspect Techniques • контрдействие\"]",
+    "topic": "Aspect Techniques • Counteraction",
+    "question": "A Dire Avenger in a mixed team used Raging Heat of the Dying Flame in its activation. Later in the same turning point it legally Shoots during a counteraction. Vigilance of the Avenger is unused. Can it apply it to the catapult?",
+    "options": [
+      "Yes, only by ending Raging Heat first",
+      "No, only one technique per operative until its next activation",
+      "No, while Raging Heat lasts",
+      "Yes, the first technique was used in its activation and the second during a counteraction"
+    ],
+    "explanation": "The Avenger’s activation has ended. It can use Vigilance of the Avenger during the separate counteraction even while Raging Heat remains in effect.",
+    "section": "Aspect Techniques • Counteraction · p. 3"
+  },
+  "bok-064": {
+    "original": "[\"One with the Gloom • момент объявления\",\"Скорпион с Engage в укрытии законно выполняет контрдействие. Игрок сохранил One with the Gloom и хочет объявить её сейчас. Разрешает ли это свободный лимит техники на контрдействие?\",\"Да, любую технику можно объявить в контрдействии\",\"Нет, One with the Gloom объявляют в активации самого скорпиона\",\"Да, если это его первое применение техники за раунд\",\"Да, если скорпион выполняет Dash\",\"Общий лимит определяет, сколько техник можно использовать. Карточка каждой техники отдельно задаёт момент розыгрыша. Для One with the Gloom требуется собственная активация.\",\"PDF, с. 3, 7 · One with the Gloom • момент объявления\"]",
+    "topic": "One with the Gloom • Timing",
+    "question": "A Scorpion on Engage in cover is legally counteracting. It saved One with the Gloom for now. Does the unused technique allowance let it declare it?",
+    "options": [
+      "Yes, all techniques work while counteracting",
+      "No, it must be declared in the Scorpion’s own activation",
+      "Yes, if this is its first technique this turning point",
+      "Yes, if it Dashes"
+    ],
+    "explanation": "The faction rule sets a maximum. Each card specifies its own timing. One with the Gloom requires the Scorpion’s activation.",
+    "section": "One with the Gloom • Timing · p. 3"
+  },
+  "bok-065": {
+    "original": "[\"The Woe • оставшаяся зона контроля\",\"Банши после Charge вывела первую цель из строя в Fight. У неё осталось 4″ от первого Charge, но второй противник уже держит её в своей зоне контроля. Может ли она направить бесплатный Charge через The Woe на третью модель?\",\"Да, если потратит остаток первого Charge полностью\",\"Нет, банши ещё находится в зоне контроля врага\",\"Да, если третья модель в пределах оставшихся 4″\",\"Да, если она начинает движение в сторону от второго противника\",\"Для The Woe банши должна освободиться от всех вражеских зон контроля после выведения цели из строя. Остаток движения сам по себе недостаточен.\",\"PDF, с. 3, 4 · The Woe • оставшаяся зона контроля\"]",
+    "topic": "The Woe • Enemy control range",
+    "question": "After charging, a Banshee incapacitates her first target in a Fight. She has 4″ of movement left from the Charge, but another enemy is still within control range. Can she Charge a third enemy with The Woe?",
+    "options": [
+      "Yes, if she spends the full remaining distance",
+      "No, she is still within enemy control range",
+      "Yes, if the third model is within 4″",
+      "Yes, if she starts by moving away from the second enemy"
+    ],
+    "explanation": "The Woe requires the Banshee to be clear of all enemy control ranges after the kill. Remaining distance alone is insufficient.",
+    "section": "The Woe • Enemy control range · p. 3"
+  },
+  "bok-066": {
+    "original": "[\"Rain of Tears • роль защитника\",\"Противник начинает Fight. В ответ банши наносит критический удар, который противник переживает. Может ли она прервать его Fight с помощью Rain of Tears?\",\"Нет, Rain of Tears требует, чтобы банши сама выполняла Fight\",\"Да, но только бесплатный Fall Back на 1″\",\"Да, если у противника больше не осталось критических успехов\",\"Да, любой критический удар открывает технику\",\"В тексте техники указано fighting. Когда действие начал противник, банши отвечает на удары и не выполняет это условие.\",\"PDF, с. 4 · Rain of Tears • роль защитника\"]",
+    "topic": "Rain of Tears • Defender",
+    "question": "An enemy initiates a Fight. The Banshee strikes critically while retaliating and the enemy survives. Can she end its Fight with Rain of Tears?",
+    "options": [
+      "No, the Banshee must be performing Fight",
+      "Yes, but only for a 1″ Fall Back",
+      "Yes, if the enemy has no critical successes left",
+      "Yes, any critical strike qualifies"
+    ],
+    "explanation": "Rain of Tears requires the Banshee to be fighting. In the enemy’s Fight she is retaliating.",
+    "section": "Rain of Tears • Defender · p. 4"
+  },
+  "bok-067": {
+    "original": "[\"Shriek-that-kills • Starfall\",\"Экзарх-банши с mirrorswords уже выполнила Shoot через Shriek-that-kills. У неё остались AP и есть разрешение на второй Shoot. Может ли она ещё раз выстрелить тем же профилем в этой активации?\",\"Да, но второй раз бросаются только четыре кубика\",\"Да, правило Exarch продлевает профиль до конца активации\",\"Да, если на второй Shoot отдельно сыграть Starfall\",\"Нет, профиль действовал только до конца первого Shoot\",\"Разрешение повторить Shoot не даёт оружие. Профиль крика уже истёк, а вторую технику в той же активации объявить нельзя.\",\"PDF, с. 4, 9 · Shriek-that-kills • Starfall\"]",
+    "topic": "Shriek-that-kills • Starfall",
+    "question": "A Banshee Exarch with mirrorswords already shot using Shriek-that-kills. She has AP left and permission to Shoot again. Can she use that same profile again this activation?",
+    "options": [
+      "Yes, with four dice the second time",
+      "Yes, Exarch extends it to the end of the activation",
+      "Yes, if she plays Starfall for the second shot",
+      "No, the profile lasted only for the first Shoot"
+    ],
+    "explanation": "Permission to Shoot again supplies no weapon. The shriek profile expired and a second technique cannot be declared this activation.",
+    "section": "Shriek-that-kills • Starfall · p. 4"
+  },
+  "bok-068": {
+    "original": "[\"Howling Banshee Exarch • Triskele\",\"Экзарх-банши взяла triskele и power weapon. Противник стоит в 7″. Какой профиль из этого комплекта позволяет атаковать его действием Shoot без техник?\",\"Triskele (slice)\",\"Shuriken pistol\",\"Triskele (throw)\",\"Power weapon\",\"Метательный профиль triskele имеет дальность 8″. Выбранный комплект даёт экзарху возможность стрелять без пистолета.\",\"PDF, с. 1, 3 · Howling Banshee Exarch • Triskele\"]",
+    "topic": "Howling Banshee Exarch • Triskele",
+    "question": "A Banshee Exarch took a triskele and power weapon. An enemy is 7″ away. Which profile in this loadout can Shoot it without a technique?",
+    "options": [
+      "Triskele (slice)",
+      "Shuriken pistol",
+      "Triskele (throw)",
+      "Power weapon"
+    ],
+    "explanation": "Throwing the triskele has an 8″ range. This loadout allows the Exarch to shoot without a pistol.",
+    "section": "Howling Banshee Exarch • Triskele · p. 1"
+  },
+  "bok-069": {
+    "original": "[\"Patient Stalk, Sudden Blow • приказ и действие\",\"Скорпион начинает активацию с приказом Engage. Рядом стоит уязвимый противник. Какую пару «приказ и действие» требует Patient Stalk, Sudden Blow в момент применения?\",\"Conceal и Reposition\",\"Engage и Reposition\",\"Engage и Charge\",\"Conceal и Dash\",\"Проверяют и приказ скорпиона, и объявленное действие. Одного лишь маршрута через зону контроля для применения техники недостаточно.\",\"PDF, с. 3, 6 · Patient Stalk, Sudden Blow • приказ и действие\"]",
+    "topic": "Patient Stalk, Sudden Blow • Order and action",
+    "question": "A Scorpion starts on Engage near a vulnerable enemy. Which order and action does Patient Stalk, Sudden Blow require when used?",
+    "options": [
+      "Conceal and Reposition",
+      "Engage and Reposition",
+      "Engage and Charge",
+      "Conceal and Dash"
+    ],
+    "explanation": "Check both the order and action. A path through enemy control range alone is insufficient.",
+    "section": "Patient Stalk, Sudden Blow • Order and action · p. 3"
+  },
+  "bok-070": {
+    "original": "[\"Patient Stalk, Sudden Blow • Ruthless Poise\",\"Скорпион на Conceal проходит через зону контроля готового врага с Patient Stalk, Sudden Blow. Действует Ruthless Poise. Нужно ли бросать атаки chainsword, чтобы нанести урон техники, и влияет ли Ceaseless на этот бросок?\",\"Да, бросается один кубик атаки с Ceaseless\",\"Да, бросаются атаки chainsword с Ceaseless\",\"Нет, техника сразу наносит D3+2 после движения\",\"Нет, но Ceaseless разрешает перебросить D3 урона\",\"Скорпион выполняет Reposition. Урон наносит техника, а Ruthless Poise относится к оружию при Fight с готовым врагом.\",\"PDF, с. 6, 8 · Patient Stalk, Sudden Blow • Ruthless Poise\"]",
+    "topic": "Patient Stalk, Sudden Blow • Ruthless Poise",
+    "question": "A concealed Scorpion moves through a ready enemy’s control range using Patient Stalk, Sudden Blow. Ruthless Poise is active. Do you roll chainsword attacks to inflict damage, and does Ceaseless apply?",
+    "options": [
+      "Yes, one attack die with Ceaseless",
+      "Yes, roll chainsword attacks with Ceaseless",
+      "No, the technique deals D3+2 after moving",
+      "No, but Ceaseless can re-roll the damage D3"
+    ],
+    "explanation": "The Scorpion is performing Reposition. The technique deals damage directly. Ruthless Poise applies to weapons when fighting a ready enemy.",
+    "section": "Patient Stalk, Sudden Blow • Ruthless Poise · p. 6"
+  },
+  "bok-072": {
+    "original": "[\"Starfall • Khaine’s Vengeance\",\"Dire Avenger Warrior со Starfall дважды стреляет из обычной катапульты. Первая цель уже активировалась, вторая ещё готова. Khaine’s Vengeance действует. Как распределить Ceaseless между атаками?\",\"Игрок один раз выбирает любой из двух Shoot\",\"Оба Shoot получают Ceaseless, поскольку первый его получил\",\"Только второй Shoot получает Ceaseless\",\"Только первый Shoot получает Ceaseless\",\"Состояние противника проверяют отдельно для каждой атаки. Starfall меняет доступное число действий Shoot, а условие Khaine’s Vengeance остаётся прежним.\",\"PDF, с. 8, 9 · Starfall • Khaine’s Vengeance\"]",
+    "topic": "Starfall • Khaine’s Vengeance",
+    "question": "A Dire Avenger Warrior uses Starfall to Shoot twice with a standard catapult. The first target is expended, the second ready. Khaine’s Vengeance is active. Which shots gain Ceaseless?",
+    "options": [
+      "Choose either shot once",
+      "Both because the first gained it",
+      "Only the second",
+      "Only the first"
+    ],
+    "explanation": "Check each target’s status separately. Starfall permits a second Shoot and each still needs to meet the condition for Khaine’s Vengeance.",
+    "section": "Starfall • Khaine’s Vengeance · p. 8"
+  },
+  "bok-073": {
+    "original": "[\"Bladewind • Fading Light\",\"Воин с 3 AP начал активацию рядом с двумя противниками. Он потратил по 1 AP на два Fight благодаря Bladewind. Один враг остался в зоне контроля. Базовая цена Fall Back — 2 AP. Как воину законно отойти за оставшееся очко?\",\"Применить Starfall и заменить Shoot на Fall Back\",\"Перед Fall Back применить Fading Light и заплатить 1 AP\",\"Отойти бесплатно, поскольку уже было два Fight\",\"Потратить 1 AP без уловки, так как враг остался один\",\"Bladewind разрешает второй Fight. Fading Light решает другую задачу — снижает цену последующего Fall Back на 1 AP.\",\"PDF, с. 8, 9 · Bladewind • Fading Light\"]",
+    "topic": "Bladewind • Fading Light",
+    "question": "A Warrior with 3 AP began near two enemies and spent 1 AP on each of two Fights using Bladewind. One enemy remains within control range. Fall Back normally costs 2 AP. How can the Warrior withdraw with 1 AP left?",
+    "options": [
+      "Use Starfall and exchange Shoot for Fall Back",
+      "Use Fading Light before Fall Back and pay 1 AP",
+      "Withdraw for free after two Fights",
+      "Pay 1 AP without a ploy since only one enemy remains"
+    ],
+    "explanation": "Bladewind permits the second Fight. Fading Light reduces the subsequent Fall Back cost by 1 AP.",
+    "section": "Bladewind • Fading Light · p. 8"
+  },
+  "bok-074": {
+    "original": "[\"Dance of Death • видимость\",\"Два союзника стоят в 4″ друг от друга по разные стороны сплошной стены. Оба видят одного и того же третьего союзника, но друг друга не видят. Можно ли поменять первых двух местами через Dance of Death?\",\"Да, если третий союзник — экзарх\",\"Да, общий наблюдатель обеспечивает видимость\",\"Да, поскольку расстояние меньше 6″\",\"Нет, выбранная пара должна видеть друг друга\",\"Уловка проверяет видимость внутри выбранной пары. Третья модель не может передать ей свою линию видимости.\",\"PDF, с. 8 · Dance of Death • видимость\"]",
+    "topic": "Dance of Death • Visibility",
+    "question": "Two allies are 4″ apart on opposite sides of a solid wall. Both can see the same third ally but cannot see each other. Can Dance of Death swap the first two?",
+    "options": [
+      "Yes, if the third ally is an Exarch",
+      "Yes, a common observer establishes visibility",
+      "Yes, they are less than 6″ apart",
+      "No, the selected pair must see each other"
+    ],
+    "explanation": "The selected pair must have mutual visibility. A third model cannot provide that for them.",
+    "section": "Dance of Death • Visibility · p. 8"
+  },
+  "bok-075": {
+    "original": "[\"Khaine’s Vengeance • Contempt\",\"В зеркальном матче стрелок с Khaine’s Vengeance атакует уже активированную цель. После броска владелец цели применяет Contempt. Стрелок хотел использовать Ceaseless от стратегической уловки. Что происходит?\",\"Переброс разрешён, если игрок объявил Khaine’s Vengeance до начала Shoot\",\"Переброс запрещён, а стратегическая уловка отменяется с возвратом CP\",\"Переброс запрещён для этой атаки, CP за стратегическую уловку не возвращается\",\"Переброс разрешён, поскольку Ceaseless дал strategy ploy\",\"Contempt блокирует перебросы атакующего в этой последовательности. Возврат CP предусмотрен для заявленной в ней firefight ploy на переброс. Khaine’s Vengeance к ним не относится.\",\"PDF, с. 8, 9 · Khaine’s Vengeance • Contempt\"]",
+    "topic": "Khaine’s Vengeance • Contempt",
+    "question": "In a mirror match a shooter with Khaine’s Vengeance attacks an expended target. After the roll the defender plays Contempt. The shooter intended to use Ceaseless from the strategy ploy. What happens?",
+    "options": [
+      "The re-roll works if the ploy preceded Shoot",
+      "The re-roll is barred and the strategy ploy is cancelled and refunded",
+      "No re-roll this sequence and no CP refund for the strategy ploy",
+      "The re-roll is allowed because a strategy ploy granted it"
+    ],
+    "explanation": "Contempt prevents attack re-rolls this sequence. Its refund concerns firefight ploys declared in that sequence for re-rolls. Khaine’s Vengeance is a strategy ploy.",
+    "section": "Khaine’s Vengeance • Contempt · p. 8"
+  },
+  "bok-076": {
+    "original": "[\"Rune of Prophecy • понижение результата\",\"Вам выгодно уступить инициативу. Вы выбросили 5, соперник — 4. Вы решили вычесть D3 своей Rune of Prophecy, на D3 выпало 2. Какой результат сравнивают?\",\"Ваши 3 против 4 соперника\",\"Ваши 7 против 4 соперника\",\"Ваши 5 против 2 соперника\",\"Ваши 5 против 6 соперника\",\"Можно выбрать вычитание, и оно применяется к собственному результату. После 5 − 2 у вас остаётся 3.\",\"PDF, с. 9 · Rune of Prophecy • понижение результата\"]",
+    "topic": "Rune of Prophecy • Reducing the result",
+    "question": "You want a lower initiative result. You rolled 5 and the opponent rolled 4. You choose to subtract D3 with Rune of Prophecy and roll a 2. What results are compared?",
+    "options": [
+      "Your 3 against their 4",
+      "Your 7 against their 4",
+      "Your 5 against their 2",
+      "Your 5 against their 6"
+    ],
+    "explanation": "The subtraction applies to your own roll. Five minus two leaves three.",
+    "section": "Rune of Prophecy • Reducing the result · p. 9"
+  },
+  "bok-077": {
+    "original": "[\"Rune of Shielding • критический урон\",\"Противник сначала наносит критическим ударом 4 урона, затем обычным ударом тоже 4. Ваш воин переживает первый удар. Может ли Rune of Shielding отменить первое или второе попадание?\",\"Оба, если они нанесены одним оружием\",\"Только первое\",\"Только второе\",\"Любое одно на выбор, поскольку значения урона равны\",\"Руна различает Normal Dmg и Critical Dmg по виду удара. Одинаковое число урона не превращает критический удар в обычный.\",\"PDF, с. 10 · Rune of Shielding • критический урон\"]",
+    "topic": "Rune of Shielding • Critical damage",
+    "question": "An enemy inflicts 4 damage with a critical strike, then 4 with a normal strike. Your Warrior survives the first strike. Which can Rune of Shielding ignore?",
+    "options": [
+      "Both if made with one weapon",
+      "Only the first",
+      "Only the second",
+      "Either one because both deal the same damage"
+    ],
+    "explanation": "The rune checks whether the strike inflicts Normal Dmg. Matching damage values do not change the type of strike.",
+    "section": "Rune of Shielding • Critical damage · p. 10"
+  },
+  "bok-078": {
+    "original": "[\"Wraithbone Talisman • общий лимит\",\"В начале раунда банши использовала Wraithbone Talisman в Fight. Позже другой воин при стрельбе выбросил три провала. Сколько из них он может превратить в успехи тем же снаряжением в этом раунде?\",\"Один, потому что это другой тип действия\",\"Один, потому что это другой воин\",\"Два, поскольку выпало три провала\",\"Ни одного\",\"Талисман даёт команде одно применение на раунд. Дополнительные провалы и активация другой модели лимит не обновляют.\",\"PDF, с. 10 · Wraithbone Talisman • общий лимит\"]",
+    "topic": "Wraithbone Talisman • Shared limit",
+    "question": "A Banshee used Wraithbone Talisman in a Fight earlier this turning point. Another Warrior now rolls three fails when shooting. How many can the same equipment convert into successes this turning point?",
+    "options": [
+      "One, because the action differs",
+      "One, because the Warrior differs",
+      "Two, because there are three fails",
+      "None"
+    ],
+    "explanation": "The team has one use per turning point. Extra fails and another operative’s activation do not refresh it.",
+    "section": "Wraithbone Talisman • Shared limit · p. 10"
+  },
+  "bok-079": {
+    "original": "[\"Defence Tactics • Vigilance of the Avenger\",\"Dire Avenger Exarch с обычной катапультой оспаривает маркер цели. В Shoot он выбирает Vigilance of the Avenger. Какие два эффекта добавляются к базовому профилю в этом действии?\",\"Balanced и Torrent 2″\",\"Только Lethal 5+, поскольку допускается одна техника\",\"Balanced и Lethal 5+\",\"Ceaseless и Lethal 5+\",\"Balanced даёт способность карточки, Lethal 5+ — аспектная техника. Лимит техник не расходуется на Defence Tactics, поэтому оба эффекта действуют вместе.\",\"PDF, с. 1, 5 · Defence Tactics • Vigilance of the Avenger\"]",
+    "topic": "Defence Tactics • Vigilance of the Avenger",
+    "question": "A Dire Avenger Exarch with a standard catapult contests an objective and uses Vigilance of the Avenger when shooting. Which effects are added to the base profile?",
+    "options": [
+      "Balanced and Torrent 2″",
+      "Only Lethal 5+ as only one technique is allowed",
+      "Balanced and Lethal 5+",
+      "Ceaseless and Lethal 5+"
+    ],
+    "explanation": "Defence Tactics supplies Balanced and the technique adds Lethal 5+. The datacard ability does not use the technique allowance.",
+    "section": "Defence Tactics • Vigilance of the Avenger · p. 1"
+  },
+  "bok-080": {
+    "original": "[\"Unstinting, Immovable • один провал\",\"В Dire Avenger стреляют. На трёх кубиках защиты выпали 2, 4 и 6 при Save 4+. Техника Unstinting, Immovable и Wraithbone Talisman ещё доступны. Какое из этих правил позволяет превратить двойку в обычный успех?\",\"Только Wraithbone Talisman\",\"Ни одно из них\",\"Любое из двух на выбор\",\"Только Unstinting, Immovable\",\"На защите здесь один провал. Для Unstinting, Immovable нужны минимум два, а талисман применяется к кубикам атаки.\",\"PDF, с. 5, 10 · Unstinting, Immovable • один провал\"]",
+    "topic": "Unstinting, Immovable • One fail",
+    "question": "A Dire Avenger with Save 4+ rolls 2, 4 and 6 in defence. Unstinting, Immovable and Wraithbone Talisman are available. Which rule can turn the 2 into a normal success?",
+    "options": [
+      "Only Wraithbone Talisman",
+      "Neither",
+      "Either one",
+      "Only Unstinting, Immovable"
+    ],
+    "explanation": "There is only one failed defence die. The technique requires at least two fails and the talisman applies to attack dice.",
+    "section": "Unstinting, Immovable • One fail · p. 5"
+  },
+  "bok-081": {
+    "original": "[\"Diresword • Lethal и Rending\",\"Экзарх Dire Avenger бросил за diresword 1, 2, 3, 4 и 5. Перебросов нет. Сколько критических успехов можно сохранить?\",\"Один\",\"Ни одного\",\"Два\",\"Три\",\"Пятёрка даёт критический успех через Lethal 5+. Благодаря Rending одну из двух обычных удач, тройку или четвёрку, тоже можно сохранить как критическую.\",\"Diresword • Lethal и Rending\"]",
+    "topic": "Diresword • Lethal and Rending",
+    "question": "A Dire Avenger Exarch rolls 1, 2, 3, 4 and 5 with a diresword. Without re-rolls, how many critical successes can be retained at most?",
+    "options": [
+      "One",
+      "None",
+      "Two",
+      "Three"
+    ],
+    "explanation": "Lethal 5+ makes the 5 critical. Rending then lets the Exarch retain either the 3 or the 4 as another critical success.",
+    "section": "Diresword • Lethal and Rending · p. 1"
+  },
+  "bok-082": {
+    "original": "[\"Biting blade • Rending\",\"На пяти кубиках biting blade выпало 2, 3, 4, 5 и 5. Перебросов и других эффектов нет. С каким набором успехов скорпион начинает разрешение кубиков?\",\"Два критических и два обычных\",\"Только две пятёрки как критические\",\"Четыре обычных\",\"Один критический и три обычных\",\"У biting blade есть Rending, но нет Lethal 5+. Без исходного критического успеха Rending не меняет ни один из четырёх успешных результатов.\",\"Biting blade • Rending\"]",
+    "topic": "Biting blade • Rending",
+    "question": "A biting blade rolls 2, 3, 4, 5 and 5. With no re-rolls or other effects, what successes does the Scorpion have to resolve?",
+    "options": [
+      "Two critical and two normal",
+      "Only the two 5s as critical successes",
+      "Four normal",
+      "One critical and three normal"
+    ],
+    "explanation": "The biting blade has Rending but lacks Lethal 5+. There is no initial critical success to trigger Rending.",
+    "section": "Biting blade • Rending · p. 2"
+  },
+  "bok-083": {
+    "original": "[\"Scorpion’s claw • блок против Brutal\",\"Враг отвечает экзарху со scorpion’s claw and chainsword. У врага два обычных успеха. Как он может использовать их против этого оружия?\",\"Сбросить оба сразу при выборе оружия\",\"Наносить ими удары, когда до него доходит очередь\",\"Одним из них заблокировать обычный удар\",\"Сложить оба, чтобы заблокировать один критический удар\",\"Brutal разрешает оппоненту блокировать только критическим успехом. Обычные успехи по-прежнему годятся для ударов.\",\"Scorpion’s claw • блок против Brutal\"]",
+    "topic": "Scorpion’s claw • Blocking against Brutal",
+    "question": "An enemy retaliating against an Exarch with scorpion’s claw and chainsword has two normal successes. How can the enemy use them against this weapon?",
+    "options": [
+      "Discard both when weapons are selected",
+      "Strike with them when it is their turn",
+      "Block a normal strike with one",
+      "Combine both to block a critical strike"
+    ],
+    "explanation": "Brutal requires critical successes to block. Normal successes remain available for strikes.",
+    "section": "Scorpion’s claw • Blocking against Brutal · p. 2"
+  },
+  "bok-084": {
+    "original": "[\"Merciless Strikes • порядок сброса\",\"Скорпион впервые в этом Fight наносит критический удар и применяет Merciless Strikes. У противника остались критический и обычный успехи. Какой кубик убирает Shock?\",\"Критический\",\"Оба, если цель уже ранена\",\"Обычный\",\"Любой по выбору скорпиона\",\"Shock сначала снимает один неразыгранный обычный успех противника. Критический сбрасывают этим эффектом только при отсутствии обычных.\",\"Merciless Strikes • порядок сброса\"]",
+    "topic": "Merciless Strikes • Discard priority",
+    "question": "A Scorpion makes its first critical strike this Fight and uses Merciless Strikes. The opponent has a critical and a normal success left. Which die does Shock remove?",
+    "options": [
+      "The critical one",
+      "Both if already injured",
+      "The normal one",
+      "Either at the Scorpion’s choice"
+    ],
+    "explanation": "Shock discards an unresolved normal success first. Only when none remain does it remove a critical success.",
+    "section": "Merciless Strikes • Discard priority · p. 7"
+  },
+  "bok-086": {
+    "original": "[\"Defence Tactics • повторный переброс\",\"Экзарх с twin shuriken catapult оспаривает маркер. За Ceaseless он перебросил две единицы и на одной снова получил 1. Что теперь можно перебросить за Balanced?\",\"Другой кубик, который ещё не перебрасывали\",\"Ничего, потому что использование Ceaseless отключает Balanced\",\"Обе исходные единицы ещё по разу\",\"Ту же единицу, поскольку источник переброса другой\",\"Два разных правила могут подействовать на разные кубики. В общем FAQ сохранён предел одного переброса для каждого отдельного кубика.\",\"Defence Tactics • повторный переброс\"]",
+    "topic": "Defence Tactics • Re-roll limits",
+    "question": "An Exarch with a twin shuriken catapult contests a marker. Ceaseless re-rolled two 1s and one came up 1 again. What can Balanced now re-roll?",
+    "options": [
+      "Another die that has not been re-rolled",
+      "Nothing, Ceaseless disables Balanced",
+      "Both original 1s again",
+      "The same 1 because the source of the re-roll differs"
+    ],
+    "explanation": "Different rules can apply to different dice. The FAQ confirms that any given die can only be re-rolled once.",
+    "section": "Defence Tactics • Re-roll limits · p. 1"
+  },
+  "bok-087": {
+    "original": "[\"Twin shuriken pistols • точность\",\"Экзарх-скорпион стреляет по цели в 6″ именно из twin shuriken pistols. На кубиках 2, 3, 4 и 5. Игрок отказался от перебросов. Сколько попаданий получено?\",\"Три\",\"Одно\",\"Четыре\",\"Два\",\"Парный профиль попадает на 4+. Успешны только 4 и 5. Значение Hit 3+ относится к одиночному пистолету.\",\"Twin shuriken pistols • точность\"]",
+    "topic": "Twin shuriken pistols • Accuracy",
+    "question": "A Scorpion Exarch fires twin shuriken pistols at a target 6″ away and rolls 2, 3, 4 and 5. The player declines re-rolls. How many hits are there?",
+    "options": [
+      "Three",
+      "One",
+      "Four",
+      "Two"
+    ],
+    "explanation": "The twin profile hits on 4+, so only 4 and 5 succeed. The single pistol hits on 3+.",
+    "section": "Twin shuriken pistols • Accuracy · p. 2"
+  },
+  "bok-088": {
+    "original": "[\"Death of a Thousand Blades • союзник у цели\",\"Dire Avenger применяет Death of a Thousand Blades при стрельбе из катапульты. В 1″ от основной цели находятся два видимых врага с Engage. Первый в зоне контроля вашей банши, второй вне зон контроля всех ваших оперативников. Кого можно выбрать вторичной целью?\",\"Только второго\",\"Любого одного из двоих\",\"Только первого\",\"Обоих, если начать с первого\",\"По уточнённому Torrent вторичную цель нельзя выбирать в зоне контроля союзника стрелка. Техника вдобавок ограничивает их число одной.\",\"Death of a Thousand Blades • союзник у цели\"]",
+    "topic": "Death of a Thousand Blades • Ally near the target",
+    "question": "A Dire Avenger uses Death of a Thousand Blades with a catapult. Two visible enemies on Engage are within 1″ of the primary target. The first is within your Banshee’s control range and the second is outside all your operatives’ control ranges. Who can be the secondary target?",
+    "options": [
+      "Only the second",
+      "Either one",
+      "Only the first",
+      "Both if the first is resolved first"
+    ],
+    "explanation": "The updated Torrent rule excludes secondary targets within friendly control range. The technique also limits you to one secondary target.",
+    "section": "Death of a Thousand Blades • Ally near the target · p. 5"
+  },
+  "bok-089": {
+    "original": "[\"Triskele • собственный Torrent\",\"Экзарх-банши бросает triskele. Рядом с основной целью две допустимые вторичные цели, обе в пределах 2″ от основной. Сколько всего последовательностей стрельбы можно разыграть?\",\"Две\",\"Три\",\"Четыре\",\"Одну\",\"У броска triskele есть собственный Torrent 2″. Ограничение одной вторичной целью относится к технике Dire Avenger, которую здесь не применяли.\",\"Triskele • собственный Torrent\"]",
+    "topic": "Triskele • Native Torrent",
+    "question": "A Banshee Exarch throws a triskele. Two valid secondary targets are both within 2″ of the primary target. How many shooting sequences can be resolved in total?",
+    "options": [
+      "Two",
+      "Three",
+      "Four",
+      "One"
+    ],
+    "explanation": "The throw profile has its own Torrent 2″. The one-secondary-target limit belongs to a Dire Avenger technique that is not in use here.",
+    "section": "Triskele • Native Torrent · p. 1"
+  },
+  "bok-090": {
+    "original": "[\"Shriek-that-kills • Saturate и Seek Light\",\"Банши видит врага с Conceal в 5″ за лёгкой баррикадой. Других укрытий и эффектов нет. Что произойдёт при Shoot через Shriek-that-kills?\",\"Враг доступен и получает один автоматический успех за укрытие\",\"Враг доступен как цель и не получает автоматический успех за укрытие\",\"Враг доступен, но полностью лишается броска защиты\",\"Враг недоступен из-за Conceal\",\"Seek Light позволяет выбрать цель за лёгким укрытием. Отдельное правило Saturate убирает автоматический успех за укрытие, сохраняя сам бросок защиты.\",\"Shriek-that-kills • Saturate и Seek Light\"]",
+    "topic": "Shriek-that-kills • Saturate and Seek Light",
+    "question": "A Banshee sees a concealed enemy 5″ away behind a light barricade. There is no other cover or effect. What happens when shooting with Shriek-that-kills?",
+    "options": [
+      "The enemy is eligible and gets one automatic cover save",
+      "The enemy is eligible and gets no automatic cover save",
+      "The enemy is eligible but loses all defence dice",
+      "Conceal makes the enemy ineligible"
+    ],
+    "explanation": "Seek Light permits selection through Light cover. Saturate separately prevents retaining a cover save. The target can still roll defence dice.",
+    "section": "Shriek-that-kills • Saturate and Seek Light · p. 4"
+  },
+  "bok-091": {
+    "original": "[\"Scorpion’s Eye • спасбросок за укрытие\",\"Скорпион применил Scorpion’s Eye и стреляет по видимому врагу на Conceal в 5″ за лёгким укрытием. Что может сделать защищающийся?\",\"Автоматически сохранить критический успех\",\"Потребовать отменить выстрел из-за Conceal\",\"Сохранить обычный успех за укрытие по общим правилам\",\"Только бросить все кубики, поскольку Seek Light отменяет спасбросок\",\"Seek Light влияет на выбор цели. Само по себе это правило не лишает противника спасброска за укрытие.\",\"Scorpion’s Eye • спасбросок за укрытие\"]",
+    "topic": "Scorpion’s Eye • Cover save",
+    "question": "A Scorpion uses Scorpion’s Eye to shoot a visible concealed enemy 5″ away behind Light cover. What can the defender do?",
+    "options": [
+      "Automatically retain a critical success",
+      "Cancel the shot because of Conceal",
+      "Retain a normal cover save as usual",
+      "Roll every die because Seek Light cancels the cover save"
+    ],
+    "explanation": "Seek Light affects selection. By itself it leaves the cover save available.",
+    "section": "Scorpion’s Eye • Cover save · p. 6"
+  },
+  "bok-092": {
+    "original": "[\"Scorpion’s Eye • выбор на Vantage\",\"Скорпион с высоты может выбрать укрытую лёгким террейном цель на Conceal как благодаря Vantage, так и благодаря Scorpion’s Eye. Как разрешает поступить FAQ, если стрелок хочет избежать улучшенного спасброска за Vantage?\",\"Обязательно применить Vantage первым\",\"Выбрать цель только через Seek Light\",\"Попросить защищающегося выбрать, какое правило действует\",\"Игнорировать укрытие и все кубики защиты\",\"Общий FAQ разрешает выбирать цель через Seek Light без улучшения её спасброска от Vantage. Обычный спасбросок за лёгкое укрытие остаётся.\",\"Scorpion’s Eye • выбор на Vantage\"]",
+    "topic": "Scorpion’s Eye • Choice on Vantage",
+    "question": "A Scorpion on Vantage can select a concealed target in Light cover using either Vantage or Scorpion’s Eye. What does the FAQ allow to avoid the improved Vantage cover save?",
+    "options": [
+      "Always apply Vantage first",
+      "Select the target using only Seek Light",
+      "Ask the defender which rule applies",
+      "Ignore cover and all defence dice"
+    ],
+    "explanation": "The FAQ allows targeting with Seek Light alone, avoiding the Vantage improvement. The regular cover save remains.",
+    "section": "Scorpion’s Eye • Choice on Vantage · p. 6"
+  },
+  "bok-093": {
+    "original": "[\"Shriek-that-kills • Stun\",\"Крик банши дал критический успех, но защита заблокировала весь урон. Других модификаторов APL у цели нет. Что со Stun?\",\"Цель получает −1 APL, несмотря на нулевой урон\",\"Решает число незаблокированных обычных успехов\",\"Цель теряет 1 рану вместо изменения APL\",\"Stun сработает только при нанесении критического урона\",\"Условие Stun — сохранить критический успех атаки. Последующий блок урона не отменяет уже выполненное условие.\",\"Shriek-that-kills • Stun\"]",
+    "topic": "Shriek-that-kills • Stun",
+    "question": "A Banshee’s shriek retains a critical success, but the defender blocks all damage. The target has no other APL modifiers. What happens to Stun?",
+    "options": [
+      "The target suffers −1 APL despite taking no damage",
+      "It depends on unblocked normal successes",
+      "The target loses one wound instead",
+      "Stun requires critical damage to be inflicted"
+    ],
+    "explanation": "Stun triggers on retaining a critical attack success. Blocking the damage later does not undo that trigger.",
+    "section": "Shriek-that-kills • Stun · p. 4"
+  },
+  "bok-094": {
+    "original": "[\"Shriek-that-kills • APL в чужой активации\",\"Банши с Guard законно стреляет криком в активного противника. Stun уменьшил его APL с 3 до 2. Он уже потратил 2 AP. Как это меняет доступные ему действия за AP?\",\"Он отменяет последнее действие и возвращает 1 AP\",\"У него остаётся 1 AP, так как APL фиксируется в начале активации\",\"Он теряет 1 AP только через раунд\",\"В этой активации он больше не может тратить AP\",\"FAQ требует учитывать новое значение APL при дальнейших расходах. С уже потраченными двумя очками противник достиг нового предела.\",\"Shriek-that-kills • APL в чужой активации\"]",
+    "topic": "Shriek-that-kills • APL during an enemy activation",
+    "question": "A Banshee on Guard legally uses her shriek on an active enemy. Stun reduces its APL from 3 to 2 after it has spent 2 AP. How does this affect further AP spending?",
+    "options": [
+      "Undo its last action and recover 1 AP",
+      "It has 1 AP left because APL is fixed at activation start",
+      "It only loses 1 AP next turning point",
+      "It cannot spend any more AP this activation"
+    ],
+    "explanation": "The FAQ applies the new APL limit to subsequent spending. The enemy has already spent its new allowance of 2 AP.",
+    "section": "Shriek-that-kills • APL during an enemy activation · p. 4"
+  },
+  "bok-095": {
+    "original": "[\"Forewarned • автоматический успех за укрытие\",\"Готовый скорпион сохранил один автоматический успех за укрытие (cover save). Два брошенных кубика защиты показали 3 и 1. Можно ли присвоить автоматическому успеху за укрытие значение 3 и перебросить его вместе с выпавшей тройкой за Forewarned?\",\"Нет, у автоматического успеха нет числового результата\",\"Да, любой обычный успех считается тройкой\",\"Да, его значение равно Save скорпиона\",\"Да, если отказаться от укрытия после броска\",\"FAQ указывает, что сохранённый без броска кубик не имеет числового результата и не перебрасывается. Forewarned работает с фактически выпавшими значениями.\",\"Forewarned • автоматический успех за укрытие\"]",
+    "topic": "Forewarned • Automatic cover save",
+    "question": "A ready Scorpion retained one automatic cover save. The rolled defence dice show 3 and 1. Can the cover save be assigned a 3 and re-rolled with the rolled 3 using Forewarned?",
+    "options": [
+      "No, the automatic success has no numerical result",
+      "Yes, every normal success counts as 3",
+      "Yes, its value equals the Scorpion’s Save",
+      "Yes, by giving up cover after rolling"
+    ],
+    "explanation": "The FAQ says a die retained without rolling has no numerical result and cannot be re-rolled. Forewarned uses rolled values.",
+    "section": "Forewarned • Automatic cover save · p. 7"
+  },
+  "bok-096": {
+    "original": "[\"Wraithbone Talisman • двойное сохранение\",\"При стрельбе из катапульты выпали 6, 2, 2 и 1. Талисман сохраняет одну двойку как обычный успех за счёт другого провала. Можно ли затем сохранить эту же двойку как критический успех через Rending?\",\"Да, поскольку есть натуральная шестёрка\",\"Да, поскольку талисман считается перебросом\",\"Да, если сбросить ещё и единицу\",\"Нет, этот кубик уже сохранён талисманом\",\"В общем FAQ разобрано повторное сохранение одного кубика. Шестёрка выполняет условие Rending, но второго подходящего обычного успеха этот бросок не даёт.\",\"Wraithbone Talisman • двойное сохранение\"]",
+    "topic": "Wraithbone Talisman • Retaining a die twice",
+    "question": "A catapult rolls 6, 2, 2 and 1. The talisman uses one fail to retain a 2 as a normal success. Can Rending then retain that same 2 as a critical success?",
+    "options": [
+      "Yes, there is a natural 6",
+      "Yes, the talisman counts as a re-roll",
+      "Yes, if the 1 is also discarded",
+      "No, the talisman has already retained that die"
+    ],
+    "explanation": "The FAQ limits each die to one retention. The 6 meets the Rending condition, but there is no eligible normal success left to retain as critical.",
+    "section": "Wraithbone Talisman • Retaining a die twice · p. 10"
+  },
+  "bok-097": {
+    "original": "[\"Unstinting, Immovable • значение кубика\",\"Dire Avenger сохранил провальную двойку как обычный успех через Unstinting, Immovable. Для эффекта, который спрашивает именно выпавшее число, как учитывается этот кубик?\",\"Как минимальное значение Save\",\"Как 6\",\"Как 2, ставшая обычным успехом\",\"Как автоматический успех без числа\",\"Общий FAQ различает категорию успеха и числовой результат. В данном случае изменился статус двойки, а число осталось прежним.\",\"Unstinting, Immovable • значение кубика\"]",
+    "topic": "Unstinting, Immovable • Die value",
+    "question": "A Dire Avenger retained a failed 2 as a normal success with Unstinting, Immovable. What does an effect that checks the numerical result see?",
+    "options": [
+      "The minimum Save result",
+      "A 6",
+      "A 2 that is now a normal success",
+      "An automatic success without a number"
+    ],
+    "explanation": "The FAQ distinguishes the success category from the rolled value. The die remains a 2.",
+    "section": "Unstinting, Immovable • Die value · p. 5"
+  },
+  "bok-098": {
+    "original": "[\"One with the Gloom • Blast\",\"Скорпион с Conceal укрыт под One with the Gloom. Противник стреляет Blast в другого оперативника, а скорпион отвечает всем условиям вторичной цели взрыва. Попадёт ли он под Blast?\",\"Только если у стрелка также есть Seek\",\"Только если сам скорпион готов к активации\",\"Да, вторичные цели Blast не выбираются как допустимые цели\",\"Нет, пока стрелок дальше 2″\",\"По общему FAQ защита от выбора целью не исключает модель из числа вторичных целей Blast. Первичной целью в этой ситуации служит другой оперативник.\",\"One with the Gloom • Blast\"]",
+    "topic": "One with the Gloom • Blast",
+    "question": "A concealed Scorpion in cover has One with the Gloom. An enemy fires Blast at a different operative. The Scorpion meets all the conditions for a secondary Blast target. Is it affected?",
+    "options": [
+      "Only if the shooter also has Seek",
+      "Only if the Scorpion is ready",
+      "Yes, Blast secondary targets are not selected as valid targets",
+      "No, while the shooter is over 2″ away"
+    ],
+    "explanation": "The FAQ confirms that protection against target selection does not exclude a secondary Blast target. Another operative is the primary target here.",
+    "section": "One with the Gloom • Blast · p. 7"
+  },
+  "bok-099": {
+    "original": "[\"The Slicing Hurricane • ранение посреди Reposition\",\"Dire Avenger начал Reposition с дальностью 7″, прошёл 3″ и выстрелил в движении. Законное прерывание ранило его до продолжения Reposition. Сколько дистанции остаётся в этом действии на ровной поверхности?\",\"0″\",\"5″\",\"2″\",\"4″\",\"Октябрьский FAQ сохраняет запас движения уже начатого действия при ранении во время прерывания. Из исходных 7″ израсходованы 3″.\",\"The Slicing Hurricane • ранение посреди Reposition\"]",
+    "topic": "The Slicing Hurricane • Injury during Reposition",
+    "question": "A Dire Avenger starts a 7″ Reposition, moves 3″ and shoots on the move. A legal interruption injures it before it resumes moving. How much distance remains on level ground?",
+    "options": [
+      "0″",
+      "5″",
+      "2″",
+      "4″"
+    ],
+    "explanation": "The October FAQ preserves the move allowance for an action already underway when an interruption causes injury. The Avenger has used 3″ of 7″.",
+    "section": "The Slicing Hurricane • Injury during Reposition · p. 5"
+  },
+  "bok-100": {
+    "original": "[\"The Slicing Hurricane • прерывание после выстрела\",\"Dire Avenger выполнил Shoot во время Reposition благодаря технике The Slicing Hurricane. Он собирается продолжить движение за стену. У соперника есть законное прерывание «после действия». Обязан ли он ждать, пока стрелок уйдёт за стену?\",\"Да, если Shoot не вывел цель из строя\",\"Нет, потому что можно прерваться до выбора цели Shoot\",\"Да, всегда требуется завершить внешнее действие\",\"Нет, окно есть после завершения вложенного Shoot\",\"Октябрьский FAQ допускает прерывание после одного из действий внутри составной последовательности. Здесь нужное окно открывается после выстрела.\",\"The Slicing Hurricane • прерывание после выстрела\"]",
+    "topic": "The Slicing Hurricane • Interrupting after a shot",
+    "question": "A Dire Avenger performs Shoot during Reposition using The Slicing Hurricane. It intends to continue behind a wall. The opponent has a legal after-action interrupt. Must the opponent wait until the shooter gets behind the wall?",
+    "options": [
+      "Yes, if the shot failed to incapacitate the target",
+      "No, because interruption is allowed before target selection",
+      "Yes, the outer action must always finish",
+      "No, there is a window after the nested Shoot"
+    ],
+    "explanation": "The October FAQ allows an interruption after one action within a compound sequence. The shot has just finished, so the window is open.",
+    "section": "The Slicing Hurricane • Interrupting after a shot · p. 5"
+  },
+  "bok-101": {
+    "original": "[\"The Woe • ранение между двумя Charge\",\"Банши потратила 5″ из 9″ на первый Charge. В последующем Fight ответный удар сделал её раненой, но банши пережила бой, добила врага и выполнила все условия The Woe. Каков предел второго Charge?\",\"4″\",\"Полное текущее значение Move\",\"0″, так как ранение отменяет остаток дистанции\",\"2″ из-за штрафа к Move\",\"FAQ про оставшуюся дистанцию предыдущего действия сохраняет уже рассчитанный остаток. Ранение между действиями не превращает 4″ в 2″.\",\"The Woe • ранение между двумя Charge\"]",
+    "topic": "The Woe • Injury between Charges",
+    "question": "A Banshee used 5″ of a 9″ Charge. An enemy strike injured her in the subsequent Fight, but she survived, incapacitated the enemy and met all conditions for The Woe. How far can she Charge again?",
+    "options": [
+      "4″",
+      "Her full current Move",
+      "0″ because injury cancels the remainder",
+      "2″ after the Move penalty"
+    ],
+    "explanation": "The FAQ preserves the remaining distance of the earlier action. Becoming injured between actions leaves the 4″ intact.",
+    "section": "The Woe • Injury between Charges · p. 3"
+  },
+  "bok-102": {
+    "original": "[\"Patient Stalk, Sudden Blow • Medic!\",\"Скорпион с Conceal применил Patient Stalk, Sudden Blow и прошёл через зону контроля бойца Death Korps. После Reposition урон техники должен вывести бойца из строя. Death Korps Medic видит его в 2″ от себя. Оба бойца Death Korps теперь вне зон контроля врагов. Это первый подходящий случай за раунд. Можно ли спасти бойца с помощью Medic!?\",\"Нет, скорпион заходил в зону контроля бойца во время движения\",\"Да, медик может оставить бойца в игре с 1 раной\",\"Нет, Medic! работает только против стрельбы\",\"Да, но только если боец сначала выполнит Dash к медику\",\"Урон Patient Stalk, Sudden Blow наносят после перемещения. К этому моменту медик и боец вне зон контроля врагов, а медик видит бойца в пределах 3″. Medic! предотвращает выведение из строя и оставляет бойцу 1 рану. Возможность выполнить Dash появляется позже.\",\"Patient Stalk, Sudden Blow • Medic!\"]",
+    "topic": "Patient Stalk, Sudden Blow • Medic!",
+    "question": "A concealed Scorpion uses Patient Stalk, Sudden Blow and moves within control range of a Death Korps operative. After Reposition the technique would incapacitate that operative. A Death Korps Medic can see the operative 2″ away. Both are now outside enemy control range. This is the first qualifying event this turning point. Can Medic! save the operative?",
+    "options": [
+      "No, the Scorpion entered the operative’s control range earlier",
+      "Yes, the Medic can keep the operative in play with 1 wound",
+      "No, Medic! only works against shooting",
+      "Yes, but only if the operative Dashes to the Medic first"
+    ],
+    "explanation": "The technique deals damage after movement. Both operatives are then clear of enemies and the Medic sees the target within 3″. Medic! prevents incapacitation and leaves 1 wound. The optional Dash comes later.",
+    "section": "Patient Stalk, Sudden Blow • Medic! · p. 6"
+  },
+  "bok-105": {
+    "original": "[\"Contempt • выстрел в Strategy phase\",\"Особое правило соперника даёт ему бесплатный Shoot в Strategy phase. Цель — ваш воин. Можно ли после броска атаки сыграть Contempt?\",\"Да, если выстрел стоил 0 AP\",\"Да, условие «противник стреляет» всегда достаточно\",\"Нет, у Contempt нет исключения для этой фазы\",\"Да, если у вас инициатива\",\"Общий FAQ разбирает бесплатные действия вне Firefight phase. Для ответной firefight ploy требуется явное разрешение сыграть её в другой фазе.\",\"Contempt • выстрел в Strategy phase\"]",
+    "topic": "Contempt • Strategy phase shot",
+    "question": "An enemy rule grants a free Shoot during the Strategy phase against your Warrior. Can you play Contempt after the attack roll?",
+    "options": [
+      "Yes, if it cost 0 AP",
+      "Yes, being shot is always sufficient",
+      "No, Contempt has no exception for this phase",
+      "Yes, if you have initiative"
+    ],
+    "explanation": "The FAQ requires specific permission to use a firefight ploy outside the Firefight phase, including in response to free actions.",
+    "section": "Contempt • Strategy phase shot · p. 9"
+  },
+  "bok-106": {
+    "original": "[\"Dance of Death • приказы после обмена\",\"Скорпион на Conceal меняется местами с банши на Engage через Dance of Death. Противник видит обе модели. Какие приказы он учитывает сразу после обмена?\",\"У обеих Engage, потому что их заново выставили\",\"Владелец назначает каждой новый приказ после обмена\",\"У скорпиона Engage, у банши Conceal\",\"У скорпиона Conceal, у банши Engage\",\"Уловка меняет позиции моделей. Приказ остаётся у своего оперативника, даже когда он занимает место союзника с другим приказом.\",\"Dance of Death • приказы после обмена\"]",
+    "topic": "Dance of Death • Orders after swapping",
+    "question": "A Scorpion on Conceal and a Banshee on Engage swap places through Dance of Death. The opponent sees both models. Which orders apply immediately after the swap?",
+    "options": [
+      "Both Engage because they were set up again",
+      "The player chooses fresh orders",
+      "Scorpion Engage, Banshee Conceal",
+      "Scorpion Conceal, Banshee Engage"
+    ],
+    "explanation": "The ploy swaps positions. Each operative keeps its own order in the new location.",
+    "section": "Dance of Death • Orders after swapping · p. 8"
+  },
+  "bok-107": {
+    "original": "[\"Scorpion’s Eye • тяжёлый парапет\",\"Скорпион стреляет снизу по видимой цели на Conceal. Тяжёлый парапет наверху находится над линией прицеливания и в зоне контроля цели, как во втором примере октябрьской errata. Достаточно ли Scorpion’s Eye для выбора цели?\",\"Да, потому что цель находится выше скорпиона\",\"Да, Seek Light убирает любой парапет\",\"Да, парапет выше линии и потому всегда игнорируется\",\"Нет, парапет даёт Heavy cover\",\"По октябрьскому примеру такой парапет вмешивается в линию прицеливания и даёт тяжёлое укрытие. Seek Light снимает защиту от выбора целью только для лёгкого террейна.\",\"Scorpion’s Eye • тяжёлый парапет\"]",
+    "topic": "Scorpion’s Eye • Heavy rampart",
+    "question": "A Scorpion shoots from below at a visible concealed target. A Heavy rampart above the targeting line is within the target’s control range, as in the second October errata example. Is Scorpion’s Eye enough to select the target?",
+    "options": [
+      "Yes, the target is above the Scorpion",
+      "Yes, Seek Light ignores any rampart",
+      "Yes, ramparts above the line are always ignored",
+      "No, the rampart grants Heavy cover"
+    ],
+    "explanation": "In the October example the rampart intervenes and grants Heavy cover. Seek Light only bypasses Light terrain for target selection.",
+    "section": "Scorpion’s Eye • Heavy rampart · p. 6"
+  },
+  "bok-108": {
+    "original": "[\"Rune of Shielding • дополнительный урон кубика\",\"Обычный удар по банши наносит 3 урона. Правило соперника добавляет ещё 1 урон именно от того же кубика к этому удару. Сколько урона останется при использовании Rune of Shielding?\",\"4\",\"1\",\"0\",\"3\",\"FAQ включает дополнительный урон самого кубика в урон, который можно игнорировать целиком. В этом примере урон одного обычного удара равен 4.\",\"Rune of Shielding • дополнительный урон кубика\"]",
+    "topic": "Rune of Shielding • Additional damage",
+    "question": "A normal strike against a Banshee inflicts 3 damage. An enemy rule adds 1 damage from that same attack die. How much damage remains after Rune of Shielding?",
+    "options": [
+      "4",
+      "1",
+      "0",
+      "3"
+    ],
+    "explanation": "The FAQ includes additional damage from the same die when ignoring its damage. This normal strike deals a total of 4, all of which is ignored.",
+    "section": "Rune of Shielding • Additional damage · p. 10"
+  },
+  "bok-109": {
+    "original": "[\"Rune of Prophecy • кто решает порядок\",\"В зеркальном матче обе стороны могут изменить свои броски инициативы с Rune of Prophecy в одно и то же окно. Кому принадлежит прежняя инициатива для разрешения одновременных эффектов до определения нового победителя?\",\"Никому до повторного броска обоих игроков\",\"Тому, у кого пока выше немодифицированный бросок\",\"Тому, кто первым объявил свою руну\",\"Игроку, у которого была инициатива в предыдущем раунде\",\"Общий FAQ сохраняет прежнюю инициативу, пока победитель нового броска не решит, кто получит инициативу. Предварительный результат броска ещё ничего не передаёт.\",\"Rune of Prophecy • кто решает порядок\"]",
+    "topic": "Rune of Prophecy • Priority",
+    "question": "In a mirror match both players can change their initiative rolls with Rune of Prophecy at the same time. Who holds initiative for resolving simultaneous rules before the new winner is determined?",
+    "options": [
+      "Nobody until both re-roll",
+      "The player with the higher unmodified result",
+      "Whoever declared their rune first",
+      "The player who had initiative last turning point"
+    ],
+    "explanation": "The FAQ keeps existing initiative until the roll-off winner decides who takes it. Preliminary results do not transfer initiative.",
+    "section": "Rune of Prophecy • Priority · p. 9"
+  },
+  "bok-111": {
+    "original": "[\"Raging Heat • перенос штрафов\",\"У Dire Avenger Warrior осталось 3 раны из 8. Он применяет Raging Heat of the Dying Flame и игнорирует все изменения от injured. Какими становятся его Move, Hit катапульты и число оставшихся ран?\",\"7″, 4+, 4 раны\",\"7″, 3+, 8 ран\",\"5″, 3+, 3 раны\",\"7″, 3+, 3 раны\",\"Техника позволяет использовать исходные Move и Hit. Она не лечит оперативника, поэтому для проверки его оставшихся ран всё ещё используют 3.\",\"Raging Heat • перенос штрафов\"]",
+    "topic": "Raging Heat • Injury penalties",
+    "question": "A Dire Avenger Warrior has 3 of 8 wounds left. It uses Raging Heat of the Dying Flame to ignore all injury changes. What are its Move, catapult Hit and remaining wounds?",
+    "options": [
+      "7″, 4+, 4 wounds",
+      "7″, 3+, 8 wounds",
+      "5″, 3+, 3 wounds",
+      "7″, 3+, 3 wounds"
+    ],
+    "explanation": "The technique restores the use of the original Move and Hit values. It provides no healing, so the Warrior still has 3 wounds.",
+    "section": "Raging Heat • Injury penalties · p. 1"
+  },
+  "bok-113": {
+    "original": "[\"Twin shuriken catapult • приклад в ближнем бою\",\"Экзарх Dire Avenger взял twin shuriken catapult. Противник вынудил его отвечать в ближнем бою. Какой базовый профиль даёт эта сборка для ответных ударов?\",\"Diresword, 5 кубиков на 3+\",\"Fists, 4 кубика на 3+\",\"Gun butts, 3 кубика на 4+\",\"Twin shuriken catapult, 4 кубика на 3+\",\"Для спаренной катапульты в списке снаряжения указан gun butts. Вариант с fists относится к одиночной катапульте.\",\"Twin shuriken catapult • приклад в ближнем бою\"]",
+    "topic": "Twin shuriken catapult • Melee profile",
+    "question": "A Dire Avenger Exarch took a twin shuriken catapult and must retaliate in melee. Which base profile is available in this loadout?",
+    "options": [
+      "Diresword, 5 dice on 3+",
+      "Fists, 4 dice on 3+",
+      "Gun butts, 3 dice on 4+",
+      "Twin shuriken catapult, 4 dice on 3+"
+    ],
+    "explanation": "The twin catapult is paired with gun butts. Fists accompany the single catapult.",
+    "section": "Twin shuriken catapult • Melee profile · p. 1"
+  },
+  "bok-115": {
+    "original": "[\"Archetypes • как получить Infiltration\",\"Сейчас у вас один экзарх-банши, три банши-воина, три скорпиона-воина и один Dire Avenger. До расстановки вы хотите одной заменой открыть Infiltration. Какая из замен это гарантирует?\",\"Заменить одного банши-воина на скорпиона-воина\",\"Заменить Dire Avenger на банши\",\"Заменить одного скорпиона на банши\",\"Заменить скорпиона на Dire Avenger\",\"После первой замены скорпионов становится четыре, банши три, Dire Avenger один. Архетип наиболее многочисленного аспекта скорпионов — Infiltration.\",\"Archetypes • как получить Infiltration\"]",
+    "topic": "Archetypes • Unlocking Infiltration",
+    "question": "Your roster has a Banshee Exarch, three Banshee Warriors, three Scorpion Warriors and one Dire Avenger. Before deployment you want to unlock Infiltration with one change. Which swap guarantees it?",
+    "options": [
+      "Replace one Banshee Warrior with a Scorpion Warrior",
+      "Replace the Dire Avenger with a Banshee",
+      "Replace a Scorpion with a Banshee",
+      "Replace a Scorpion with a Dire Avenger"
+    ],
+    "explanation": "The first swap gives four Scorpions, three Banshees and one Dire Avenger. Scorpions are the largest group and supply Infiltration.",
+    "section": "Archetypes • Unlocking Infiltration · p. 3"
+  },
+  "bok-117": {
+    "original": "[\"Rain of Tears • отступление после Charge\",\"Банши в этой активации выполнила Charge, затем в Fight нанесла критический удар, который враг пережил. Техники она ещё не использовала. Законный путь для отхода открыт. Помешает ли уже выполненный Charge бесплатному Fall Back через Rain of Tears?\",\"Да, запрет после Charge абсолютен\",\"Нет, техника прямо разрешает этот Fall Back после конфликтующего действия\",\"Нет, но нужно заплатить 2 AP\",\"Да, вместо Fall Back обязательно выполнить Dash\",\"Rain of Tears содержит исключение для действий самой банши, которые обычно мешают Fall Back. В этом случае можно сразу отойти максимум на 3″.\",\"Rain of Tears • отступление после Charge\"]",
+    "topic": "Rain of Tears • Falling back after charging",
+    "question": "A Banshee Charged this activation and then struck critically in a Fight. The enemy survived. She has used no technique and has a legal escape route. Does her earlier Charge prevent the free Fall Back from Rain of Tears?",
+    "options": [
+      "Yes, the Charge restriction is absolute",
+      "No, the technique explicitly permits Fall Back after a conflicting action",
+      "No, but she must pay 2 AP",
+      "Yes, she must Dash instead"
+    ],
+    "explanation": "Rain of Tears makes an exception for her own earlier actions that would normally prevent Fall Back. She can immediately withdraw up to 3″.",
+    "section": "Rain of Tears • Falling back after charging · p. 4"
+  },
+  "bok-119": {
+    "original": "[\"Unstinting, Immovable • блок критического выстрела\",\"В Dire Avenger попал один критический выстрел. На защите он бросил один обычный успех и два провала. Сможет ли он полностью заблокировать этот выстрел без других эффектов?\",\"Да, исходный обычный успех сам блокирует критический выстрел\",\"Нет, техника работает только против обычного урона\",\"Нет, в защите критический успех всегда требует критического блока\",\"Да, с помощью техники он получит второй обычный успех и потратит оба на блок\",\"Техника превращает пару провалов в один обычный успех защиты. При стрельбе два обычных успеха защиты вместе блокируют одно критическое попадание.\",\"Unstinting, Immovable • блок критического выстрела\"]",
+    "topic": "Unstinting, Immovable • Blocking a critical shot",
+    "question": "A Dire Avenger faces one critical shooting hit. It rolled one normal defence success and two fails. Can it block the entire hit without other effects beyond Unstinting, Immovable?",
+    "options": [
+      "Yes, the original normal success alone blocks a critical hit",
+      "No, the technique only works against normal damage",
+      "No, a critical hit always requires a critical save",
+      "Yes, the technique supplies a second normal success and both can block together"
+    ],
+    "explanation": "The technique converts two fails into one normal defence success. Two normal defence successes can block one critical shooting hit.",
+    "section": "Unstinting, Immovable • Blocking a critical shot · p. 5"
+  },
+  "bok-120": {
+    "original": "[\"Guard • цена прерывания в этом раунде\",\"Скорпион был на Guard в Gallowdark и уже использовал прерывание, чтобы выстрелить с помощью Scorpion’s Eye. Позже в том же раунде все союзники активировались. Может ли этот скорпион теперь выполнить ещё и контрдействие?\",\"Нет, использованное прерывание с Guard исключает его контрдействие в этом раунде\",\"Да, если с момента прерывания активировался другой противник\",\"Да, если теперь он выполнит Fight вместо Shoot\",\"Да, если после прерывания у него осталось 3 APL\",\"Правило On Guard исключает контрдействие после использованного прерывания. FAQ отдельно разрешает контрдействие тому, кто встал на Guard, но так и не прервал противника.\",\"Guard • цена прерывания в этом раунде\"]",
+    "topic": "Guard • Counteraction after interrupting",
+    "question": "A Scorpion on Guard in Gallowdark interrupted to shoot using Scorpion’s Eye. Later this turning point all its allies are expended. Can this Scorpion also counteract?",
+    "options": [
+      "No, using the Guard interrupt prevents a counteraction this turning point",
+      "Yes, if another enemy has activated since",
+      "Yes, if it Fights instead of shooting",
+      "Yes, if it still has 3 APL"
+    ],
+    "explanation": "On Guard excludes counteracting after using the interrupt. The FAQ permits counteracting if an operative went on Guard but never interrupted.",
+    "section": "Guard • Counteraction after interrupting · p. 6"
   }
 }

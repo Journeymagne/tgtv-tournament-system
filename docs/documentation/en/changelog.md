@@ -2,6 +2,10 @@
 
 KT Companion release history, newest first.
 
+## 1.10.22 — 19 December 2026
+
+- Know Thy Kill Team now offers a Blades of Khaine course with 98 questions in English and Russian, including scenarios from the FAQ. Choose one of four difficulty levels or mix them in a single session. Answer every question correctly at least once to earn the title.
+
 ## 1.10.21 — 18 December 2026
 
 - In individual Swiss tournaments, organizers can add two players to the current round, even if it is the final round. The entry form shows who is waiting for an opponent. When the second player joins, they get a match right away. Existing pairings, results and byes stay intact.

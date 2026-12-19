@@ -1,6 +1,9 @@
 const { randomInt } = require("node:crypto");
 const questions = require("../training-data/questions.json");
-const teamQuestions = require('../training-data/hand-of-the-archon.json');
+const teamQuestions = [
+  ...require('../training-data/hand-of-the-archon.json'),
+  ...require('../training-data/blades-of-khaine.json')
+];
 const BANK_VERSION = "2026-10-22.1";
 // This release only appends questions; all original IDs, options and answers are unchanged.
 const COMPATIBLE_VERSIONS = ["2026-10-15.1", BANK_VERSION];

@@ -4,6 +4,18 @@
 })(typeof globalThis === 'object' ? globalThis : this, function () {
   const entries = [
     {
+      date: '2026-12-19',
+      version: '1.10.22',
+      ru: { title: 'Blades of Khaine', items: [
+        'В новом курсе 98 вопросов по правилам команды и FAQ на русском и английском.',
+        'Рекрут — 21 вопрос, Боец — 31, Ветеран — 30, Эксперт — 16. Можно тренироваться на одном уровне или смешать все четыре.'
+      ] },
+      en: { title: 'Blades of Khaine', items: [
+        'The new course covers team rules and FAQ rulings in 98 questions in English and Russian.',
+        'Recruit has 21 questions, Trooper 31, Veteran 30 and Expert 16. Choose one level or mix all four.'
+      ] }
+    },
+    {
   "date": "2026-12-07",
   "version": "1.10.7",
   "ru": {

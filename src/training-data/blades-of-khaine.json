@@ -1,0 +1,2364 @@
+[
+  {
+    "id": "bok-001",
+    "difficulty": 3,
+    "topic": "Archetypes",
+    "question": "Вы выставляете экзарха Dire Avenger, двух Dire Avenger Warriors, трёх Howling Banshees и двух Striking Scorpions. Какой выбор архетипов у этой команды?",
+    "options": [
+      "Только Seek & Destroy, поскольку нет единоличного большинства",
+      "Любой из четырёх архетипов",
+      "Seek & Destroy, Security или Recon",
+      "Только Security, поскольку экзарх — Dire Avenger"
+    ],
+    "answer": 2,
+    "explanation": "С учётом экзарха счёт по аспектам 3–3–2. При равенстве лидирующих аспектов можно выбрать любой из их архетипов. Seek & Destroy доступен при любом составе.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=3",
+      "section": "PDF, с. 3 · Archetypes"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-002",
+    "difficulty": 1,
+    "topic": "Operatives • Dire Avenger Exarch",
+    "question": "Вы хотите выставить экзарха Dire Avenger с shimmershield. Какой комплект разрешён?",
+    "options": [
+      "Twin shuriken catapult и shimmershield",
+      "Diresword и shimmershield",
+      "Shuriken catapult, fists и shimmershield",
+      "Shuriken pistol и shimmershield"
+    ],
+    "answer": 1,
+    "explanation": "Щит занимает то же место в комплекте, что и пистолет. В пару к нему берут diresword или power weapon.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=3",
+      "section": "PDF, с. 3 · Operatives • Dire Avenger Exarch"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-003",
+    "difficulty": 2,
+    "topic": "Defence Tactics",
+    "question": "Dire Avenger Warrior оспаривает маркер цели. Он начинает Fight с противником, который сам маркер не оспаривает. Какое правило получают fists?",
+    "options": [
+      "Balanced",
+      "Rending",
+      "Никакого дополнительного правила",
+      "Ceaseless"
+    ],
+    "answer": 0,
+    "explanation": "Достаточно того, что сам Dire Avenger оспаривает маркер. В этой ситуации Defence Tactics распространяется и на его оружие ближнего боя.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=1",
+      "section": "PDF, с. 1 · Defence Tactics"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-004",
+    "difficulty": 2,
+    "topic": "Shimmershield",
+    "question": "Экзарх взял shimmershield. Противник стреляет из оружия с Piercing 1. Какого из союзников защитит щит?",
+    "options": [
+      "Любого воина, если экзарх видит стрелка",
+      "Видимого экзарху воина в 3″ от него",
+      "Скрытую от экзарха стеной банши в 1″ от него",
+      "Видимого экзарху скорпиона в 2″ от него"
+    ],
+    "answer": 3,
+    "explanation": "Проверьте расстояние и видимость от экзарха до цели выстрела. Если оба условия выполнены, при этой стрельбе Piercing игнорируется.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=1",
+      "section": "PDF, с. 1 · Shimmershield"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-005",
+    "difficulty": 2,
+    "topic": "Banshee Mask",
+    "question": "Howling Banshee Warrior выполняет Fight. У противника базовый Hit 3+ в ближнем бою, он уже ранен. На какой результат он попадает при отсутствии других модификаторов?",
+    "options": [
+      "6+",
+      "4+",
+      "5+",
+      "3+"
+    ],
+    "answer": 1,
+    "explanation": "Ранение и Banshee Mask ухудшают Hit на единицу, но между собой не складываются. Для этого боя достаточно результата 4+.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=2",
+      "section": "PDF, с. 2 · Banshee Mask"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-006",
+    "difficulty": 1,
+    "topic": "Mandiblasters",
+    "question": "Противник с двумя оставшимися ранами начинает Fight против Striking Scorpion Warrior. Может ли скорпион сразу вывести его из строя с помощью Mandiblasters?",
+    "options": [
+      "Да, если скорпион сохранил хотя бы один успех",
+      "Да, сразу после броска кубиков атаки",
+      "Да, до броска кубиков атаки",
+      "Нет, сейчас скорпион отвечает на чужой Fight"
+    ],
+    "answer": 3,
+    "explanation": "Mandiblasters срабатывают, когда сам скорпион выполняет Fight. Ответные удары в чужом действии этого условия не выполняют.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=2",
+      "section": "PDF, с. 2 · Mandiblasters"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-008",
+    "difficulty": 2,
+    "topic": "Acrobatic",
+    "question": "Банши с Move 7″ использует Acrobatic при Charge. До позиции, в которой можно закончить Charge, нужно пройти 8″ по горизонтали. Достаточно ли дальности?",
+    "options": [
+      "Да, при Charge всегда доступны 9″",
+      "Да, если маршрут проходит через противника",
+      "Да, если банши заканчивает движение на той же высоте",
+      "Нет, предел такого Charge — 7″"
+    ],
+    "answer": 3,
+    "explanation": "Acrobatic позволяет обойти ограничения на маршрут, но ограничивает дальность Charge текущим значением Move. Здесь нужен лишний дюйм.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=4",
+      "section": "PDF, с. 4 · Acrobatic"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-009",
+    "difficulty": 1,
+    "topic": "Scream-that-steals",
+    "question": "Противник начал Fight против банши. В начале шага Resolve Attack Dice у банши есть обычный успех, которым можно заблокировать успех противника. Что она может сделать с ним через Scream-that-steals?",
+    "options": [
+      "Сохранить его и заставить противника пропустить первый удар",
+      "Повысить его до критического успеха",
+      "Потратить его на блок до первого удара противника",
+      "Нанести им урон до первого удара противника"
+    ],
+    "answer": 2,
+    "explanation": "Техника работает и при ответных ударах. В начале разрешения кубиков банши может разыграть один успех вне очереди, потратив его на блок.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=4",
+      "section": "PDF, с. 4 · Scream-that-steals"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-010",
+    "difficulty": 2,
+    "topic": "Shriek-that-kills",
+    "question": "У банши с mirrorswords нет пистолета. Перед ней допустимая цель в 5″. Может ли экзарх выполнить Shoot с помощью Shriek-that-kills и сколько кубиков бросит?",
+    "options": [
+      "Да, 6 кубиков",
+      "Нет, для техники нужен пистолет",
+      "Да, 4 кубика по профилю пистолета",
+      "Да, 5 кубиков"
+    ],
+    "answer": 3,
+    "explanation": "Техника даёт собственный профиль дальнего боя до конца Shoot. У него пять атак и дальность 6″.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=4",
+      "section": "PDF, с. 4 · Shriek-that-kills"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-011",
+    "difficulty": 1,
+    "topic": "Death of a Thousand Blades",
+    "question": "В пределах 2″ от основной цели стоят три противника. Каждый подходит как вторичная цель для Torrent. Скольких оперативников суммарно может атаковать Dire Avenger одним Shoot с Death of a Thousand Blades?",
+    "options": [
+      "Одного",
+      "Двоих",
+      "Четверых",
+      "Троих"
+    ],
+    "answer": 1,
+    "explanation": "Техника разрешает выбрать одну вторичную цель. Вместе с основной это две цели, даже если рядом есть другие подходящие оперативники.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=5",
+      "section": "PDF, с. 5 · Death of a Thousand Blades"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-012",
+    "difficulty": 2,
+    "topic": "Unstinting, Immovable",
+    "question": "При защите Dire Avenger сохранил один обычный успех и выбросил два провала. Каким станет итог после применения Unstinting, Immovable?",
+    "options": [
+      "Два обычных успеха",
+      "Три обычных успеха",
+      "Один обычный успех и повторный бросок двух кубиков",
+      "Один критический и один обычный успех"
+    ],
+    "answer": 0,
+    "explanation": "Один провал сбрасывают, второй сохраняют как обычный успех. Первоначальный успех остаётся.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=5",
+      "section": "PDF, с. 5 · Unstinting, Immovable"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-013",
+    "difficulty": 2,
+    "topic": "Patient Stalk, Sudden Blow",
+    "question": "Скорпион с приказом Conceal применил Patient Stalk, Sudden Blow во время Reposition. Он прошёл через зоны контроля двух противников и закончил движение вне обеих зон. Как можно нанести урон этой техникой?",
+    "options": [
+      "После движения каждый из двоих получает D3+2",
+      "Каждый получает 2 урона в момент сближения",
+      "Один бросок D3+2 делится между обоими",
+      "После движения один выбранный противник получает D3+2"
+    ],
+    "answer": 3,
+    "explanation": "После перемещения выберите одного из тех, в чью зону контроля заходил скорпион. Только эта модель получает урон.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=6",
+      "section": "PDF, с. 6 · Patient Stalk, Sudden Blow"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-014",
+    "difficulty": 2,
+    "topic": "Strike and Fade",
+    "question": "Скорпион с приказом Engage вывел противника из строя ответным ударом. До ближайшего другого противника 4″. Что позволяет сделать Strike and Fade?",
+    "options": [
+      "Выполнить бесплатный Reposition вместо смены приказа",
+      "Сменить приказ только в собственной активации",
+      "Сменить приказ на Conceal и по желанию выполнить бесплатный Dash",
+      "Выполнить Dash, сохранив Engage"
+    ],
+    "answer": 2,
+    "explanation": "Техника доступна и при ответных ударах. Если в пределах 3″ больше нет противников, приказ меняется, а Dash остаётся на выбор игрока.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=6",
+      "section": "PDF, с. 6 · Strike and Fade"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-015",
+    "difficulty": 2,
+    "topic": "Forewarned",
+    "question": "В готового к активации воина стреляют. На кубиках защиты выпали 1, 1 и 2. Какие кубики разрешает перебросить Forewarned за эту защиту?",
+    "options": [
+      "Обе единицы и двойку",
+      "Обе единицы",
+      "Одну единицу и двойку",
+      "Только один кубик, даже если два результата совпадают"
+    ],
+    "answer": 1,
+    "explanation": "Игрок выбирает одно выпавшее значение. Можно перебросить любое число кубиков с этим значением.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=7",
+      "section": "PDF, с. 7 · Forewarned"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-016",
+    "difficulty": 1,
+    "topic": "Dance of Death",
+    "question": "Два союзника разных аспектов стоят ровно в 6″ и видят друг друга. Что позволяет сделать Dance of Death?",
+    "options": [
+      "Переместить каждого на 6″ в любом направлении",
+      "Поменять их местами",
+      "Поставить обоих рядом в прежней позиции одного из них",
+      "Поменять их местами только при одинаковых приказах"
+    ],
+    "answer": 1,
+    "explanation": "Каждая модель занимает прежнее место другой. Уловка проверяет взаимную видимость и расстояние. Приказы и аспекты могут различаться.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=8",
+      "section": "PDF, с. 8 · Dance of Death"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-017",
+    "difficulty": 2,
+    "topic": "Ruthless Poise • Khaine’s Vengeance",
+    "question": "Действуют Ruthless Poise и Khaine’s Vengeance. Dire Avenger Warrior собирается выполнить Shoot из shuriken catapult. У него две допустимые цели, одна ready, другая expended. Против какой из них катапульта получит Ceaseless благодаря этим уловкам?",
+    "options": [
+      "Только против expended",
+      "Только против ready",
+      "Против обеих целей",
+      "Ни против одной из целей"
+    ],
+    "answer": 0,
+    "explanation": "Khaine’s Vengeance даёт Ceaseless при стрельбе по expended. Ruthless Poise применяется в Fight против ready и на этот выстрел не влияет.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=8",
+      "section": "PDF, с. 8 · Ruthless Poise • Khaine’s Vengeance"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-018",
+    "difficulty": 1,
+    "topic": "Rune of Prophecy",
+    "question": "Вы проигрываете бросок инициативы 3 против 4. Rune of Prophecy доступна. Как можно попытаться изменить исход?",
+    "options": [
+      "После броска вычесть D3 из результата соперника",
+      "Поменять местами результаты двух игроков",
+      "Перебросить кубик соперника",
+      "После броска прибавить D3 к своему результату"
+    ],
+    "answer": 3,
+    "explanation": "Руна один раз за бой меняет ваш результат на D3 в выбранную сторону. Здесь прибавление даёт шанс сравнять счёт или выйти вперёд.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=9",
+      "section": "PDF, с. 9 · Rune of Prophecy"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-019",
+    "difficulty": 1,
+    "topic": "Rune of Foresight",
+    "question": "При раскрытии снаряжения для Rune of Foresight выпало 2 на D3. Когда вы получите дополнительное командное очко?",
+    "options": [
+      "В Strategy phase второго раунда",
+      "Сразу при раскрытии снаряжения",
+      "В Strategy phase каждого раунда, начиная со второго",
+      "В конце второго раунда"
+    ],
+    "answer": 0,
+    "explanation": "Результат D3 задаёт номер раунда. В его стратегической фазе команда получает ровно одно дополнительное CP.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=10",
+      "section": "PDF, с. 10 · Rune of Foresight"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-020",
+    "difficulty": 1,
+    "topic": "Rune of Shielding",
+    "question": "При стрельбе по вашему воину два незаблокированных кубика атаки наносят по 3 нормального урона. Сколько урона получит воин, если применить Rune of Shielding и других защитных эффектов нет?",
+    "options": [
+      "2",
+      "0",
+      "3",
+      "5"
+    ],
+    "answer": 2,
+    "explanation": "Один раз за бой руна позволяет проигнорировать нормальный урон от одного кубика атаки. Второй кубик нанесёт все 3 урона.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=10",
+      "section": "PDF, с. 10 · Rune of Shielding"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-021",
+    "difficulty": 3,
+    "topic": "Aspect Techniques • состав при расстановке",
+    "question": "Вы выставили семь скорпионов и экзарха-банши. Экзарх выбыл в первом раунде. Во втором один скорпион уже применил Patient Stalk, Sudden Blow. Может ли другой повторить эту технику в своей активации?",
+    "options": [
+      "Да, теперь все выжившие одного аспекта",
+      "Да, если второй скорпион — последний готовый оперативник",
+      "Да, поскольку началась другая активация",
+      "Нет, лимит определил состав, выбранный для расстановки"
+    ],
+    "answer": 3,
+    "explanation": "Для двойного применения одного приёма все выставленные оперативники должны принадлежать одному аспекту. Потеря единственной банши не меняет исходный состав.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=3",
+      "section": "PDF, с. 3 · Aspect Techniques • состав при расстановке"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-022",
+    "difficulty": 3,
+    "topic": "Aspect Techniques • Acrobatic • Rain of Tears",
+    "question": "Вся команда состоит из банши. Одна из них использовала Acrobatic при Charge, а затем нанесла критический удар в Fight. Противник выжил. Может ли она сразу применить Rain of Tears?",
+    "options": [
+      "Да, поскольку техники разные",
+      "Да, но после этого ни одна банши не сможет использовать Acrobatic в раунде",
+      "Да, только если это первый Rain of Tears в раунде",
+      "Нет, она уже применила технику в этой активации"
+    ],
+    "answer": 3,
+    "explanation": "Одноаспектный состав повышает раундовый лимит каждого приёма. Лимит одной техники за активацию сохраняется.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=3",
+      "section": "PDF, с. 3, 4 · Aspect Techniques • Acrobatic • Rain of Tears"
+    },
+    "references": [
+      {
+        "title": "Blades of Khaine · p. 4",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=4"
+      }
+    ],
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-023",
+    "difficulty": 2,
+    "topic": "Aspect Techniques • One with the Gloom",
+    "question": "В команде одни скорпионы. В этом раунде каждый из двух разных скорпионов в своей активации использовал One with the Gloom. Третий скорпион, ещё не применявший технику, начинает активацию. Какие техники у него доступны?",
+    "options": [
+      "В том числе One with the Gloom, поскольку он сам её не использовал",
+      "Никакие, обе техники команды на раунд уже потрачены",
+      "Другие техники скорпиона, если выполнены их условия и позволяют лимиты Aspect Techniques",
+      "Только One with the Gloom, поскольку команда выбрала её первой"
+    ],
+    "answer": 2,
+    "explanation": "У отряда из одних скорпионов каждую технику можно применить дважды за раунд. Оба применения One with the Gloom уже потрачены. В этой активации скорпион может использовать одну из оставшихся доступных техник.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=3",
+      "section": "PDF, с. 3, 7 · Aspect Techniques • One with the Gloom"
+    },
+    "references": [
+      {
+        "title": "Blades of Khaine · p. 7",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=7"
+      }
+    ],
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-024",
+    "difficulty": 2,
+    "topic": "The Woe • остаток движения",
+    "question": "У банши было 9″ на Charge. Она прошла 6″, затем в Fight вывела цель из строя и вышла из зон контроля. Других действий и техник не было. На какую дальность она может объявить второй Charge через The Woe?",
+    "options": [
+      "Ровно 1″, поскольку для второго Charge берётся только бонус к Move",
+      "До 3″, если хватает для законного завершения Charge",
+      "До 9″, как новый Charge",
+      "До 7″, как её Move"
+    ],
+    "answer": 1,
+    "explanation": "Второй Charge использует остаток дистанции первого. После 6″ из 9″ на следующий рывок остаётся 3″.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=3",
+      "section": "PDF, с. 3 · The Woe • остаток движения"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-025",
+    "difficulty": 3,
+    "topic": "The Woe • порядок действий",
+    "question": "Экзарх-банши начала активацию с Shoot, затем выполнила Charge и в Fight вывела цель из строя. От дистанции первого Charge осталось 2″. В зону контроля другого противника можно попасть, только пройдя минимум 3″. Можно ли применить The Woe?",
+    "options": [
+      "Можно применить технику, потратив ещё 1 AP",
+      "Можно выполнить второй Charge на оставшуюся дистанцию",
+      "Применить технику в этой активации уже нельзя",
+      "Можно выполнить второй Charge, если первый Shoot не нанёс урона"
+    ],
+    "answer": 2,
+    "explanation": "Есть две причины, по которым второй Charge невозможен. До розыгрыша The Woe банши успела выполнить лишнее действие Shoot. Кроме того, оставшихся 2″ не хватит, чтобы закончить Charge в зоне контроля хотя бы одного противника.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=3",
+      "section": "PDF, с. 3 · The Woe • порядок действий"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-028",
+    "difficulty": 4,
+    "topic": "Rules Commentary • Rain of Tears",
+    "question": "Критический удар банши оставил цель в живых. Банши объявляет Rain of Tears, но Chain Snare противника успешно запрещает бесплатный Fall Back. Как продолжить?",
+    "options": [
+      "Заменить Fall Back на бесплатный Dash",
+      "Закончить бой, оставить банши на месте и считать технику использованной",
+      "Закончить бой и вернуть технику, поскольку перемещения не было",
+      "Продолжить бой оставшимися кубиками и вернуть технику"
+    ],
+    "answer": 1,
+    "explanation": "В FAQ отдельно разобран запрет на отступление. Он останавливает перемещение. Обмен ударами завершается, а применение техники расходуется.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=12",
+      "section": "PDF, с. 12, 4 · Rules Commentary • Rain of Tears"
+    },
+    "references": [
+      {
+        "title": "Blades of Khaine · p. 4",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=4"
+      }
+    ],
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-030",
+    "difficulty": 2,
+    "topic": "Acrobatic • маршрут Charge",
+    "question": "Банши с Acrobatic хочет закончить Charge в зоне контроля второго противника. Единственный путь в пределах её Move проходит через зону контроля первого противника и его базу. Как банши может выполнить Charge?",
+    "options": [
+      "Пройти сквозь первого и закончить вне зон контроля всех врагов",
+      "Войти в зону контроля первого, но обязательно закончить рядом с ним",
+      "Пройти только в обход обеих моделей, игнорируя лишь высоту",
+      "Пройти сквозь первого противника, покинуть его зону контроля и закончить в зоне контроля второй цели"
+    ],
+    "answer": 3,
+    "explanation": "Техника разрешает проходить сквозь противников и покидать их зоны контроля при Charge. Конечная позиция всё ещё должна удовлетворять требованиям Charge.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=4",
+      "section": "PDF, с. 4 · Acrobatic • маршрут Charge"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-031",
+    "difficulty": 4,
+    "topic": "Rules Commentary • The Slicing Hurricane",
+    "question": "Dire Avenger Exarch с катапультой и 3 AP начинает Reposition с The Slicing Hurricane. Может ли он в одном месте маршрута выполнить Shoot, сместиться и выполнить второй Shoot до окончания того же Reposition?",
+    "options": [
+      "Да, если в обеих точках модель можно поставить и оба Shoot допустимы",
+      "Нет, второй Shoot допустим только после окончания Reposition",
+      "Да, но второй Shoot должен быть строго из первой точки",
+      "Нет, при одном Reposition разрешён только один Shoot"
+    ],
+    "answer": 0,
+    "explanation": "Экзарх вправе стрелять дважды за активацию. FAQ разрешает оба выстрела во время одного Reposition. Точка каждого выстрела должна подходить для размещения модели.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=12",
+      "section": "PDF, с. 12, 1, 5 · Rules Commentary • The Slicing Hurricane"
+    },
+    "references": [
+      {
+        "title": "Blades of Khaine · p. 1",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=1"
+      },
+      {
+        "title": "Blades of Khaine · p. 5",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=5"
+      }
+    ],
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-035",
+    "difficulty": 1,
+    "topic": "Vigilance of the Avenger • оружие экзарха",
+    "question": "Два варианта сборки Dire Avenger Exarch дают ему соответственно twin shuriken catapult или shuriken pistol с diresword. С какой сборкой он получит Lethal 5+ для Shoot через Vigilance of the Avenger?",
+    "options": [
+      "С обеими сборками",
+      "С обеими, если цель в пределах 8″",
+      "Только с twin shuriken catapult",
+      "Только с пистолетом, если цель в пределах 6″"
+    ],
+    "answer": 2,
+    "explanation": "Техника перечисляет две катапульты. Пистолет относится к сюрикенному оружию, но в список для Vigilance не входит.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=5",
+      "section": "PDF, с. 5 · Vigilance of the Avenger • оружие экзарха"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-036",
+    "difficulty": 2,
+    "topic": "Raging Heat of the Dying Flame",
+    "question": "Раненый Dire Avenger применил Raging Heat of the Dying Flame. В следующем раунде его атакуют до начала его новой активации. Применяется ли штраф от ранения к его оружию при ответных ударах?",
+    "options": [
+      "Игрок всё ещё может игнорировать штраф",
+      "Игнорировать штраф можно только при стрельбе",
+      "Штраф вернулся при смене раунда",
+      "Штраф вернулся после окончания предыдущей активации"
+    ],
+    "answer": 0,
+    "explanation": "Эффект длится до начала следующей активации именно этого оперативника. Он охватывает и изменения характеристик оружия от ранения.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=6",
+      "section": "PDF, с. 6 · Raging Heat of the Dying Flame"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-038",
+    "difficulty": 4,
+    "topic": "Rules Commentary • Strike and Fade",
+    "question": "Скорпион с Engage выполнил условия Strike and Fade. Оперативник противника на Guard может прервать его перед бесплатным Dash. Какой приказ будет у скорпиона в это окно?",
+    "options": [
+      "Engage до конца Dash",
+      "Уже Conceal, поскольку смена приказа предшествует возможному прерыванию",
+      "Приказ выбирает владелец скорпиона после атаки с Guard",
+      "Ещё Engage, поскольку Guard прерывает технику до смены приказа"
+    ],
+    "answer": 1,
+    "explanation": "По FAQ сначала меняется приказ, затем появляется возможность прервать активацию перед Dash. Допустимость цели проверяют с новым приказом.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=12",
+      "section": "PDF, с. 12, 6 · Rules Commentary • Strike and Fade"
+    },
+    "references": [
+      {
+        "title": "Blades of Khaine · p. 6",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=6"
+      }
+    ],
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-039",
+    "difficulty": 2,
+    "topic": "Strike and Fade • дистанция",
+    "question": "Скорпион добил противника в Fight. Другой вражеский оперативник стоит ровно в 3″ за сплошной стеной. Скорпион его не видит. Можно ли разыграть Strike and Fade?",
+    "options": [
+      "Нет, противник находится в пределах 3″",
+      "Да, если поменять приказ и отказаться от Dash",
+      "Да, поскольку в зоне контроля скорпиона никого нет",
+      "Да, стена исключает его из проверки расстояния"
+    ],
+    "answer": 0,
+    "explanation": "Для условия достаточно вражеской модели в пределах 3″, включая ровно 3″. Видимость и наличие зоны контроля не меняют эту проверку.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=6",
+      "section": "PDF, с. 6 · Strike and Fade • дистанция"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-040",
+    "difficulty": 2,
+    "topic": "Scorpion’s Eye • профиль пистолета",
+    "question": "Экзарх-скорпион взял twin shuriken pistols. Игрок выбирает именно профиль twin shuriken pistols для Shoot. Может ли Scorpion’s Eye добавить ему Seek Light?",
+    "options": [
+      "Да, только по цели с приказом Conceal",
+      "Да, если перебросить хотя бы один кубик за Ceaseless",
+      "Нет, техника указывает профиль shuriken pistol",
+      "Да, потому что два пистолета включают хотя бы один"
+    ],
+    "answer": 2,
+    "explanation": "В карточке экзарха это два разных профиля. Scorpion’s Eye называет одиночный shuriken pistol.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=6",
+      "section": "PDF, с. 6, 2 · Scorpion’s Eye • профиль пистолета"
+    },
+    "references": [
+      {
+        "title": "Blades of Khaine · p. 2",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=2"
+      }
+    ],
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-041",
+    "difficulty": 3,
+    "topic": "One with the Gloom • исключение 2″",
+    "question": "Скорпион под One with the Gloom находится в укрытии с Conceal. Два стрелка его видят. Первый в 5″ с Seek, второй в 1,5″; оба вне зоны контроля. Кто может выбрать скорпиона целью при отсутствии других ограничений?",
+    "options": [
+      "Ни один",
+      "Оба",
+      "Только первый",
+      "Только второй"
+    ],
+    "answer": 3,
+    "explanation": "Защита техники имеет приоритет над Seek. Для стрельбы с дистанции в пределах 2″ в тексте сделано прямое исключение.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=7",
+      "section": "PDF, с. 7 · One with the Gloom • исключение 2″"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-042",
+    "difficulty": 3,
+    "topic": "One with the Gloom • Dance of Death",
+    "question": "Скорпион с Conceal применил One with the Gloom. До его следующей активации Dance of Death меняет его местами с союзником. Из новой позиции он виден стрелку в 6″ и полностью открыт. Действует ли запрет выбирать его целью?",
+    "options": [
+      "Да, укрытие проверяется только при объявлении техники",
+      "Нет, поскольку Dance of Death автоматически меняет приказ",
+      "Да, смена места через Dance of Death сохраняет укрытие из прежней позиции",
+      "Нет, в новой позиции скорпион без укрытия"
+    ],
+    "answer": 3,
+    "explanation": "Длительность эффекта и условия защиты проверяются отдельно. Техника ещё действует, но защищает от выбора целью только при сочетании Conceal и укрытия.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=7",
+      "section": "PDF, с. 7, 8 · One with the Gloom • Dance of Death"
+    },
+    "references": [
+      {
+        "title": "Blades of Khaine · p. 8",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=8"
+      }
+    ],
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-043",
+    "difficulty": 2,
+    "topic": "Merciless Strikes • окно применения",
+    "question": "Скорпион выполняет Fight. Первым успехом он наносит нормальный удар, вторым — критический. До этого критических ударов в этой последовательности не было. Когда он может объявить Merciless Strikes?",
+    "options": [
+      "При втором ударе, поскольку это его первый критический удар в этой последовательности",
+      "Только при первом ударе вообще",
+      "До броска кубиков атаки",
+      "При любом более позднем критическом ударе по своему выбору"
+    ],
+    "answer": 0,
+    "explanation": "Условие привязано к первому нанесённому критическому удару. Обычный удар перед ним это окно не расходует.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=7",
+      "section": "PDF, с. 7 · Merciless Strikes • окно применения"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-044",
+    "difficulty": 3,
+    "topic": "Mandiblasters • Merciless Strikes",
+    "question": "Скорпион выполняет Fight и использует Mandiblasters. Противник выжил. Позже скорпион впервые наносит в этом бою критический удар. Может ли он объявить Merciless Strikes, если в активации других техник не было?",
+    "options": [
+      "Да, Mandiblasters — способность оперативника и лимит техник свободен",
+      "Нет, урон от Mandiblasters уже считается критическим ударом",
+      "Да, только если отказаться от уже нанесённого урона Mandiblasters",
+      "Нет, Mandiblasters расходуют технику активации"
+    ],
+    "answer": 0,
+    "explanation": "Mandiblasters наносят урон в начале броска, а Merciless Strikes применяют при разрешении первого критического удара. Это разные правила с разными условиями.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=2",
+      "section": "PDF, с. 2, 7 · Mandiblasters • Merciless Strikes"
+    },
+    "references": [
+      {
+        "title": "Blades of Khaine · p. 7",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=7"
+      }
+    ],
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-045",
+    "difficulty": 3,
+    "topic": "Forewarned • Contempt",
+    "question": "Противник стреляет в готового Dire Avenger. Вы применяете Contempt, а Forewarned уже действует. После броска защиты у вас две двойки. Можно ли их перебросить за Forewarned?",
+    "options": [
+      "Нет, Forewarned перестаёт действовать сразу после объявления Contempt",
+      "Да, Contempt запрещает противнику перебрасывать его кубики атаки",
+      "Да, но только одну из двух двоек",
+      "Нет, Contempt запрещает все перебросы до конца стрельбы"
+    ],
+    "answer": 1,
+    "explanation": "Contempt ограничивает бросок атакующего. Свой бросок защиты готовый оперативник может изменить по Forewarned.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=7",
+      "section": "PDF, с. 7, 9 · Forewarned • Contempt"
+    },
+    "references": [
+      {
+        "title": "Blades of Khaine · p. 9",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=9"
+      }
+    ],
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-047",
+    "difficulty": 2,
+    "topic": "Contempt • инициатор Fight",
+    "question": "Ваш воин начал Fight. Противник только что бросил кубики атаки на Retaliate и собирается сделать переброс. Можно ли сейчас запретить его с помощью Contempt?",
+    "options": [
+      "Нет, ваш воин сам начал Fight",
+      "Да, если противник использует правило оружия, а не уловку",
+      "Да, если ваш воин получил хотя бы один критический успех",
+      "Да, до любого переброса противника в ближнем бою"
+    ],
+    "answer": 0,
+    "explanation": "В ближнем бою Contempt доступна, когда ваш оперативник выполняет Retaliate. Здесь Retaliate выполняет противник.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=9",
+      "section": "PDF, с. 9 · Contempt • инициатор Fight"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-050",
+    "difficulty": 1,
+    "topic": "Fading Light • момент применения",
+    "question": "Воин начинает активацию в зоне контроля и хочет потратить на Fall Back на 1 AP меньше. В какой момент нужно объявить Fading Light, чтобы получить скидку на этот Fall Back?",
+    "options": [
+      "После завершения Fall Back, чтобы вернуть уже потраченное очко",
+      "До начала Fall Back, в своей активации",
+      "В середине Fall Back, сразу после выхода из зоны контроля",
+      "В начале следующей активации этого воина"
+    ],
+    "answer": 1,
+    "explanation": "Уловку объявляют перед действием или после действия в своей активации. Чтобы скидка покрыла запланированный Fall Back, она должна действовать к моменту оплаты.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=9",
+      "section": "PDF, с. 9 · Fading Light • момент применения"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-052",
+    "difficulty": 3,
+    "topic": "Rune of Shielding • Mandiblasters",
+    "question": "В зеркальной игре вражеский скорпион нанёс вашему воину 2 урона от Mandiblasters, затем отдельным обычным ударом нанёс ещё 4. На какую часть можно потратить Rune of Shielding?",
+    "options": [
+      "Только на 4 урона от обычного удара",
+      "Только на 2 урона от Mandiblasters",
+      "На все 6, поскольку это один Fight",
+      "На любые 2 из суммарных 6"
+    ],
+    "answer": 0,
+    "explanation": "Руна срабатывает, когда кубик атаки наносит Normal Dmg. Урон Mandiblasters наносит способность до разрешения кубиков, а обычный удар подходит под условие руны.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=10",
+      "section": "PDF, с. 10, 2 · Rune of Shielding • Mandiblasters"
+    },
+    "references": [
+      {
+        "title": "Blades of Khaine · p. 2",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=2"
+      }
+    ],
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-053",
+    "difficulty": 1,
+    "topic": "Operatives • Howling Banshee Exarch",
+    "question": "Вы хотите, чтобы экзарх-банши могла бросать triskele и сохранила power weapon для ближнего боя. Какой комплект нужно записать в ростер?",
+    "options": [
+      "Triskele, power weapon и shuriken pistol",
+      "Mirrorswords и triskele",
+      "Triskele и power weapon",
+      "Triskele и executioner"
+    ],
+    "answer": 2,
+    "explanation": "Triskele с power weapon — самостоятельный вариант комплекта. Пистолет с triskele образует другой вариант и не даёт дополнительного power weapon.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=3",
+      "section": "PDF, с. 3 · Operatives • Howling Banshee Exarch"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-054",
+    "difficulty": 1,
+    "topic": "Howling Banshee Exarch • профили оружия",
+    "question": "У экзарха-банши есть один критический успех, который она может потратить на удар по противнику с 7 ранами. Какое её оружие способно вывести его из строя этим ударом при отсутствии защиты от урона?",
+    "options": [
+      "Triskele в ближнем бою",
+      "Executioner",
+      "Power weapon",
+      "Mirrorswords"
+    ],
+    "answer": 1,
+    "explanation": "У executioner критический урон равен 7. Для mirrorswords и power weapon он равен 6, для triskele в ближнем бою — 5.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=1",
+      "section": "PDF, с. 1 · Howling Banshee Exarch • профили оружия"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-055",
+    "difficulty": 1,
+    "topic": "Striking Scorpion Exarch • комплекты оружия",
+    "question": "Экзарху-скорпиону нужен профиль ближнего боя одновременно с Brutal и Lethal 5+. Какой комплект даёт оба правила?",
+    "options": [
+      "Shuriken pistol и scorpion’s claw and chainsword",
+      "Twin shuriken pistols и twin chainswords",
+      "Twin shuriken pistols и biting blade",
+      "Shuriken pistol и biting blade"
+    ],
+    "answer": 0,
+    "explanation": "Сочетание Brutal и Lethal 5+ принадлежит профилю когтя с мечом. Эта сборка включает одиночный пистолет.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=2",
+      "section": "PDF, с. 2, 3 · Striking Scorpion Exarch • комплекты оружия"
+    },
+    "references": [
+      {
+        "title": "Blades of Khaine · p. 3",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=3"
+      }
+    ],
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-056",
+    "difficulty": 1,
+    "topic": "Striking Scorpion Warrior • April ’26 errata",
+    "question": "Противник стреляет в трёх разных Warriors. У скорпиона, банши и Dire Avenger выпало по обычной тройке на защите. Без укрытия и модификаторов кто сохраняет её как успех?",
+    "options": [
+      "Только скорпион",
+      "Только Dire Avenger",
+      "Все трое",
+      "Скорпион и банши"
+    ],
+    "answer": 0,
+    "explanation": "Апрельская правка дала рядовому скорпиону Save 3+. У рядовых банши и Dire Avenger Save 4+.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=2",
+      "section": "PDF, с. 2, 11 · Striking Scorpion Warrior • April ’26 errata"
+    },
+    "references": [
+      {
+        "title": "Blades of Khaine · p. 11",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=11"
+      }
+    ],
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-057",
+    "difficulty": 2,
+    "topic": "Defence Tactics • цель стрельбы",
+    "question": "Dire Avenger стоит вдали от всех маркеров и выбирает цель для Shoot. Какой выбор даст его катапульте Balanced через Defence Tactics?",
+    "options": [
+      "Любой противник с приказом Engage",
+      "Противник, оспаривающий один из ваших маркеров миссии",
+      "Противник в пределах 2″ от другого Dire Avenger",
+      "Противник, оспаривающий только свой маркер миссии"
+    ],
+    "answer": 1,
+    "explanation": "При стрельбе достаточно, чтобы выбранный враг оспаривал маркер цели или один из ваших маркеров миссии. В этом случае стрелку самому стоять у маркера не нужно.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=1",
+      "section": "PDF, с. 1 · Defence Tactics • цель стрельбы"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-058",
+    "difficulty": 2,
+    "topic": "Defence Tactics • Fight у маркера",
+    "question": "Противник оспаривает маркер цели. Dire Avenger сам маркер не оспаривает и вступает в Fight с этим противником. Получит ли его оружие Balanced за положение врага?",
+    "options": [
+      "Да, но только при ответных ударах",
+      "Да, если противник ещё готов к активации",
+      "Да, любой бой за маркер даёт Balanced",
+      "Нет, положение врага учитывается при стрельбе по нему"
+    ],
+    "answer": 3,
+    "explanation": "Для ближнего боя достаточно, чтобы маркер оспаривал сам Dire Avenger. В этом примере у маркера только противник, а действие — Fight.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=1",
+      "section": "PDF, с. 1 · Defence Tactics • Fight у маркера"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-059",
+    "difficulty": 3,
+    "topic": "Shimmershield • Forewarned",
+    "question": "Готовая банши стоит на виду в 2″ от экзарха со щитом. Другой видимый союзник, скорпион, стоит там же, но он уже активировался. Действует Forewarned. Если противник отдельно выстрелит в каждого из оружия с Piercing 1, какую защиту получит каждый?",
+    "options": [
+      "Оба проигнорируют Piercing, переброс Forewarned получит только банши",
+      "Скорпион проигнорирует Piercing, а банши получит только переброс",
+      "Оба проигнорируют Piercing и оба смогут использовать Forewarned",
+      "Только банши проигнорирует Piercing, а переброс получат оба"
+    ],
+    "answer": 0,
+    "explanation": "Щиту важны видимость и расстояние до союзника. Forewarned отдельно проверяет готовность оперативника, в которого стреляют.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=1",
+      "section": "PDF, с. 1, 7 · Shimmershield • Forewarned"
+    },
+    "references": [
+      {
+        "title": "Blades of Khaine · p. 7",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=7"
+      }
+    ],
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-061",
+    "difficulty": 1,
+    "topic": "Mandiblasters • момент нанесения урона",
+    "question": "Скорпион сам начинает Fight против противника с 2 оставшимися ранами. Оба готовы бросить кубики атаки. В какой момент скорпион может вывести цель из строя с помощью Mandiblasters?",
+    "options": [
+      "После бросков, только если у него есть успех",
+      "В начале шага броска кубиков атаки, до бросков",
+      "После разрешения всех кубиков",
+      "После первого блока противника"
+    ],
+    "answer": 1,
+    "explanation": "Mandiblasters наносят 2 урона в начале Roll Attack Dice, ещё до броска. Даже если цель выведена из строя, бросок важен для способностей, срабатывающих перед снятием модели. Например, Death Korps Bruiser может ударить одним из своих неразыгранных успехов, если он у него есть.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=2",
+      "section": "PDF, с. 2 · Mandiblasters • момент нанесения урона"
+    },
+    "references": [
+      {
+        "title": "Death Korps · Bruiser · p. 1",
+        "url": "https://assets.warhammer-community.com/eng_28-01_kill_team_team_rules_death_korps-rqbli7eo8r-wox4jgl7u9.pdf#page=1"
+      },
+      {
+        "title": "Core Rules · Fight · p. 1",
+        "url": "https://assets.warhammer-community.com/eng_28-10_kill_team_key_downloads_core_rules_update_log-dfm8jfakdu-tof0hqcm78.pdf#page=1"
+      }
+    ],
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-062",
+    "difficulty": 4,
+    "topic": "Aspect Techniques • чужая активация",
+    "question": "В одной вражеской активации противник с разрешением на два Fight сначала дерётся с одной банши, затем с другой. Первая применила Scream-that-steals. Ваша команда состоит только из банши, и это было первое применение техники в раунде. Может ли вторая банши тоже применить её в этой активации?",
+    "options": [
+      "Да, это другая банши и второе применение за раунд",
+      "Нет, в текущей вражеской активации техника уже применена",
+      "Да, потому что ответные удары не учитываются в лимите активации",
+      "Да, если вторая банши ещё готова"
+    ],
+    "answer": 1,
+    "explanation": "Лимит одной техники относится ко всей текущей активации. Смена защищающейся модели и одноаспектный состав не открывают второе окно.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=3",
+      "section": "PDF, с. 3, 4 · Aspect Techniques • чужая активация"
+    },
+    "references": [
+      {
+        "title": "Blades of Khaine · p. 4",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=4"
+      }
+    ],
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-063",
+    "difficulty": 3,
+    "topic": "Aspect Techniques • контрдействие",
+    "question": "В своей активации Dire Avenger смешанной команды использовал Raging Heat of the Dying Flame. Позже в том же раунде он законно выполняет Shoot как контрдействие. Vigilance of the Avenger ещё свободна. Может ли он применить её к катапульте?",
+    "options": [
+      "Да, только если сначала снять эффект Raging Heat",
+      "Нет, до следующей активации разрешена только одна техника на оперативника",
+      "Нет, пока длится эффект Raging Heat",
+      "Да, первую технику он применил в своей активации, а вторую применит при контрдействии"
+    ],
+    "answer": 3,
+    "explanation": "Активация Dire Avenger уже закончилась. Во время отдельного контрдействия он может применить Vigilance of the Avenger, даже если эффект Raging Heat of the Dying Flame ещё действует.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=3",
+      "section": "PDF, с. 3, 5, 6 · Aspect Techniques • контрдействие"
+    },
+    "references": [
+      {
+        "title": "Blades of Khaine · p. 5",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=5"
+      },
+      {
+        "title": "Blades of Khaine · p. 6",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=6"
+      }
+    ],
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-064",
+    "difficulty": 3,
+    "topic": "One with the Gloom • момент объявления",
+    "question": "Скорпион с Engage в укрытии законно выполняет контрдействие. Игрок сохранил One with the Gloom и хочет объявить её сейчас. Разрешает ли это свободный лимит техники на контрдействие?",
+    "options": [
+      "Да, любую технику можно объявить в контрдействии",
+      "Нет, One with the Gloom объявляют в активации самого скорпиона",
+      "Да, если это его первое применение техники за раунд",
+      "Да, если скорпион выполняет Dash"
+    ],
+    "answer": 1,
+    "explanation": "Общий лимит определяет, сколько техник можно использовать. Карточка каждой техники отдельно задаёт момент розыгрыша. Для One with the Gloom требуется собственная активация.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=3",
+      "section": "PDF, с. 3, 7 · One with the Gloom • момент объявления"
+    },
+    "references": [
+      {
+        "title": "Blades of Khaine · p. 7",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=7"
+      },
+      {
+        "title": "Core Rules Update Log · Counteract · p. 3",
+        "url": "https://assets.warhammer-community.com/eng_28-10_kill_team_key_downloads_core_rules_update_log-dfm8jfakdu-tof0hqcm78.pdf#page=3"
+      }
+    ],
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-065",
+    "difficulty": 2,
+    "topic": "The Woe • оставшаяся зона контроля",
+    "question": "Банши после Charge вывела первую цель из строя в Fight. У неё осталось 4″ от первого Charge, но второй противник уже держит её в своей зоне контроля. Может ли она направить бесплатный Charge через The Woe на третью модель?",
+    "options": [
+      "Да, если потратит остаток первого Charge полностью",
+      "Нет, банши ещё находится в зоне контроля врага",
+      "Да, если третья модель в пределах оставшихся 4″",
+      "Да, если она начинает движение в сторону от второго противника"
+    ],
+    "answer": 1,
+    "explanation": "Для The Woe банши должна освободиться от всех вражеских зон контроля после выведения цели из строя. Остаток движения сам по себе недостаточен.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=3",
+      "section": "PDF, с. 3, 4 · The Woe • оставшаяся зона контроля"
+    },
+    "references": [
+      {
+        "title": "Blades of Khaine · p. 4",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=4"
+      }
+    ],
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-066",
+    "difficulty": 2,
+    "topic": "Rain of Tears • роль защитника",
+    "question": "Противник начинает Fight. В ответ банши наносит критический удар, который противник переживает. Может ли она прервать его Fight с помощью Rain of Tears?",
+    "options": [
+      "Нет, Rain of Tears требует, чтобы банши сама выполняла Fight",
+      "Да, но только бесплатный Fall Back на 1″",
+      "Да, если у противника больше не осталось критических успехов",
+      "Да, любой критический удар открывает технику"
+    ],
+    "answer": 0,
+    "explanation": "В тексте техники указано fighting. Когда действие начал противник, банши отвечает на удары и не выполняет это условие.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=4",
+      "section": "PDF, с. 4 · Rain of Tears • роль защитника"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-067",
+    "difficulty": 3,
+    "topic": "Shriek-that-kills • Starfall",
+    "question": "Экзарх-банши с mirrorswords уже выполнила Shoot через Shriek-that-kills. У неё остались AP и есть разрешение на второй Shoot. Может ли она ещё раз выстрелить тем же профилем в этой активации?",
+    "options": [
+      "Да, но второй раз бросаются только четыре кубика",
+      "Да, правило Exarch продлевает профиль до конца активации",
+      "Да, если на второй Shoot отдельно сыграть Starfall",
+      "Нет, профиль действовал только до конца первого Shoot"
+    ],
+    "answer": 3,
+    "explanation": "Разрешение повторить Shoot не даёт оружие. Профиль крика уже истёк, а вторую технику в той же активации объявить нельзя.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=4",
+      "section": "PDF, с. 4, 9 · Shriek-that-kills • Starfall"
+    },
+    "references": [
+      {
+        "title": "Blades of Khaine · p. 9",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=9"
+      }
+    ],
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-068",
+    "difficulty": 1,
+    "topic": "Howling Banshee Exarch • Triskele",
+    "question": "Экзарх-банши взяла triskele и power weapon. Противник стоит в 7″. Какой профиль из этого комплекта позволяет атаковать его действием Shoot без техник?",
+    "options": [
+      "Triskele (slice)",
+      "Shuriken pistol",
+      "Triskele (throw)",
+      "Power weapon"
+    ],
+    "answer": 2,
+    "explanation": "Метательный профиль triskele имеет дальность 8″. Выбранный комплект даёт экзарху возможность стрелять без пистолета.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=1",
+      "section": "PDF, с. 1, 3 · Howling Banshee Exarch • Triskele"
+    },
+    "references": [
+      {
+        "title": "Blades of Khaine · p. 3",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=3"
+      }
+    ],
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-069",
+    "difficulty": 1,
+    "topic": "Patient Stalk, Sudden Blow • приказ и действие",
+    "question": "Скорпион начинает активацию с приказом Engage. Рядом стоит уязвимый противник. Какую пару «приказ и действие» требует Patient Stalk, Sudden Blow в момент применения?",
+    "options": [
+      "Conceal и Reposition",
+      "Engage и Reposition",
+      "Engage и Charge",
+      "Conceal и Dash"
+    ],
+    "answer": 0,
+    "explanation": "Проверяют и приказ скорпиона, и объявленное действие. Одного лишь маршрута через зону контроля для применения техники недостаточно.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=3",
+      "section": "PDF, с. 3, 6 · Patient Stalk, Sudden Blow • приказ и действие"
+    },
+    "references": [
+      {
+        "title": "Blades of Khaine · p. 6",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=6"
+      }
+    ],
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-070",
+    "difficulty": 3,
+    "topic": "Patient Stalk, Sudden Blow • Ruthless Poise",
+    "question": "Скорпион на Conceal проходит через зону контроля готового врага с Patient Stalk, Sudden Blow. Действует Ruthless Poise. Нужно ли бросать атаки chainsword, чтобы нанести урон техники, и влияет ли Ceaseless на этот бросок?",
+    "options": [
+      "Да, бросается один кубик атаки с Ceaseless",
+      "Да, бросаются атаки chainsword с Ceaseless",
+      "Нет, техника сразу наносит D3+2 после движения",
+      "Нет, но Ceaseless разрешает перебросить D3 урона"
+    ],
+    "answer": 2,
+    "explanation": "Скорпион выполняет Reposition. Урон наносит техника, а Ruthless Poise относится к оружию при Fight с готовым врагом.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=6",
+      "section": "PDF, с. 6, 8 · Patient Stalk, Sudden Blow • Ruthless Poise"
+    },
+    "references": [
+      {
+        "title": "Blades of Khaine · p. 8",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=8"
+      }
+    ],
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-072",
+    "difficulty": 3,
+    "topic": "Starfall • Khaine’s Vengeance",
+    "question": "Dire Avenger Warrior со Starfall дважды стреляет из обычной катапульты. Первая цель уже активировалась, вторая ещё готова. Khaine’s Vengeance действует. Как распределить Ceaseless между атаками?",
+    "options": [
+      "Игрок один раз выбирает любой из двух Shoot",
+      "Оба Shoot получают Ceaseless, поскольку первый его получил",
+      "Только второй Shoot получает Ceaseless",
+      "Только первый Shoot получает Ceaseless"
+    ],
+    "answer": 3,
+    "explanation": "Состояние противника проверяют отдельно для каждой атаки. Starfall меняет доступное число действий Shoot, а условие Khaine’s Vengeance остаётся прежним.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=8",
+      "section": "PDF, с. 8, 9 · Starfall • Khaine’s Vengeance"
+    },
+    "references": [
+      {
+        "title": "Blades of Khaine · p. 9",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=9"
+      }
+    ],
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-073",
+    "difficulty": 3,
+    "topic": "Bladewind • Fading Light",
+    "question": "Воин с 3 AP начал активацию рядом с двумя противниками. Он потратил по 1 AP на два Fight благодаря Bladewind. Один враг остался в зоне контроля. Базовая цена Fall Back — 2 AP. Как воину законно отойти за оставшееся очко?",
+    "options": [
+      "Применить Starfall и заменить Shoot на Fall Back",
+      "Перед Fall Back применить Fading Light и заплатить 1 AP",
+      "Отойти бесплатно, поскольку уже было два Fight",
+      "Потратить 1 AP без уловки, так как враг остался один"
+    ],
+    "answer": 1,
+    "explanation": "Bladewind разрешает второй Fight. Fading Light решает другую задачу — снижает цену последующего Fall Back на 1 AP.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=8",
+      "section": "PDF, с. 8, 9 · Bladewind • Fading Light"
+    },
+    "references": [
+      {
+        "title": "Blades of Khaine · p. 9",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=9"
+      }
+    ],
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-074",
+    "difficulty": 1,
+    "topic": "Dance of Death • видимость",
+    "question": "Два союзника стоят в 4″ друг от друга по разные стороны сплошной стены. Оба видят одного и того же третьего союзника, но друг друга не видят. Можно ли поменять первых двух местами через Dance of Death?",
+    "options": [
+      "Да, если третий союзник — экзарх",
+      "Да, общий наблюдатель обеспечивает видимость",
+      "Да, поскольку расстояние меньше 6″",
+      "Нет, выбранная пара должна видеть друг друга"
+    ],
+    "answer": 3,
+    "explanation": "Уловка проверяет видимость внутри выбранной пары. Третья модель не может передать ей свою линию видимости.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=8",
+      "section": "PDF, с. 8 · Dance of Death • видимость"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-075",
+    "difficulty": 4,
+    "topic": "Khaine’s Vengeance • Contempt",
+    "question": "В зеркальном матче стрелок с Khaine’s Vengeance атакует уже активированную цель. После броска владелец цели применяет Contempt. Стрелок хотел использовать Ceaseless от стратегической уловки. Что происходит?",
+    "options": [
+      "Переброс разрешён, если игрок объявил Khaine’s Vengeance до начала Shoot",
+      "Переброс запрещён, а стратегическая уловка отменяется с возвратом CP",
+      "Переброс запрещён для этой атаки, CP за стратегическую уловку не возвращается",
+      "Переброс разрешён, поскольку Ceaseless дал strategy ploy"
+    ],
+    "answer": 2,
+    "explanation": "Contempt блокирует перебросы атакующего в этой последовательности. Возврат CP предусмотрен для заявленной в ней firefight ploy на переброс. Khaine’s Vengeance к ним не относится.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=8",
+      "section": "PDF, с. 8, 9 · Khaine’s Vengeance • Contempt"
+    },
+    "references": [
+      {
+        "title": "Blades of Khaine · p. 9",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=9"
+      }
+    ],
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-076",
+    "difficulty": 1,
+    "topic": "Rune of Prophecy • понижение результата",
+    "question": "Вам выгодно уступить инициативу. Вы выбросили 5, соперник — 4. Вы решили вычесть D3 своей Rune of Prophecy, на D3 выпало 2. Какой результат сравнивают?",
+    "options": [
+      "Ваши 3 против 4 соперника",
+      "Ваши 7 против 4 соперника",
+      "Ваши 5 против 2 соперника",
+      "Ваши 5 против 6 соперника"
+    ],
+    "answer": 0,
+    "explanation": "Можно выбрать вычитание, и оно применяется к собственному результату. После 5 − 2 у вас остаётся 3.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=9",
+      "section": "PDF, с. 9 · Rune of Prophecy • понижение результата"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-077",
+    "difficulty": 2,
+    "topic": "Rune of Shielding • критический урон",
+    "question": "Противник сначала наносит критическим ударом 4 урона, затем обычным ударом тоже 4. Ваш воин переживает первый удар. Может ли Rune of Shielding отменить первое или второе попадание?",
+    "options": [
+      "Оба, если они нанесены одним оружием",
+      "Только первое",
+      "Только второе",
+      "Любое одно на выбор, поскольку значения урона равны"
+    ],
+    "answer": 2,
+    "explanation": "Руна различает Normal Dmg и Critical Dmg по виду удара. Одинаковое число урона не превращает критический удар в обычный.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=10",
+      "section": "PDF, с. 10 · Rune of Shielding • критический урон"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-078",
+    "difficulty": 1,
+    "topic": "Wraithbone Talisman • общий лимит",
+    "question": "В начале раунда банши использовала Wraithbone Talisman в Fight. Позже другой воин при стрельбе выбросил три провала. Сколько из них он может превратить в успехи тем же снаряжением в этом раунде?",
+    "options": [
+      "Один, потому что это другой тип действия",
+      "Один, потому что это другой воин",
+      "Два, поскольку выпало три провала",
+      "Ни одного"
+    ],
+    "answer": 3,
+    "explanation": "Талисман даёт команде одно применение на раунд. Дополнительные провалы и активация другой модели лимит не обновляют.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=10",
+      "section": "PDF, с. 10 · Wraithbone Talisman • общий лимит"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-079",
+    "difficulty": 3,
+    "topic": "Defence Tactics • Vigilance of the Avenger",
+    "question": "Dire Avenger Exarch с обычной катапультой оспаривает маркер цели. В Shoot он выбирает Vigilance of the Avenger. Какие два эффекта добавляются к базовому профилю в этом действии?",
+    "options": [
+      "Balanced и Torrent 2″",
+      "Только Lethal 5+, поскольку допускается одна техника",
+      "Balanced и Lethal 5+",
+      "Ceaseless и Lethal 5+"
+    ],
+    "answer": 2,
+    "explanation": "Balanced даёт способность карточки, Lethal 5+ — аспектная техника. Лимит техник не расходуется на Defence Tactics, поэтому оба эффекта действуют вместе.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=1",
+      "section": "PDF, с. 1, 5 · Defence Tactics • Vigilance of the Avenger"
+    },
+    "references": [
+      {
+        "title": "Blades of Khaine · p. 5",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=5"
+      }
+    ],
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-080",
+    "difficulty": 3,
+    "topic": "Unstinting, Immovable • один провал",
+    "question": "В Dire Avenger стреляют. На трёх кубиках защиты выпали 2, 4 и 6 при Save 4+. Техника Unstinting, Immovable и Wraithbone Talisman ещё доступны. Какое из этих правил позволяет превратить двойку в обычный успех?",
+    "options": [
+      "Только Wraithbone Talisman",
+      "Ни одно из них",
+      "Любое из двух на выбор",
+      "Только Unstinting, Immovable"
+    ],
+    "answer": 1,
+    "explanation": "На защите здесь один провал. Для Unstinting, Immovable нужны минимум два, а талисман применяется к кубикам атаки.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=5",
+      "section": "PDF, с. 5, 10 · Unstinting, Immovable • один провал"
+    },
+    "references": [
+      {
+        "title": "Blades of Khaine · p. 10",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=10"
+      }
+    ],
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-081",
+    "difficulty": 3,
+    "topic": "Diresword • Lethal и Rending",
+    "question": "Экзарх Dire Avenger бросил за diresword 1, 2, 3, 4 и 5. Перебросов нет. Сколько критических успехов можно сохранить?",
+    "options": [
+      "Один",
+      "Ни одного",
+      "Два",
+      "Три"
+    ],
+    "answer": 2,
+    "explanation": "Пятёрка даёт критический успех через Lethal 5+. Благодаря Rending одну из двух обычных удач, тройку или четвёрку, тоже можно сохранить как критическую.",
+    "references": [
+      {
+        "title": "Lite Rules · p. 3",
+        "url": "https://assets.warhammer-community.com/eng_jul25_kt_lite_rules-jmjv4hdamy-qlsqxdf83p.pdf#page=3"
+      }
+    ],
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=1",
+      "section": "Diresword • Lethal и Rending"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-082",
+    "difficulty": 2,
+    "topic": "Biting blade • Rending",
+    "question": "На пяти кубиках biting blade выпало 2, 3, 4, 5 и 5. Перебросов и других эффектов нет. С каким набором успехов скорпион начинает разрешение кубиков?",
+    "options": [
+      "Два критических и два обычных",
+      "Только две пятёрки как критические",
+      "Четыре обычных",
+      "Один критический и три обычных"
+    ],
+    "answer": 2,
+    "explanation": "У biting blade есть Rending, но нет Lethal 5+. Без исходного критического успеха Rending не меняет ни один из четырёх успешных результатов.",
+    "references": [
+      {
+        "title": "Lite Rules · p. 3",
+        "url": "https://assets.warhammer-community.com/eng_jul25_kt_lite_rules-jmjv4hdamy-qlsqxdf83p.pdf#page=3"
+      }
+    ],
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=2",
+      "section": "Biting blade • Rending"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-083",
+    "difficulty": 2,
+    "topic": "Scorpion’s claw • блок против Brutal",
+    "question": "Враг отвечает экзарху со scorpion’s claw and chainsword. У врага два обычных успеха. Как он может использовать их против этого оружия?",
+    "options": [
+      "Сбросить оба сразу при выборе оружия",
+      "Наносить ими удары, когда до него доходит очередь",
+      "Одним из них заблокировать обычный удар",
+      "Сложить оба, чтобы заблокировать один критический удар"
+    ],
+    "answer": 1,
+    "explanation": "Brutal разрешает оппоненту блокировать только критическим успехом. Обычные успехи по-прежнему годятся для ударов.",
+    "references": [
+      {
+        "title": "Lite Rules · p. 2",
+        "url": "https://assets.warhammer-community.com/eng_jul25_kt_lite_rules-jmjv4hdamy-qlsqxdf83p.pdf#page=2"
+      },
+      {
+        "title": "Lite Rules · p. 3",
+        "url": "https://assets.warhammer-community.com/eng_jul25_kt_lite_rules-jmjv4hdamy-qlsqxdf83p.pdf#page=3"
+      }
+    ],
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=2",
+      "section": "Scorpion’s claw • блок против Brutal"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-084",
+    "difficulty": 3,
+    "topic": "Merciless Strikes • порядок сброса",
+    "question": "Скорпион впервые в этом Fight наносит критический удар и применяет Merciless Strikes. У противника остались критический и обычный успехи. Какой кубик убирает Shock?",
+    "options": [
+      "Критический",
+      "Оба, если цель уже ранена",
+      "Обычный",
+      "Любой по выбору скорпиона"
+    ],
+    "answer": 2,
+    "explanation": "Shock сначала снимает один неразыгранный обычный успех противника. Критический сбрасывают этим эффектом только при отсутствии обычных.",
+    "references": [
+      {
+        "title": "Lite Rules · p. 3",
+        "url": "https://assets.warhammer-community.com/eng_jul25_kt_lite_rules-jmjv4hdamy-qlsqxdf83p.pdf#page=3"
+      }
+    ],
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=7",
+      "section": "Merciless Strikes • порядок сброса"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-086",
+    "difficulty": 3,
+    "topic": "Defence Tactics • повторный переброс",
+    "question": "Экзарх с twin shuriken catapult оспаривает маркер. За Ceaseless он перебросил две единицы и на одной снова получил 1. Что теперь можно перебросить за Balanced?",
+    "options": [
+      "Другой кубик, который ещё не перебрасывали",
+      "Ничего, потому что использование Ceaseless отключает Balanced",
+      "Обе исходные единицы ещё по разу",
+      "Ту же единицу, поскольку источник переброса другой"
+    ],
+    "answer": 0,
+    "explanation": "Два разных правила могут подействовать на разные кубики. В общем FAQ сохранён предел одного переброса для каждого отдельного кубика.",
+    "references": [
+      {
+        "title": "FAQ · Core Rules Update Log · 28.10.2026 · p. 6",
+        "url": "https://assets.warhammer-community.com/eng_28-10_kill_team_key_downloads_core_rules_update_log-dfm8jfakdu-tof0hqcm78.pdf#page=6"
+      },
+      {
+        "title": "Lite Rules · p. 3",
+        "url": "https://assets.warhammer-community.com/eng_jul25_kt_lite_rules-jmjv4hdamy-qlsqxdf83p.pdf#page=3"
+      }
+    ],
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=1",
+      "section": "Defence Tactics • повторный переброс"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-087",
+    "difficulty": 2,
+    "topic": "Twin shuriken pistols • точность",
+    "question": "Экзарх-скорпион стреляет по цели в 6″ именно из twin shuriken pistols. На кубиках 2, 3, 4 и 5. Игрок отказался от перебросов. Сколько попаданий получено?",
+    "options": [
+      "Три",
+      "Одно",
+      "Четыре",
+      "Два"
+    ],
+    "answer": 3,
+    "explanation": "Парный профиль попадает на 4+. Успешны только 4 и 5. Значение Hit 3+ относится к одиночному пистолету.",
+    "references": [
+      {
+        "title": "Lite Rules · p. 2",
+        "url": "https://assets.warhammer-community.com/eng_jul25_kt_lite_rules-jmjv4hdamy-qlsqxdf83p.pdf#page=2"
+      }
+    ],
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=2",
+      "section": "Twin shuriken pistols • точность"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-088",
+    "difficulty": 3,
+    "topic": "Death of a Thousand Blades • союзник у цели",
+    "question": "Dire Avenger применяет Death of a Thousand Blades при стрельбе из катапульты. В 1″ от основной цели находятся два видимых врага с Engage. Первый в зоне контроля вашей банши, второй вне зон контроля всех ваших оперативников. Кого можно выбрать вторичной целью?",
+    "options": [
+      "Только второго",
+      "Любого одного из двоих",
+      "Только первого",
+      "Обоих, если начать с первого"
+    ],
+    "answer": 0,
+    "explanation": "По уточнённому Torrent вторичную цель нельзя выбирать в зоне контроля союзника стрелка. Техника вдобавок ограничивает их число одной.",
+    "references": [
+      {
+        "title": "Core Rules Update Log · 28.10.2026 · p. 3",
+        "url": "https://assets.warhammer-community.com/eng_28-10_kill_team_key_downloads_core_rules_update_log-dfm8jfakdu-tof0hqcm78.pdf#page=3"
+      },
+      {
+        "title": "Lite Rules · p. 3",
+        "url": "https://assets.warhammer-community.com/eng_jul25_kt_lite_rules-jmjv4hdamy-qlsqxdf83p.pdf#page=3"
+      }
+    ],
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=5",
+      "section": "Death of a Thousand Blades • союзник у цели"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-089",
+    "difficulty": 2,
+    "topic": "Triskele • собственный Torrent",
+    "question": "Экзарх-банши бросает triskele. Рядом с основной целью две допустимые вторичные цели, обе в пределах 2″ от основной. Сколько всего последовательностей стрельбы можно разыграть?",
+    "options": [
+      "Две",
+      "Три",
+      "Четыре",
+      "Одну"
+    ],
+    "answer": 1,
+    "explanation": "У броска triskele есть собственный Torrent 2″. Ограничение одной вторичной целью относится к технике Dire Avenger, которую здесь не применяли.",
+    "references": [
+      {
+        "title": "Blades of Khaine · p. 5",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=5"
+      },
+      {
+        "title": "Lite Rules · p. 3",
+        "url": "https://assets.warhammer-community.com/eng_jul25_kt_lite_rules-jmjv4hdamy-qlsqxdf83p.pdf#page=3"
+      }
+    ],
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=1",
+      "section": "Triskele • собственный Torrent"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-090",
+    "difficulty": 3,
+    "topic": "Shriek-that-kills • Saturate и Seek Light",
+    "question": "Банши видит врага с Conceal в 5″ за лёгкой баррикадой. Других укрытий и эффектов нет. Что произойдёт при Shoot через Shriek-that-kills?",
+    "options": [
+      "Враг доступен и получает один автоматический успех за укрытие",
+      "Враг доступен как цель и не получает автоматический успех за укрытие",
+      "Враг доступен, но полностью лишается броска защиты",
+      "Враг недоступен из-за Conceal"
+    ],
+    "answer": 1,
+    "explanation": "Seek Light позволяет выбрать цель за лёгким укрытием. Отдельное правило Saturate убирает автоматический успех за укрытие, сохраняя сам бросок защиты.",
+    "references": [
+      {
+        "title": "Lite Rules · p. 3",
+        "url": "https://assets.warhammer-community.com/eng_jul25_kt_lite_rules-jmjv4hdamy-qlsqxdf83p.pdf#page=3"
+      }
+    ],
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=4",
+      "section": "Shriek-that-kills • Saturate и Seek Light"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-091",
+    "difficulty": 3,
+    "topic": "Scorpion’s Eye • спасбросок за укрытие",
+    "question": "Скорпион применил Scorpion’s Eye и стреляет по видимому врагу на Conceal в 5″ за лёгким укрытием. Что может сделать защищающийся?",
+    "options": [
+      "Автоматически сохранить критический успех",
+      "Потребовать отменить выстрел из-за Conceal",
+      "Сохранить обычный успех за укрытие по общим правилам",
+      "Только бросить все кубики, поскольку Seek Light отменяет спасбросок"
+    ],
+    "answer": 2,
+    "explanation": "Seek Light влияет на выбор цели. Само по себе это правило не лишает противника спасброска за укрытие.",
+    "references": [
+      {
+        "title": "Lite Rules · p. 3",
+        "url": "https://assets.warhammer-community.com/eng_jul25_kt_lite_rules-jmjv4hdamy-qlsqxdf83p.pdf#page=3"
+      }
+    ],
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=6",
+      "section": "Scorpion’s Eye • спасбросок за укрытие"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-092",
+    "difficulty": 4,
+    "topic": "Scorpion’s Eye • выбор на Vantage",
+    "question": "Скорпион с высоты может выбрать укрытую лёгким террейном цель на Conceal как благодаря Vantage, так и благодаря Scorpion’s Eye. Как разрешает поступить FAQ, если стрелок хочет избежать улучшенного спасброска за Vantage?",
+    "options": [
+      "Обязательно применить Vantage первым",
+      "Выбрать цель только через Seek Light",
+      "Попросить защищающегося выбрать, какое правило действует",
+      "Игнорировать укрытие и все кубики защиты"
+    ],
+    "answer": 1,
+    "explanation": "Общий FAQ разрешает выбирать цель через Seek Light без улучшения её спасброска от Vantage. Обычный спасбросок за лёгкое укрытие остаётся.",
+    "references": [
+      {
+        "title": "FAQ · Core Rules Update Log · 28.10.2026 · p. 6",
+        "url": "https://assets.warhammer-community.com/eng_28-10_kill_team_key_downloads_core_rules_update_log-dfm8jfakdu-tof0hqcm78.pdf#page=6"
+      }
+    ],
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=6",
+      "section": "Scorpion’s Eye • выбор на Vantage"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-093",
+    "difficulty": 2,
+    "topic": "Shriek-that-kills • Stun",
+    "question": "Крик банши дал критический успех, но защита заблокировала весь урон. Других модификаторов APL у цели нет. Что со Stun?",
+    "options": [
+      "Цель получает −1 APL, несмотря на нулевой урон",
+      "Решает число незаблокированных обычных успехов",
+      "Цель теряет 1 рану вместо изменения APL",
+      "Stun сработает только при нанесении критического урона"
+    ],
+    "answer": 0,
+    "explanation": "Условие Stun — сохранить критический успех атаки. Последующий блок урона не отменяет уже выполненное условие.",
+    "references": [
+      {
+        "title": "Lite Rules · p. 3",
+        "url": "https://assets.warhammer-community.com/eng_jul25_kt_lite_rules-jmjv4hdamy-qlsqxdf83p.pdf#page=3"
+      }
+    ],
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=4",
+      "section": "Shriek-that-kills • Stun"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-094",
+    "difficulty": 4,
+    "topic": "Shriek-that-kills • APL в чужой активации",
+    "question": "Банши с Guard законно стреляет криком в активного противника. Stun уменьшил его APL с 3 до 2. Он уже потратил 2 AP. Как это меняет доступные ему действия за AP?",
+    "options": [
+      "Он отменяет последнее действие и возвращает 1 AP",
+      "У него остаётся 1 AP, так как APL фиксируется в начале активации",
+      "Он теряет 1 AP только через раунд",
+      "В этой активации он больше не может тратить AP"
+    ],
+    "answer": 3,
+    "explanation": "FAQ требует учитывать новое значение APL при дальнейших расходах. С уже потраченными двумя очками противник достиг нового предела.",
+    "references": [
+      {
+        "title": "FAQ · Core Rules Update Log · 28.10.2026 · p. 7",
+        "url": "https://assets.warhammer-community.com/eng_28-10_kill_team_key_downloads_core_rules_update_log-dfm8jfakdu-tof0hqcm78.pdf#page=7"
+      },
+      {
+        "title": "Lite Rules · p. 3",
+        "url": "https://assets.warhammer-community.com/eng_jul25_kt_lite_rules-jmjv4hdamy-qlsqxdf83p.pdf#page=3"
+      }
+    ],
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=4",
+      "section": "Shriek-that-kills • APL в чужой активации"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-095",
+    "difficulty": 3,
+    "topic": "Forewarned • автоматический успех за укрытие",
+    "question": "Готовый скорпион сохранил один автоматический успех за укрытие (cover save). Два брошенных кубика защиты показали 3 и 1. Можно ли присвоить автоматическому успеху за укрытие значение 3 и перебросить его вместе с выпавшей тройкой за Forewarned?",
+    "options": [
+      "Нет, у автоматического успеха нет числового результата",
+      "Да, любой обычный успех считается тройкой",
+      "Да, его значение равно Save скорпиона",
+      "Да, если отказаться от укрытия после броска"
+    ],
+    "answer": 0,
+    "explanation": "FAQ указывает, что сохранённый без броска кубик не имеет числового результата и не перебрасывается. Forewarned работает с фактически выпавшими значениями.",
+    "references": [
+      {
+        "title": "FAQ · Core Rules Update Log · 28.10.2026 · p. 5",
+        "url": "https://assets.warhammer-community.com/eng_28-10_kill_team_key_downloads_core_rules_update_log-dfm8jfakdu-tof0hqcm78.pdf#page=5"
+      }
+    ],
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=7",
+      "section": "Forewarned • автоматический успех за укрытие"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-096",
+    "difficulty": 4,
+    "topic": "Wraithbone Talisman • двойное сохранение",
+    "question": "При стрельбе из катапульты выпали 6, 2, 2 и 1. Талисман сохраняет одну двойку как обычный успех за счёт другого провала. Можно ли затем сохранить эту же двойку как критический успех через Rending?",
+    "options": [
+      "Да, поскольку есть натуральная шестёрка",
+      "Да, поскольку талисман считается перебросом",
+      "Да, если сбросить ещё и единицу",
+      "Нет, этот кубик уже сохранён талисманом"
+    ],
+    "answer": 3,
+    "explanation": "В общем FAQ разобрано повторное сохранение одного кубика. Шестёрка выполняет условие Rending, но второго подходящего обычного успеха этот бросок не даёт.",
+    "references": [
+      {
+        "title": "FAQ · Core Rules Update Log · 28.10.2026 · p. 6",
+        "url": "https://assets.warhammer-community.com/eng_28-10_kill_team_key_downloads_core_rules_update_log-dfm8jfakdu-tof0hqcm78.pdf#page=6"
+      },
+      {
+        "title": "Lite Rules · p. 3",
+        "url": "https://assets.warhammer-community.com/eng_jul25_kt_lite_rules-jmjv4hdamy-qlsqxdf83p.pdf#page=3"
+      }
+    ],
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=10",
+      "section": "Wraithbone Talisman • двойное сохранение"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-097",
+    "difficulty": 3,
+    "topic": "Unstinting, Immovable • значение кубика",
+    "question": "Dire Avenger сохранил провальную двойку как обычный успех через Unstinting, Immovable. Для эффекта, который спрашивает именно выпавшее число, как учитывается этот кубик?",
+    "options": [
+      "Как минимальное значение Save",
+      "Как 6",
+      "Как 2, ставшая обычным успехом",
+      "Как автоматический успех без числа"
+    ],
+    "answer": 2,
+    "explanation": "Общий FAQ различает категорию успеха и числовой результат. В данном случае изменился статус двойки, а число осталось прежним.",
+    "references": [
+      {
+        "title": "FAQ · Core Rules Update Log · 28.10.2026 · p. 6",
+        "url": "https://assets.warhammer-community.com/eng_28-10_kill_team_key_downloads_core_rules_update_log-dfm8jfakdu-tof0hqcm78.pdf#page=6"
+      }
+    ],
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=5",
+      "section": "Unstinting, Immovable • значение кубика"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-098",
+    "difficulty": 4,
+    "topic": "One with the Gloom • Blast",
+    "question": "Скорпион с Conceal укрыт под One with the Gloom. Противник стреляет Blast в другого оперативника, а скорпион отвечает всем условиям вторичной цели взрыва. Попадёт ли он под Blast?",
+    "options": [
+      "Только если у стрелка также есть Seek",
+      "Только если сам скорпион готов к активации",
+      "Да, вторичные цели Blast не выбираются как допустимые цели",
+      "Нет, пока стрелок дальше 2″"
+    ],
+    "answer": 2,
+    "explanation": "По общему FAQ защита от выбора целью не исключает модель из числа вторичных целей Blast. Первичной целью в этой ситуации служит другой оперативник.",
+    "references": [
+      {
+        "title": "FAQ · Core Rules Update Log · 28.10.2026 · p. 5",
+        "url": "https://assets.warhammer-community.com/eng_28-10_kill_team_key_downloads_core_rules_update_log-dfm8jfakdu-tof0hqcm78.pdf#page=5"
+      }
+    ],
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=7",
+      "section": "One with the Gloom • Blast"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-099",
+    "difficulty": 4,
+    "topic": "The Slicing Hurricane • ранение посреди Reposition",
+    "question": "Dire Avenger начал Reposition с дальностью 7″, прошёл 3″ и выстрелил в движении. Законное прерывание ранило его до продолжения Reposition. Сколько дистанции остаётся в этом действии на ровной поверхности?",
+    "options": [
+      "0″",
+      "5″",
+      "2″",
+      "4″"
+    ],
+    "answer": 3,
+    "explanation": "Октябрьский FAQ сохраняет запас движения уже начатого действия при ранении во время прерывания. Из исходных 7″ израсходованы 3″.",
+    "references": [
+      {
+        "title": "FAQ · Core Rules Update Log · 28.10.2026 · p. 2",
+        "url": "https://assets.warhammer-community.com/eng_28-10_kill_team_key_downloads_core_rules_update_log-dfm8jfakdu-tof0hqcm78.pdf#page=2"
+      }
+    ],
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=5",
+      "section": "The Slicing Hurricane • ранение посреди Reposition"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-100",
+    "difficulty": 4,
+    "topic": "The Slicing Hurricane • прерывание после выстрела",
+    "question": "Dire Avenger выполнил Shoot во время Reposition благодаря технике The Slicing Hurricane. Он собирается продолжить движение за стену. У соперника есть законное прерывание «после действия». Обязан ли он ждать, пока стрелок уйдёт за стену?",
+    "options": [
+      "Да, если Shoot не вывел цель из строя",
+      "Нет, потому что можно прерваться до выбора цели Shoot",
+      "Да, всегда требуется завершить внешнее действие",
+      "Нет, окно есть после завершения вложенного Shoot"
+    ],
+    "answer": 3,
+    "explanation": "Октябрьский FAQ допускает прерывание после одного из действий внутри составной последовательности. Здесь нужное окно открывается после выстрела.",
+    "references": [
+      {
+        "title": "FAQ · Core Rules Update Log · 28.10.2026 · p. 2",
+        "url": "https://assets.warhammer-community.com/eng_28-10_kill_team_key_downloads_core_rules_update_log-dfm8jfakdu-tof0hqcm78.pdf#page=2"
+      }
+    ],
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=5",
+      "section": "The Slicing Hurricane • прерывание после выстрела"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-101",
+    "difficulty": 4,
+    "topic": "The Woe • ранение между двумя Charge",
+    "question": "Банши потратила 5″ из 9″ на первый Charge. В последующем Fight ответный удар сделал её раненой, но банши пережила бой, добила врага и выполнила все условия The Woe. Каков предел второго Charge?",
+    "options": [
+      "4″",
+      "Полное текущее значение Move",
+      "0″, так как ранение отменяет остаток дистанции",
+      "2″ из-за штрафа к Move"
+    ],
+    "answer": 0,
+    "explanation": "FAQ про оставшуюся дистанцию предыдущего действия сохраняет уже рассчитанный остаток. Ранение между действиями не превращает 4″ в 2″.",
+    "references": [
+      {
+        "title": "FAQ · Core Rules Update Log · 28.10.2026 · p. 5",
+        "url": "https://assets.warhammer-community.com/eng_28-10_kill_team_key_downloads_core_rules_update_log-dfm8jfakdu-tof0hqcm78.pdf#page=5"
+      }
+    ],
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=3",
+      "section": "The Woe • ранение между двумя Charge"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-102",
+    "difficulty": 4,
+    "topic": "Patient Stalk, Sudden Blow • Medic!",
+    "question": "Скорпион с Conceal применил Patient Stalk, Sudden Blow и прошёл через зону контроля бойца Death Korps. После Reposition урон техники должен вывести бойца из строя. Death Korps Medic видит его в 2″ от себя. Оба бойца Death Korps теперь вне зон контроля врагов. Это первый подходящий случай за раунд. Можно ли спасти бойца с помощью Medic!?",
+    "options": [
+      "Нет, скорпион заходил в зону контроля бойца во время движения",
+      "Да, медик может оставить бойца в игре с 1 раной",
+      "Нет, Medic! работает только против стрельбы",
+      "Да, но только если боец сначала выполнит Dash к медику"
+    ],
+    "answer": 1,
+    "explanation": "Урон Patient Stalk, Sudden Blow наносят после перемещения. К этому моменту медик и боец вне зон контроля врагов, а медик видит бойца в пределах 3″. Medic! предотвращает выведение из строя и оставляет бойцу 1 рану. Возможность выполнить Dash появляется позже.",
+    "references": [
+      {
+        "title": "Death Korps · Medic! · p. 2",
+        "url": "https://assets.warhammer-community.com/eng_28-01_kill_team_team_rules_death_korps-rqbli7eo8r-wox4jgl7u9.pdf#page=2"
+      },
+      {
+        "title": "Core Rules FAQ · Incapacitation · p. 6",
+        "url": "https://assets.warhammer-community.com/eng_28-10_kill_team_key_downloads_core_rules_update_log-dfm8jfakdu-tof0hqcm78.pdf#page=6"
+      }
+    ],
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=6",
+      "section": "Patient Stalk, Sudden Blow • Medic!"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-105",
+    "difficulty": 3,
+    "topic": "Contempt • выстрел в Strategy phase",
+    "question": "Особое правило соперника даёт ему бесплатный Shoot в Strategy phase. Цель — ваш воин. Можно ли после броска атаки сыграть Contempt?",
+    "options": [
+      "Да, если выстрел стоил 0 AP",
+      "Да, условие «противник стреляет» всегда достаточно",
+      "Нет, у Contempt нет исключения для этой фазы",
+      "Да, если у вас инициатива"
+    ],
+    "answer": 2,
+    "explanation": "Общий FAQ разбирает бесплатные действия вне Firefight phase. Для ответной firefight ploy требуется явное разрешение сыграть её в другой фазе.",
+    "references": [
+      {
+        "title": "FAQ · Core Rules Update Log · 28.10.2026 · p. 7",
+        "url": "https://assets.warhammer-community.com/eng_28-10_kill_team_key_downloads_core_rules_update_log-dfm8jfakdu-tof0hqcm78.pdf#page=7"
+      }
+    ],
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=9",
+      "section": "Contempt • выстрел в Strategy phase"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-106",
+    "difficulty": 2,
+    "topic": "Dance of Death • приказы после обмена",
+    "question": "Скорпион на Conceal меняется местами с банши на Engage через Dance of Death. Противник видит обе модели. Какие приказы он учитывает сразу после обмена?",
+    "options": [
+      "У обеих Engage, потому что их заново выставили",
+      "Владелец назначает каждой новый приказ после обмена",
+      "У скорпиона Engage, у банши Conceal",
+      "У скорпиона Conceal, у банши Engage"
+    ],
+    "answer": 3,
+    "explanation": "Уловка меняет позиции моделей. Приказ остаётся у своего оперативника, даже когда он занимает место союзника с другим приказом.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=8",
+      "section": "Dance of Death • приказы после обмена"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-107",
+    "difficulty": 4,
+    "topic": "Scorpion’s Eye • тяжёлый парапет",
+    "question": "Скорпион стреляет снизу по видимой цели на Conceal. Тяжёлый парапет наверху находится над линией прицеливания и в зоне контроля цели, как во втором примере октябрьской errata. Достаточно ли Scorpion’s Eye для выбора цели?",
+    "options": [
+      "Да, потому что цель находится выше скорпиона",
+      "Да, Seek Light убирает любой парапет",
+      "Да, парапет выше линии и потому всегда игнорируется",
+      "Нет, парапет даёт Heavy cover"
+    ],
+    "answer": 3,
+    "explanation": "По октябрьскому примеру такой парапет вмешивается в линию прицеливания и даёт тяжёлое укрытие. Seek Light снимает защиту от выбора целью только для лёгкого террейна.",
+    "references": [
+      {
+        "title": "Core Rules Update Log · 28.10.2026 · p. 1",
+        "url": "https://assets.warhammer-community.com/eng_28-10_kill_team_key_downloads_core_rules_update_log-dfm8jfakdu-tof0hqcm78.pdf#page=1"
+      },
+      {
+        "title": "Lite Rules · p. 3",
+        "url": "https://assets.warhammer-community.com/eng_jul25_kt_lite_rules-jmjv4hdamy-qlsqxdf83p.pdf#page=3"
+      }
+    ],
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=6",
+      "section": "Scorpion’s Eye • тяжёлый парапет"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-108",
+    "difficulty": 4,
+    "topic": "Rune of Shielding • дополнительный урон кубика",
+    "question": "Обычный удар по банши наносит 3 урона. Правило соперника добавляет ещё 1 урон именно от того же кубика к этому удару. Сколько урона останется при использовании Rune of Shielding?",
+    "options": [
+      "4",
+      "1",
+      "0",
+      "3"
+    ],
+    "answer": 2,
+    "explanation": "FAQ включает дополнительный урон самого кубика в урон, который можно игнорировать целиком. В этом примере урон одного обычного удара равен 4.",
+    "references": [
+      {
+        "title": "FAQ · Core Rules Update Log · 28.10.2026 · p. 5",
+        "url": "https://assets.warhammer-community.com/eng_28-10_kill_team_key_downloads_core_rules_update_log-dfm8jfakdu-tof0hqcm78.pdf#page=5"
+      }
+    ],
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=10",
+      "section": "Rune of Shielding • дополнительный урон кубика"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-109",
+    "difficulty": 4,
+    "topic": "Rune of Prophecy • кто решает порядок",
+    "question": "В зеркальном матче обе стороны могут изменить свои броски инициативы с Rune of Prophecy в одно и то же окно. Кому принадлежит прежняя инициатива для разрешения одновременных эффектов до определения нового победителя?",
+    "options": [
+      "Никому до повторного броска обоих игроков",
+      "Тому, у кого пока выше немодифицированный бросок",
+      "Тому, кто первым объявил свою руну",
+      "Игроку, у которого была инициатива в предыдущем раунде"
+    ],
+    "answer": 3,
+    "explanation": "Общий FAQ сохраняет прежнюю инициативу, пока победитель нового броска не решит, кто получит инициативу. Предварительный результат броска ещё ничего не передаёт.",
+    "references": [
+      {
+        "title": "FAQ · Core Rules Update Log · 28.10.2026 · p. 6",
+        "url": "https://assets.warhammer-community.com/eng_28-10_kill_team_key_downloads_core_rules_update_log-dfm8jfakdu-tof0hqcm78.pdf#page=6"
+      }
+    ],
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=9",
+      "section": "Rune of Prophecy • кто решает порядок"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-111",
+    "difficulty": 2,
+    "topic": "Raging Heat • перенос штрафов",
+    "question": "У Dire Avenger Warrior осталось 3 раны из 8. Он применяет Raging Heat of the Dying Flame и игнорирует все изменения от injured. Какими становятся его Move, Hit катапульты и число оставшихся ран?",
+    "options": [
+      "7″, 4+, 4 раны",
+      "7″, 3+, 8 ран",
+      "5″, 3+, 3 раны",
+      "7″, 3+, 3 раны"
+    ],
+    "answer": 3,
+    "explanation": "Техника позволяет использовать исходные Move и Hit. Она не лечит оперативника, поэтому для проверки его оставшихся ран всё ещё используют 3.",
+    "references": [
+      {
+        "title": "Blades of Khaine · p. 6",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=6"
+      },
+      {
+        "title": "Lite Rules · p. 2",
+        "url": "https://assets.warhammer-community.com/eng_jul25_kt_lite_rules-jmjv4hdamy-qlsqxdf83p.pdf#page=2"
+      }
+    ],
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=1",
+      "section": "Raging Heat • перенос штрафов"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-113",
+    "difficulty": 1,
+    "topic": "Twin shuriken catapult • приклад в ближнем бою",
+    "question": "Экзарх Dire Avenger взял twin shuriken catapult. Противник вынудил его отвечать в ближнем бою. Какой базовый профиль даёт эта сборка для ответных ударов?",
+    "options": [
+      "Diresword, 5 кубиков на 3+",
+      "Fists, 4 кубика на 3+",
+      "Gun butts, 3 кубика на 4+",
+      "Twin shuriken catapult, 4 кубика на 3+"
+    ],
+    "answer": 2,
+    "explanation": "Для спаренной катапульты в списке снаряжения указан gun butts. Вариант с fists относится к одиночной катапульте.",
+    "references": [
+      {
+        "title": "Blades of Khaine · p. 3",
+        "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=3"
+      },
+      {
+        "title": "Lite Rules · p. 2",
+        "url": "https://assets.warhammer-community.com/eng_jul25_kt_lite_rules-jmjv4hdamy-qlsqxdf83p.pdf#page=2"
+      }
+    ],
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=1",
+      "section": "Twin shuriken catapult • приклад в ближнем бою"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-115",
+    "difficulty": 3,
+    "topic": "Archetypes • как получить Infiltration",
+    "question": "Сейчас у вас один экзарх-банши, три банши-воина, три скорпиона-воина и один Dire Avenger. До расстановки вы хотите одной заменой открыть Infiltration. Какая из замен это гарантирует?",
+    "options": [
+      "Заменить одного банши-воина на скорпиона-воина",
+      "Заменить Dire Avenger на банши",
+      "Заменить одного скорпиона на банши",
+      "Заменить скорпиона на Dire Avenger"
+    ],
+    "answer": 0,
+    "explanation": "После первой замены скорпионов становится четыре, банши три, Dire Avenger один. Архетип наиболее многочисленного аспекта скорпионов — Infiltration.",
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=3",
+      "section": "Archetypes • как получить Infiltration"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-117",
+    "difficulty": 2,
+    "topic": "Rain of Tears • отступление после Charge",
+    "question": "Банши в этой активации выполнила Charge, затем в Fight нанесла критический удар, который враг пережил. Техники она ещё не использовала. Законный путь для отхода открыт. Помешает ли уже выполненный Charge бесплатному Fall Back через Rain of Tears?",
+    "options": [
+      "Да, запрет после Charge абсолютен",
+      "Нет, техника прямо разрешает этот Fall Back после конфликтующего действия",
+      "Нет, но нужно заплатить 2 AP",
+      "Да, вместо Fall Back обязательно выполнить Dash"
+    ],
+    "answer": 1,
+    "explanation": "Rain of Tears содержит исключение для действий самой банши, которые обычно мешают Fall Back. В этом случае можно сразу отойти максимум на 3″.",
+    "references": [
+      {
+        "title": "Lite Rules · p. 1",
+        "url": "https://assets.warhammer-community.com/eng_jul25_kt_lite_rules-jmjv4hdamy-qlsqxdf83p.pdf#page=1"
+      }
+    ],
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=4",
+      "section": "Rain of Tears • отступление после Charge"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-119",
+    "difficulty": 3,
+    "topic": "Unstinting, Immovable • блок критического выстрела",
+    "question": "В Dire Avenger попал один критический выстрел. На защите он бросил один обычный успех и два провала. Сможет ли он полностью заблокировать этот выстрел без других эффектов?",
+    "options": [
+      "Да, исходный обычный успех сам блокирует критический выстрел",
+      "Нет, техника работает только против обычного урона",
+      "Нет, в защите критический успех всегда требует критического блока",
+      "Да, с помощью техники он получит второй обычный успех и потратит оба на блок"
+    ],
+    "answer": 3,
+    "explanation": "Техника превращает пару провалов в один обычный успех защиты. При стрельбе два обычных успеха защиты вместе блокируют одно критическое попадание.",
+    "references": [
+      {
+        "title": "Lite Rules · p. 2",
+        "url": "https://assets.warhammer-community.com/eng_jul25_kt_lite_rules-jmjv4hdamy-qlsqxdf83p.pdf#page=2"
+      }
+    ],
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=5",
+      "section": "Unstinting, Immovable • блок критического выстрела"
+    },
+    "team": "blades-of-khaine"
+  },
+  {
+    "id": "bok-120",
+    "difficulty": 3,
+    "topic": "Guard • цена прерывания в этом раунде",
+    "question": "Скорпион был на Guard в Gallowdark и уже использовал прерывание, чтобы выстрелить с помощью Scorpion’s Eye. Позже в том же раунде все союзники активировались. Может ли этот скорпион теперь выполнить ещё и контрдействие?",
+    "options": [
+      "Нет, использованное прерывание с Guard исключает его контрдействие в этом раунде",
+      "Да, если с момента прерывания активировался другой противник",
+      "Да, если теперь он выполнит Fight вместо Shoot",
+      "Да, если после прерывания у него осталось 3 APL"
+    ],
+    "answer": 0,
+    "explanation": "Правило On Guard исключает контрдействие после использованного прерывания. FAQ отдельно разрешает контрдействие тому, кто встал на Guard, но так и не прервал противника.",
+    "references": [
+      {
+        "title": "Core Rules Update Log · 28.10.2026 · p. 4",
+        "url": "https://assets.warhammer-community.com/eng_28-10_kill_team_key_downloads_core_rules_update_log-dfm8jfakdu-tof0hqcm78.pdf#page=4"
+      },
+      {
+        "title": "FAQ · Core Rules Update Log · 28.10.2026 · p. 7",
+        "url": "https://assets.warhammer-community.com/eng_28-10_kill_team_key_downloads_core_rules_update_log-dfm8jfakdu-tof0hqcm78.pdf#page=7"
+      }
+    ],
+    "source": {
+      "title": "Games Workshop · Blades of Khaine · 29.04.2026",
+      "url": "https://assets.warhammer-community.com/eng_29-04_killl_team_team_rules_blades_of_khaine-p7jsqt6jno-y4kh2lus1f.pdf#page=6",
+      "section": "Guard • цена прерывания в этом раунде"
+    },
+    "team": "blades-of-khaine"
+  }
+]

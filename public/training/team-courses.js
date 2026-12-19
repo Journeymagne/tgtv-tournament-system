@@ -5,6 +5,7 @@
   const CURRENT_CURRICULUM = 'approved-ops-2026';
   const LEGACY_CURRICULUM = 'legacy';
   const teams = [{ id: 'hand-of-the-archon', name: 'Hand of the Archon' },
+    { id: 'blades-of-khaine', name: 'Blades of Khaine' },
     { id: CURRENT_CURRICULUM, name: 'Approved Ops 2026', kind: 'missions',
       title: 'Знаток Approved Ops 2026', titleEn: 'Approved Ops 2026 expert' }];
   const valid = team => team === 'core' || teams.some(value => value.id === team);

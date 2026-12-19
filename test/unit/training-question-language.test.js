@@ -2,7 +2,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const bank = [...require('../../src/training-data/questions.json'), ...require('../../src/training-data/hand-of-the-archon.json')];
+const bank = [
+  ...require('../../src/training-data/questions.json'),
+  ...require('../../src/training-data/hand-of-the-archon.json'),
+  ...require('../../src/training-data/blades-of-khaine.json')
+];
 const translations = require('../../public/training/questions-en.json');
 const { localize, signature } = require('../../public/training/question-language');
 
