@@ -1212,17 +1212,17 @@ test("individual publication preserves shared places, all medals and the same ra
     await tournamentsApi.saveMatchResultAdmin({ client, user: root, params: { ...params, matchId: String(match.id) },
       body: { scores: scores(match.participantA.userId, match.participantB.userId) } });
   }
-  const { standings } = await tournamentsApi.getAdmin({ client, user: root, params });
+  const { standings, standingsRevision } = await tournamentsApi.getAdmin({ client, user: root, params });
   const participantIds = standings.map(row => row.participantId);
   assert.deepEqual(standings.map(row => row.rank), [1, 1, 3, 3]);
-  const published = await tournamentsApi.publishFinalStandingsAdmin({ client, user: root, params, body: { participantIds } });
+  const published = await tournamentsApi.publishFinalStandingsAdminRoute({ client, user: root, params, body: { participantIds, standingsRevision } });
   assert.deepEqual(published.finalResults, standings);
   const { rows } = await client.query(`SELECT a.place, p.id FROM achievements a
     JOIN achievement_awards w ON w.achievement_id=a.id
     JOIN tournament_participants p ON p.user_id=w.user_id AND p.tournament_id=a.tournament_id
     WHERE a.tournament_id=$1 ORDER BY p.id`, [tournament.id]);
   assert.deepEqual(rows, standings.map(row => ({ place: row.rank, id: row.participantId })).sort((a, b) => a.id - b.id));
-  const recalculated = await tournamentsApi.recalculateStandingsAdmin({ client, user: root, params, body: { replacePublished: true } });
+  const recalculated = await tournamentsApi.recalculateStandingsAdmin({ client, user: root, params, body: { replacePublished: true, standingsRevision: published.standingsRevision } });
   assert.deepEqual(recalculated.finalResults, published.finalResults);
 });
 
