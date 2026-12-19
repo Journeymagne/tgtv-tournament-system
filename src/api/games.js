@@ -358,3 +358,12 @@ module.exports = {
 for (const name of ["submitResult", "respondToResult", "exitGame"]) {
   module.exports[name] = require("../db/rating-write-lock").withRatingWriteLock(module.exports[name]);
 }
+
+// Site and native clients confirm or reject the exact result they reviewed. The Mini
+// App and bot call respondToResult after checking their own revision.
+module.exports.respondToResultRoute = Object.assign(ctx => {
+  if (!Object.hasOwn(ctx.body || {}, "expectedResultRevision")) {
+    throw new HttpError(400, "Refresh the game and review its result before trying again");
+  }
+  return module.exports.respondToResult(ctx);
+}, { ratingMutation: true });

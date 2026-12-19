@@ -2546,8 +2546,19 @@ async function runAdminTournamentAction(action) {
       state.adminTournamentClosing = true;
       try {
         if (!await confirmAction({ message: t("dialog.admin.closeTournament"), confirmLabel: t("admin.tournament.action.closeTournament"), danger: false })) return;
-        const participantIds = (state.adminTournamentDetail?.standings || []).map((row) => row.participantId);
-        await api(`/api/admin/tournaments/${tournament.id}/standings/publish`, { method: "POST", body: { participantIds } });
+        const detail = state.adminTournamentDetail || {};
+        const participantIds = (detail.standings || []).map((row) => row.participantId);
+        try {
+          await api(`/api/admin/tournaments/${tournament.id}/standings/publish`, { method: "POST", body: { participantIds, standingsRevision: detail.standingsRevision } });
+        } catch (err) {
+          if (err.status !== 409) throw err;
+          // Results changed after the table loaded: show the current standings first.
+          state.tournamentInfoTab = "standings";
+          await loadTournamentAdmin();
+          renderTournaments();
+          setMessage(err.message, true);
+          return;
+        }
         state.tournamentInfoTab = "results";
         await loadTournamentAdmin();
         renderTournaments();

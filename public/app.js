@@ -7950,28 +7950,39 @@ function renderResultReview(gameId) {
   document.querySelector("[data-back]").addEventListener("click", () => navigateBack(`/tournament#/games/${String(game.id).replace(/^tournament-match-/, "tournament-match/").replace(/^(\d+)$/, "game/$1")}`));
   document.querySelector("[data-confirm-result]").addEventListener("click", async () => {
     try {
-      await api(`/api/games/${game.id}/confirm-result`, { method: "POST" });
+      await api(`/api/games/${game.id}/confirm-result`, { method: "POST", body: { expectedResultRevision: game.resultRevision } });
       await refresh();
       await loadTop();
       await loadGames();
       await loadGame(game.id);
       navigateBack(`/tournament#/games/${String(game.id).replace(/^tournament-match-/, "tournament-match/").replace(/^(\d+)$/, "game/$1")}`);
     } catch (err) {
-      setMessage(err.message, true);
+      await showChangedResultReview(game.id, err);
     }
   });
   document.querySelector("[data-reject-result]").addEventListener("click", async () => {
     try {
-      await api(`/api/games/${game.id}/reject-result`, { method: "POST" });
+      await api(`/api/games/${game.id}/reject-result`, { method: "POST", body: { expectedResultRevision: game.resultRevision } });
       await refresh();
       await loadGames();
       await loadGame(game.id);
       navigateBack(`/tournament#/games/${String(game.id).replace(/^tournament-match-/, "tournament-match/").replace(/^(\d+)$/, "game/$1")}`);
     } catch (err) {
-      setMessage(err.message, true);
+      await showChangedResultReview(game.id, err);
     }
   });
   wireLeaderboardProfiles();
+}
+
+// The opponent changed the submission after this review opened: show the new one.
+async function showChangedResultReview(gameId, err) {
+  if (err.status === 409) {
+    try {
+      await loadGame(gameId);
+      renderResultReview(gameId);
+    } catch {}
+  }
+  setMessage(err.message, true);
 }
 
 function findTournamentMatch(data, matchId) {
@@ -8137,7 +8148,8 @@ function renderTournamentResultForm(data, match, options = {}) {
         ? `/api/admin/tournaments/${tournament.id}/matches/${match.id}/result`
         : `/api/tournaments/${tournament.id}/matches/${match.id}/result`;
       const saved = await api(path, { method: "POST", body: {
-        ...approvedOpsPayloadFromForm(game.players), expectedGameId: match.gameId, skipPreMatch: resultForm.dataset.skipPreMatch === "true"
+        ...approvedOpsPayloadFromForm(game.players), expectedGameId: match.gameId, expectedMatchRevision: match.resultRevision,
+        skipPreMatch: resultForm.dataset.skipPreMatch === "true"
       } });
       const pending = findTournamentMatch(saved, match.id)?.status === "pending_confirmation";
       window.alert(t(pending ? "message.games.resultSubmittedPending" : "message.games.matchResultSaved"));
@@ -8188,7 +8200,7 @@ function renderTournamentResultReview(data, match, options = {}) {
   });
   document.querySelector("[data-tournament-confirm-result]").addEventListener("click", async () => {
     try {
-      await api(`/api/tournaments/${tournament.id}/matches/${match.id}/confirm-result`, { method: "POST" });
+      await api(`/api/tournaments/${tournament.id}/matches/${match.id}/confirm-result`, { method: "POST", body: { expectedMatchRevision: match.resultRevision } });
       await refresh();
       await loadTop();
       await loadGames();
@@ -8199,7 +8211,7 @@ function renderTournamentResultReview(data, match, options = {}) {
   });
   document.querySelector("[data-tournament-reject-result]").addEventListener("click", async () => {
     try {
-      await api(`/api/tournaments/${tournament.id}/matches/${match.id}/reject-result`, { method: "POST" });
+      await api(`/api/tournaments/${tournament.id}/matches/${match.id}/reject-result`, { method: "POST", body: { expectedMatchRevision: match.resultRevision } });
       await returnFromTournamentResult(tournament, publicRoute, returnTo);
     } catch (err) {
       setMessage(err.message, true);

@@ -336,6 +336,13 @@ function finalStandingsReady(tournament, rounds, matches) {
   return require('../../public/tournament-results').isReady({ tournament, rounds, matches });
 }
 
+function standingsRevision(standings) {
+  return require("node:crypto").createHash("sha256").update(JSON.stringify(standings.map(row => [
+    row.participant.id, row.matchPoints, row.wins, row.draws, row.losses, row.byes, row.totalVp,
+    row.totalPrimary, row.vpDiff, row.strengthOfSchedule, row.buchholz
+  ]))).digest("hex");
+}
+
 function finalStandingsOrderFromBody(body, standings) {
   const ids = Array.isArray(body?.participantIds) ? body.participantIds.map(Number) : [];
   const expected = standings.map((row) => row.participant.id);
@@ -353,7 +360,8 @@ function finalStandingsOrderFromBody(body, standings) {
   return ids;
 }
 
-const { resolveTournamentResultSides, assertTournamentResultContext, attachRecordedMatchIdentities } = require("./tournament-result-context");
+const { resolveTournamentResultSides, assertTournamentResultContext, attachRecordedMatchIdentities,
+  requireExpectedMatchRevision, assertTournamentMatchRevision } = require("./tournament-result-context");
 
 async function fullView(client, tournament, user, { includeAudit = false } = {}) {
   if (tournament.participantMode === "team") {
@@ -390,6 +398,7 @@ async function fullView(client, tournament, user, { includeAudit = false } = {})
   });
   detail.tournament.registrationFields = detail.tournament.viewer.canAdmin
     ? tournament.registrationFields : tournament.registrationFields.filter(field => field.visible);
+  detail.standingsRevision = standingsRevision(standings);
   detail.tournament.leagues = await require("../db/repositories/leagues").forTournament(client, tournament.id);
   return detail;
 }
@@ -1969,7 +1978,7 @@ async function exportAdmin({ client, params }) {
   };
 }
 
-async function publishFinalStandingsAdmin({ client, user, params, body }) {
+async function publishFinalStandingsAdmin({ client, user, params, body, requireStandingsRevision = false }) {
   const tournament = await requireTournament(client, params.id, { forUpdate: true });
   if (!canFinishTournament(user, tournament)) throw new HttpError(403, "Only the organizer can finish this tournament");
   if (tournament.status !== TOURNAMENT_STATUSES.IN_PROGRESS) throw new HttpError(409, "Tournament is not in progress");
@@ -1985,6 +1994,12 @@ async function publishFinalStandingsAdmin({ client, user, params, body }) {
   }
 
   const standings = buildStandings(participants, matches, tournament.tiebreakerOrder);
+  // The organizer publishes the table they reviewed. A result corrected meanwhile
+  // must be seen before places and medals are fixed.
+  if ((requireStandingsRevision || Object.hasOwn(body || {}, "standingsRevision")) &&
+      body?.standingsRevision !== standingsRevision(standings)) {
+    throw new HttpError(409, "The standings changed. Review the current table before publishing");
+  }
   const byParticipantId = new Map(standings.map((row) => [row.participant.id, row]));
   const participantIds = finalStandingsOrderFromBody(body, standings);
   const finalResults = participantIds.map((participantId, index) =>
@@ -2526,13 +2541,16 @@ async function submitResult({ client, user, params, body }) {
   return fullView(client, freshTournament, user);
 }
 
-async function confirmResult({ client, user, params }) {
+// Internal callers (the game routes, Mini App and bot) check the game revision
+// themselves. The tournament match routes require the match revision instead.
+async function confirmResult({ client, user, params, expectedMatchRevision }) {
   const tournament = await requireTournament(client, params.id, { forUpdate: true });
   const manager = canManageTournament(user, tournament);
   if (tournament.status !== TOURNAMENT_STATUSES.IN_PROGRESS) {
     throw new HttpError(409, "Tournament is not in progress");
   }
   const match = await requireMatch(client, tournament, params.matchId);
+  assertTournamentMatchRevision(match, expectedMatchRevision);
   if (match.status !== MATCH_STATUSES.PENDING_CONFIRMATION || !match.pendingResult?.result) {
     throw new HttpError(409, "There is no submitted result to confirm");
   }
@@ -2566,10 +2584,11 @@ async function confirmResult({ client, user, params }) {
   return fullView(client, freshTournament, user);
 }
 
-async function rejectResult({ client, user, params }) {
+async function rejectResult({ client, user, params, expectedMatchRevision }) {
   const tournament = await requireTournament(client, params.id, { forUpdate: true });
   const manager = canManageTournament(user, tournament);
   const match = await requireMatch(client, tournament, params.matchId);
+  assertTournamentMatchRevision(match, expectedMatchRevision);
   if (match.status !== MATCH_STATUSES.PENDING_CONFIRMATION || !match.pendingResult?.result) {
     throw new HttpError(409, "There is no submitted result to reject");
   }
@@ -2605,6 +2624,8 @@ async function saveMatchResultAdmin({ client, user, params, body }) {
   if (![MATCH_STATUSES.ACTIVE, MATCH_STATUSES.PENDING_CONFIRMATION, MATCH_STATUSES.COMPLETED].includes(match.status)) {
     throw new HttpError(409, "Only active, pending, or editable completed tournament matches can be saved");
   }
+  // A judge form opened before the players confirmed must not overwrite their result.
+  assertTournamentMatchRevision(match, body.expectedMatchRevision);
   const replaceCompleted = await assertCompletedMatchEditable(client, tournament, match);
 
   const participants = await participantsRepo.lockByTournament(client, tournament.id);
@@ -2665,6 +2686,19 @@ module.exports = {
   submitResult,
   confirmResult,
   rejectResult,
+  saveMatchResultAdminRoute: Object.assign(ctx => {
+    requireExpectedMatchRevision(ctx.body);
+    return module.exports.saveMatchResultAdmin(ctx);
+  }, { ratingMutation: true }),
+  publishFinalStandingsAdminRoute: ctx => module.exports.publishFinalStandingsAdmin({ ...ctx, requireStandingsRevision: true }),
+  confirmResultRoute: Object.assign(ctx => {
+    requireExpectedMatchRevision(ctx.body);
+    return module.exports.confirmResult({ ...ctx, expectedMatchRevision: ctx.body.expectedMatchRevision });
+  }, { ratingMutation: true }),
+  rejectResultRoute: Object.assign(ctx => {
+    requireExpectedMatchRevision(ctx.body);
+    return module.exports.rejectResult({ ...ctx, expectedMatchRevision: ctx.body.expectedMatchRevision });
+  }, { ratingMutation: true }),
   saveMatchResultAdmin
 };
 
