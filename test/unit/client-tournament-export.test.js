@@ -27,6 +27,17 @@ test("Excel export appears in the individual tournament management menu even aft
   }
 });
 
+test("the delete action appears only for viewers allowed to delete the tournament", () => {
+  const render = new Function("t", "escapeHtml", "tournamentPublicUrl", "adminTournamentActionButtons",
+    `${sourceOf("adminTournamentMenu")}; return adminTournamentMenu;`)(
+    key => key, String, () => "/tournaments/test", () => ""
+  );
+  const html = viewer => render({ tournament: { id: 6, participantMode: "individual", status: "in_progress", viewer } });
+  assert.match(html({ canAdmin: true, canDelete: true }), /data-admin-tournament-action="delete"/);
+  assert.doesNotMatch(html({ canAdmin: true, canDelete: false }), /data-admin-tournament-action="delete"/);
+  assert.doesNotMatch(html(undefined), /data-admin-tournament-action="delete"/);
+});
+
 function downloadHarness(response) {
   const calls = [];
   const button = { isConnected: true, disabled: false };

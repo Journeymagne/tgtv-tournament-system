@@ -85,6 +85,22 @@ test('judge can manage registration, payments, round preparation, launch and rol
   await expect(judge.http.post(`${base(cup)}/start`));
   await expect(judge.http.del(`${base(cup)}/rounds/latest`));
 });
+test('a judge cannot delete a tournament; organizers delete unfinished ones and only the super admin deletes a completed one',async()=>{
+  await expect(organizer.http.post(`${base(cup)}/judges`,{userId:judge.id}));
+  assert.equal((await expect(judge.http.get(base(cup)))).tournament.viewer.canDelete,false);
+  assert.equal((await expect(organizer.http.get(base(cup)))).tournament.viewer.canDelete,true);
+  await expect(judge.http.del(base(cup)),403);
+  await expect(organizer.http.get(base(cup)));
+  await getPool().query("UPDATE tournaments SET status='completed', completed_at=NOW() WHERE id=$1",[cup.id]);
+  await expect(judge.http.del(base(cup)),403);
+  await expect(organizer.http.del(base(cup)),403);
+  await expect(admin.http.del(base(cup)),403);
+  assert.equal((await expect(owner.http.get(base(cup)))).tournament.viewer.canDelete,true);
+  await expect(owner.http.del(base(cup)));
+  await expect(owner.http.get(base(cup)),404);
+  await expect(organizer.http.del(base(other)),403);
+  await expect(admin.http.del(base(other)));
+});
 test('expiry, account suspension and owner protections take effect on existing sessions',async()=>{
   await expect(organizer.http.post(`${base(cup)}/judges`,{userId:judge.id,expiresAt:new Date(Date.now()+60000).toISOString()}));
   await getPool().query('UPDATE tournament_judges SET expires_at=NOW()-INTERVAL \'1 second\' WHERE user_id=$1',[judge.id]);

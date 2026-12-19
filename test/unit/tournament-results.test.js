@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const results = require('../../public/tournament-results');
-const { canFinishTournament } = require('../../src/domain/access');
+const { canFinishTournament, canDeleteTournament, tournamentPermissions } = require('../../src/domain/access');
 const ready = (team = true) => ({
   tournament: { id: 7, name: 'Cup', participantMode: team ? 'team' : 'individual', status: 'in_progress', format: 'swiss', swissRoundCount: 2 },
   rounds: [1, 2].map(n => ({ id: n, roundNumber: n, status: 'completed', matches: [{ id: n, roundId: n, phase: 'completed', status: 'completed' }] }))
@@ -35,6 +35,22 @@ test('only the owner and platform administrators can finish; a delegated judge c
   assert.equal(canFinishTournament({ id: 12, managedTournamentIds: [7] }, cup), false);
   assert.equal(canFinishTournament({ id: 12 }, cup), false);
   assert.equal(canFinishTournament(null, cup), false);
+});
+test('organizers delete unfinished tournaments; only the super admin deletes a completed one', () => {
+  for (const status of ['draft', 'registration_open', 'in_progress']) {
+    const cup = { id: 7, ownerUserId: 11, status };
+    assert.equal(canDeleteTournament({ id: 11 }, cup), true);
+    assert.equal(canDeleteTournament({ id: 13, organizedTournamentIds: [7], managedTournamentIds: [7] }, cup), true);
+    assert.equal(canDeleteTournament({ id: 12, isAdmin: true }, cup), true);
+    assert.equal(canDeleteTournament({ id: 12, managedTournamentIds: [7] }, cup), false);
+    assert.equal(canDeleteTournament(null, cup), false);
+  }
+  const completed = { id: 7, ownerUserId: 11, status: 'completed' };
+  assert.equal(canDeleteTournament({ id: 11 }, completed), false);
+  assert.equal(canDeleteTournament({ id: 12, isAdmin: true }, completed), false);
+  assert.equal(canDeleteTournament({ id: 1, isAdmin: true, isSuperAdmin: true }, completed), true);
+  assert.equal(tournamentPermissions({ id: 12, managedTournamentIds: [7] }, { id: 7, ownerUserId: 11, status: 'draft' }).canDelete, false);
+  assert.equal(tournamentPermissions({ id: 11 }, { id: 7, ownerUserId: 11, status: 'draft' }).canDelete, true);
 });
 function finalData(team = true) {
   const data = ready(team); data.tournament.status = 'completed';
