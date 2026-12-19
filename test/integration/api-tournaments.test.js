@@ -490,6 +490,55 @@ test("solo confirmation uses the opposing player and keeps a submitted score pen
   assert.equal(immediate.game.status, "completed");
 });
 
+test("tournament match routes confirm, reject, judge save and publish only the reviewed revision", async () => {
+  const { tournament, started, params } = await reviewSoloCup(4, { requireResultConfirmation: true, swissRoundCount: 1 });
+  const [match, other] = started.rounds[0].matches;
+  const a = { id: match.participantA.userId }, b = { id: match.participantB.userId };
+  const route = (handler, user, matchId, body = {}) => tournamentsApi[handler]({ client, user, params: { ...params, matchId: String(matchId) }, body });
+  const close = (winnerId, loserId) => ({
+    [winnerId]: { crit: 4, kill: 4, tac: 4, primary: "crit", faction: "Kasrkin", tacOp: "" },
+    [loserId]: { crit: 3, kill: 3, tac: 3, primary: "crit", faction: "Legionaries", tacOp: "" }
+  });
+  const revisionOf = async (id) => (await tournamentsApi.getAdmin({ client, user: root, params }))
+    .rounds[0].matches.find(item => item.id === id).resultRevision;
+
+  await route("submitResult", a, match.id, { scores: close(a.id, b.id) });
+  const reviewed = await revisionOf(match.id);
+  await route("submitResult", a, match.id, { scores: scores(a.id, b.id) });
+  await assert.rejects(route("confirmResultRoute", b, match.id), { status: 400 });
+  await assert.rejects(route("rejectResultRoute", b, match.id), { status: 400 });
+  await assert.rejects(route("confirmResultRoute", b, match.id, { expectedMatchRevision: reviewed }), { status: 409 });
+  await assert.rejects(route("rejectResultRoute", b, match.id, { expectedMatchRevision: reviewed }), { status: 409 });
+  const confirmed = await route("confirmResultRoute", b, match.id, { expectedMatchRevision: await revisionOf(match.id) });
+  const completed = confirmed.rounds[0].matches.find(item => item.id === match.id);
+  assert.equal(completed.status, "completed");
+  assert.equal(completed.result.scores[a.id].total, 21);
+
+  // A judge form opened while the other match was still active.
+  const judgeForm = await revisionOf(other.id);
+  const c = { id: other.participantA.userId }, d = { id: other.participantB.userId };
+  await route("submitResult", c, other.id, { scores: scores(c.id, d.id) });
+  await route("confirmResultRoute", d, other.id, { expectedMatchRevision: await revisionOf(other.id) });
+  await assert.rejects(route("saveMatchResultAdminRoute", root, other.id, { scores: scores(d.id, c.id) }), { status: 400 });
+  await assert.rejects(route("saveMatchResultAdminRoute", root, other.id, { scores: scores(d.id, c.id), expectedMatchRevision: judgeForm }), { status: 409 });
+  const kept = (await tournamentsApi.getAdmin({ client, user: root, params })).rounds[0].matches.find(item => item.id === other.id);
+  assert.equal(kept.winnerParticipantId, other.participantAId);
+
+  // Publishing the table the organizer reviewed before a correction is refused.
+  const before = await tournamentsApi.getAdmin({ client, user: root, params });
+  await route("saveMatchResultAdminRoute", root, other.id, { scores: scores(d.id, c.id), expectedMatchRevision: kept.resultRevision });
+  const stale = { participantIds: before.standings.map(row => row.participantId), standingsRevision: before.standingsRevision };
+  await assert.rejects(tournamentsApi.publishFinalStandingsAdminRoute({ client, user: root, params, body: stale }), { status: 409 });
+  await assert.rejects(tournamentsApi.publishFinalStandingsAdminRoute({ client, user: root, params,
+    body: { participantIds: stale.participantIds } }), { status: 409 });
+  const current = await tournamentsApi.getAdmin({ client, user: root, params });
+  assert.notEqual(current.standingsRevision, before.standingsRevision);
+  const published = await tournamentsApi.publishFinalStandingsAdminRoute({ client, user: root, params,
+    body: { participantIds: current.standings.map(row => row.participantId), standingsRevision: current.standingsRevision } });
+  assert.equal(published.tournament.status, "completed");
+  assert.equal(tournament.id, published.tournament.id);
+});
+
 test("a stale result form cannot score a replacement opponent", async () => {
   const { started, params } = await reviewSoloCup();
   const [first, second] = started.rounds[0].matches;
@@ -861,7 +910,7 @@ for (const throughRouter of [false, true]) test(`independent tournament results 
     await client.query("SELECT pg_advisory_xact_lock(847362960)");
     for (const [index, worker] of workers.entries()) {
       const match = fixtures[index].started.rounds[0].matches[0];
-      const body = { scores: scores(match.participantA.userId, match.participantB.userId) };
+      const body = { scores: scores(match.participantA.userId, match.participantB.userId), expectedMatchRevision: match.resultRevision };
       const operation = throughRouter
         ? require("../helpers/client").createClient(server.baseUrl).post(
           `/api/admin/tournaments/${fixtures[index].tournament.id}/matches/${match.id}/result`, body

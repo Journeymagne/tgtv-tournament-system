@@ -135,7 +135,7 @@ test("сквозной сценарий: челлендж, результат, �
   assert.equal(submitted.status, 200);
   assert.equal(submitted.body.game.status, "pending_confirmation");
 
-  const confirmed = await bravo.post(`/api/games/${gameId}/confirm-result`);
+  const confirmed = await bravo.post(`/api/games/${gameId}/confirm-result`, { expectedResultRevision: submitted.body.game.resultRevision });
   assert.equal(confirmed.status, 200);
   assert.equal(confirmed.body.game.status, "completed");
   assert.equal(confirmed.body.game.result.winnerId, alphaId);
@@ -165,15 +165,44 @@ test("отправитель результата не может подтвер
   const accepted = await bravo.post(`/api/challenges/${challenge.body.challenge.id}/accept`);
   const gameId = accepted.body.challenge.gameId;
 
-  await alpha.post(`/api/games/${gameId}/result`, {
+  const submitted = await alpha.post(`/api/games/${gameId}/result`, {
     scores: {
       [alphaId]: approvedOps("Kasrkin", { crit: 3, kill: 3, tac: 3, primary: "crit" }),
       [bravoId]: approvedOps("Legionaries", { crit: 1, kill: 1, tac: 1, primary: "kill" })
     }
   });
 
-  const res = await alpha.post(`/api/games/${gameId}/confirm-result`);
+  const res = await alpha.post(`/api/games/${gameId}/confirm-result`, { expectedResultRevision: submitted.body.game.resultRevision });
   assert.equal(res.status, 403);
+});
+
+test("соперник подтверждает только тот результат, который видел", async () => {
+  const alpha = createClient(server.baseUrl);
+  const bravo = createClient(server.baseUrl);
+  const alphaId = (await alpha.post("/api/register", registration("Alpha"))).body.user.id;
+  const bravoId = (await bravo.post("/api/register", registration("Bravo"))).body.user.id;
+  const challenge = await alpha.post("/api/challenges", { toUserId: bravoId, approvedOpsId: "approved-ops-2025" });
+  const gameId = (await bravo.post(`/api/challenges/${challenge.body.challenge.id}/accept`)).body.challenge.gameId;
+  const submit = (alphaScore) => alpha.post(`/api/games/${gameId}/result`, { scores: {
+    [alphaId]: approvedOps("Kasrkin", alphaScore),
+    [bravoId]: approvedOps("Legionaries", { crit: 1, kill: 1, tac: 1, primary: "kill" })
+  } });
+
+  await submit({ crit: 3, kill: 3, tac: 3, primary: "crit" });
+  const reviewed = (await bravo.get(`/api/games/${gameId}`)).body.game;
+  const resubmitted = await submit({ crit: 6, kill: 6, tac: 6, primary: "crit" });
+  assert.equal(resubmitted.status, 200);
+  assert.notEqual(resubmitted.body.game.resultRevision, reviewed.resultRevision);
+
+  assert.equal((await bravo.post(`/api/games/${gameId}/confirm-result`)).status, 400);
+  assert.equal((await bravo.post(`/api/games/${gameId}/reject-result`)).status, 400);
+  assert.equal((await bravo.post(`/api/games/${gameId}/confirm-result`, { expectedResultRevision: reviewed.resultRevision })).status, 409);
+  assert.equal((await bravo.post(`/api/games/${gameId}/reject-result`, { expectedResultRevision: reviewed.resultRevision })).status, 409);
+  assert.equal((await bravo.get(`/api/games/${gameId}`)).body.game.status, "pending_confirmation");
+
+  const confirmed = await bravo.post(`/api/games/${gameId}/confirm-result`, { expectedResultRevision: resubmitted.body.game.resultRevision });
+  assert.equal(confirmed.status, 200);
+  assert.equal(confirmed.body.game.result.scores[alphaId].total, 21);
 });
 
 test("недопустимый Kill Team отклоняется", async () => {

@@ -259,7 +259,8 @@ test("Close tournament confirms and publishes the displayed standings order", as
   const state = {
     adminTournamentDetail: {
       tournament: { id: 17 },
-      standings: [{ participantId: 4 }, { participantId: 9 }]
+      standings: [{ participantId: 4 }, { participantId: 9 }],
+      standingsRevision: "a".repeat(64)
     }
   };
   const confirmations = [];
@@ -298,7 +299,7 @@ test("Close tournament confirms and publishes the displayed standings order", as
   assert.deepEqual(confirmations, ["dialog.admin.closeTournament"]);
   assert.deepEqual(requests, [[
     "/api/admin/tournaments/17/standings/publish",
-    { method: "POST", body: { participantIds: [4, 9] } }
+    { method: "POST", body: { participantIds: [4, 9], standingsRevision: "a".repeat(64) } }
   ]]);
 });
 

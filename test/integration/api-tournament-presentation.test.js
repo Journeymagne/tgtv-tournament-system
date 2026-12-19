@@ -155,7 +155,7 @@ test("individual factions and faction rules remain private until the first round
   assert.equal((await getPool().query("SELECT count(*)::int AS n FROM games")).rows[0].n, 0);
   const match = started.body.rounds[0].matches.find((item) => item.participantA.userId === alpha.id || item.participantB.userId === alpha.id);
   assert.equal((await alpha.http.post(`/api/tournaments/${cup.id}/matches/${match.id}/result`, {})).status, 409);
-  assert.equal((await admin.http.post(`/api/admin/tournaments/${cup.id}/matches/${match.id}/result`, {})).status, 409);
+  assert.equal((await admin.http.post(`/api/admin/tournaments/${cup.id}/matches/${match.id}/result`, { expectedMatchRevision: match.resultRevision })).status, 409);
   assert.equal((await admin.http.get(`/api/admin/tournaments/${cup.id}/rounds/next/preview`)).status, 200);
   for (const http of [guest, outsider.http]) {
     const hidden = (await http.get(`/api/tournaments/${cup.slug}`)).body;

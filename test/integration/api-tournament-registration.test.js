@@ -213,7 +213,8 @@ test("a confirmed personal loss unlocks Swap, concurrent retries spend it once, 
   assert.equal(pending.swap.losses, 0);
   assert.equal(pending.swap.canUse, false);
   await expect(loser.http.post(swap, { version: pending.version, factions: ["Kasrkin"] }), 409);
-  await expect(loser.http.post(path + `/matches/${first.id}/confirm-result`));
+  const pendingMatch = (await expect(loser.http.get(`/api/tournaments/${tournament.slug}`))).rounds[0].matches.find(match => match.id === first.id);
+  await expect(loser.http.post(path + `/matches/${first.id}/confirm-result`, { expectedMatchRevision: pendingMatch.resultRevision }));
   let form = await expect(loser.http.get(registration));
   assert.equal(form.swap.losses, 1);
   assert.equal(form.swap.effectiveRound, 2);
@@ -236,7 +237,7 @@ test("a confirmed personal loss unlocks Swap, concurrent retries spend it once, 
   const final = await expect(loser.http.post(swap, { version: form.version, factions: ["Pathfinders"] }));
   assert.equal(final.swap.remaining, 0);
   await expect(loser.http.post(swap, { version: final.version, factions: ["Kasrkin"] }), 409);
-  await expect(admin.http.post(base(tournament) + `/matches/${other.id}/result`, score(other)));
+  await expect(admin.http.post(base(tournament) + `/matches/${other.id}/result`, { ...score(other), expectedMatchRevision: other.resultRevision }));
   const next = await expect(admin.http.post(base(tournament) + "/rounds/next"));
   const entrant = next.participants.find(p => p.userId === loser.id);
   assert.deepEqual(entrant.factions, ["Pathfinders"]);

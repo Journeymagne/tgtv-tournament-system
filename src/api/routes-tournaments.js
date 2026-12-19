@@ -97,14 +97,14 @@ module.exports = [
   {
     method: "POST",
     path: "/api/games/:id/confirm-result",
-    handler: withAction(games.respondToResult, "confirm-result"),
+    handler: withAction(games.respondToResultRoute, "confirm-result"),
     auth: "user",
     tx: true
   },
   {
     method: "POST",
     path: "/api/games/:id/reject-result",
-    handler: withAction(games.respondToResult, "reject-result"),
+    handler: withAction(games.respondToResultRoute, "reject-result"),
     auth: "user",
     tx: true
   },
@@ -195,14 +195,14 @@ module.exports = [
   {
     method: "POST",
     path: "/api/tournaments/:id/matches/:matchId/confirm-result",
-    handler: tournaments.confirmResult,
+    handler: tournaments.confirmResultRoute,
     auth: "user",
     tx: true
   },
   {
     method: "POST",
     path: "/api/tournaments/:id/matches/:matchId/reject-result",
-    handler: tournaments.rejectResult,
+    handler: tournaments.rejectResultRoute,
     auth: "user",
     tx: true
   },
@@ -430,7 +430,7 @@ module.exports = [
   {
     method: "POST",
     path: "/api/admin/tournaments/:id/standings/publish",
-    handler: tournaments.publishFinalStandingsAdmin,
+    handler: tournaments.publishFinalStandingsAdminRoute,
     auth: "admin",
     tx: true
   },
@@ -450,14 +450,14 @@ module.exports = [
   {
     method: "POST",
     path: "/api/admin/tournaments/:id/matches/:matchId/result",
-    handler: tournaments.saveMatchResultAdmin,
+    handler: tournaments.saveMatchResultAdminRoute,
     auth: "admin",
     tx: true
   },
   {
     method: "PATCH",
     path: "/api/admin/tournaments/:id/matches/:matchId/result",
-    handler: tournaments.saveMatchResultAdmin,
+    handler: tournaments.saveMatchResultAdminRoute,
     auth: "admin",
     tx: true
   },
