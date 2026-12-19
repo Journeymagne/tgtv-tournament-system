@@ -1654,7 +1654,7 @@ async function applyFinalGameResult(client, tournament, game, result, submittedB
   const gamesApi = require("./games");
   if (replaceCompleted && game.elo) await gamesApi.reverseElo(client, game);
   if (game.hasProxy) {
-    const elo = await applyTournamentElo(client, tournament, game.ratingParticipants, result);
+    const elo = await applyTournamentElo(client, tournament, game.ratingParticipants, result, replaceCompleted ? game.elo : null);
     return gamesRepo.saveFinalResult(client, game.id, {
       result: { ...result, confirmedBy: submittedBy, confirmedAt: nowIso() },
       elo, submittedBy, newSubmission: true
