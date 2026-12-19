@@ -198,7 +198,13 @@
 #portal-help .help-feedback textarea { resize: vertical; }
 #portal-help :is(.help-feedback-status, .help-model-error) { color: var(--danger); }
 #portal-help :is(.help-feedback-status, .help-model-error, .help-access):empty { display: none; }
-#portal-help .help-personal { display: grid; gap: 10px; }
+#portal-help .help-personal, #portal-help .help-shared-body { display: grid; gap: 10px; min-width: 0; }
+#portal-help .help-shared { border-bottom: 1px solid var(--line-strong); padding-bottom: 12px; }
+#portal-help .help-shared summary { cursor: pointer; font-weight: 650; color: var(--accent-text); padding-block: 8px; }
+#portal-help .help-shared-body p { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+#portal-help .help-shared-body p:empty { display: none; }
+#portal-help .help-shared-body [data-action="save"] { background: var(--accent); color: var(--on-accent); }
+#portal-help .help-shared-body [data-action="disable"] { color: var(--danger); }
 #portal-help .help-example { justify-self: start; }
 #portal-help .help-model-settings :is(.help-availability, .help-recipient, #portal-help-key-scope) { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 #portal-help .help-availability a { font-size: 12px; }

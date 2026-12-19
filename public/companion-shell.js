@@ -181,7 +181,7 @@
       if (controller.signal.aborted) return;
       invalidateSession();
       void session().catch(() => {});
-    });
+    }, helpSession.canManage);
   }
   function registerPortalHelp(mount) {
     mountHelp = mount;
@@ -190,15 +190,16 @@
   function syncPortalHelp(verifiedUser) {
     if (!hasPortalHelp) return;
     const accountId = adminAccountId(verifiedUser);
-    if ((helpSession?.accountId ?? null) !== accountId) {
+    const canManage = verifiedUser?.isSuperAdmin === true;
+    if ((helpSession?.accountId ?? null) !== accountId || (helpSession && helpSession.canManage !== canManage)) {
       removePortalHelp();
-      if (accountId !== null) helpSession = { accountId, controller: new AbortController(), mounted: false };
+      if (accountId !== null) helpSession = { accountId, canManage, controller: new AbortController(), mounted: false };
     }
     if (!helpSession) return;
     if (!helpStyle) {
       const style = document.createElement('link');
       style.rel = 'stylesheet';
-      style.href = '/portal-help.css?v=shared-173abfa6c76d';
+      style.href = '/portal-help.css?v=shared-f83eb8552e1a';
       style.onload = mountVerifiedHelp;
       style.onerror = () => { style.remove(); helpStyle = null; };
       helpStyle = style;
@@ -206,7 +207,7 @@
     }
     if (!mountHelp && !helpScript) {
       const script = document.createElement('script');
-      script.src = '/portal-help.js?v=shared-173abfa6c76d';
+      script.src = '/portal-help.js?v=shared-f83eb8552e1a';
       script.onerror = () => { script.remove(); helpScript = null; };
       helpScript = script;
       document.head.append(script);
@@ -332,7 +333,7 @@
   });
   window.KTCompanion = { ready, session, setUser, changed, loginUrl, accountReturnUrl, returnAfterLogin, serviceUrl, setTournamentHeader, brandLogoUrl, registerPortalHelp };
   if (active !== 'tournament' && mounts[0]) {
-    const script = document.createElement('script'); script.src='/companion-notifications.js?v=shared-173abfa6c76d'; document.head.append(script);
+    const script = document.createElement('script'); script.src='/companion-notifications.js?v=shared-f83eb8552e1a'; document.head.append(script);
   }
   const exports = document.querySelector(".studio-export-menu");
   if (exports) {

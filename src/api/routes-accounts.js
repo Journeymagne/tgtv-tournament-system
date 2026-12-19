@@ -10,6 +10,8 @@ const feedback = require('./feedback');
 module.exports = [
   { method:'POST', path:'/api/account/portal-help', handler:require('./portal-help').ask,
     auth:'admin', maxBodyBytes:32768 },
+  { method:'POST', path:'/api/account/portal-help/settings-grant', handler:require('./portal-help').settingsGrant,
+    auth:'user', permission:'super', tx:true, maxBodyBytes:512 },
   { method:'POST', path:'/api/account/portal-help/feedback', handler:feedback.create, auth:'admin', tx:true },
   { method:'POST', path:'/api/auth/telegram-link', handler:require('./miniapp-account-link').login,
     tx:true, rateLimit:'auth', miniappLinkLimit:'credentials', maxBodyBytes:4096 },

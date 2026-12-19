@@ -553,3 +553,15 @@ test("Blocker 2: тело запроса читается до получени�
 
   assert.deepEqual(calls, ["transaction"]);
 });
+
+test('only the super administrator can obtain a provider settings grant', async () => {
+  const path = '/api/account/portal-help/settings-grant';
+  const route = require('../../src/api/routes').find(r => r.path === path);
+  assert.equal(route.permission, 'super');
+  for (const [user, status] of [[null, 401], [{ id: 1 }, 403], [{ id: 2, isAdmin: true }, 403],
+    [{ id: 3, isAdmin: true, isSuperAdmin: true }, 200]]) {
+    const res = await callRouter([{ ...route, handler: () => ({ body: { ok: true } }) }],
+      { ...noDbDeps, loadUser: async () => user }, 'POST', path, {});
+    assert.equal(res.status, status);
+  }
+});

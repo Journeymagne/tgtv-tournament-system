@@ -45,11 +45,25 @@ function publicAddress(ip) {
   return canonical;
 }
 
+// Independent providers may have their own server-managed coverage. The
+// browser cannot change this policy. Always keep the OpenAI list for OpenAI.
+function providerCountries(value = '') {
+  const rules = new Map();
+  for (const entry of value.trim().split(/\s+/).filter(Boolean)) {
+    const match = /^([a-z0-9.-]+)=([A-Z]{2}(?:,[A-Z]{2})*)$/.exec(entry);
+    if (!match || /(^|\.)openai\.com$/.test(match[1]) || rules.has(match[1])) {
+      throw Error('Invalid country policy');
+    }
+    rules.set(match[1], new Set(match[2].split(',')));
+  }
+  return baseUrl => rules.get(new URL(baseUrl).hostname) || allowedCountries;
+}
+
 function createCountryLookup(filename) {
   let revision;
   let reader;
 
-  return function countryOf(address, nowMs) {
+  return function countryOf(address, nowMs, permitted = allowedCountries) {
     const ip = publicAddress(address);
     if (!ip || !filename) return null;
     try {
@@ -69,11 +83,11 @@ function createCountryLookup(filename) {
       const age = nowMs - reader.metadata.buildEpoch.getTime();
       if (!Number.isFinite(age) || age < 0 || age > MAX_DB_AGE_MS) return null;
       const country = reader.get(ip)?.country?.iso_code;
-      return allowedCountries.has(country) ? country : null;
+      return permitted.has(country) ? country : null;
     } catch {
       return null;
     }
   };
 }
 
-module.exports = { createCountryLookup, publicAddress };
+module.exports = { createCountryLookup, publicAddress, providerCountries };

@@ -6,6 +6,8 @@ Wants=network-online.target
 [Service]
 Type=simple
 DynamicUser=yes
+StateDirectory=kt-portal-help
+StateDirectoryMode=0700
 WorkingDirectory=/opt/kt-portal-help/current/services/portal-help-inference
 Environment=NODE_ENV=production
 Environment=PORTAL_HELP_COUNTRY_DB=/var/lib/kt-portal-help-geo/country.mmdb

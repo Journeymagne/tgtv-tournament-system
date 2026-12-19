@@ -1,6 +1,6 @@
 const https = require('node:https');
 
-const ENDPOINT = 'https://api.openai.com/v1/responses';
+const { publicLookup } = require('./profile');
 const schema = {
   type: 'object',
   additionalProperties: false,
@@ -50,10 +50,28 @@ async function readResponse(response) {
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 
-async function generate({ apiKey, model, grant, signal, request = https.request }) {
-  const body = JSON.stringify({
+function chatAnswer(response, sourceCount) {
+  const choice = response?.choices?.[0];
+  const message = choice?.message;
+  if (choice?.finish_reason !== 'stop' || message?.role !== 'assistant' ||
+      message.tool_calls?.length || message.function_call || message.refusal ||
+      typeof message.content !== 'string') return null;
+  try { return validatedReply(JSON.parse(message.content), sourceCount); }
+  catch { return null; }
+}
+
+async function generate({ apiKey, model, baseUrl, style, probe = false, grant, signal, request = https.request }) {
+  const chat = style === 'chat_completions';
+  const endpoint = baseUrl + (chat ? '/chat/completions' : '/responses');
+  const messages = grant.messages.map(({ role, content }) => ({ role, content }));
+  const body = JSON.stringify(chat ? {
+    model, messages, stream: false,
+    ...(new URL(baseUrl).hostname === 'api.openai.com'
+      ? { max_completion_tokens: 2000, store: false, response_format: { type: 'json_schema', json_schema: { name: 'portal_help_answer', strict: true, schema } } }
+      : { max_tokens: 2000 })
+  } : {
     model,
-    input: grant.messages.map(({ role, content }) => ({ role, content })),
+    input: messages,
     store: false,
     tools: [],
     tool_choice: 'none',
@@ -63,6 +81,7 @@ async function generate({ apiKey, model, grant, signal, request = https.request 
   const options = {
     method: 'POST',
     agent: false,
+    lookup: publicLookup,
     signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]),
     headers: {
       Authorization: 'Bearer ' + apiKey,
@@ -71,9 +90,8 @@ async function generate({ apiKey, model, grant, signal, request = https.request 
     }
   };
   try {
-    // Node HTTPS uses the fixed TLS endpoint directly and never follows HTTP redirects.
     const response = await new Promise((resolve, reject) => {
-      const req = request(ENDPOINT, options, resolve);
+      const req = request(endpoint, options, resolve);
       req.on('error', reject);
       req.end(body);
     });
@@ -87,12 +105,18 @@ async function generate({ apiKey, model, grant, signal, request = https.request 
     }
     if (response.statusCode !== 200) {
       if ([400, 401, 403].includes(response.statusCode)) {
-        const details = await readResponse(response);
+        const details = await readResponse(response).catch(() => null);
         if (details?.error?.code === 'unsupported_country_region_territory') return regionUnavailable;
       } else response.destroy();
+      if (probe) {
+        const code = { 400: 'providerModel', 401: 'providerAuth', 402: 'providerBalance', 403: 'providerAuth',
+          404: 'providerModel', 422: 'providerModel' }[response.statusCode];
+        if (code) return { status: 422, body: { code } };
+      }
       return unavailable;
     }
-    const reply = completedAnswer(await readResponse(response), grant.sourceCount);
+    const reply = (chat ? chatAnswer : completedAnswer)(await readResponse(response), grant.sourceCount);
+    if (reply && reply.answer.includes(apiKey)) return invalidReply;
     return reply ? { status: 200, body: reply } : invalidReply;
   } catch {
     return unavailable;

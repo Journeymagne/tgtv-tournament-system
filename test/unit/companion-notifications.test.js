@@ -201,3 +201,17 @@ test('late help assets, same-account demotion and administrator switches use onl
   assert.equal((await oldRead).user, null);
   assert.equal(mounts.length, 3, 'a delayed administrator response cannot restore access');
 });
+
+test('changing ownership remounts the helper and clears the former owner session', async () => {
+  const owner = { ...account(1), isAdmin: true, isSuperAdmin: true };
+  const app = await boot(owner);
+  const [style] = app.helpAssets();
+  const mounts = [];
+  app.root.KTCompanion.registerPortalHelp((id, signal, recheck, canManage) => mounts.push({ signal, canManage }));
+  style.sheet = {};
+  style.onload();
+  assert.equal(mounts[0].canManage, true);
+  await app.session({ ...owner, isSuperAdmin: false });
+  assert.equal(mounts[0].signal.aborted, true);
+  assert.equal(mounts[1].canManage, false);
+});

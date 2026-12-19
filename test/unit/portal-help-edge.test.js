@@ -320,3 +320,116 @@ test('account and IP windows expire and a restarted process refuses previous gra
   assert.deepEqual((await restarted.post(issuedBeforeRestart)).body, { code: 'invalid_grant' });
   assert.equal((await restarted.post(restarted.issue())).status, 200);
 });
+
+const { issueSettingsGrant } = require('../../src/portal-help/grant');
+const profile = { baseUrl: 'https://provider.example.com/v1', model: 'vendor/chat:free',
+  apiKey: 'test-key-without-required-prefix', style: 'chat_completions' };
+function settings(s, action, candidate, token, ip = us) {
+  const grant = token || issueSettingsGrant({ userId: 7, origin, clientIp: ip, action }, secret, s.time);
+  return s.call('/portal-model/settings', { method: 'POST', headers: {
+    origin, 'X-KT-Client-IP': ip, 'Content-Type': 'application/json'
+  }, body: JSON.stringify({ grant, profile: candidate }) });
+}
+function chatReply(data = answer) {
+  return { choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: JSON.stringify(data) } }] };
+}
+
+test('settings and question grants cannot be interchanged or reused', async t => {
+  const s = await setup(t);
+  const token = issueSettingsGrant({ userId: 7, origin, clientIp: us, action: 'read' }, secret, s.time);
+  assert.equal((await s.post(token)).status, 403);
+  assert.equal((await settings(s, 'save', profile, s.issue())).status, 403);
+  const result = await settings(s, 'save', profile, token);
+  assert.equal(result.status, 200);
+  assert.equal(result.body.style, 'responses');
+  assert.equal(result.body.apiKey, undefined);
+  assert.equal((await settings(s, 'read', null, token)).status, 409);
+  assert.equal((await settings(s, 'save', profile, null, ru)).status, 403);
+  assert.equal(s.calls.length, 0);
+});
+
+test('a tested shared profile survives restart, keeps keys on NL and supports disabling', async t => {
+  const stateDir = await fs.mkdtemp(path.join(os.tmpdir(), 'kt-profile-'));
+  t.after(() => fs.rm(stateDir, { recursive: true, force: true }));
+  const s = await setup(t, { stateDir, apiKey: '' });
+  s.respond = res => sendModel(res, chatReply());
+  assert.deepEqual((await settings(s, 'test', profile)).body, { tested: true });
+  assert.equal((await s.access()).body.official, false);
+  const saved = await settings(s, 'save', profile);
+  assert.equal(saved.body.enabled, true);
+  assert.equal(saved.body.configured, true);
+  assert.ok(!JSON.stringify(saved).includes(profile.apiKey));
+  assert.equal(s.endpoints[0], profile.baseUrl + '/chat/completions');
+  assert.equal(s.calls[0].headers.authorization, 'Bearer ' + profile.apiKey);
+  assert.equal(s.calls[0].body.model, profile.model);
+  const restarted = await setup(t, { stateDir });
+  restarted.respond = res => sendModel(res, chatReply());
+  assert.deepEqual((await restarted.post(restarted.issue())).body, answer);
+  assert.deepEqual(restarted.calls[0].body.messages, messages);
+  assert.equal(restarted.calls[0].headers.authorization, 'Bearer ' + profile.apiKey);
+  assert.equal((await settings(restarted, 'save', { ...profile, baseUrl: 'https://other.example.com', apiKey: '' })).status, 400);
+  assert.equal(restarted.calls.length, 1);
+  restarted.respond = res => sendModel(res, chatReply({ ...answer, answer: profile.apiKey }));
+  assert.equal((await restarted.post(restarted.issue())).status, 502);
+  restarted.respond = res => sendModel(res, { choices: [{ ...chatReply().choices[0], finish_reason: 'length' }] });
+  assert.equal((await restarted.post(restarted.issue())).status, 502);
+  assert.equal((await settings(restarted, 'disable')).body.enabled, false);
+  const disabled = await setup(t, { stateDir });
+  assert.equal((await disabled.access()).body.official, false);
+  disabled.respond = res => sendModel(res, chatReply());
+  assert.equal((await settings(disabled, 'save', { ...profile, apiKey: '' })).body.enabled, true);
+  assert.equal(disabled.calls[0].headers.authorization, 'Bearer ' + profile.apiKey);
+});
+
+test('failed provider test preserves the active Responses profile and never relays provider errors', async t => {
+  const stateDir = await fs.mkdtemp(path.join(os.tmpdir(), 'kt-profile-'));
+  t.after(() => fs.rm(stateDir, { recursive: true, force: true }));
+  const s = await setup(t, { stateDir });
+  const candidate = { ...profile, style: 'responses', baseUrl: profile.baseUrl + '/responses' };
+  assert.equal((await settings(s, 'save', candidate)).status, 200);
+  s.respond = res => sendModel(res, { error: { message: 'private' } }, 401);
+  const failed = await settings(s, 'save', { ...profile, apiKey: 'wrong' });
+  assert.equal(failed.status, 422);
+  assert.deepEqual(failed.body, { code: 'providerAuth' });
+  assert.ok(!JSON.stringify(failed.body).includes('private'));
+  s.respond = res => sendModel(res, completed(answer));
+  assert.equal((await s.post(s.issue())).status, 200);
+  assert.equal(s.endpoints.at(-1), candidate.baseUrl);
+  assert.equal(s.calls.at(-1).headers.authorization, 'Bearer ' + candidate.apiKey);
+});
+
+test('shared profile refuses non-HTTPS URLs, credentials, private addresses and query parameters', () => {
+  const { parseProfile } = require('../../services/portal-help-inference/profile');
+  for (const baseUrl of ['http://example.net', 'https://localhost', 'https://127.0.0.1', 'https://[::1]',
+    'https://server.local', 'https://user@provider.net', 'https://example.net?token=x', 'https://example.net/#fragment']) {
+    assert.equal(parseProfile({ ...profile, baseUrl }), null);
+  }
+});
+
+test('an independent provider uses only its configured countries on probe and answer', async t => {
+  const stateDir = await fs.mkdtemp(path.join(os.tmpdir(), 'kt-profile-'));
+  t.after(() => fs.rm(stateDir, { recursive: true, force: true }));
+  const s = await setup(t, { stateDir, countryRules: 'provider.example.com=NL' });
+  s.respond = res => sendModel(res, chatReply());
+  assert.equal((await settings(s, 'test', profile)).status, 403);
+  assert.equal(s.calls.length, 0);
+  assert.equal((await settings(s, 'save', profile, null, nl)).status, 200);
+  assert.equal((await s.access()).body.official, false);
+  assert.equal((await s.access({ 'X-KT-Client-IP': nl })).body.official, true);
+  assert.equal((await s.post(s.issue(), { 'X-KT-Client-IP': nl })).status, 403);
+  assert.equal((await s.post(s.issue({ clientIp: nl }), { 'X-KT-Client-IP': nl })).status, 200);
+  const { providerCountries } = require('../../services/portal-help-inference/countries');
+  assert.throws(() => providerCountries('api.openai.com=NL'));
+});
+
+test('DNS lookup rejects a mixed public and private result before connecting', async t => {
+  const { publicLookup } = require('../../services/portal-help-inference/profile');
+  const dns = require('node:dns');
+  const records = [{ address: us, family: 4 }];
+  t.mock.method(dns, 'lookup', (host, options, cb) => cb(null, records));
+  const lookup = () => new Promise((resolve, reject) => publicLookup('api.example.com', { all: true },
+    (error, values) => error ? reject(error) : resolve(values)));
+  assert.deepEqual(await lookup(), records);
+  records.push({ address: '::ffff:127.0.0.1', family: 6 });
+  await assert.rejects(lookup());
+});

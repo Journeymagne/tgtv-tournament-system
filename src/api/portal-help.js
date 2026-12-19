@@ -2,7 +2,7 @@ const { HttpError, ValidationError, clientKey } = require('../http/io');
 const { TRUST_PROXY } = require('../config');
 const { siteOrigin } = require('../http/sites');
 const { answerQuestion, MAX_ISSUE_LENGTH } = require('../portal-help/assistant');
-const { issueGrant } = require('../portal-help/grant');
+const { issueGrant, issueSettingsGrant } = require('../portal-help/grant');
 
 function cleanMessage(value, limit = 800) {
   if (typeof value !== 'string' || !value.trim() || value.length > limit || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value)) {
@@ -51,4 +51,24 @@ function matchesOrigin(req, value) {
   } catch { return false; }
 }
 
-module.exports = { ask };
+// Only an action and the expected account travel through accounts. The browser
+// sends provider credentials directly to the Dutch service.
+function settingsGrant({ req, user, body }) {
+  const origin = req.headers.origin;
+  if (!user?.isSuperAdmin || !origin || origin !== siteOrigin(req) || req.headers['sec-fetch-site'] === 'cross-site') {
+    throw new HttpError(403, 'Forbidden');
+  }
+  if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || '') ||
+      !body || Object.keys(body).length !== 2 || !['read', 'test', 'save', 'disable'].includes(body.action)) {
+    throw new HttpError(400, 'Invalid request');
+  }
+  if (body.expectedAccountId !== String(user.id)) {
+    return { status: 409, body: { code: 'account_changed' } };
+  }
+  const grant = issueSettingsGrant({ userId: user.id, origin, clientIp: clientKey(req, TRUST_PROXY),
+    action: body.action }, process.env.PORTAL_HELP_GRANT_SECRET);
+  if (!grant) throw new HttpError(503, 'Settings unavailable');
+  return { body: { grant }, headers: { 'Cache-Control': 'no-store' } };
+}
+
+module.exports = { ask, settingsGrant };

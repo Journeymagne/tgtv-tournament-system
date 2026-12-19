@@ -1,18 +1,26 @@
-window.KTCompanion?.registerPortalHelp?.(function mountPortalHelp(accountId, sessionSignal, recheckSession) {
+window.KTCompanion?.registerPortalHelp?.(function mountPortalHelp(accountId, sessionSignal, recheckSession, canManage) {
   'use strict';
 
   const copy = {
     ru: {
+      shared: 'Общая модель · Нидерланды', sharedUrl: 'Базовый URL API', sharedStyle: 'Формат API',
+      sharedOn: 'Общая модель включена для администраторов.', sharedOff: 'Общая модель выключена.',
+      sharedKeep: 'Оставить сохранённый ключ', sharedTest: 'Проверить подключение',
+      sharedSave: 'Проверить и включить', sharedDisable: 'Отключить общую модель',
+      sharedHint: 'Ключ хранится на сервере в Нидерландах. Проверьте адрес получателя. Каждая проверка отправляет один запрос и может быть платной.',
+      sharedWait: 'Выполняю запрос…', sharedPassed: 'Проверка прошла. Для сохранения нажмите «Проверить и включить».',
+      sharedSaved: 'Настройки сохранены. Модель включена.', invalidProfile: 'Проверьте HTTPS-адрес, модель и ключ. Для нового адреса введите ключ заново.',
+      sharedError: 'Не удалось выполнить запрос. Проверьте доступ к серверу, адрес API, модель и ключ.',
       title: 'Справка KT Companion', close: 'Закрыть', conversation: 'Переписка',
       welcome: 'Задайте вопрос о KT Companion. Например, как записаться на турнир?',
       question: 'Ваш вопрос', send: 'Отправить вопрос', you: 'Вы', helper: 'Справка',
       thinking: 'Готовлю ответ…', sources: 'Источники', newTab: 'Откроется в новой вкладке',
       unavailable: 'Справка сейчас недоступна. Повторите вопрос или напишите в поддержку.',
       slowDown: 'Слишком много вопросов подряд. Повторите чуть позже.', retry: 'Повторить вопрос',
-      models: 'Настройки модели', provider: 'Провайдер', official: 'OpenAI от KT Companion', personal: 'Свой OpenAI-совместимый API',
-      accessChecking: 'Проверяю доступность OpenAI для вашего подключения…', accessReady: 'OpenAI доступен для вашего подключения.',
-      regionUnavailable: 'Региональная проверка не подтвердила доступ к OpenAI. Подключите независимого провайдера со своим ключом.',
-      officialUnavailable: 'Не удалось подключиться к OpenAI через KT Companion. Повторите позже или выберите своего провайдера.',
+      models: 'Настройки модели', provider: 'Провайдер', official: 'Модель KT Companion · Нидерланды', personal: 'Свой OpenAI-совместимый API',
+      accessChecking: 'Проверяю доступность модели для вашего подключения…', accessReady: 'Модель доступна для вашего подключения.',
+      regionUnavailable: 'Региональная проверка не подтвердила доступ к модели. Подключите независимого провайдера со своим ключом.',
+      officialUnavailable: 'Не удалось подключиться к модели через KT Companion. Повторите позже или выберите своего провайдера.',
       attribution: 'Геолокация от DB-IP', endpoint: 'Базовый URL API или адрес chat/completions', model: 'Название модели', key: 'API-ключ провайдера',
       useExample: 'Подставить пример DeepSeek', recipient: 'Ключ, вопрос, контекст диалога и выдержки из справки получит {host}.',
       activeProvider: 'Модель отвечает через {host}.',
@@ -25,10 +33,10 @@ window.KTCompanion?.registerPortalHelp?.(function mountPortalHelp(accountId, ses
       providerSetup: 'Для ответа нужен подключённый провайдер. В настройках укажите адрес API, модель и ключ.',
       providerChanged: 'Настройки модели изменились. Повторите вопрос с выбранным провайдером.',
       providerLimit: 'Провайдер ограничил частоту запросов. Повторите вопрос позже.',
-      officialAuth: 'Разрешение на запрос к OpenAI истекло или отклонено. Повторите вопрос, чтобы получить новое.',
+      officialAuth: 'Разрешение на запрос к модели истекло или отклонено. Повторите вопрос, чтобы получить новое.',
       providerAuth: 'Провайдер отклонил API-ключ. Проверьте ключ и доступ к модели.',
       providerBalance: 'Провайдер отклонил оплату запроса. Проверьте баланс или выберите другую модель.',
-      providerModel: 'Провайдер отклонил запрос. Проверьте адрес Chat Completions и название модели.',
+      providerModel: 'Провайдер отклонил запрос. Проверьте адрес API, формат запроса и название модели.',
       providerNetwork: 'Не удалось связаться с API. Проверьте адрес и соединение. Для работы из браузера провайдеру нужно разрешить CORS для {origin}, метода POST и заголовков Authorization и Content-Type.',
       providerTimeout: 'Модель не успела ответить. Повторите вопрос или смените провайдера.',
       providerUnavailable: 'Сейчас провайдер недоступен. Повторите вопрос позже или выберите другой API.',
@@ -44,16 +52,23 @@ window.KTCompanion?.registerPortalHelp?.(function mountPortalHelp(accountId, ses
       receipt: 'Обращение №{id} отправлено в поддержку.'
     },
     en: {
+      shared: 'Shared model · Netherlands', sharedUrl: 'API base URL', sharedStyle: 'API format',
+      sharedOn: 'Shared model enabled for administrators.', sharedOff: 'Shared model disabled.',
+      sharedKeep: 'Keep the saved key', sharedTest: 'Test connection', sharedSave: 'Test and enable', sharedDisable: 'Disable shared model',
+      sharedHint: 'The key is stored on the Dutch server. Verify the destination. Each test sends one request and may incur charges.',
+      sharedWait: 'Processing…', sharedPassed: 'Test passed. Select Test and enable to save.',
+      sharedSaved: 'Settings saved. Model enabled.', invalidProfile: 'Check the HTTPS URL, model and key. Enter a new key if the address changed.',
+      sharedError: 'Request failed. Check server access, API URL, model and key.',
       title: 'KT Companion help', close: 'Close', conversation: 'Conversation',
       welcome: 'Ask a question about KT Companion. For example, how do I enter a tournament?',
       question: 'Your question', send: 'Send question', you: 'You', helper: 'Help',
       thinking: 'Preparing an answer…', sources: 'Sources', newTab: 'Opens in a new tab',
       unavailable: 'Help is unavailable. Retry your question or contact support.',
       slowDown: 'Too many questions in a row. Try again shortly.', retry: 'Retry question',
-      models: 'Model settings', provider: 'Provider', official: 'OpenAI via KT Companion', personal: 'My OpenAI-compatible API',
-      accessChecking: 'Checking OpenAI availability for your connection…', accessReady: 'OpenAI is available on your connection.',
-      regionUnavailable: 'The regional check could not confirm access to OpenAI. Connect an independent provider with your own key.',
-      officialUnavailable: 'KT Companion could not connect to OpenAI. Try again later or choose your own provider.',
+      models: 'Model settings', provider: 'Provider', official: 'KT Companion model · Netherlands', personal: 'My OpenAI-compatible API',
+      accessChecking: 'Checking model availability for your connection…', accessReady: 'The model is available on your connection.',
+      regionUnavailable: 'The regional check could not confirm model access. Connect an independent provider with your own key.',
+      officialUnavailable: 'KT Companion could not connect to the model. Try again later or choose your own provider.',
       attribution: 'IP Geolocation by DB-IP', endpoint: 'API base URL or chat/completions endpoint', model: 'Model name', key: 'Provider API key',
       useExample: 'Use DeepSeek example', recipient: 'Your key, question, conversation context and guide excerpts will go to {host}.',
       activeProvider: 'Answers are generated by {host}.',
@@ -66,10 +81,10 @@ window.KTCompanion?.registerPortalHelp?.(function mountPortalHelp(accountId, ses
       providerSetup: 'Connect a provider to get an answer. Enter the API URL, model and key in model settings.',
       providerChanged: 'Model settings changed. Retry your question with the selected provider.',
       providerLimit: 'The provider has limited the request rate. Try again later.',
-      officialAuth: 'The OpenAI request authorization expired or was rejected. Retry your question to renew it.',
+      officialAuth: 'The model request authorization expired or was rejected. Retry your question to renew it.',
       providerAuth: 'The provider rejected the API key. Check the key and your access to the model.',
       providerBalance: 'The provider declined payment for the request. Check your balance or choose another model.',
-      providerModel: 'The provider rejected the request. Check the Chat Completions endpoint and model name.',
+      providerModel: 'The provider rejected the request. Check the API endpoint, request format and model name.',
       providerNetwork: 'The API could not be reached. Check the URL and connection. For browser access the provider must allow CORS for {origin}, the POST method and the Authorization and Content-Type headers.',
       providerTimeout: 'The model timed out. Retry your question or choose another provider.',
       providerUnavailable: 'The provider is unavailable. Try again later or choose another API.',
@@ -118,6 +133,24 @@ window.KTCompanion?.registerPortalHelp?.(function mountPortalHelp(accountId, ses
         </div>
       </div>
       <div class="help-model-settings" hidden>
+        <details class="help-shared" hidden>
+          <summary data-help-text="shared"></summary>
+          <div class="help-shared-body">
+            <p class="help-shared-state"></p>
+            <label><span data-help-text="sharedUrl"></span><input class="help-shared-url" type="url" maxlength="512" autocomplete="off" spellcheck="false" placeholder="https://api.openai.com/v1"></label>
+            <label><span data-help-text="sharedStyle"></span><select class="help-shared-style">
+              <option value="responses">Responses</option>
+              <option value="chat_completions">Chat Completions</option>
+            </select></label>
+            <label><span data-help-text="model"></span><input class="help-shared-model" maxlength="200" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
+            <label><span data-help-text="key"></span><input class="help-shared-key" type="password" maxlength="2048" autocomplete="new-password" spellcheck="false" autocapitalize="none"></label>
+            <p data-help-text="sharedHint"></p>
+            <p class="help-shared-result" role="status"></p>
+            <button type="button" data-action="test" data-help-text="sharedTest"></button>
+            <button type="button" data-action="save" data-help-text="sharedSave"></button>
+            <button type="button" data-action="disable" data-help-text="sharedDisable"></button>
+          </div>
+        </details>
         <label><span data-help-text="provider"></span><select class="help-provider">
           <option value="official" data-help-text="official"></option><option value="personal" data-help-text="personal"></option>
         </select></label>
@@ -164,6 +197,83 @@ window.KTCompanion?.registerPortalHelp?.(function mountPortalHelp(accountId, ses
   let configuredHost = '', applying = false, settingsTurn = null, accessCheck = 0;
   let asking = false, submitting = false, editedDraft = false;
   let suggestedDescription = '', latestTurn = null;
+
+  const shared = find('.help-shared'), sharedKey = find('.help-shared-key');
+  if (canManage) {
+    shared.hidden = false;
+    const address = find('.help-shared-url'), style = find('.help-shared-style');
+    const name = find('.help-shared-model'), result = find('.help-shared-result');
+    const fields = shared.querySelectorAll('input, select, button');
+    let saved = null, busy = false;
+    function refresh() {
+      const reuse = saved?.configured && address.value.trim() === saved.baseUrl;
+      sharedKey.placeholder = reuse ? t('sharedKeep') : '';
+      for (const field of fields) {
+        field.disabled = busy || (!saved && field.tagName === 'BUTTON');
+        if (field.dataset.action === 'disable') field.hidden = !saved?.enabled;
+        else if (field.dataset.action) field.disabled ||= !address.value.trim() || !name.value.trim() || (!reuse && !sharedKey.value.trim());
+      }
+    }
+    async function manage(action) {
+      if (busy || sessionSignal.aborted) return;
+      busy = true;
+      if (action === 'read') {
+        saved = null;
+        clearText(find('.help-shared-state'));
+      }
+      refresh();
+      setText(result, 'sharedWait');
+      try {
+        const details = {};
+        if (action === 'test' || action === 'save') {
+          details.profile = { baseUrl: address.value.trim(), style: style.value, model: name.value.trim(), apiKey: sharedKey.value.trim() };
+        }
+        const { status, data } = await post('/api/account/portal-help/settings-grant', { action, expectedAccountId: accountId });
+        if (status !== 200 || !data?.grant || sessionSignal.aborted || !shared.open) throw Error('sharedError');
+        const response = await callProvider('settings', { grant: data.grant, ...details });
+        if (action === 'test') {
+          setText(result, 'sharedPassed');
+          return;
+        }
+        saved = response;
+        sharedKey.value = '';
+        address.value = saved.baseUrl;
+        name.value = saved.model;
+        style.value = saved.style;
+        setText(find('.help-shared-state'), saved.enabled ? 'sharedOn' : 'sharedOff');
+        clearText(result);
+        if (action === 'save') {
+          setText(result, 'sharedSaved');
+          provider.value = 'official';
+          forgetProvider();
+          void checkAccess();
+        } else if (action === 'disable') offerPersonal('officialUnavailable');
+      } catch (error) {
+        setText(result, ['invalidReply', 'providerLimit', 'providerTimeout', 'regionUnavailable', 'invalidProfile',
+          'providerAuth', 'providerBalance', 'providerModel'].includes(error.message) ? error.message : 'sharedError');
+      } finally {
+        busy = false;
+        refresh();
+      }
+    }
+    shared.addEventListener('toggle', () => {
+      if (shared.open) {
+        accessCheck++;
+        if (accessStatus.dataset.helpText === 'accessChecking') clearText(accessStatus);
+        void manage('read');
+      } else {
+        sharedKey.value = '';
+        if (!settings.hidden && !panel.hidden && provider.value === 'official') void checkAccess();
+      }
+    });
+    shared.addEventListener('input', event => {
+      if (event.target === address) sharedKey.value = '';
+      clearText(result);
+      refresh();
+    });
+    shared.querySelectorAll('button').forEach(button => button.addEventListener('click', () => void manage(button.dataset.action)));
+    refresh();
+  }
 
   function setText(element, key) {
     element.dataset.helpText = key;
@@ -232,7 +342,8 @@ window.KTCompanion?.registerPortalHelp?.(function mountPortalHelp(accountId, ses
       focusPanel();
     } else {
       root.style.removeProperty('--help-keyboard');
-      keyInput.value = '';
+      shared.open = false;
+      sharedKey.value = keyInput.value = '';
       updateControls();
       if (refocus) trigger.focus({ preventScroll: true });
     }
@@ -241,7 +352,8 @@ window.KTCompanion?.registerPortalHelp?.(function mountPortalHelp(accountId, ses
     feedback.hidden = true;
     settings.hidden = true;
     settingsTurn = null;
-    keyInput.value = '';
+    shared.open = false;
+    sharedKey.value = keyInput.value = '';
     chat.hidden = false;
     setText(heading, 'title');
     if (!panel.hidden) { scrollLog(); focusPanel(); }
@@ -277,7 +389,7 @@ window.KTCompanion?.registerPortalHelp?.(function mountPortalHelp(accountId, ses
   function callProvider(op, details = {}) {
     if (sessionSignal.aborted) return Promise.reject(Error('providerChanged'));
     if (!worker) {
-      try { worker = new Worker('/portal-help-provider.js?v=shared-173abfa6c76d'); }
+      try { worker = new Worker('/portal-help-provider.js?v=shared-f83eb8552e1a'); }
       catch { return Promise.reject(Error('providerUnavailable')); }
       const current = worker;
       current.onmessage = ({ data }) => {
@@ -619,7 +731,7 @@ window.KTCompanion?.registerPortalHelp?.(function mountPortalHelp(accountId, ses
     suggestedDescription = '';
     settingsTurn = null;
     recentTurns.length = 0;
-    endpoint.value = model.value = '';
+    endpoint.value = model.value = sharedKey.value = '';
     question.value = '';
     feedback.reset();
     log.replaceChildren();

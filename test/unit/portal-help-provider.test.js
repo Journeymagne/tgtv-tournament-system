@@ -141,3 +141,16 @@ test('personal network, authentication and oversized responses return actionable
     assert.equal((await worker.send('generate', { mode: 'personal', sourceCount: 2, messages })).error, expected);
   }
 });
+
+test('shared settings go only to the Dutch endpoint without session cookies', async () => {
+  const worker = createWorker(() => Response.json({ tested: true }));
+  const profile = { ...personal, apiKey: 'test-only' };
+  const payload = { grant: 'settings-grant', profile };
+  assert.deepEqual((await worker.send('settings', payload)).result, { tested: true });
+  assert.equal(worker.requests.length, 1);
+  const { url, options } = worker.requests[0];
+  assert.equal(url, gateway + '/settings');
+  assert.equal(options.credentials, 'omit');
+  assert.equal(options.redirect, 'error');
+  assert.deepEqual(JSON.parse(options.body), payload);
+});

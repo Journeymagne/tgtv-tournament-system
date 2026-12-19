@@ -87,8 +87,10 @@ async function requestJson(url, options, { custom = false, limit = 65536, timeou
       mode: 'cors', targetAddressSpace: 'public', signal: controller.signal
     });
     if (response.ok) return await readJson(response, limit);
-    if (!custom && [403, 409, 502].includes(response.status)) {
+    if (!custom && response.status === 400) fail('invalidProfile');
+    if (!custom && [403, 409, 422, 502].includes(response.status)) {
       const error = await readJson(response, 2048).catch(() => null);
+      if (['providerModel', 'providerAuth', 'providerBalance'].includes(error?.code)) fail(error.code);
       if (error?.code === 'region_unavailable') fail('regionUnavailable');
       if (['invalid_grant', 'grant_used'].includes(error?.code)) fail('officialAuth');
       if (error?.code === 'invalid_model_response') fail('invalidReply');
@@ -176,7 +178,12 @@ self.onmessage = async ({ data }) => {
   const { id, op } = data;
   try {
     let result;
-    if (op === 'configure') result = configure(data);
+    if (op === 'settings') {
+      result = await requestJson(gateway + '/settings', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ grant: data.grant, profile: data.profile })
+      }, { limit: 4096 });
+    } else if (op === 'configure') result = configure(data);
     else if (op === 'containsCredential' && Array.isArray(data.texts)) {
       result = { present: data.texts.some(text => typeof text === 'string' && containsCredential(text, personal?.key)) };
     }
