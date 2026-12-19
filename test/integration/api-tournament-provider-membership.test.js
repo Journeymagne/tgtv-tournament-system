@@ -145,10 +145,14 @@ test('public groups hide drafts and images, deduplicate calendar links and pagin
 test('deleting a current organization chief explains the transfer prerequisite without a server error',async()=>{
   await accept(organizer,await invite(organizer));
   await expect(chief.http.patch(url('/owner'),{userId:organizer.id}));
-  const failure=await expect(chief.http.del('/api/admin/users/'+organizer.id),409);
-  assert.match(failure.error,/Transfer.*organizer/i);
+  const remove = () => withTransaction(async client => require('../../src/api/admin').deleteUser({
+    client, user: await access.hydrate(client, chief), params: { id: String(organizer.id) }
+  }));
+  await expect(chief.http.del('/api/admin/users/'+organizer.id),404);
+  await assert.rejects(remove, { status: 409, message: /Transfer.*organizer/i });
   await expect(chief.http.patch(url('/owner'),{userId:chief.id}));
-  await expect(chief.http.del('/api/admin/users/'+organizer.id));
+  await remove();
+  assert.equal((await getPool().query('SELECT id FROM users WHERE id=$1', [organizer.id])).rowCount, 0);
 });
 test('different Cyrillic names with the same base slug are allocated atomically',async()=>{
   const responses=await Promise.all(['Клуб Север','Клуб Юг'].map(name=>chief.http.post('/api/tournament-providers',{...input,name})));

@@ -37,6 +37,15 @@ for (const sourceType of ["tournament_match", "team_match_game", "challenge"]) {
   }
 }
 
+test("locked tournament results and archived challenges have no administrative editor", () => {
+  for (const sourceType of ["tournament_match", "team_match_game", "challenge"]) {
+    const game = gameFixture({ sourceType, status: "completed", result: { scores: {} } });
+    if (sourceType === "challenge") game.players[0].hasProfile = false;
+    else game.canEditResult = false;
+    assert.doesNotMatch(renderDetail({ game }).html, /data-admin-edit-game=/);
+  }
+});
+
 test("admin outside the match retains the administrative editor", () => {
   for (const sourceType of ["tournament_match", "team_match_game", "challenge"]) {
     const view = renderDetail({ me: { id: 33, isAdmin: true }, game: gameFixture({ sourceType }) });

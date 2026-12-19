@@ -152,8 +152,8 @@ function adminPendingGamesCard(profile) {
             </div>
             <div class="row-actions">
               <a href="/tournament#/administration/games/game/${game.id}" data-app-link class="small-button" data-admin-pending-open="${game.id}">${t("tournaments.card.open")}</a>
-              <button class="small-button" data-admin-pending-confirm="${game.id}">${t("games.detail.forceConfirm")}</button>
-              <button class="danger-button" data-admin-pending-delete="${game.id}">${t("common.delete")}</button>
+              ${game.sourceType !== "tournament_match" ? `<button class="small-button" data-admin-pending-confirm="${game.id}" data-result-revision="${game.resultRevision}">${t("games.detail.forceConfirm")}</button>` : ""}
+              ${!["team_match_game", "tournament_match"].includes(game.sourceType) ? `<button class="danger-button" data-admin-pending-delete="${game.id}">${t("common.delete")}</button>` : ""}
             </div>
           </div>
         `).join("") : `<div class="empty">${t("profile.admin.pendingGamesEmpty")}</div>`}
@@ -175,7 +175,7 @@ function wireAdminPendingGameButtons(profileUserId) {
   });
   document.querySelectorAll("[data-admin-pending-confirm]").forEach((button) => {
     button.addEventListener("click", async () => {
-      await adminForceConfirmGame(Number(button.dataset.adminPendingConfirm), profileUserId);
+      await adminForceConfirmGame(Number(button.dataset.adminPendingConfirm), profileUserId, button.dataset.resultRevision);
     });
   });
 }
@@ -261,11 +261,11 @@ async function adminRecalculateGameRating(gameId, button) {
   }
 }
 
-async function adminForceConfirmGame(gameId, profileUserId = null) {
+async function adminForceConfirmGame(gameId, profileUserId = null, expectedResultRevision) {
   const confirmed = await confirmAction({ message: t("dialog.games.forceConfirmResult"), confirmLabel: t("games.detail.forceConfirm"), danger: false });
   if (!confirmed) return;
   try {
-    await api(`/api/admin/games/${gameId}/confirm-result`, { method: "POST" });
+    await api(`/api/admin/games/${gameId}/confirm-result`, { method: "POST", body: { expectedResultRevision } });
     await refresh();
     if (state.me?.isAdmin) await loadAdminGames();
     await loadTop();
@@ -282,6 +282,12 @@ async function adminForceConfirmGame(gameId, profileUserId = null) {
     }
     renderShell();
   } catch (err) {
+    if (err.status === 409) {
+      if (profileUserId) await loadPlayerProfile(profileUserId);
+      else if (state.view === "gameDetail") await loadGame(gameId);
+      else await loadAdminGames();
+      renderShell();
+    }
     setMessage(err.message, true);
     setPlayerProfileMessage(err.message, true);
   }
@@ -1348,8 +1354,8 @@ function adminActiveGamesPanel() {
               <div class="row-actions">
                 <span class="status ${pending ? "pending" : "open"}">${pending ? t("play.game.status.pending") : t("admin.games.status.open")}</span>
                 <a href="/tournament#/administration/games/game/${game.id}" data-app-link class="small-button" data-admin-game-open="${game.id}">${t("admin.action.open")}</a>
-                ${pending && game.pendingResult?.result ? `<button class="small-button" data-admin-game-confirm="${game.id}">${t("games.detail.forceConfirm")}</button>` : ""}
-                <button class="danger-button" data-admin-game-delete="${game.id}">${t("common.delete")}</button>
+                ${pending && game.pendingResult?.result && game.sourceType !== "tournament_match" ? `<button class="small-button" data-admin-game-confirm="${game.id}" data-result-revision="${game.resultRevision}">${t("games.detail.forceConfirm")}</button>` : ""}
+                ${!["team_match_game", "tournament_match"].includes(game.sourceType) ? `<button class="danger-button" data-admin-game-delete="${game.id}">${t("common.delete")}</button>` : ""}
               </div>
             </div>
           `;
@@ -1646,7 +1652,7 @@ function wireAdminGameButtons() {
   });
   document.querySelectorAll("[data-admin-game-confirm]").forEach((button) => {
     onLive(button, "click", async () => {
-      await adminForceConfirmGame(Number(button.dataset.adminGameConfirm));
+      await adminForceConfirmGame(Number(button.dataset.adminGameConfirm), null, button.dataset.resultRevision);
     });
   });
   document.querySelectorAll("[data-admin-game-delete]").forEach((button) => {
@@ -2537,18 +2543,25 @@ async function runAdminTournamentAction(action) {
       if (state.adminStandingsRecalculating) return;
       state.adminStandingsRecalculating = true;
       try {
+        const standingsRevision = state.adminTournamentDetail?.standingsRevision;
         const replacePublished = tournament.status === "completed" || Boolean(tournament.finalResults?.length);
         if (!await confirmAction({
           message: t(replacePublished ? "dialog.admin.recalculatePublishedStandings" : "dialog.admin.recalculateStandings"),
           confirmLabel: t("admin.tournament.action.recalculateStandings"), danger: replacePublished
         })) return;
         const data = await api(`/api/admin/tournaments/${tournament.id}/standings/recalculate`, {
-          method: "POST", body: { replacePublished }
+          method: "POST", body: { replacePublished, ...(replacePublished ? { standingsRevision } : {}) }
         });
         state.adminTournamentDetail = data;
         state.tournamentInfoTab = "standings";
         renderTournaments();
         setMessage(t("admin.tournament.standingsRecalculated", { count: data.recalculation.repairedMatches }));
+      } catch (err) {
+        if (err.status !== 409) throw err;
+        state.tournamentInfoTab = "standings";
+        await loadTournamentAdmin();
+        renderTournaments();
+        setMessage(err.message, true);
       } finally {
         state.adminStandingsRecalculating = false;
       }
@@ -2557,8 +2570,8 @@ async function runAdminTournamentAction(action) {
       if (state.adminTournamentClosing) return;
       state.adminTournamentClosing = true;
       try {
-        if (!await confirmAction({ message: t("dialog.admin.closeTournament"), confirmLabel: t("admin.tournament.action.closeTournament"), danger: false })) return;
         const detail = state.adminTournamentDetail || {};
+        if (!await confirmAction({ message: t("dialog.admin.closeTournament"), confirmLabel: t("admin.tournament.action.closeTournament"), danger: false })) return;
         const participantIds = (detail.standings || []).map((row) => row.participantId);
         try {
           await api(`/api/admin/tournaments/${tournament.id}/standings/publish`, { method: "POST", body: { participantIds, standingsRevision: detail.standingsRevision } });

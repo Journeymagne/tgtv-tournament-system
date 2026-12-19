@@ -1,7 +1,7 @@
 const { validLayout, editionName } = require("../../public/map-catalog");
 const { ValidationError } = require("../http/io");
 const { CRIT_OPS, KILLZONES } = require("./kill-teams");
-const { pairScoreBrackets, pairByTP } = require("./tournaments/swiss");
+const { pairScoreBrackets, pairByTP, chooseByTPBye } = require("./tournaments/swiss");
 const { shuffledIds } = require("./tournaments/seeding");
 const { DEFAULT_DOUBLES_TIEBREAKERS, SWISS_ENTRY_LIMITS } = require("./tournaments/constants");
 const { wtcDoublesNextAction } = require('./wtc-doubles');
@@ -239,6 +239,7 @@ function buildNextTeamRound(tournament, rosters, matches, roundNumber, random = 
     throw new ValidationError("Team Swiss round number is out of range");
   }
   const standings = teamStandings(rosters, matches, tournament.teamTiebreakerOrder ?? null, tournament);
+  const history = new Set(matches.map((match) => pairKey(match.rosterAId, match.rosterBId)));
   let bye = null;
   if (standings.length % 2) {
     const freeWins = (id) => matches.filter((match) => match.resolution &&
@@ -246,13 +247,18 @@ function buildNextTeamRound(tournament, rosters, matches, roundNumber, random = 
        (match.rosterBId === id && match.teamTournamentPointsB > 1))).length;
     const candidates = [...standings].reverse().sort((a, b) => freeWins(a.roster.id) - freeWins(b.roster.id));
     bye = candidates[0];
+    if (tournament.pairingMode === "by_tp") {
+      const fewest = freeWins(bye.roster.id);
+      const tied = candidates.filter(row => row.teamTournamentPoints === bye.teamTournamentPoints &&
+        freeWins(row.roster.id) === fewest);
+      bye = chooseByTPBye(standings, tied, history);
+    }
     standings.splice(standings.indexOf(bye), 1);
   }
   const withBye = (pairings) => pairings.concat(bye
     ? [{ bracketPosition: pairings.length + 1, rosterAId: bye.roster.id, rosterBId: null }] : []);
-  const history = new Set(matches.map((match) => pairKey(match.rosterAId, match.rosterBId)));
   if (tournament.pairingMode === "by_tp") {
-    const pairs = pairByTP(standings.map(row => ({ ...row, participant: row.roster })), history);
+    const pairs = pairByTP(standings, history);
     return { roundNumber, status: "active", pairings: withBye(pairs.map(([a, b], index) => ({
       bracketPosition: index + 1, rosterAId: a.roster.id, rosterBId: b.roster.id
     }))) };

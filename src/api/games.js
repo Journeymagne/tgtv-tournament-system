@@ -221,6 +221,34 @@ async function listCompleted({ client, query = new URLSearchParams() }) {
   };
 }
 
+async function canEditTournamentResult(client, tournament, game) {
+  if (!["open", "pending_confirmation", "completed"].includes(game.status)) return false;
+  if (game.sourceType === "tournament_match") {
+    if (tournament.status !== "in_progress") return false;
+    const match = await tournamentMatchesRepo.findById(client, game.sourceId);
+    if (!match || match.gameId !== game.id || !["active", "pending_confirmation", "completed"].includes(match.status)) return false;
+    try {
+      await require("./tournaments").assertCompletedMatchEditable(client, tournament, match);
+      return true;
+    } catch (error) {
+      if (error.status === 409) return false;
+      throw error;
+    }
+  }
+  const match = await require("../db/repositories/team-matches").findById(client, game.sourceId);
+  if (!match || match.resolution || !["in_progress", "completed"].includes(match.phase)) return false;
+  const doubles = require("../domain/team-tournaments").teamSizeFor(match) === 2;
+  if (tournament.status !== "in_progress" && !(doubles && tournament.status === "completed")) return false;
+  const removed = await client.query(
+    "SELECT id FROM tournament_team_rosters WHERE id = ANY($1::int[]) AND status = 'withdrawn'",
+    [[match.rosterAId, match.rosterBId]]
+  );
+  if (removed.rowCount) return false;
+  if (!doubles) return true;
+  const rounds = await require("../db/repositories/tournament-rounds").listByTournament(client, tournament.id);
+  return !rounds.some(round => round.roundNumber > match.roundNumber);
+}
+
 async function getOne({ client, user, params, compactTournament = false }) {
   const game = await findGame(client, params.id);
   const view = await viewOf(client, game, { compactTournament });
@@ -229,9 +257,9 @@ async function getOne({ client, user, params, compactTournament = false }) {
     const tournaments = require("../db/repositories/tournaments");
     const tournament = view.tournament?.id ? await tournaments.findById(client, view.tournament.id, { compactTournament }) : null;
     publicTournament = Boolean(tournament && tournaments.PUBLISHED_STATUSES.includes(tournament.status));
-    if (!publicTournament && !require("../domain/access").canManageTournament(user, tournament)) {
-      throw new HttpError(404, "Game not found");
-    }
+    const manager = tournament && require("../domain/access").canManageTournament(user, tournament);
+    if (!publicTournament && !manager) throw new HttpError(404, "Game not found");
+    if (manager) view.canEditResult = await canEditTournamentResult(client, tournament, game);
   }
   if (game.sourceType === "team_match_game") {
     const permissions = teamGamePermissions(view, view.teamMatch?.rosterA, view.teamMatch?.rosterB, user);
@@ -336,7 +364,18 @@ async function respondToResult({ client, user, params, body = {} }) {
   return { game: await viewOf(client, finalized) };
 }
 
+function withReviewedGame(handler) {
+  return Object.assign(async ctx => {
+    if (!Object.hasOwn(ctx.body || {}, "expectedResultRevision")) {
+      throw new HttpError(400, "Refresh the game and review its result before trying again");
+    }
+    await guardExpectedResultRevision(ctx.client, await findGame(ctx.client, ctx.params.id), ctx.body);
+    return handler(ctx);
+  }, { ratingMutation: true });
+}
+
 module.exports = {
+  withReviewedGame,
   listCompleted,
   getOne,
   getByTournamentMatch,

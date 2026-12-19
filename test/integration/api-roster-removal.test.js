@@ -156,7 +156,12 @@ test("removal preserves completed games, opponent points and Elo; closes pending
   assert.ok(thirdMatches.every((m) => m.rosterAId !== roster.id && m.rosterBId !== roster.id));
   assert.equal(thirdMatches.filter((m) => m.resolution === "bye").length, 1);
   for (const match of thirdMatches.filter((m) => !m.resolution)) await personalGames(match);
-  const final = await expect(admin.http.post(`/api/admin/tournaments/${cup.id}/standings/publish`));
+  const publish = body => admin.http.post(`/api/admin/tournaments/${cup.id}/standings/publish`, body);
+  await expect(publish({}), 409);
+  await expect(publish({ standingsRevision: "0".repeat(64) }), 409);
+  const { standingsRevision } = await detail(cup);
+  const final = await expect(publish({ standingsRevision }));
+  await expect(publish({ standingsRevision }), 409);
   assert.equal(final.finalResults.length, 3);
   const another = teams.find((team) => team.roster.id !== roster.id).roster;
   await remove(cup, another);

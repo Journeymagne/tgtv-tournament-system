@@ -2,6 +2,14 @@
 
 KT Companion release history, newest first.
 
+## 1.10.24 — 19 December 2026
+
+- By TP now minimizes rematches in individual and team tournaments. Judges can review highlighted rematches and adjust pairings manually.
+- When you confirm, reject or edit a result or publish standings, KT Companion checks that the data still matches what you reviewed. Reopen the result if it has changed.
+- Judges cannot delete tournaments. Only super admins can delete completed tournaments. Account deletion is no longer available in the admin panel.
+- When a captain leaves a team, the organizer appoints a replacement. Players keep completed challenge games against deleted accounts. Elo recalculation uses the opponent’s rating at the time of each game.
+- Long FAQ discussions now have page controls. Updating the Know Thy Kill Team question pool causes fewer interruptions to other training sessions.
+
 ## 1.10.23 — 19 December 2026
 
 - Know Thy Kill Team now shows statistics, training history, results, sources and error messages in English when you select English. We updated two question translations and removed the progress reminder from the training header.

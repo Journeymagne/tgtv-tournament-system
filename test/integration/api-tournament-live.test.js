@@ -240,6 +240,32 @@ test("team round previews draw within TP groups and generating preserves the sel
   assert.deepEqual(actual, selected, "saving must preserve the reviewed pairs, not draw again");
 });
 
+test("correcting a team game after account deletion preserves its original date and opponent ratings", async () => {
+  const { tournament, data } = await preparedRound();
+  await cups.startAdmin(context(tournament));
+  const match = data.teamMatches[0];
+  await matches.update(client, match.id, { phase: "in_progress" });
+  const a = match.rosterA.members[1], b = match.rosterB.members[1];
+  const game = await games.insert(client, { sourceType: "team_match_game", sourceSlot: 1, sourceId: match.id,
+    venueMode: tournament.venueMode, playerIds: [a.userId, b.userId] });
+  await matches.insertGameLink(client, { teamMatchId: match.id, gameId: game.id, slot: 1,
+    rosterAMemberId: a.id, rosterBMemberId: b.id, mission: {} });
+  await users.setRatings(client, b.userId, { tts: 1400, irl: 1400, combined: 1200 });
+  const score = n => ({ crit: n, tac: n, kill: n, primary: "crit", faction: "Kommandos" });
+  const save = (left, right) => teams.handleGameRequest({ client, user: admin, params: { id: String(game.id) },
+    body: { skipPreMatch: true, scores: { [a.userId]: score(left), [b.userId]: score(right) } } }, "admin-save");
+  const original = await save(6, 1);
+  assert.equal(original.elo[a.userId].delta, 29);
+  await client.query("DELETE FROM users WHERE id=$1", [b.userId]);
+  const corrected = await save(1, 6);
+  assert.equal(corrected.submittedAt, original.submittedAt);
+  assert.equal(corrected.result.winnerId, b.userId);
+  assert.equal(corrected.elo[a.userId].delta, -3);
+  assert.deepEqual(corrected.elo[b.userId], { before: 1400, after: 1403, delta: 3 });
+  assert.deepEqual(corrected.elo.combined[b.userId], { before: 1200, after: 1208, delta: 8 });
+  assert.equal((await users.findById(client, a.userId)).ratings.combined, 992);
+});
+
 test("statistics expose each confirmed personal game before its team match finishes, with a new live revision", async () => {
   const { tournament, data } = await preparedRound();
   await cups.startAdmin(context(tournament));

@@ -189,4 +189,64 @@ test("deleting an account keeps its opponents' Elo: replay uses its rating at th
   const ratings = (await run(client => users.findById(client, alpha.id))).ratings;
   assert.equal(ratings.irl, 1000 + expectedDelta);
   assert.equal(ratings.combined, 1000 + expectedDelta);
+
+  const corrected = await run(client => require("../../src/api/admin").saveGameResult({
+    client, user: root, params: { id: String(upset.id) }, body: { scores: scores(strong.id, alpha.id) }
+  }), true);
+  for (const track of [corrected.game.elo, corrected.game.elo.combined]) {
+    assert.equal(track[alpha.id].delta, -3);
+    assert.deepEqual(track[strong.id], { before: 1400, after: 1403, delta: 3 });
+  }
+});
+
+test("deleted challenge opponent keeps each rating track in chronological replay without a public profile", async () => {
+  const challenges = require("../../src/db/repositories/challenges");
+  const administration = require("../../src/api/admin");
+  const remove = id => run(client => administration.deleteUser({ client, user: root, params: { id: String(id) } }), true);
+  const { opponent, first, second, third, open } = await run(async client => {
+    const opponent = await users.insert(client, { name: "FormerOpponent", registerNickname: "PrivateNick",
+      telegramContact: "@PrivateContact", passwordHash: "s:h", rating: 1000 });
+    await users.setRating(client, opponent.id, 1400, "combined");
+    async function play(other) {
+      const challenge = await challenges.insert(client, { fromUserId: alpha.id, toUserId: other.id });
+      const game = await games.insert(client, { challengeId: challenge.id, playerIds: [alpha.id, other.id], venueMode: "irl" });
+      await challenges.attachGame(client, challenge.id, game.id);
+      return gameApi.applyElo(client, game, await users.findById(client, alpha.id), await users.findById(client, other.id),
+        { winnerId: alpha.id, scores: scores(alpha.id, other.id) }, other.id, { newSubmission: true, submittedBy: alpha.id });
+    }
+    const first = await play(root);
+    const second = await play(opponent);
+    const third = await play(opponent);
+    const open = await games.insert(client, { playerIds: [root.id, opponent.id] });
+    return { opponent, first, second, third, open };
+  }, true);
+  assert.equal(second.elo[opponent.id].before, 1000);
+  assert.equal(second.elo.combined[opponent.id].before, 1400);
+  assert.equal(third.elo[opponent.id].before, second.elo[opponent.id].after);
+  const snapshot = async () => run(async client => ({
+    alpha: (await users.findById(client, alpha.id)).ratings,
+    root: (await users.findById(client, root.id)).ratings,
+    tracks: await Promise.all([first, second, third].map(async game => (await games.findById(client, game.id)).elo))
+  }));
+  const original = await snapshot();
+  await remove(opponent.id);
+  assert.equal(await games.findById(pool, open.id), null);
+  const params = { id: String(second.id) };
+  const { game } = await gameApi.getOne({ client: pool, user: null, params });
+  assert.equal(game.challengeId, null);
+  assert.equal(game.players.length, 2);
+  assert.deepEqual(game.players[1], { id: opponent.id, userId: null, hasProfile: false, name: "Deleted player" });
+  assert.doesNotMatch(JSON.stringify(game), /FormerOpponent|PrivateNick|PrivateContact/);
+  const { rows } = await pool.query("SELECT user_id,display_name_snapshot FROM game_participants WHERE game_id=$1 AND slot=2", [second.id]);
+  assert.deepEqual(rows, [{ user_id: null, display_name_snapshot: "Deleted player" }]);
+  await assert.rejects(run(client => administration.saveGameResult({ client, user: root, params,
+    body: { scores: scores(opponent.id, alpha.id) } }), true), error => error.status === 409);
+  for (let count = 0; count < 2; count++) {
+    await run(client => administration.recalculateGameRating({ client, user: root, params }), true);
+    assert.deepEqual(await snapshot(), original);
+  }
+  await remove(alpha.id);
+  assert.equal(await games.findById(pool, second.id), null);
+  assert.equal(await games.findById(pool, third.id), null);
+  assert.ok(await games.findById(pool, first.id));
 });

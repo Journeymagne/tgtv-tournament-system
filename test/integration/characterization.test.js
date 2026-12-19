@@ -200,6 +200,14 @@ test("соперник подтверждает только тот резуль
   assert.equal((await bravo.post(`/api/games/${gameId}/reject-result`, { expectedResultRevision: reviewed.resultRevision })).status, 409);
   assert.equal((await bravo.get(`/api/games/${gameId}`)).body.game.status, "pending_confirmation");
 
+  const owner = createClient(server.baseUrl);
+  await owner.post("/api/register", registration("Chief"));
+  await require("../helpers/access").grantOwner(getPool(), owner);
+  for (const [verb, action] of [["post", "confirm-result"], ["post", "result"], ["patch", "result"]]) {
+    const path = `/api/admin/games/${gameId}/${action}`;
+    assert.equal((await owner[verb](path, {})).status, 400);
+    assert.equal((await owner[verb](path, { expectedResultRevision: reviewed.resultRevision })).status, 409);
+  }
   const confirmed = await bravo.post(`/api/games/${gameId}/confirm-result`, { expectedResultRevision: resubmitted.body.game.resultRevision });
   assert.equal(confirmed.status, 200);
   assert.equal(confirmed.body.game.result.scores[alphaId].total, 21);

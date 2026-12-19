@@ -211,21 +211,21 @@ module.exports = [
   {
     method: "POST",
     path: "/api/admin/games/:id/confirm-result",
-    handler: admin.confirmGameResult,
+    handler: games.withReviewedGame(admin.confirmGameResult),
     auth: "admin",
     tx: true
   },
   {
     method: "POST",
     path: "/api/admin/games/:id/result",
-    handler: admin.saveGameResult,
+    handler: games.withReviewedGame(admin.saveGameResult),
     auth: "admin",
     tx: true
   },
   {
     method: "PATCH",
     path: "/api/admin/games/:id/result",
-    handler: admin.saveGameResult,
+    handler: games.withReviewedGame(admin.saveGameResult),
     auth: "admin",
     tx: true
   },

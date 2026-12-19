@@ -90,13 +90,21 @@ function rosterById(rosters, id) {
   return rosters.find((roster) => roster.id === Number(id)) || null;
 }
 
-// teamMembership is the user's current membership in the roster's team. A captain
-// or leader who has left the team keeps no rights over its rosters.
+function hasActiveCaptain(roster) {
+  return Boolean(roster.captainUserId && activeRosterMembers(roster).some(member => member.userId === roster.captainUserId));
+}
+
+// Replacing an existing captain follows ordinary roster permissions. Filling a
+// vacancy requires organizer-level rights, the same level as finishing an event.
+function canAppointCaptain(user, tournament, roster) {
+  return hasActiveCaptain(roster) || canFinishTournament(user, tournament);
+}
+
 function canEditRoster(user, roster, teamMembership) {
   if (!user) return false;
   if (canManageTournament(user, roster.tournamentId)) return true;
   if (!teamMembership) return false;
-  return roster.captainUserId === user.id || teamMembership.role === "leader";
+  return teamMembership.role === "leader" || (roster.captainUserId === user.id && hasActiveCaptain(roster));
 }
 
 async function normalizeRosterMembers(client, team, values, { allowProxies = false, existingRoster = null, teamSize = 3, tournament = {} } = {}) {
@@ -298,7 +306,14 @@ async function updateRoster({ client, user, params, body }) {
     : activeRosterMembers(roster);
   if (Object.prototype.hasOwnProperty.call(body, "captainUserId")) {
     patch.captainUserId = rosterCaptainUserId(freshMembers, body.captainUserId, { allowNoCaptain: canManageTournament(user, tournament) });
-  } else if (!nameOnly && !freshMembers.some((member) => member.userId && member.userId === roster.captainUserId)) {
+    if (patch.captainUserId && !canAppointCaptain(user, tournament, roster)) {
+      throw new HttpError(403, "Only the tournament organizer can fill a vacant captain position");
+    }
+    if (patch.captainUserId && !Array.isArray(body.members)
+        && !await teamsRepo.activeMembership(client, roster.teamId, patch.captainUserId)) {
+      throw new ValidationError("The captain must be a current team member");
+    }
+  } else if (Array.isArray(body.members) && !freshMembers.some((member) => member.userId && member.userId === roster.captainUserId)) {
     if (canManageTournament(user, tournament) && freshMembers.every((member) => member.isProxy)) patch.captainUserId = null;
     else throw new ValidationError("Choose a new captain when replacing the current captain");
   }
@@ -739,20 +754,20 @@ async function getRoster({ client, user, params }) {
   const row = standings.find((item) => item.roster.id === roster.id)
     || { ...teamStandings([roster], allMatches, tournament.teamTiebreakerOrder ?? null, { ...tournament, historicalRosters: rosters })[0], rank: null };
   const finalRow = tournament.finalResults?.find((item) => item.rosterId === roster.id);
-  const teamLeader = myTeams.some((team) => team.id === roster.teamId && team.leaderUserId === user?.id);
+  const myTeam = myTeams.find(team => team.id === roster.teamId);
+  const teamLeader = Boolean(myTeam && myTeam.leaderUserId === user?.id);
+  const editable = !roster.isReserve && !["withdrawn", "finished"].includes(roster.status)
+    && !["completed", "cancelled"].includes(tournament.status);
+  const canEditDetails = editable && canManageTournament(user, tournament);
   return {
     tournament: tournamentSummaryView(tournament),
     roster,
     viewer: {
       isTeamLeader: teamLeader,
-      isCaptain: Boolean(user && roster.captainUserId === user.id),
-      canEditDetails: !roster.isReserve && !["withdrawn", "finished"].includes(roster.status)
-        && !["completed", "cancelled"].includes(tournament.status)
-        && canManageTournament(user, tournament),
-      canRename: !roster.isReserve && !["withdrawn", "finished"].includes(roster.status)
-        && !["completed", "cancelled"].includes(tournament.status)
-        && canEditRoster(user, roster, myTeams.some((team) => team.id === roster.teamId)
-          ? { role: teamLeader ? "leader" : "member" } : null)
+      isCaptain: Boolean(myTeam && roster.captainUserId === user.id && hasActiveCaptain(roster)),
+      canEditDetails,
+      canAppointCaptain: canEditDetails && canAppointCaptain(user, tournament, roster),
+      canRename: editable && canEditRoster(user, roster, myTeam ? { role: teamLeader ? "leader" : "member" } : null)
     },
     standing: { ...row, ...finalRow, rosterId: roster.id, roster: undefined },
     teamMatches: matches.map((match) => redactTeamMatch({
@@ -1409,6 +1424,8 @@ function redactTeamMatch(match, rosterA, rosterB, user) {
   };
 }
 
+const { standingsRevision, assertStandingsRevision } = require("./standings-revision");
+
 async function tournamentData(client, tournament, user, { includeAudit = false } = {}) {
   const includeHistory = includeAudit || Boolean(canManageTournament(user, tournament));
   const storedRosters = await rostersRepo.listByTournament(client, tournament.id, {
@@ -1459,7 +1476,9 @@ async function tournamentData(client, tournament, user, { includeAudit = false }
     );
     auditEvents = pairingLog.auditForViewer(rows, rawMatches, rosters, user);
   }
+  const standings = teamStandings(activeRosters, rawMatches, tournament.teamTiebreakerOrder ?? null, { ...tournament, historicalRosters: rosters });
   return {
+    standingsRevision: standingsRevision(tournament, standings),
     tournament: {
       ...tournamentSummaryView(tournament),
       registrationFields: canManageTournament(user, tournament)
@@ -1478,7 +1497,7 @@ async function tournamentData(client, tournament, user, { includeAudit = false }
     rounds: rounds.map((round) => ({ ...round, tables: tablesForRound(round, tables).map(tournamentTableView),
       matches: matches.filter((match) => match.roundId === round.id) })),
     teamMatches: matches,
-    standings: teamStandings(activeRosters, rawMatches, tournament.teamTiebreakerOrder ?? null, { ...tournament, historicalRosters: rosters }).map((row) => ({ ...row, rosterId: row.roster.id, roster: undefined })),
+    standings: standings.map((row) => ({ ...row, rosterId: row.roster.id, roster: undefined })),
     individualStandings: buildTeamIndividualStandings(storedRosters, rawMatches),
     tournamentGames,
     viewerTeams,
@@ -1657,11 +1676,11 @@ async function overridePairingsAdmin({ client, user, params, body }) {
 async function applyFinalGameResult(client, tournament, game, result, submittedBy, replaceCompleted = false) {
   const gamesApi = require("./games");
   if (replaceCompleted && game.elo) await gamesApi.reverseElo(client, game);
-  if (game.hasProxy) {
+  if (game.hasProxy || (replaceCompleted && game.ratingParticipants.some(p => !p.userId))) {
     const elo = await applyTournamentElo(client, tournament, game.ratingParticipants, result, replaceCompleted ? game.elo : null);
     return gamesRepo.saveFinalResult(client, game.id, {
       result: { ...result, confirmedBy: submittedBy, confirmedAt: nowIso() },
-      elo, submittedBy, newSubmission: true
+      elo, submittedBy, newSubmission: !replaceCompleted
     });
   }
   const people = await usersRepo.lockByIds(client, game.playerIds);
@@ -1832,7 +1851,7 @@ async function recalculateTeamRatings(client) {
   }
 }
 
-async function publishFinalStandings(client, tournament, user) {
+async function publishFinalStandings(client, tournament, user, review = null) {
   if (tournament.providerId != null) {
     tournament = await tournamentsRepo.lockById(client,tournament.id);
     user = await freshUser(client,user);
@@ -1847,6 +1866,7 @@ async function publishFinalStandings(client, tournament, user) {
   }
   const historicalRosters = await rostersRepo.listByTournament(client, tournament.id, { includeWithdrawn: true });
   const standings = teamStandings(rosters, matches, tournament.teamTiebreakerOrder ?? null, { ...tournament, historicalRosters });
+  if (review) assertStandingsRevision(tournament, standings, review.expected);
   const finalResults = standings.map((row) => ({
     rank: row.rank,
     rosterId: row.roster.id,

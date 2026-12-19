@@ -11,7 +11,7 @@ function rosterForViewer(roster, user, { teamLeader = false, rounds = [] } = {})
   }
   const isRosterMember = user && (roster.members || []).some((member) => member.userId === user.id && !member.endedAt);
   if (!tournamentFactionsHidden(rounds) || canManageTournament(user, roster.tournamentId) ||
-      (user && (roster.captainUserId === user.id || teamLeader || isRosterMember))) return roster;
+      (user && (teamLeader || isRosterMember))) return roster;
   return {
     ...roster,
     members: (roster.members || []).map((member) => {

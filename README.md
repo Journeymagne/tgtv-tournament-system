@@ -1002,4 +1002,4 @@ Account quotas and resource safeguards, including superadministrator overrides:
 - team leaders and administrators can permanently delete teams without tournament matches from the team profile, including archived teams. Scheduled matches and active tournament rosters block deletion. Deletion removes the team's rosters, memberships, and invitations, while preserving player accounts and personal games;
 - Teams Administration: search all teams, edit names, descriptions and logos,
   remove members, transfer leadership, archive and restore teams;
-- admin panel: view users, delete users, edit ratings, assign administrators.
+- admin panel supports user lookup, suspension, rating changes and administrator assignments. Only the platform owner can delete an account on request by calling `admin.deleteUser` directly inside a database transaction.

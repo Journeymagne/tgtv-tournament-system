@@ -6111,7 +6111,7 @@ async function openGameDetail(gameId) {
   if (state.publicTournamentDetail?.management && state.me && canManageTournamentUi(state.publicTournamentDetail.tournament) &&
       tournamentSlugFromLocation() === state.publicTournamentDetail.tournament.slug) state.administrationContext = true;
   let id = normalizedGameDetailId(gameId);
-  if (!getKnownGame(id)) {
+  if (!getKnownGame(id) || state.administrationContext) {
     const game = await loadGame(id);
     id = normalizedGameDetailId(game?.id || gameId);
   }
@@ -7444,11 +7444,12 @@ function renderGameDetail(live = false) {
       : isParticipant && game.status === "pending_confirmation"
         ? `<button class="primary-button" data-game-review="${game.id}">${t("play.action.reviewResult")}</button>`
         : "";
+  const archivedChallenge = game.sourceType === "challenge" && game.players?.some(player => player.hasProfile === false);
   const adminAction = state.administrationContext && canManageGameUi(game)
     // Keep the participant workflow (and opponent confirmation) for admins playing a game.
-    ? `${playerAction ? "" : `<button class="primary-button" data-admin-edit-game="${game.id}">${result ? t("play.action.editResult") : t("play.action.enterResult")}</button>`}
+    ? `${playerAction || archivedChallenge || game.canEditResult === false ? "" : `<button class="primary-button" data-admin-edit-game="${game.id}">${result ? t("play.action.editResult") : t("play.action.enterResult")}</button>`}
        ${state.me?.isAdmin && game.status === "completed" && (game.sourceType === "challenge" || tournament.ratingPolicy === "ranked" || game.elo) ? `<button class="small-button" data-admin-recalculate-rating="${game.id}">${t("games.detail.recalculateRating")}</button>` : ""}
-       ${!isTournamentGame && game.status === "pending_confirmation" && game.pendingResult?.result ? `<button class="small-button" data-admin-confirm-game="${game.id}">${t("games.detail.forceConfirm")}</button>` : ""}
+       ${!isTournamentGame && game.status === "pending_confirmation" && game.pendingResult?.result ? `<button class="small-button" data-admin-confirm-game="${game.id}" data-result-revision="${game.resultRevision}">${t("games.detail.forceConfirm")}</button>` : ""}
        ${!isTournamentGame && !isTeamTournamentGame && ["open", "pending_confirmation"].includes(game.status) ? `<button class="danger-button" data-admin-delete-game="${game.id}">${t("games.detail.deleteGame")}</button>` : ""}`
     : "";
   const tournamentAction = (isTournamentGame || isTeamTournamentGame) && tournament.slug
@@ -7519,7 +7520,7 @@ function renderGameDetail(live = false) {
     adminUi().adminDeleteGame(Number(event.currentTarget.dataset.adminDeleteGame));
   });
   onLive(document.querySelector("[data-admin-confirm-game]"), "click", (event) => {
-    adminUi().adminForceConfirmGame(Number(event.currentTarget.dataset.adminConfirmGame));
+    adminUi().adminForceConfirmGame(Number(event.currentTarget.dataset.adminConfirmGame), null, event.currentTarget.dataset.resultRevision);
   });
   onLive(document.querySelector("[data-exit-game]"), "click", (event) => {
     exitOpenGame(Number(event.currentTarget.dataset.exitGame));
@@ -7892,7 +7893,10 @@ function renderResultForm(gameId, options = {}) {
     event.preventDefault();
     try {
       const path = adminEdit ? `/api/admin/games/${game.id}/result` : `/api/games/${game.id}/result`;
-      const submitted = await api(path, { method: "POST", body: { ...approvedOpsPayloadFromForm(game.players), skipPreMatch: resultForm.dataset.skipPreMatch === "true" } });
+      const submitted = await api(path, { method: "POST", body: {
+        ...approvedOpsPayloadFromForm(game.players), skipPreMatch: resultForm.dataset.skipPreMatch === "true",
+        ...(adminEdit ? { expectedResultRevision: game.resultRevision } : {})
+      } });
       if (!adminEdit) {
         window.alert(gameResultSubmissionMessage(submitted.game));
       }
@@ -7902,6 +7906,12 @@ function renderResultForm(gameId, options = {}) {
       await loadGame(game.id);
       navigateBack(`/tournament#/games/${String(game.id).replace(/^tournament-match-/, "tournament-match/").replace(/^(\d+)$/, "game/$1")}`);
     } catch (err) {
+      if (adminEdit && err.status === 409) {
+        await loadGame(game.id);
+        state.gameDetailMode = "";
+        syncAppHash({ replace: true });
+        renderGameDetail();
+      }
       setMessage(err.message, true);
     }
   });
@@ -8161,6 +8171,7 @@ function renderTournamentResultForm(data, match, options = {}) {
       if (admin) await adminUi().loadTournamentAdmin();
       await returnFromTournamentResult(tournament, publicRoute, returnTo);
     } catch (err) {
+      if (err.status === 409) await returnFromTournamentResult(tournament, publicRoute, returnTo);
       setMessage(err.message, true);
     }
   });
@@ -8208,6 +8219,7 @@ function renderTournamentResultReview(data, match, options = {}) {
       await loadGames();
       await returnFromTournamentResult(tournament, publicRoute, returnTo);
     } catch (err) {
+      if (err.status === 409) await returnFromTournamentResult(tournament, publicRoute, returnTo);
       setMessage(err.message, true);
     }
   });
@@ -8216,6 +8228,7 @@ function renderTournamentResultReview(data, match, options = {}) {
       await api(`/api/tournaments/${tournament.id}/matches/${match.id}/reject-result`, { method: "POST", body: { expectedMatchRevision: match.resultRevision } });
       await returnFromTournamentResult(tournament, publicRoute, returnTo);
     } catch (err) {
+      if (err.status === 409) await returnFromTournamentResult(tournament, publicRoute, returnTo);
       setMessage(err.message, true);
     }
   });
@@ -9869,13 +9882,15 @@ function openTeamRosterDetailsEditor(data, roster, options = {}) {
   if (!canEditTeamRosterDetails(data, roster)) return;
   const members = activeRosterMembersForUi(roster).slice().sort((a, b) => a.slot - b.slot);
   const captains = members.filter((member) => member.userId && !member.isProxy);
+  const canAppoint = roster.captainUserId || data.viewer?.canAppointCaptain || data.tournament.viewer?.canFinish;
   const dialog = document.createElement("dialog");
   dialog.className = "tiebreaker-help-dialog team-roster-editor-dialog";
   dialog.setAttribute("aria-labelledby", "roster-details-title");
   dialog.innerHTML = `<form class="tiebreaker-help-content" data-roster-details-form>
     <div class="tiebreaker-help-header"><div><h3 id="roster-details-title">${t("teams.roster.editDetails")}</h3><p>${escapeHtml(roster.name)}</p></div><button class="dialog-close-button" type="button" data-roster-details-close aria-label="${t("common.close")}">&times;</button></div>
     <div class="field"><label for="roster-details-captain">${t("teams.tournament.captain")}</label>
-      <select id="roster-details-captain" name="captainUserId" data-user-search ${captains.length ? "required" : "disabled"}>
+      <select id="roster-details-captain" name="captainUserId" data-user-search ${canAppoint && captains.length ? "" : "disabled"}>
+        ${!roster.captainUserId && captains.length ? `<option value="">${t("teams.tournament.noCaptain")}</option>` : ""}
         ${captains.length ? captains.map((member) => `<option value="${member.userId}" ${member.userId === roster.captainUserId ? "selected" : ""}>${escapeHtml(member.displayNameSnapshot)}</option>`).join("") : `<option value="">${t("teams.tournament.noCaptain")}</option>`}
       </select>
     </div>
@@ -9902,7 +9917,7 @@ function openTeamRosterDetailsEditor(data, roster, options = {}) {
     message.hidden = true;
     try {
       await api(`/api/tournaments/${data.tournament.id}/rosters/${roster.id}`, { method: "PATCH", body: {
-        captainUserId: form.elements.captainUserId.value ? Number(form.elements.captainUserId.value) : null,
+        ...(canAppoint && form.elements.captainUserId.value ? { captainUserId: Number(form.elements.captainUserId.value) } : {}),
         memberFactions: members.map(member => ({ memberId: member.id, factions: factionsFromForm(form, `roster-details-faction-${member.id}`) }))
       } });
       if (state.publicTournamentDetail?.tournament?.id === data.tournament.id) state.publicTournamentDetail = null;

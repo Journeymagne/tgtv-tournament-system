@@ -153,13 +153,16 @@ test('already repaired winner with stale points still gets fixed and published p
   await achievements.syncPodium(client, await tournamentsRepo.findById(client, 10), admin.id);
   assert.equal((await request()).status, 409);
   assert.deepEqual((await publicView()).tournament.finalResults, stale);
-  const updated = await request({ replacePublished: true });
+  assert.equal((await request({ replacePublished: true })).status, 409);
+  const standingsRevision = (await publicView()).standingsRevision;
+  const updated = await request({ replacePublished: true, standingsRevision });
   assert.equal(updated.status, 200);
   const final = updated.body.tournament.finalResults;
   assert.deepEqual(final.slice(0,2).map(row => [row.participantId,row.rank,row.matchPoints]), [[108,1,6],[124,2,3]]);
   assert.equal(final.find(row => row.participantId === 120).strengthOfSchedule, 6);
   assert.ok(final.every(row => row.note === 'Keep this note'));
   assert.deepEqual((await publicView()).finalResults, final);
+  assert.equal((await request({ replacePublished: true, standingsRevision })).status, 409);
   const gold = (await client.query(`SELECT w.user_id FROM achievement_awards w JOIN achievements a ON a.id=w.achievement_id
     WHERE a.tournament_id=10 AND a.place=1`)).rows;
   assert.deepEqual(gold, [{ user_id: 124 }]);

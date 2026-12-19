@@ -25,11 +25,63 @@ test("By TP accepts the fewest rematches in standings order when fresh opponents
   // Every pair of four players after three rounds: one rematch per pair is unavoidable.
   const all = new Set([[1, 2], [3, 4], [1, 3], [2, 4], [1, 4], [2, 3]].map(([a, b]) => playedPairKey(a, b)));
   assert.deepEqual(ids(pairByTP(rows.slice(0, 4), all)), [[1, 2], [3, 4]]);
-  // One unavoidable rematch is kept low: 5-6 is the only fresh option for the bottom.
+  // Player 1 has no fresh opponent. The other two matches must be fresh.
   const six = new Set([[1, 2], [1, 3], [1, 4], [1, 5], [1, 6]].map(([a, b]) => playedPairKey(a, b)));
   const pairs = ids(pairByTP(rows, six));
   assert.equal(pairs.filter(([a, b]) => six.has(playedPairKey(a, b))).length, 1);
   assert.deepEqual(pairs, [[1, 2], [3, 4], [5, 6]]);
+});
+
+test("By TP finds the only fresh pairing across two triangles connected by one edge", () => {
+  const history = new Set();
+  for (const a of [1, 2, 3]) {
+    for (const b of [4, 5, 6]) {
+      if (a !== 1 || b !== 4) history.add(playedPairKey(a, b));
+    }
+  }
+  assert.deepEqual(ids(pairByTP(rows, history)), [[1, 4], [2, 3], [5, 6]]);
+});
+
+test("By TP finds twelve fresh pairs after three groups of eight have played round robins", () => {
+  const { buildNextTeamRound } = require("../../src/domain/team-tournaments");
+  const field = Array.from({ length: 24 }, (_, index) => ({ id: index + 1, seed: index + 1, status: "active" }));
+  const matches = [];
+  for (let start = 1; start <= 17; start += 8) {
+    for (let a = start; a < start + 8; a++) {
+      for (let b = a + 1; b < start + 8; b++) matches.push([a, b]);
+    }
+  }
+  const tournament = { format: "swiss", pairingMode: "by_tp", swissRoundCount: 8 };
+  const solo = buildSwissNextRound(tournament, field, matches.map(([participantAId, participantBId]) => ({
+    participantAId, participantBId, status: "completed", winnerParticipantId: null, result: { winnerId: null }
+  })), 8);
+  const teams = buildNextTeamRound({ ...tournament, participantMode: "team", teamSize: 3 }, field,
+    matches.map(([rosterAId, rosterBId]) => ({ rosterAId, rosterBId, phase: "completed" })), 8);
+  for (const pairs of [solo.matches.map(m => [m.participantAId, m.participantBId]),
+    teams.pairings.map(p => [p.rosterAId, p.rosterBId])]) {
+    assert.deepEqual(pairs.flat().sort((a, b) => a - b), field.map(p => p.id));
+    assert.ok(pairs.every(([a, b]) => Math.floor((a - 1) / 8) !== Math.floor((b - 1) / 8)));
+  }
+});
+
+test("By TP breaks a bye tie to prevent a rematch and honours an explicit eligible bye", () => {
+  const { buildNextTeamRound } = require("../../src/domain/team-tournaments");
+  const history = [[1, 2], [3, 4], [5, 6], [1, 3], [2, 5], [4, 6], [1, 4], [2, 6], [3, 5]];
+  const field = participants.map(p => p.id === 6 ? { ...p, status: "removed" } : p);
+  const tournament = { format: "swiss", pairingMode: "by_tp", swissRoundCount: 4, status: "in_progress" };
+  const draws = history.map(([participantAId, participantBId]) => ({
+    participantAId, participantBId, status: "completed", winnerParticipantId: null, result: { winnerId: null }
+  }));
+  const solo = bye => buildSwissNextRound(tournament, field, draws, 4, undefined, bye)
+    .matches.map(m => [m.participantAId, m.participantBId]);
+  assert.deepEqual(solo(), [[4, null], [1, 5], [2, 3]]);
+  assert.deepEqual(solo(5), [[5, null], [1, 3], [2, 4]]);
+  assert.throws(() => solo(6), /no longer eligible/);
+  const teams = buildNextTeamRound({ ...tournament, participantMode: "team", teamSize: 3 }, field.slice(0, 5),
+    history.map(([rosterAId, rosterBId]) => ({
+      rosterAId, rosterBId, phase: "completed", teamTournamentPointsA: 1, teamTournamentPointsB: 1
+    })), 4);
+  assert.deepEqual(teams.pairings.map(p => [p.rosterAId, p.rosterBId]), [[1, 5], [2, 3], [4, null]]);
 });
 
 test("By TP generates a full fourth round after four players met everyone", () => {

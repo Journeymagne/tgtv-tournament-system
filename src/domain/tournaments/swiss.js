@@ -2,6 +2,7 @@ const { ValidationError } = require("../../http/io");
 const { MATCH_STATUSES, ROUND_STATUSES, SWISS_ENTRY_LIMITS } = require("./constants");
 const { seedParticipants } = require("./seeding");
 const { buildStandings } = require("./standings");
+const { maximumMatchingSize } = require("./maximum-matching");
 
 function validateSwiss(participants, roundCount) {
   const { min, max } = SWISS_ENTRY_LIMITS;
@@ -99,7 +100,7 @@ function shuffled(items, random) {
   return result;
 }
 
-function chooseByeRow(rows, random, preferredId = null) {
+function chooseByeRow(rows, random, preferredId, byTP, pairHistory) {
   const fewestByes = Math.min(...rows.map((row) => Number(row.byes || 0)));
   const leastByeRows = rows.filter((row) => Number(row.byes || 0) === fewestByes);
   const lowestScore = Math.min(...leastByeRows.map((row) => Number(row.matchPoints || 0)));
@@ -109,7 +110,7 @@ function chooseByeRow(rows, random, preferredId = null) {
     if (!preferred) throw new ValidationError("The preview bye is no longer eligible; generate pairings again");
     return preferred;
   }
-  return randomChoice(candidates, random);
+  return byTP ? chooseByTPBye(rows, candidates.reverse(), pairHistory) : randomChoice(candidates, random);
 }
 
 function repeatPenalty(rowA, rowB, pairHistory) {
@@ -274,33 +275,48 @@ function pairScoreBrackets(rows, pairHistory, random) {
   return pairs;
 }
 
-// Pairs top to bottom in standings order. When every option repeats an earlier
-// meeting, accept the fewest rematches instead of failing, so the judge always gets
-// automatic pairings to review; rematch warnings are shown for each such pair.
-function pairByTP(rows, pairHistory) {
-  for (let allowed = 0; allowed <= Math.floor(rows.length / 2); allowed += 1) {
-    let steps = 0;
-    let exhausted = false;
-    const search = (remaining, budget) => {
-      if (!remaining.length) return [];
-      if (++steps > 100000) {
-        exhausted = true;
-        return null;
-      }
-      const [first, ...rest] = remaining;
-      for (let index = 0; index < rest.length; index += 1) {
-        const repeat = repeatPenalty(first, rest[index], pairHistory);
-        if (repeat > budget) continue;
-        const tail = search(rest.filter((_, otherIndex) => otherIndex !== index), budget - repeat);
-        if (tail) return [[first, rest[index]], ...tail];
-        if (exhausted) return null;
-      }
-      return null;
-    };
-    const pairs = search(rows, allowed);
-    if (pairs) return pairs;
+function freshEdges(rows, pairHistory) {
+  const ids = rows.map(row => (row.participant || row.roster).id);
+  return ids.map(a => ids.map(b => a !== b && !pairHistory.has(playedPairKey(a, b))));
+}
+
+// Candidates are ordered from the bottom of the standings, after applying
+// bye and score eligibility. Remove the first one that preserves the optimum.
+function chooseByTPBye(rows, candidates, pairHistory) {
+  if (candidates.length === 1) return candidates[0];
+  const edges = freshEdges(rows, pairHistory);
+  const vertices = rows.map((_, index) => index);
+  const best = maximumMatchingSize(edges, vertices);
+  for (const candidate of candidates) {
+    const rest = vertices.filter(index => rows[index] !== candidate);
+    if (maximumMatchingSize(edges, rest) === best) return candidate;
   }
-  throw new ValidationError("By TP could not create pairings");
+  // Removing one vertex costs at most one edge, so all candidates tie here.
+  return candidates[0];
+}
+
+// A maximum matching leaves only previous opponents unmatched. Each remaining
+// pair therefore costs exactly one rematch. Keep the first opponent in standings
+// order that still permits the remaining field to reach the same optimum.
+function pairByTP(rows, pairHistory) {
+  if (rows.length % 2) throw new ValidationError("Choose a bye before pairing by TP");
+  const edges = freshEdges(rows, pairHistory);
+  let remaining = rows.map((_, index) => index);
+  let needed = maximumMatchingSize(edges, remaining);
+  const pairs = [];
+  while (remaining.length) {
+    const [first, ...others] = remaining;
+    const opponent = others.find(candidate => {
+      const target = needed - Number(edges[first][candidate]);
+      if (target > (others.length - 1) / 2) return false;
+      return target === 0 || maximumMatchingSize(edges, others.filter(index => index !== candidate)) === target;
+    });
+    if (opponent === undefined) throw new Error("Inconsistent maximum matching size");
+    pairs.push([rows[first], rows[opponent]]);
+    remaining = others.filter(index => index !== opponent);
+    needed -= Number(edges[first][opponent]);
+  }
+  return pairs;
 }
 
 function buildSwissNextRound(tournament, participants, matches, roundNumber, random = Math.random, preferredByeId = null) {
@@ -316,9 +332,10 @@ function buildSwissNextRound(tournament, participants, matches, roundNumber, ran
   const rows = [...standings];
   const pairHistory = playedPairs(matches);
   const roundMatches = [];
+  const byTP = tournament.pairingMode === "by_tp";
 
   if (rows.length % 2 === 1) {
-    const byeRow = chooseByeRow(rows, tournament.pairingMode === "by_tp" ? () => 1 - Number.EPSILON : random, preferredByeId);
+    const byeRow = chooseByeRow(rows, random, preferredByeId, byTP, pairHistory);
     rows.splice(rows.indexOf(byeRow), 1);
     roundMatches.push({
       key: `r${roundNumber}m1`,
@@ -334,7 +351,6 @@ function buildSwissNextRound(tournament, participants, matches, roundNumber, ran
     });
   }
 
-  const byTP = tournament.pairingMode === "by_tp";
   let pairs = byTP ? pairByTP(rows, pairHistory) : pairScoreBrackets(rows, pairHistory, random);
   const bracketRepeats = pairs.reduce((total, [rowA, rowB]) => total + repeatPenalty(rowA, rowB, pairHistory), 0);
   // A score bracket can contain only previous opponents, especially after draws.
@@ -368,4 +384,4 @@ function buildSwissNextRound(tournament, participants, matches, roundNumber, ran
   return { roundNumber, status: ROUND_STATUSES.ACTIVE, matches: roundMatches };
 }
 
-module.exports = { buildSwissRoundOne, buildSwissNextRound, playedPairKey, pairScoreBrackets, pairByTP };
+module.exports = { buildSwissRoundOne, buildSwissNextRound, playedPairKey, pairScoreBrackets, pairByTP, chooseByTPBye };

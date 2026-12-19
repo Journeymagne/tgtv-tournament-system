@@ -336,12 +336,7 @@ function finalStandingsReady(tournament, rounds, matches) {
   return require('../../public/tournament-results').isReady({ tournament, rounds, matches });
 }
 
-function standingsRevision(standings) {
-  return require("node:crypto").createHash("sha256").update(JSON.stringify(standings.map(row => [
-    row.participant.id, row.matchPoints, row.wins, row.draws, row.losses, row.byes, row.totalVp,
-    row.totalPrimary, row.vpDiff, row.strengthOfSchedule, row.buchholz
-  ]))).digest("hex");
-}
+const { standingsRevision, assertStandingsRevision } = require("./standings-revision");
 
 function finalStandingsOrderFromBody(body, standings) {
   const ids = Array.isArray(body?.participantIds) ? body.participantIds.map(Number) : [];
@@ -398,7 +393,7 @@ async function fullView(client, tournament, user, { includeAudit = false } = {})
   });
   detail.tournament.registrationFields = detail.tournament.viewer.canAdmin
     ? tournament.registrationFields : tournament.registrationFields.filter(field => field.visible);
-  detail.standingsRevision = standingsRevision(standings);
+  detail.standingsRevision = standingsRevision(tournament, standings);
   detail.tournament.leagues = await require("../db/repositories/leagues").forTournament(client, tournament.id);
   return detail;
 }
@@ -1891,6 +1886,9 @@ async function recalculateStandingsAdmin({ client, user, params, body = {} }) {
   const participants = await participantsRepo.lockByTournament(client, tournament.id);
   await client.query("SELECT id FROM tournament_matches WHERE tournament_id=$1 ORDER BY id FOR UPDATE", [tournament.id]);
   const matches = await matchesRepo.listByTournament(client, tournament.id);
+  if (published) {
+    assertStandingsRevision(tournament, buildStandings(participants, matches, tournament.tiebreakerOrder), body.standingsRevision);
+  }
   const completed = matches.filter(match => match.status === "completed");
   if (!completed.length) throw new HttpError(409, "No completed matches to recalculate");
   const gameIds = completed.map(match => match.gameId).filter(Number.isInteger);
@@ -1982,8 +1980,10 @@ async function publishFinalStandingsAdmin({ client, user, params, body, requireS
   const tournament = await requireTournament(client, params.id, { forUpdate: true });
   if (!canFinishTournament(user, tournament)) throw new HttpError(403, "Only the organizer can finish this tournament");
   if (tournament.status !== TOURNAMENT_STATUSES.IN_PROGRESS) throw new HttpError(409, "Tournament is not in progress");
+  const verify = requireStandingsRevision || Object.hasOwn(body || {}, "standingsRevision");
   if (tournament.participantMode === "team") {
-    return require("./team-tournaments").publishFinalStandings(client, tournament, user, body);
+    return require("./team-tournaments").publishFinalStandings(client, tournament, user,
+      verify ? { expected: body?.standingsRevision } : null);
   }
   const participants = await participantsRepo.lockByTournament(client, tournament.id);
   const rounds = await roundsRepo.listByTournament(client, tournament.id);
@@ -1996,10 +1996,7 @@ async function publishFinalStandingsAdmin({ client, user, params, body, requireS
   const standings = buildStandings(participants, matches, tournament.tiebreakerOrder);
   // The organizer publishes the table they reviewed. A result corrected meanwhile
   // must be seen before places and medals are fixed.
-  if ((requireStandingsRevision || Object.hasOwn(body || {}, "standingsRevision")) &&
-      body?.standingsRevision !== standingsRevision(standings)) {
-    throw new HttpError(409, "The standings changed. Review the current table before publishing");
-  }
+  if (verify) assertStandingsRevision(tournament, standings, body?.standingsRevision);
   const byParticipantId = new Map(standings.map((row) => [row.participant.id, row]));
   const participantIds = finalStandingsOrderFromBody(body, standings);
   const finalResults = participantIds.map((participantId, index) =>
@@ -2686,6 +2683,7 @@ module.exports = {
   submitResult,
   confirmResult,
   rejectResult,
+  assertCompletedMatchEditable,
   saveMatchResultAdminRoute: Object.assign(ctx => {
     requireExpectedMatchRevision(ctx.body);
     return module.exports.saveMatchResultAdmin(ctx);

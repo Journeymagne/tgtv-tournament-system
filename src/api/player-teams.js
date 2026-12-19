@@ -309,6 +309,35 @@ async function chooseSuccessor(client, team, leavingMembership) {
   return members.sort((a, b) => String(a.joinedAt).localeCompare(String(b.joinedAt)) || a.id - b.id)[0] || null;
 }
 
+// Match roster writes and tournament start: organizations, tournaments, then team.
+// A registration can finish while we wait, so recheck the affected events after
+// locking the team instead of acquiring another tournament out of order.
+async function lockDepartureTeam(client, teamId, userId) {
+  const affected = () => client.query(
+    `SELECT DISTINCT t.id, t.provider_id FROM tournaments t
+     JOIN tournament_team_rosters r ON r.tournament_id = t.id
+     WHERE r.team_id = $1 AND t.status IN ('draft','registration_open','registration_closed','in_progress')
+       AND (r.captain_user_id = $2 OR EXISTS (
+         SELECT 1 FROM tournament_team_roster_members rm
+         WHERE rm.roster_id = r.id AND rm.user_id = $2 AND rm.ended_at IS NULL
+       ))`, [teamId, userId]
+  );
+  const { rows } = await affected();
+  const providers = rows.map(row => row.provider_id).filter(Boolean);
+  if (providers.length) {
+    await client.query("SELECT id FROM tournament_providers WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE", [providers]);
+  }
+  if (rows.length) {
+    await client.query("SELECT id FROM tournaments WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE", [rows.map(row => row.id)]);
+  }
+  const team = await requireTeam(client, teamId, true);
+  const current = await affected();
+  if (current.rows.some(event => !rows.some(row => row.id === event.id && row.provider_id === event.provider_id))) {
+    throw new HttpError(409, "Team tournament registrations changed. Reload and try again");
+  }
+  return team;
+}
+
 async function leaveMembership(client, team, membership, actor, reason) {
   if (await teamsRepo.hasLockedActiveRoster(client, team.id, membership.userId)) {
     throw new HttpError(409, "A player in an active tournament roster cannot leave or be removed");
@@ -317,32 +346,27 @@ async function leaveMembership(client, team, membership, actor, reason) {
   const successor = wasLeader ? await chooseSuccessor(client, team, membership) : null;
   if (successor && !team.archivedAt) await require('../resources/enforce').activeTeams(client, successor.userId);
   const ended = await teamsRepo.endMembership(client, membership.id, reason, actor.id);
-  await client.query(
+  const { rows: departed } = await client.query(
     `UPDATE tournament_team_roster_members rm
      SET ended_at = NOW(), changed_by_user_id = $3, updated_at = NOW()
      FROM tournament_team_rosters r, tournaments t
      WHERE rm.roster_id = r.id AND r.tournament_id = t.id
        AND r.team_id = $1 AND rm.user_id = $2 AND rm.ended_at IS NULL
-       AND t.status IN ('draft','registration_open','registration_closed')`,
+       AND t.status IN ('draft','registration_open','registration_closed')
+     RETURNING rm.roster_id`,
     [team.id, membership.userId, actor.id]
   );
-  // The organizer appoints a new captain for an unfinished event.
+  // Only rosters that lost a slot become incomplete, regardless of team size.
   await client.query(
-    `UPDATE tournament_team_rosters r SET captain_user_id = NULL, updated_at = NOW()
+    `UPDATE tournament_team_rosters r SET
+       captain_user_id = CASE WHEN r.captain_user_id = $2 THEN NULL ELSE r.captain_user_id END,
+       status = CASE WHEN r.status = 'registered' AND r.id = ANY($3::int[]) THEN 'incomplete' ELSE r.status END,
+       updated_at = NOW()
      FROM tournaments t
-     WHERE r.tournament_id = t.id AND r.team_id = $1 AND r.captain_user_id = $2
+     WHERE r.tournament_id = t.id AND r.team_id = $1
+       AND (r.captain_user_id = $2 OR r.id = ANY($3::int[]))
        AND t.status IN ('draft','registration_open','registration_closed','in_progress')`,
-    [team.id, membership.userId]
-  );
-  await client.query(
-    `UPDATE tournament_team_rosters r SET status = 'incomplete', updated_at = NOW()
-     WHERE r.team_id = $1 AND r.status = 'registered'
-       AND EXISTS (
-         SELECT 1 FROM tournaments t
-         WHERE t.id = r.tournament_id AND t.status IN ('draft','registration_open','registration_closed')
-       )
-       AND (SELECT COUNT(*) FROM tournament_team_roster_members rm WHERE rm.roster_id = r.id AND rm.ended_at IS NULL) < 3`,
-    [team.id]
+    [team.id, membership.userId, departed.map(row => row.roster_id)]
   );
   if (wasLeader && successor) {
     await teamsRepo.setMembershipRole(client, successor.id, "leader");
@@ -364,16 +388,20 @@ async function leaveMembership(client, team, membership, actor, reason) {
 }
 
 async function leave({ client, user, params }) {
-  const team = await requireTeam(client, params.id, true);
+  const team = await lockDepartureTeam(client, requirePositiveIntId(params.id, 404, "Team not found"), user.id);
   const membership = await teamsRepo.activeMembership(client, team.id, user.id, true);
   if (!membership) throw new HttpError(409, "You are not a member of this team");
   return { membership: await leaveMembership(client, team, membership, user, "left") };
 }
 
 async function removeMember({ client, user, params }) {
-  const team = await requireTeam(client, params.id, true);
-  await requireMembership(client, team, user, { leader: true });
+  const teamId = requirePositiveIntId(params.id, 404, "Team not found");
+  await requireMembership(client, await requireTeam(client, teamId), user, { leader: true });
   const membershipId = requirePositiveIntId(params.membershipId, 404, "Membership not found");
+  const target = await teamsRepo.membershipById(client, membershipId);
+  if (!target || target.teamId !== teamId || target.endedAt) throw new HttpError(404, "Membership not found");
+  const team = await lockDepartureTeam(client, teamId, target.userId);
+  await requireMembership(client, team, user, { leader: true });
   const membership = await teamsRepo.membershipById(client, membershipId, true);
   if (!membership || membership.teamId !== team.id || membership.endedAt) throw new HttpError(404, "Membership not found");
   if (membership.userId === user.id && !user.isAdmin) throw new ValidationError("Use the leave action to leave your own team");

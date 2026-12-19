@@ -187,11 +187,80 @@ test("a captain who leaves the team loses captaincy and roster rights; the organ
   await getPool().query("UPDATE tournament_team_rosters SET captain_user_id=$2 WHERE id=$1", [roster.id, captain.id]);
   await expect(rename(captain, "Stale captain"), 403);
   await expect(captain.http.post(`${url()}/withdraw`), 403);
-  await getPool().query("UPDATE tournament_team_rosters SET captain_user_id=NULL WHERE id=$1", [roster.id]);
+  const stale = await profile(captain);
+  assert.equal(stale.viewer.isCaptain, false);
+  assert.ok(stale.roster.members.filter(member => !member.endedAt).every(member => member.factionHidden));
+  const { invitation } = await expect(leader.http.post(`/api/teams/${roster.teamId}/invitations`, { userId: captain.id }), 201);
+  await expect(captain.http.post(`/api/team-invitations/${invitation.id}/accept`));
+  assert.equal((await profile(captain)).viewer.canRename, false);
+  await expect(rename(captain, "Rejoined the team"), 403);
+  await expect(captain.http.post(`${url()}/withdraw`), 403);
+  await expect(captain.http.del(url()), 403);
+  await require("../../src/db/migrations/179_clear_stale_roster_captains").up(getPool());
+  assert.equal((await profile(admin)).roster.captainUserId, null);
+  assert.equal((await getPool().query("SELECT captain_user_id FROM tournament_team_rosters WHERE id=$1", [otherRoster.id])).rows[0].captain_user_id, players[3].id);
   const remaining = (await profile(admin)).roster.members.filter(member => !member.endedAt && member.userId);
   const next = remaining[0];
+  await expect(leader.http.patch(url(), { captainUserId: next.userId }), 403);
+  await expect(leader.http.patch(url(), { captainUserId: next.userId,
+    members: players.slice(0, 3).map(person => ({ userId: person.id, faction: "Kommandos" })) }), 403);
+  await getPool().query("INSERT INTO tournament_judges(tournament_id,user_id,granted_by) VALUES ($1,$2,$3)", [cup.id, players[5].id, admin.id]);
+  assert.equal((await profile(players[5])).viewer.canAppointCaptain, false);
+  assert.equal((await profile(admin)).viewer.canAppointCaptain, true);
+  await expect(players[5].http.patch(url(), { captainUserId: next.userId }), 403);
+  const edited = await expect(players[5].http.patch(url(), { memberFactions: [{ memberId: next.id, factions: ["Kasrkin"] }] }));
+  assert.equal(edited.roster.captainUserId, null);
   const updated = await expect(admin.http.patch(url(), { captainUserId: next.userId }));
   assert.equal(updated.roster.captainUserId, next.userId);
   const nextCaptain = players.find(person => person.id === next.userId);
   assert.equal((await expect(rename(nextCaptain, "Renamed by new captain"))).roster.name, "Renamed by new captain");
+  const replacement = await expect(leader.http.patch(url(), { captainUserId: remaining[1].userId }));
+  assert.equal(replacement.roster.captainUserId, remaining[1].userId);
+});
+
+test("removing a captain only makes the rosters they left incomplete, including both doubles formats", async () => {
+  const pairs = [];
+  for (const pairingType of ["doubles", "wtc_doubles"]) {
+    const { tournament } = await expect(admin.http.post("/api/admin/tournaments", {
+      name: `Pairs ${pairingType}`, startsAt: "2026-09-20T10:00:00.000Z", participantMode: "team",
+      format: "swiss", teamSize: 2, pairingType, venueMode: "irl", swissRoundCount: 1
+    }), 201);
+    for (const offset of [0, 2]) {
+      const { roster: pair } = await expect(admin.http.post(`/api/admin/tournaments/${tournament.id}/rosters`, {
+        teamId: roster.teamId, name: `Pair ${offset}`, captainUserId: players[offset].id,
+        members: players.slice(offset, offset + 2).map(person => ({ userId: person.id, faction: "Kommandos" }))
+      }), 201);
+      pairs.push({ id: pair.id, affected: offset === 0 });
+    }
+  }
+  const { rows: [membership] } = await getPool().query(
+    "SELECT id FROM player_team_memberships WHERE team_id=$1 AND user_id=$2 AND ended_at IS NULL", [roster.teamId, players[0].id]);
+  await expect(leader.http.post(`/api/teams/${roster.teamId}/members/${membership.id}/remove`));
+  for (const { id, affected } of pairs) {
+    const { rows: [row] } = await getPool().query("SELECT status, captain_user_id FROM tournament_team_rosters WHERE id=$1", [id]);
+    assert.equal(row.status, affected ? "incomplete" : "registered");
+    assert.equal(row.captain_user_id, affected ? null : players[2].id);
+  }
+});
+
+test("a departure locks the same tournament as the appointment even when the captain position is vacant", async () => {
+  await expect(players[0].http.post(`/api/teams/${roster.teamId}/leave`));
+  await withTransaction(async client => {
+    await require("../../src/api/player-teams").leave({ client, user: players[1], params: { id: roster.teamId } });
+    await assert.rejects(getPool().query("SELECT id FROM tournaments WHERE id=$1 FOR UPDATE NOWAIT", [cup.id]),
+      { code: "55P03" });
+  });
+  await expect(admin.http.patch(url(), { captainUserId: players[1].id }), 400);
+  assert.equal((await profile(admin)).roster.captainUserId, null);
+});
+
+test("migration clears captains who left their team and preserves completed and cancelled tournament history", async () => {
+  const migration = require("../../src/db/migrations/179_clear_stale_roster_captains");
+  await getPool().query("UPDATE player_team_memberships SET ended_at=NOW() WHERE team_id=$1 AND user_id=$2", [roster.teamId, players[0].id]);
+  for (const status of ["completed", "cancelled", "in_progress"]) {
+    await getPool().query("UPDATE tournaments SET status=$2 WHERE id=$1", [cup.id, status]);
+    await migration.up(getPool());
+    const { rows: [row] } = await getPool().query("SELECT captain_user_id FROM tournament_team_rosters WHERE id=$1", [roster.id]);
+    assert.equal(row.captain_user_id, status === "in_progress" ? null : players[0].id);
+  }
 });

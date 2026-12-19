@@ -185,8 +185,8 @@
   const p=questionPagination;if(!p||p.totalPages<=1)return '';
   return `<div class="row-actions question-pages" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:center;margin-top:12px"><button type="button" class="secondary" data-question-page="${p.currentPage-1}" ${p.currentPage===1?'disabled':''}>← Назад</button><span>${p.currentPage} / ${p.totalPages}</span><button type="button" class="secondary" data-question-page="${p.currentPage+1}" ${p.currentPage===p.totalPages?'disabled':''}>Далее →</button></div>`;
  }
- async function loadQuestions(){const id=detailId,sequence=++questionLoadSequence;if(!id)return;try{
-  const r=await api('/api/faq/entries/'+encodeURIComponent(id)+'/questions?limit=50&page='+questionPage);if(detailId!==id||sequence!==questionLoadSequence||!$('question-list'))return;
+ async function loadQuestions(page=questionPage){const id=detailId,sequence=++questionLoadSequence;if(!id)return;try{
+  const r=await api('/api/faq/entries/'+encodeURIComponent(id)+'/questions?limit=50&page='+page);if(detailId!==id||sequence!==questionLoadSequence||!$('question-list'))return;
   questionRows=r.questions;questionPagination=r.pagination||null;questionPage=questionPagination?.currentPage||1;renderQuestions();
  }catch(e){toast(e.message);}}
  function confirmQuestionDelete(id,reply=false){
@@ -271,7 +271,7 @@ if(!requireUser())return;if(['create','edit','review'].includes(mode)&&!state.ca
    if(b.dataset.source){state.source=b.dataset.source;state.limit=16;render();return;}
    if(b.dataset.team){setTeam(b.dataset.team);return;}
    if(b.dataset.type){state.types.has(b.dataset.type)?state.types.delete(b.dataset.type):state.types.add(b.dataset.type);state.limit=16;render();return;}
-   if(b.dataset.questionPage){questionPage=Number(b.dataset.questionPage);b.disabled=true;await loadQuestions();$('discussion-section')?.scrollIntoView({block:'start'});return;}
+   if(b.dataset.questionPage){b.disabled=true;try{await loadQuestions(Number(b.dataset.questionPage));$('discussion-section')?.scrollIntoView({block:'start'});}finally{b.disabled=false;}return;}
    if(b.dataset.bookmark){toggleBookmark(b.dataset.bookmark);if($('detail-dialog').open)await loadQuestions();return;}
    if(b.dataset.open){await openDetail(b.dataset.open);return;}
    if(b.dataset.discuss){await openDetail(b.dataset.discuss,true);return;}
@@ -300,7 +300,7 @@ if(!requireUser())return;if(['create','edit','review'].includes(mode)&&!state.ca
  });
  document.addEventListener('submit',async event=>{
   if(event.target.id==='editor-form'){event.preventDefault();await saveEditor();return;}
-  if(event.target.id==='ask-form'){event.preventDefault();const button=event.target.querySelector('button');button.disabled=true;try{await api('/api/faq/entries/'+encodeURIComponent(detailId)+'/questions',{method:'POST',body:JSON.stringify({body:$('ask-body').value})});$('ask-body').value='';questionPage=1000000;await loadQuestions();await refresh();toast('Вопрос отправлен.');}catch(e){toast(e.message);}finally{button.disabled=false;}return;}
+  if(event.target.id==='ask-form'){event.preventDefault();const button=event.target.querySelector('button');button.disabled=true;try{await api('/api/faq/entries/'+encodeURIComponent(detailId)+'/questions',{method:'POST',body:JSON.stringify({body:$('ask-body').value})});$('ask-body').value='';await loadQuestions(1000000);await refresh();toast('Вопрос отправлен.');}catch(e){toast(e.message);}finally{button.disabled=false;}return;}
   if(event.target.matches('.question-edit-form,.reply-form')){event.preventDefault();const form=event.target,button=form.querySelector('button[type="submit"]'),isReply=form.matches('.reply-form');button.disabled=true;try{
    await api('/api/faq/questions/'+form.dataset.questionId,{method:'PATCH',body:JSON.stringify({[isReply?'reply':'body']:form.querySelector('textarea').value,revision:Number(form.dataset.revision)})});
    if(isReply)editingReplyId=null;else editingQuestionId=null;await loadQuestions();toast(isReply?'Ответ модератора сохранён.':'Комментарий изменён.');

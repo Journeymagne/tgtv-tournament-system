@@ -98,9 +98,11 @@ function gameView(game, people) {
   return {
     ...game,
     players: (game.playerIds || [])
-      .map((id) => findUser(people, id))
+      .map((id) => publicUser(findUser(people, id)) ||
+        (game.sourceType === "challenge" && game.status === "completed"
+          ? { id, userId: null, hasProfile: false, name: "Deleted player" }
+          : null))
       .filter(Boolean)
-      .map(publicUser)
   };
 }
 

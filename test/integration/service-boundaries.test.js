@@ -237,6 +237,27 @@ test('scoped services share sessions, save prepared rounds and survive a tournam
     }
     finally { await db.end(); }
   }
+  await t.test('account deletion preserves challenge Elo for the tournaments role', async () => {
+    const accounts = new Client({ connectionString: environments(base, 'ci-services').accounts.DATABASE_URL });
+    const users = require('../../src/db/repositories/users');
+    const games = require('../../src/db/repositories/games');
+    const active = await users.insert(getPool(), { name: 'RemainingPlayer', passwordHash: 's:h', rating: 1000 });
+    const former = await users.insert(getPool(), { name: 'RemovedPlayer', passwordHash: 's:h', rating: 1200 });
+    const game = await games.insert(getPool(), { playerIds: [active.id, former.id] });
+    await require('../../src/api/games').applyElo(getPool(), game, active, former,
+      { winnerId: active.id, scores: { [active.id]: { total: 15 }, [former.id]: { total: 10 } } }, active.id);
+    await accounts.connect();
+    try {
+      await accounts.query('BEGIN; SET LOCAL search_path=accounts,public');
+      await require('../../src/api/admin').deleteUser({ client: accounts, user, params: { id: String(former.id) } });
+      await accounts.query('COMMIT');
+    } finally { await accounts.end(); }
+    const replayed = await ok(admin.post(`/api/admin/games/${game.id}/recalculate-rating`));
+    assert.equal(replayed.game.elo[active.id].delta, 24);
+    assert.equal(replayed.game.elo[former.id].before, 1200);
+    assert.equal(replayed.game.players[1].hasProfile, false);
+    assert.doesNotMatch(JSON.stringify(replayed.game), /RemovedPlayer/);
+  });
   const publicStats = await ok(createClient(origin).get('/api/statistics/kill-team?team=Kommandos'));
   assert.equal(publicStats.team, 'Kommandos');
   assert.equal(typeof publicStats.games, 'number');

@@ -12,9 +12,10 @@ function calculateElo(ratingA, ratingB, scoreA) {
 function frozenRatingParticipant(participant, recordedElo) {
   if (participant.isProxy || participant.userId != null || !(Number(participant.resultKey) > 0)) return participant;
   const recorded = recordedElo?.[participant.resultKey];
-  const before = Number(recorded?.before);
-  if (!recorded || !Number.isFinite(before)) return participant;
-  return { ...participant, fixedRating: before, recordedEntry: recorded };
+  const value = recorded?.before;
+  const before = typeof value === "string" && value.trim() ? Number(value) : value;
+  if (!Number.isFinite(before) || recorded.fixed) return participant;
+  return { ...participant, fixedRating: before };
 }
 
 // Result keys identify both registered players and guests; user IDs identify
@@ -34,9 +35,11 @@ function calculateParticipantElo(participants, ratings, result) {
   const beforeB = b.userId ? ratings.get(b.userId) : fixed(b);
   const scoreA = winner === a.resultKey ? 1 : winner === b.resultKey ? 0 : 0.5;
   const { deltaA, deltaB } = calculateElo(beforeA, beforeB, scoreA);
-  const entry = (participant, before, delta) => participant.userId
+  // A correction can change the winner. Only the deleted player's opening
+  // rating is frozen. Their updated result is displayed but never credited.
+  const entry = (participant, before, delta) => participant.userId || Number.isFinite(participant.fixedRating)
     ? { before, after: before + delta, delta }
-    : participant.recordedEntry || { before, after: before, delta: 0, fixed: true };
+    : { before, after: before, delta: 0, fixed: true };
   return {
     k: ELO_K,
     [a.resultKey]: entry(a, beforeA, deltaA),
