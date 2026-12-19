@@ -119,6 +119,10 @@ test('AO2026 migration retains XP, checked snapshots and activation on retries w
     assert.equal(second.byId.get('kt-192').status, 'review');
     assert.equal(second.byId.get('kt-287').status, 'review');
     assert.equal(second.active.filter(q => q.course === 'approved-ops-2026').length, 23);
+    // Replaying 154 reinstates its historical session constraint. Restore the
+    // current course list before other tests use this database.
+    await require('../../src/db/migrations/176_training_blades_of_khaine').up(client);
+    assert.equal((await catalogue.load(client)).revision, second.revision);
     await client.query('COMMIT');
   } catch (error) { await client.query('ROLLBACK'); throw error; }
   finally { client.release(); }
