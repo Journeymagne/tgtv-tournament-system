@@ -90,10 +90,13 @@ function rosterById(rosters, id) {
   return rosters.find((roster) => roster.id === Number(id)) || null;
 }
 
+// teamMembership is the user's current membership in the roster's team. A captain
+// or leader who has left the team keeps no rights over its rosters.
 function canEditRoster(user, roster, teamMembership) {
   if (!user) return false;
   if (canManageTournament(user, roster.tournamentId)) return true;
-  return roster.captainUserId === user.id || teamMembership?.role === "leader";
+  if (!teamMembership) return false;
+  return roster.captainUserId === user.id || teamMembership.role === "leader";
 }
 
 async function normalizeRosterMembers(client, team, values, { allowProxies = false, existingRoster = null, teamSize = 3, tournament = {} } = {}) {
@@ -748,7 +751,8 @@ async function getRoster({ client, user, params }) {
         && canManageTournament(user, tournament),
       canRename: !roster.isReserve && !["withdrawn", "finished"].includes(roster.status)
         && !["completed", "cancelled"].includes(tournament.status)
-        && canEditRoster(user, roster, teamLeader ? { role: "leader" } : null)
+        && canEditRoster(user, roster, myTeams.some((team) => team.id === roster.teamId)
+          ? { role: teamLeader ? "leader" : "member" } : null)
     },
     standing: { ...row, ...finalRow, rosterId: roster.id, roster: undefined },
     teamMatches: matches.map((match) => redactTeamMatch({
