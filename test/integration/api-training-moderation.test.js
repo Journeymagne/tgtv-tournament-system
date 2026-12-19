@@ -506,3 +506,36 @@ test('unanswered revisions refresh before grading and a moved question leaves it
   assert.equal(result.state.stats[q.id].attempts, 1);
   assert.equal(result.state.active.items[0].correct, true);
 });
+
+test('a course change pages through profiles and locks only the ones it updates', async () => {
+  const users = [];
+  for (let i = 0; i < 5; i += 1) users.push(await actor());
+  const ids = users.map(user => user.id);
+  const tiers = async () => (await pool.query('SELECT user_id,rank_tier FROM knowthykt.training_profiles WHERE user_id=ANY($1::int[]) ORDER BY user_id', [ids])).rows;
+  const initial = await tiers();
+  const stale = [users[0].id, users[2].id, users[4].id];
+  const stats = Object.fromEntries(bank.questions.map(q => [q.id, { attempts: 2, correct: 2, xp: q.difficulty * 20 }]));
+  // Offline accounts whose stored title lags behind their stats, spread over three pages.
+  await pool.query('UPDATE knowthykt.training_profiles SET stats=$2 WHERE user_id=ANY($1::int[])', [stale, JSON.stringify(stats)]);
+  const holder = await pool.connect(), worker = await pool.connect();
+  try {
+    await holder.query('BEGIN');
+    await holder.query('SELECT 1 FROM knowthykt.training_profiles WHERE user_id=ANY($1::int[]) FOR UPDATE', [[users[1].id, users[3].id]]);
+    await worker.query('BEGIN');
+    await worker.query("SET LOCAL lock_timeout='1s'");
+    const catalog = await require('../../src/db/repositories/training-catalog').load(worker, true);
+    await require('../../src/db/repositories/training').syncAllJourneys(worker, catalog, { batchSize: 2 });
+    await worker.query('COMMIT');
+  } finally {
+    await holder.query('ROLLBACK').catch(() => {});
+    await worker.query('ROLLBACK').catch(() => {});
+    holder.release();
+    worker.release();
+  }
+  const after = await tiers();
+  for (const row of after) {
+    const before = initial.find(item => item.user_id === row.user_id).rank_tier;
+    if (stale.includes(row.user_id)) assert.ok(row.rank_tier > before, `profile ${row.user_id} gains its earned title`);
+    else assert.equal(row.rank_tier, before);
+  }
+});

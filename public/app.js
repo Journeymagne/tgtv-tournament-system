@@ -3422,10 +3422,12 @@ function publicMatchMarkup(match, tournament = {}, actions = publicMatchActions(
 }
 
 function publicMatchActions(match, tournament = {}) {
-  const participantId = tournament.viewer?.participantId;
-  if (!state.me || match.isBye) return "";
-  if (!participantId) return "";
-  if (![match.participantAId, match.participantBId].includes(participantId)) return "";
+  const userId = state.me?.id;
+  if (!userId || match.isBye) return "";
+  // The server checks the player recorded for this match, which survives a
+  // replacement in the same seat, so the seat id alone is not enough.
+  if (![match.participantA?.userId, match.participantB?.userId].includes(userId)) return "";
+  if (tournament.status && tournament.status !== "in_progress") return "";
   if (match.status === "active") {
     return `<button class="small-button" data-public-tournament-result="${match.id}">${t("play.action.enterResult")}</button>`;
   }
