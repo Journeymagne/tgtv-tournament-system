@@ -1676,7 +1676,7 @@ async function overridePairingsAdmin({ client, user, params, body }) {
 async function applyFinalGameResult(client, tournament, game, result, submittedBy, replaceCompleted = false) {
   const gamesApi = require("./games");
   if (replaceCompleted && game.elo) await gamesApi.reverseElo(client, game);
-  if (result.technical || game.hasProxy || (replaceCompleted && game.ratingParticipants.some(p => !p.userId))) {
+  if (game.hasProxy || (replaceCompleted && game.ratingParticipants.some(p => !p.userId))) {
     const elo = await applyTournamentElo(client, tournament, game.ratingParticipants, result, replaceCompleted ? game.elo : null);
     return gamesRepo.saveFinalResult(client, game.id, {
       result: { ...result, confirmedBy: submittedBy, confirmedAt: nowIso() },

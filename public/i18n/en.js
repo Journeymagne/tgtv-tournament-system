@@ -474,7 +474,6 @@ const TGTV_I18N_EN = {
   "games.result.saveAction": "Save result",
   "games.result.technical.title": "Technical win",
   "games.result.technical.label": "technical win",
-  "games.result.technical.hint": "The 12-0 score is saved immediately. The match counts in full for the tournament. Personal Elo and kill team statistics stay unchanged.",
   "games.result.technical.action": "12-0 win: {name}",
   "games.result.technical.save": "Record 12-0",
   "games.result.technical.confirm": "Record a 12-0 technical win? Winner: {name}. Any score already entered for this match will be replaced.",

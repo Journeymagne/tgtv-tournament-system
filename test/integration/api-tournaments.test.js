@@ -4090,24 +4090,25 @@ for (const side of ["participantA", "participantB"]) test(`an organizer records 
   assert.equal(completed.result.scores[winner.userId].total, 12);
   assert.equal(completed.result.scores[loser.userId].total, 0);
   assert.equal(completed.result.challengeCredit, false);
-  assert.equal(completed.elo, null);
-  assert.deepEqual(await ratings(), initial);
+  assert.deepEqual([completed.elo[winner.userId].delta, completed.elo[loser.userId].delta], [16, -16]);
+  const change = async id => Number((await ratings()).find(p => p.id === id).rating_combined) - Number(initial.find(p => p.id === id).rating_combined);
+  assert.deepEqual([await change(winner.userId), await change(loser.userId)], [16, -16]);
   const row = id => saved.standings.find(item => item.participantId === id);
   assert.deepEqual([row(winner.id).matchPoints, row(winner.id).wins, row(winner.id).totalVp, row(winner.id).vpDiff], [3, 1, 12, 12]);
   assert.deepEqual([row(loser.id).matchPoints, row(loser.id).losses, row(loser.id).vpDiff], [0, 1, -12]);
 
-  // A later played game replays Elo history without rating the technical win.
+  // A later played game replays Elo history and keeps the technical win rated.
   const other = started.rounds[0].matches[1];
   await tournamentsApi.saveMatchResultAdmin({ client, user: root, params: { ...params, matchId: String(other.id) },
     body: { scores: scores(other.participantA.userId, other.participantB.userId) } });
-  const after = await ratings();
-  for (const id of [winner.userId, loser.userId]) assert.deepEqual(after.find(p => p.id === id), initial.find(p => p.id === id));
+  assert.deepEqual([await change(winner.userId), await change(loser.userId)], [16, -16]);
 
   // Correcting it back to a played result restores the ordinary scoring.
   const corrected = await save(root, { scores: scores(winner.userId, loser.userId) });
   const played = corrected.rounds[0].matches.find(item => item.id === match.id);
   assert.equal(played.result.technical, undefined);
-  assert.ok(played.elo);
+  assert.equal(played.elo[winner.userId].delta, 16);
+  assert.deepEqual([await change(winner.userId), await change(loser.userId)], [16, -16]);
 });
 
 test("a technical win does not wait for hidden pre-match choices", async () => {
@@ -4140,7 +4141,7 @@ for (const pairingType of ["shield_sword", "sword_shield_classic"]) test(`a tech
   for (const link of links) {
     const saved = await act(link, root, { technicalWinnerId: link.game.playerIds[0] }, "admin-save");
     assert.equal(saved.result.technical, true);
-    assert.equal(saved.elo, null);
+    assert.deepEqual(link.game.playerIds.map(id => saved.elo[id].delta), [16, -16]);
   }
   const data = await tournamentsApi.getAdmin({ client, user: root, params });
   const completed = data.teamMatches.find(item => item.id === match.id);

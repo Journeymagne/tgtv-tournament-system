@@ -7865,8 +7865,8 @@ function renderResultForm(gameId, options = {}) {
         ${debugRandomResultButtonMarkup()}
         <button class="primary-button" type="submit">${adminEdit ? t("games.result.saveAction") : t("games.result.submitAction")}</button>
       </form>
-      <div class="message" data-message></div>
       ${manualTournamentResult ? technicalWinPanel(game.players) : ""}
+      <div class="message" data-message></div>
     </section>
   `;
 
@@ -8049,7 +8049,6 @@ function technicalWinPanel(players) {
   return `
     <section class="killzone-panel technical-win-panel" data-technical-win-panel>
       <h3>${t("games.result.technical.title")}</h3>
-      <p class="muted">${t("games.result.technical.hint")}</p>
       <div class="row-actions">
         ${players.map((player) => `<button class="small-button" type="button" data-technical-win="${player.id}">${escapeHtml(t("games.result.technical.action", { name: player.name }))}</button>`).join("")}
       </div>
@@ -8166,8 +8165,8 @@ function renderTournamentResultForm(data, match, options = {}) {
         ${debugRandomResultButtonMarkup()}
         <button class="primary-button" type="submit">${admin ? t("tournaments.result.completeMatch") : t("games.result.submitAction")}</button>
       </form>
-      <div class="message" data-message></div>
       ${admin ? technicalWinPanel(game.players) : ""}
+      <div class="message" data-message></div>
     </section>
   `;
   setTournamentResultContent(panel, publicRoute);

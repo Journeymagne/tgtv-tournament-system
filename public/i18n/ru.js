@@ -479,7 +479,6 @@ const TGTV_I18N_RU = {
   "games.result.saveAction": "Сохранить результат",
   "games.result.technical.title": "Техническая победа",
   "games.result.technical.label": "техническая победа",
-  "games.result.technical.hint": "Счёт 12-0 сохранится сразу. В турнире матч засчитывается полностью. Личный Elo и статистика киллтимов не меняются.",
   "games.result.technical.action": "Победа 12-0: {name}",
   "games.result.technical.save": "Записать 12-0",
   "games.result.technical.confirm": "Записать техническую победу 12-0? Победитель: {name}. Введённый ранее счёт матча будет заменён.",

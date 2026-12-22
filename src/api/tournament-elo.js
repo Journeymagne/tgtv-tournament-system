@@ -6,7 +6,7 @@ const { HttpError } = require("../http/io");
 // recordedElo is the Elo of the result being corrected, if any. It keeps a deleted
 // opponent at the rating it had when the game was played.
 async function applyTournamentElo(client, tournament, sides, result, recordedElo = null) {
-  if (tournament.ratingPolicy !== "ranked" || result.technical) return null;
+  if (tournament.ratingPolicy !== "ranked") return null;
   const participants = sides.map((participant) => ({
     userId: participant.userId || null, resultKey: participantResultKey(participant), isProxy: Boolean(participant.isProxy)
   }));
