@@ -110,18 +110,6 @@ async function listForUser(client, userId) {
   return rows.map(mapTeam);
 }
 
-async function listAdministration(client) {
-  const { rows } = await client.query(
-    `SELECT pt.*, leader.name AS leader_name,
-            (SELECT COUNT(*)::int FROM player_team_memberships m
-             WHERE m.team_id = pt.id AND m.ended_at IS NULL) AS member_count
-     FROM player_teams pt
-     LEFT JOIN users leader ON leader.id = pt.leader_user_id
-     ORDER BY (pt.archived_at IS NOT NULL), pt.name_key, pt.id`
-  );
-  return rows.map((row) => ({ ...mapTeam(row), leaderName: row.leader_name || null }));
-}
-
 async function listLeaderboard(client, venueMode = "combined") {
   const mode = ["tts", "irl"].includes(venueMode) ? venueMode : "combined";
   // Count the initial 1000 points once, then add gains/losses from both venues.
@@ -367,7 +355,6 @@ module.exports = {
   findBySlug,
   listPublic,
   listForUser,
-  listAdministration,
   listLeaderboard,
   listMemberships,
   activeMembership,

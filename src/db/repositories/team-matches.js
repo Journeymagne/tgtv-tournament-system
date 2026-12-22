@@ -297,18 +297,6 @@ async function listGameLinksForMatches(client, teamMatchIds) {
   return rows.map(mapGameLink);
 }
 
-async function findByGameId(client, gameId) {
-  const { rows } = await client.query(
-    `SELECT tm.* FROM tournament_team_matches tm
-     JOIN tournament_team_match_games l ON l.team_match_id = tm.id
-     WHERE l.game_id = $1 FOR UPDATE OF tm`,
-    [gameId]
-  );
-  const match = mapTeamMatch(rows[0]);
-  if (match) match.games = await listGameLinks(client, match.id);
-  return match;
-}
-
 async function listCompletedForRatingReplay(client) {
   const { rows } = await client.query(
     `SELECT tm.*, t.venue_mode, ra.team_id AS team_a_id, rb.team_id AS team_b_id,
@@ -346,7 +334,6 @@ module.exports = {
   updateGamePoints,
   updateRoundTableMissions,
   listGameLinks,
-  findByGameId,
   listCompletedForRatingReplay,
   removeByRound
 };

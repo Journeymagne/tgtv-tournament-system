@@ -164,7 +164,6 @@ function select(label,key,value,items){return '<label>'+label+'<select data-fiel
 function check(label,key,value){return '<label class="checkbox"><input type="checkbox" data-field="'+key+'" '+(value?'checked':'')+'>'+label+'</label>'}
 function panel(title,body,meta=''){return '<section class="panel"><div class="panel-title">'+title+'<span>'+meta+'</span></div>'+body+'</section>'}
 function pathSet(obj,path,value){const keys=path.split('.');let t=obj;for(const key of keys.slice(0,-1))t=t[key];t[keys.at(-1)]=value}
-function pathGet(obj,path){return path.split('.').reduce((o,k)=>o[k],obj)}
 function refreshSectionCount(){
  const badge=$('#navigation [data-nav="'+section+'"] small');
  if(badge&&fixed())badge.textContent=data[section].filter(KTModel.isFilled).length+'/4';

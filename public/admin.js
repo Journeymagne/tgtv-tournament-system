@@ -1062,14 +1062,6 @@ function adminLiveTiebreakersForm(tournament) {
   `;
 }
 
-function adminTournamentParticipantsPanel(data) {
-  return `
-    <section class="admin-subpanel">
-      ${adminTournamentParticipantsContent(data)}
-    </section>
-  `;
-}
-
 const adminSoloTableDrafts = new Map();
 const adminSoloTableSaves = new Set();
 let adminSoloTableWrites = Promise.resolve();
@@ -1269,20 +1261,6 @@ function adminTournamentParticipantAdminRow(participant, data, options = {}) {
         ${canRemove ? `<button class="danger-button" data-admin-participant-remove="${participant.id}">${t("admin.tournament.participants.remove")}</button>` : ""}
       </div>
     </div>
-  `;
-}
-
-function adminTournamentStandingsPanel(data) {
-  return `
-    <section class="admin-subpanel">
-      <div class="panel-header">
-        <div>
-          <h3>${t("tournaments.tab.standings")}</h3>
-          <p class="muted">${standingsSubtitle(data.tournament || {})}</p>
-        </div>
-      </div>
-      ${publicStandingsTable(data)}
-    </section>
   `;
 }
 
@@ -1608,13 +1586,6 @@ function adminUsersResultsMarkup(users, options = {}) {
   const pageData = remotePage(users,options.special?state.adminSpecialUsersPagination:state.adminUsersPagination,options.special?state.adminSpecialUsersPage:state.adminUsersPage);
   state[options.special?'adminSpecialUsersPage':'adminUsersPage'] = pageData.currentPage;
   return '<div class="list">' + pageData.items.map(user => `<div class="row-card"><div class="row-main"><a href="/tournament#/administration/players/${user.id}" data-app-link class="text-link-button" data-profile-user="${user.id}">${escapeHtml(user.name)}</a><div class="row-meta">${adminUserRoleLabels(user)}${user.suspendedUntil && new Date(user.suspendedUntil) > new Date() ? ' · ' + adminLabel('Заблокирован','Suspended') : ''}</div></div><button class="small-button" data-role-user="${user.id}">${adminLabel('Управление','Manage')}</button></div>`).join('') + '</div>' + paginationMarkup(options.special?'admin-special-users':'admin-users',pageData,'leaderboard.users.pagination.users');
-}
-
-function renderAdmin() {
-  state.administrationContext = true;
-  state.view = "tournaments";
-  state.tournamentsTab = "admin";
-  renderTournaments();
 }
 
 function wireAdminUserControls() {

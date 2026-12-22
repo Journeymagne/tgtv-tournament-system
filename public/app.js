@@ -4954,19 +4954,6 @@ async function submitFeedback(event) {
   }
 }
 
-function scoreSummary(result, players) {
-  const [a, b] = players;
-  if (!a || !b || !result?.scores) return t("games.result.savedFallback");
-  const scoreA = result.scores[a.id];
-  const scoreB = result.scores[b.id];
-  if (!scoreA || !scoreB) return t("games.result.savedFallback");
-  const winner = result.winnerId ? players.find((p) => p.id === result.winnerId)?.name : t("tournaments.tiebreaker.draw");
-  const tiebreak = result.tiebreakers?.decidedBy
-    ? ` ${t("games.result.decidedBySuffix", { reason: tieBreakerLabel(result.tiebreakers.decidedBy) })}`
-    : "";
-  return `${a.name} ${scoreA.total} - ${b.name} ${scoreB.total} - ${winner}${tiebreak}`;
-}
-
 function tieBreakerLabel(value) {
   return {
     primary: t("games.result.tiebreaker.primary"),
@@ -7312,26 +7299,6 @@ function challengeTrackProgress(progress) {
   return progress?.tracks?.[state.challengeTab] || null;
 }
 
-function uniqueList(items) {
-  return items.reduce((list, item) => {
-    if (item && !list.includes(item)) list.push(item);
-    return list;
-  }, []);
-}
-
-function challengeUserCard(progress) {
-  const selected = Number(state.selectedChallengeUserId) === progress.user.id;
-  const percent = progress.total ? Math.round((progress.completedCount / progress.total) * 100) : 0;
-  const wildcards = progress.wildcards.filter((item) => item.status === "completed").length;
-  return `
-    <button class="challenge-user-card ${selected ? "active" : ""}" data-challenge-user="${progress.user.id}">
-      <span>${escapeHtml(progress.user.name)}</span>
-      <strong>${progress.completedCount}/${progress.total}</strong>
-      <small>${percent}% &middot; next: ${escapeHtml(progress.nextTeam || "Complete")} &middot; wildcards ${wildcards}/${progress.wildcards.length}</small>
-    </button>
-  `;
-}
-
 function challengeDetail(progress) {
   const progressLine = t("challenge.detail.progress", { completed: progress.completedCount, total: progress.total });
   const progressTail = progress.nextTeam
@@ -9641,13 +9608,6 @@ function participantUserLabel(participant) {
   return participant.user?.name
     ? t("admin.tournament.participants.tgtvUser", { name: participant.user.name })
     : t("admin.tournament.participants.tgtvUserId", { id: participant.userId });
-}
-
-function allowParticipantLink(tournament, participant, availableUsers) {
-  if (participant.userId) return false;
-  if (!availableUsers.length) return false;
-  if (["completed", "cancelled"].includes(tournament.status)) return false;
-  return !["withdrawn", "removed"].includes(participant.status);
 }
 
 function tournamentRulesValue(tournament) {

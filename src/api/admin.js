@@ -1,7 +1,6 @@
 const { opsForGame } = require("../../public/game-data");
 const { HttpError, ValidationError } = require("../http/io");
 const usersRepo = require("../db/repositories/users");
-const sessionsRepo = require("../db/repositories/sessions");
 const access = require("../db/repositories/access");
 const gamesRepo = require("../db/repositories/games");
 const games = require("./games");

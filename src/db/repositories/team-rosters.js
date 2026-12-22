@@ -174,24 +174,6 @@ async function update(client, id, patch) {
   return roster;
 }
 
-async function replaceMember(client, roster, slot, user, faction, actorUserId) {
-  const current = roster.members.find((member) => !member.endedAt && member.slot === slot);
-  if (current) {
-    await client.query(
-      `UPDATE tournament_team_roster_members
-       SET ended_at = NOW(), replaced_by_user_id = $2, changed_by_user_id = $3, updated_at = NOW()
-       WHERE id = $1`,
-      [current.id, user.id, actorUserId]
-    );
-  }
-  return insertMember(client, roster, {
-    userId: user.id,
-    slot,
-    displayNameSnapshot: user.name,
-    factionSnapshot: faction
-  }, actorUserId);
-}
-
 async function countMatches(client, rosterId) {
   const { rows } = await client.query(
     `SELECT COUNT(*)::int AS value FROM tournament_team_matches
@@ -209,17 +191,6 @@ async function remove(client, id) {
   return rowCount > 0;
 }
 
-async function setAllStatus(client, tournamentId, fromStatus, status) {
-  const { rows } = await client.query(
-    `UPDATE tournament_team_rosters
-     SET status = $3, started_at = CASE WHEN $3 = 'active' THEN NOW() ELSE started_at END,
-         finished_at = CASE WHEN $3 = 'finished' THEN NOW() ELSE finished_at END, updated_at = NOW()
-     WHERE tournament_id = $1 AND status = $2 RETURNING *`,
-    [tournamentId, fromStatus, status]
-  );
-  return rows.map(mapRoster);
-}
-
 module.exports = {
   mapRoster,
   mapRosterMember,
@@ -231,8 +202,6 @@ module.exports = {
   findById,
   maxSeed,
   update,
-  replaceMember,
   countMatches,
-  remove,
-  setAllStatus
+  remove
 };

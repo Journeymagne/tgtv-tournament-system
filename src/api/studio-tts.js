@@ -2,7 +2,6 @@ const { HttpError } = require("../http/io");
 const { siteOrigin } = require("../http/sites");
 const { COOKIE_SECURE } = require("../config");
 const { checkWrite, checkAccount } = require("./studio");
-const { validatePack } = require("../domain/studio-tts-pack");
 const { buildObject, importer } = require("../domain/studio-tts-object");
 const store = require("../db/repositories/studio-tts");
 const { tokenMesh } = require("../domain/studio-tts-mesh");

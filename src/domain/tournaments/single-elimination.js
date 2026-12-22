@@ -2,12 +2,6 @@ const { ValidationError } = require("../../http/io");
 const { MATCH_STATUSES, ROUND_STATUSES, SINGLE_ELIMINATION_SIZES } = require("./constants");
 const { seedParticipants } = require("./seeding");
 
-function nextPowerOfTwo(value) {
-  let size = 1;
-  while (size < value) size *= 2;
-  return size;
-}
-
 function roundCountFor(bracketSize) {
   return Math.log2(bracketSize);
 }
@@ -97,7 +91,6 @@ function buildSingleElimination(participants, requestedBracketSize = 8) {
 }
 
 module.exports = {
-  nextPowerOfTwo,
   seedSlotOrder,
   buildSingleElimination
 };

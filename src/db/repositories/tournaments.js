@@ -165,39 +165,6 @@ async function findBySlug(client, slug) {
   return mapWithProvider(client,rows[0]);
 }
 
-async function listPublished(client) {
-  const { rows } = await client.query(
-     `SELECT t.*, ${providerSummarySql('t.provider_id')},
-             CASE WHEN t.participant_mode = 'team'
-               THEN COALESCE(trc.roster_count, 0)
-               ELSE COALESCE(pc.participant_count, 0)
-             END::int AS participant_count,
-            COALESCE(rc.round_count, 0)::int AS round_count
-     FROM tournaments t
-     LEFT JOIN (
-       SELECT tournament_id, COUNT(*)::int AS participant_count
-       FROM tournament_participants
-       WHERE status NOT IN ('withdrawn', 'removed')
-       GROUP BY tournament_id
-      ) pc ON pc.tournament_id = t.id
-      LEFT JOIN (
-        SELECT tournament_id, COUNT(*)::int AS roster_count
-        FROM tournament_team_rosters
-        WHERE status <> 'withdrawn'
-        GROUP BY tournament_id
-      ) trc ON trc.tournament_id = t.id
-     LEFT JOIN (
-       SELECT tournament_id, COUNT(*)::int AS round_count
-       FROM tournament_rounds
-       GROUP BY tournament_id
-     ) rc ON rc.tournament_id = t.id
-     WHERE t.status = ANY($1::text[])
-     ORDER BY t.created_at DESC, t.id DESC`,
-    [PUBLISHED_STATUSES]
-  );
-  return rows.map(mapTournament);
-}
-
 async function listAdmin(client) {
   const { rows } = await client.query(
      `SELECT t.*, ${providerSummarySql('t.provider_id')},
@@ -274,7 +241,6 @@ module.exports = {
   findById,
   lockById,
   findBySlug,
-  listPublished,
   listAdmin,
   update,
   remove

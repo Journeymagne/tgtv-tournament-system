@@ -23,7 +23,6 @@ const teamMatchesRepo = require("../db/repositories/team-matches");
 const { tournamentSummaryView, tournamentTableView, gameView } = require("./views");
 const { applyTournamentElo } = require("./tournament-elo");
 const { recalculateCompletedGameRatings } = require("./rating-replay");
-const { matchScoreFor } = require("../domain/scoring");
 const { calculateElo, ELO_K } = require("../domain/elo");
 const { normalizeRosterName, teamNameKey, defaultRosterName } = require("../domain/player-teams");
 const { rosterForViewer } = require("../domain/tournaments/privacy");
@@ -462,23 +461,6 @@ async function updateRosterSeedsAdmin({ client, user, params, body }) {
   await audit(client, tournament, user, "roster_seed_update", { metadata: { rosterIds } });
   await clearPreparedRounds(client, tournament);
   return tournamentData(client, tournament, user, { includeAudit: true });
-}
-
-async function configureTeamTables(client, tournament, values) {
-  if (values !== undefined) {
-    if (tournament.teamTablesLocked) throw new HttpError(409, "Team tables are locked for this tournament");
-    validateTeamTables(values, tournament.venueMode, teamSizeFor(tournament));
-    const existing = await tablesRepo.listByTournament(client, tournament.id);
-    if (existing.length > teamSizeFor(tournament)) throw new ValidationError("Configure the correct number of team tables before continuing");
-    for (let i = 0; i < teamSizeFor(tournament); i += 1) {
-      const data = { killzone: values[i].killzone, deployment: Number(values[i].deployment) };
-      if (existing[i]) await tablesRepo.update(client, existing[i].id, data);
-      else await tablesRepo.insert(client, { tournamentId: tournament.id, ...data });
-    }
-  }
-  const tables = validateTeamTables(await tablesRepo.listByTournament(client, tournament.id), tournament.venueMode, teamSizeFor(tournament));
-  await tournamentsRepo.update(client, tournament.id, { teamTablesLocked: true });
-  return tables;
 }
 
 // Table IDs identify the three shared slots. Their terrain is snapshotted per

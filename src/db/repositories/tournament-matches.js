@@ -1,9 +1,7 @@
 const { providerSummarySql } = require('./tournaments');
 const {
   COMPACT_TOURNAMENT_COLUMNS,
-  TOURNAMENT_PARTICIPANT_COLUMNS,
   TOURNAMENT_MATCH_COLUMNS: COLUMNS,
-  TOURNAMENT_TABLE_COLUMNS,
   aliasColumns,
   mapTournament,
   mapTournamentParticipant,
@@ -97,36 +95,6 @@ async function listByRound(client, roundId) {
   return rows.map(mapTournamentMatch);
 }
 
-async function listActiveForUser(client, userId) {
-  const schema = await readMatchSchema(client);
-  const { rows } = await client.query(
-    `SELECT
-        row_to_json(tournament_row) AS tournament,
-        row_to_json(match_row) AS match,
-        row_to_json(participant_a_row) AS participant_a,
-        row_to_json(participant_b_row) AS participant_b,
-        row_to_json(table_row) AS tournament_table
-     FROM ${schema.relation} tm
-     JOIN tournaments t ON t.id = tm.tournament_id
-     JOIN tournament_participants pa ON pa.id = tm.participant_a_id
-     JOIN tournament_participants pb ON pb.id = tm.participant_b_id
-     LEFT JOIN tournament_tables tt ON tt.id = tm.table_id
-     CROSS JOIN LATERAL (SELECT ${tournamentProjection(schema, false)}) tournament_row
-     CROSS JOIN LATERAL (SELECT ${aliasColumns(COLUMNS, "tm")}) match_row
-     CROSS JOIN LATERAL (SELECT ${aliasColumns(TOURNAMENT_PARTICIPANT_COLUMNS, "pa")}) participant_a_row
-     CROSS JOIN LATERAL (SELECT ${aliasColumns(TOURNAMENT_PARTICIPANT_COLUMNS, "pb")}) participant_b_row
-     LEFT JOIN LATERAL (SELECT ${aliasColumns(TOURNAMENT_TABLE_COLUMNS, "tt")}) table_row ON tt.id IS NOT NULL
-     WHERE t.status = 'in_progress'
-       AND tm.status = ANY($2::text[])
-       AND tm.is_bye = FALSE
-       AND ((CASE WHEN tm.participant_snapshots ? pa.id::text THEN (tm.participant_snapshots -> pa.id::text ->> 'userId')::int ELSE pa.user_id END) = $1
-         OR (CASE WHEN tm.participant_snapshots ? pb.id::text THEN (tm.participant_snapshots -> pb.id::text ->> 'userId')::int ELSE pb.user_id END) = $1)
-     ORDER BY t.started_at DESC NULLS LAST, t.id DESC, tm.round_number, COALESCE(tm.bracket_position, tm.id), tm.id`,
-    [userId, ["active", "pending_confirmation"]]
-  );
-  return mapMatchLinks(rows);
-}
-
 function mapMatchLinks(rows) {
   return rows.map((row) => {
     const match = mapTournamentMatch(row.match);
@@ -165,30 +133,6 @@ async function listByGameIds(client, gameIds, options) {
     `${matchLinksQuery(await readMatchSchema(client), options)}
      WHERE tm.game_id = ANY($1::int[])`,
     [ids]
-  );
-  return mapMatchLinks(rows);
-}
-
-async function listCompletedUnlinked(client) {
-  return completedUnlinked(client);
-}
-
-async function listCompletedUnlinkedForUser(client, userId) {
-  return completedUnlinked(client, [userId]);
-}
-
-async function completedUnlinked(client, values = []) {
-  const forUser = values.length > 0;
-  const { rows } = await client.query(
-    `${matchLinksQuery(await readMatchSchema(client))}
-     WHERE tm.status = 'completed'
-       AND tm.is_bye = FALSE
-       AND tm.result IS NOT NULL
-       AND tm.game_id IS NULL
-       ${forUser ? `AND ((CASE WHEN tm.participant_snapshots ? pa.id::text THEN (tm.participant_snapshots -> pa.id::text ->> 'userId')::int ELSE pa.user_id END) = $1
-         OR (CASE WHEN tm.participant_snapshots ? pb.id::text THEN (tm.participant_snapshots -> pb.id::text ->> 'userId')::int ELSE pb.user_id END) = $1)` : ''}
-     ORDER BY COALESCE(tm.completed_at, tm.created_at) DESC, tm.id DESC`,
-    values
   );
   return mapMatchLinks(rows);
 }
@@ -281,10 +225,7 @@ module.exports = {
   lockById,
   listByTournament,
   listByRound,
-  listActiveForUser,
   listByGameIds,
-  listCompletedUnlinked,
-  listCompletedUnlinkedForUser,
   ratingPoliciesByGameIds,
   syncEloFromLinkedGames,
   update,

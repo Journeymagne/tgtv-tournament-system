@@ -29,9 +29,5 @@ function sessionItem(question) {
     answeredAt: null
   };
 }
-function sessionItems(mode, questionsInPool = questions.filter(question => !question.team)) {
-  const pool = questionsInPool.filter(question => mode === 'mixed' || question.difficulty === Number(mode));
-  return shuffled(pool).slice(0, 20).map(sessionItem);
-}
 
-module.exports = { questions, teamQuestions, courseQuestions, byId, BANK_VERSION, COMPATIBLE_VERSIONS, sessionItems, sessionItem, shuffled };
+module.exports = { questions, teamQuestions, courseQuestions, byId, BANK_VERSION, COMPATIBLE_VERSIONS, sessionItem, shuffled };
