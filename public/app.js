@@ -9422,7 +9422,7 @@ function tournamentStatsContent(data) {
       <dl class="kt-metric-strip">
         ${metricCard(t("tournaments.stats.completedGames"), games.length)}
         ${metricCard(t("tournaments.stats.tacOpsCount"), tacOps.length)}
-        ${metricCard(t("tournaments.stats.killTeamsCount"), teams.length)}
+        ${metricCard(t("tournaments.stats.killTeamsCount"), teams.filter((team) => !team.technical).length)}
         ${metricCard(t("tournaments.field.season"), seasonLabel(data.tournament?.seasonId), true)}
       </dl>
       <div class="tournament-stats-grid">
@@ -9491,7 +9491,9 @@ function tournamentKillTeamStats(games, picks = []) {
       // A technical win is its own entry in the tournament table. The registered
       // kill teams of both players keep only the games they actually played.
       const [winner, loser] = Number(game.result.winnerId) === Number(a.id) ? [a, b] : [b, a];
-      addTournamentStatLine(rowForFaction(t("games.result.technical.title")), winner, loser, game);
+      const row = rowForFaction(t("games.result.technical.title"));
+      row.technical = true;
+      addTournamentStatLine(row, winner, loser, game);
       continue;
     }
     const factionFor = player => {

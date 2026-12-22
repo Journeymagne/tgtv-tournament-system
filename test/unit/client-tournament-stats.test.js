@@ -128,5 +128,7 @@ test("a technical win is its own row in tournament statistics and leaves both ki
     assert.equal(row("Kommandos").matches, 1);
     assert.equal(row("Death Korps").matches, 1);
     assert.deepEqual(tacOps([technical(1)]), []);
+    const html = render({ tournament: { participantMode: "team" }, tournamentGames: [game(1, "completed"), technical(1)] });
+    assert.ok(html.includes(`<div>${i18n.t("tournaments.stats.killTeamsCount")}: 2</div>`));
   }
 });
