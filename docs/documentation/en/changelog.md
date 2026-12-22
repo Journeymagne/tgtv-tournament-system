@@ -2,6 +2,10 @@
 
 KT Companion release history, newest first.
 
+## 1.10.29 — 22 December 2026
+
+- Added the missing public Changelog entry for version 1.10.28, which introduced technical wins.
+
 ## 1.10.28 — 22 December 2026
 
 - Organizers and judges can record a 12-0 technical win for either player in an individual or team tournament match. The buttons are below the result form. The match counts in the standings, and ranked tournaments update personal Elo by the usual rules.
