@@ -24,6 +24,10 @@ function canManageTournamentUi(value) {
 function canManageGameUi(game) {
   return Boolean(state.me?.isAdmin || canManageTournamentUi(game?.tournament?.id || game?.teamTournamentGame?.tournamentId));
 }
+// An organizer who also plays opens the player's form of their own match.
+function canRecordTechnicalWin(game) {
+  return ["tournament_match", "team_match_game"].includes(game?.sourceType) && canManageGameUi(game);
+}
 function adminLabel(ru, en) {
   return i18n.getLocale() === 'ru' ? ru : en;
 }
@@ -4349,7 +4353,7 @@ function loadAdminUi() {
   if (adminUiPromise) return adminUiPromise;
   adminUiPromise = new Promise((resolve) => {
     const script = document.createElement("script");
-    script.src = "/admin.js?v=tournaments-1.10.28";
+    script.src = "/admin.js?v=tournaments-1.10.31";
     // Resolves either way: a failed load leaves the placeholder below in
     // charge, so the rest of the page still renders for the administrator.
     script.onload = () => resolve(window.TGTV_ADMIN || null);
@@ -7780,6 +7784,7 @@ function renderResultForm(gameId, options = {}) {
     : game.pendingResult?.submittedBy === state.me?.id ? game.pendingResult.result : null;
   const pack = opsForGame(game);
   const manualTournamentResult = adminEdit && ["tournament_match", "team_match_game"].includes(game.sourceType);
+  const technicalWin = manualTournamentResult || canRecordTechnicalWin(game);
   const missionLocked = Boolean(game.teamTournamentGame?.missionLocked);
   const allowTiebreakers = game.sourceType !== "team_match_game";
   const missionDefaults = missionLocked ? game.teamTournamentGame.mission : existingResult?.killzone || game.teamTournamentGame?.mission || {};
@@ -7865,7 +7870,7 @@ function renderResultForm(gameId, options = {}) {
         ${debugRandomResultButtonMarkup()}
         <button class="primary-button" type="submit">${adminEdit ? t("games.result.saveAction") : t("games.result.submitAction")}</button>
       </form>
-      ${manualTournamentResult ? technicalWinPanel(game.players) : ""}
+      ${technicalWin ? technicalWinPanel(game.players) : ""}
       <div class="message" data-message></div>
     </section>
   `;
@@ -7892,14 +7897,14 @@ function renderResultForm(gameId, options = {}) {
     fillDebugRandomResult(game.players, pack);
     refreshResultPreview();
   });
-  const saveResult = async (result) => {
+  const saveResult = async (result, asManager = adminEdit) => {
     try {
-      const path = adminEdit ? `/api/admin/games/${game.id}/result` : `/api/games/${game.id}/result`;
+      const path = asManager ? `/api/admin/games/${game.id}/result` : `/api/games/${game.id}/result`;
       const submitted = await api(path, { method: "POST", body: {
         ...result,
-        ...(adminEdit ? { expectedResultRevision: game.resultRevision } : {})
+        ...(asManager ? { expectedResultRevision: game.resultRevision } : {})
       } });
-      if (!adminEdit) {
+      if (!asManager) {
         window.alert(gameResultSubmissionMessage(submitted.game));
       }
       await refresh();
@@ -7908,7 +7913,7 @@ function renderResultForm(gameId, options = {}) {
       await loadGame(game.id);
       navigateBack(`/tournament#/games/${String(game.id).replace(/^tournament-match-/, "tournament-match/").replace(/^(\d+)$/, "game/$1")}`);
     } catch (err) {
-      if (adminEdit && err.status === 409) {
+      if (asManager && err.status === 409) {
         await loadGame(game.id);
         state.gameDetailMode = "";
         syncAppHash({ replace: true });
@@ -7917,7 +7922,7 @@ function renderResultForm(gameId, options = {}) {
       setMessage(err.message, true);
     }
   };
-  wireTechnicalWin(game.players, saveResult);
+  wireTechnicalWin(game.players, (result) => saveResult(result, true));
   resultForm.addEventListener("submit", (event) => {
     event.preventDefault();
     return saveResult({ ...approvedOpsPayloadFromForm(game.players), skipPreMatch: resultForm.dataset.skipPreMatch === "true" });
@@ -8084,6 +8089,7 @@ function renderTournamentResultForm(data, match, options = {}) {
     }
   }
   if (game.players.length !== 2) return;
+  const technicalWin = admin || canManageTournamentUi(tournament);
   const existingResult = match.result || match.pendingResult?.result || null;
   const pack = opsForGame(tournament);
   const missionDefaults = existingResult?.killzone || match.mission || {};
@@ -8165,7 +8171,7 @@ function renderTournamentResultForm(data, match, options = {}) {
         ${debugRandomResultButtonMarkup()}
         <button class="primary-button" type="submit">${admin ? t("tournaments.result.completeMatch") : t("games.result.submitAction")}</button>
       </form>
-      ${admin ? technicalWinPanel(game.players) : ""}
+      ${technicalWin ? technicalWinPanel(game.players) : ""}
       <div class="message" data-message></div>
     </section>
   `;
@@ -8192,9 +8198,9 @@ function renderTournamentResultForm(data, match, options = {}) {
     fillDebugRandomResult(game.players, pack);
     refreshResultPreview();
   });
-  const saveResult = async (result) => {
+  const saveResult = async (result, asManager = admin) => {
     try {
-      const path = admin
+      const path = asManager
         ? `/api/admin/tournaments/${tournament.id}/matches/${match.id}/result`
         : `/api/tournaments/${tournament.id}/matches/${match.id}/result`;
       const saved = await api(path, { method: "POST", body: {
@@ -8212,7 +8218,7 @@ function renderTournamentResultForm(data, match, options = {}) {
       setMessage(err.message, true);
     }
   };
-  wireTechnicalWin(game.players, saveResult);
+  wireTechnicalWin(game.players, (result) => saveResult(result, true));
   resultForm.addEventListener("submit", (event) => {
     event.preventDefault();
     return saveResult({ ...approvedOpsPayloadFromForm(game.players), skipPreMatch: resultForm.dataset.skipPreMatch === "true" });

@@ -2,6 +2,10 @@
 
 KT Companion release history, newest first.
 
+## 1.10.31 — 23 December 2026
+
+- Organizers and judges who also play in a tournament can record a technical win directly on the result page of their own match.
+
 ## 1.10.30 — 22 December 2026
 
 - Seven 12-0 results in Turbo: Unlimited are now marked as technical wins. Winners, points and Elo did not change.

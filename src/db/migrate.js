@@ -185,7 +185,8 @@ const MIGRATIONS = [
   require("./migrations/185_technical_win_release_notes"),
   require("./migrations/186_changelog_entry_release_notes"),
   require("./migrations/187_turbo_unlimited_technical_wins"),
-  require("./migrations/188_turbo_technical_wins_release_notes")
+  require("./migrations/188_turbo_technical_wins_release_notes"),
+  require("./migrations/189_player_form_technical_win_release_notes")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `
