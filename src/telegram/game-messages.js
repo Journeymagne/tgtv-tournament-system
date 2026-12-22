@@ -43,7 +43,9 @@ function resultLines(game,result,locale) {
   const lines=[];
   for(const player of game.players || []) {
     const score=result.scores[player.id]; if(!score) continue;
-    lines.push(`<b>${esc(player.name)}: ${score.total??'—'}</b>`,
+    lines.push(`<b>${esc(player.name)}: ${score.total??'—'}</b>`);
+    if(result.technical) continue;
+    lines.push(
       `Crit ${score.crit??'—'} · Kill ${score.kill??'—'} · Tac ${score.tac??'—'}`,
       'Primary Op: '+esc(fieldName(score.primary,locale))+` (+${score.primaryBonus??'—'})`);
     if(score.faction) lines.push(esc(factionName(score.faction)));
@@ -51,6 +53,7 @@ function resultLines(game,result,locale) {
   }
   const winner=game.players.find(player=>player.id===result.winnerId);
   lines.push(winner?t(locale,'Победитель: ','Winner: ')+esc(winner.name):t(locale,'Ничья','Draw'));
+  if(result.technical) lines.push(t(locale,'Техническая победа','Technical win'));
   if(result.tiebreakers?.enabled) {
     const labels={primary:'Primary Op',critTac:'Crit + Tac',apl:'APL',rollOff:t(locale,'Бросок','Roll-off')};
     lines.push(t(locale,'Критерий: ','Decided by: ')+(labels[result.tiebreakers.decidedBy] || 'APL'));

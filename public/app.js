@@ -3453,8 +3453,9 @@ function publicMatchScore(match, tournament) {
   const totalB = Number(scoreB.total || 0);
   const winnerParticipantId = match.result ? match.winnerParticipantId : match.pendingResult?.winnerParticipantId;
   const winner = [a, b].find((participant) => participant.id === winnerParticipantId);
+  const suffix = result.technical ? ` (${t("games.result.technical.label")})` : "";
   return winner
-    ? t("tournaments.match.wonSuffix", { score: `${totalA}-${totalB}`, name: winner.displayName })
+    ? `${t("tournaments.match.wonSuffix", { score: `${totalA}-${totalB}`, name: winner.displayName })}${suffix}`
     : `${totalA}-${totalB}`;
 }
 
@@ -4348,7 +4349,7 @@ function loadAdminUi() {
   if (adminUiPromise) return adminUiPromise;
   adminUiPromise = new Promise((resolve) => {
     const script = document.createElement("script");
-    script.src = "/admin.js?v=tournaments-1.10.25";
+    script.src = "/admin.js?v=tournaments-1.10.28";
     // Resolves either way: a failed load leaves the placeholder below in
     // charge, so the rest of the page still renders for the administrator.
     script.onload = () => resolve(window.TGTV_ADMIN || null);
@@ -6919,7 +6920,8 @@ function killTeamClassification(team) {
 
 function killTeamWinrateSummary(games, custom = false) {
   const stats = new Map();
-  const completedGames = games.filter((item) => item.status === "completed" && item.result);
+  // Kill teams did not play a technical win.
+  const completedGames = games.filter((item) => item.status === "completed" && item.result && !item.result.technical);
   let totalGames = 0;
   let countedGames = 0;
   let mirrorGames = 0;
@@ -6960,7 +6962,7 @@ function killTeamWinrateSummary(games, custom = false) {
 
 function tacOpWinrateSummary(games, filters = { classification: "all", team: "" }, excludeMirrors = true) {
   const stats = new Map();
-  const completedGames = games.filter((item) => item.status === "completed" && item.result);
+  const completedGames = games.filter((item) => item.status === "completed" && item.result && !item.result.technical);
   let totalPicks = 0;
   let totalGames = 0;
 
@@ -7038,7 +7040,7 @@ function teamDetailSummary(team, games, allTimeGames = games) {
   const recentGames = [];
   const totals = { games: 0, wins: 0, losses: 0, draws: 0, mirrorGames: 0 };
 
-  for (const game of games.filter((item) => item.status === "completed" && item.result)) {
+  for (const game of games.filter((item) => item.status === "completed" && item.result && !item.result.technical)) {
     const sides = gameScoreEntries(game).slice(0, 2);
     if (sides.length !== 2 || (!custom && sides.some(entry => entry.custom))) continue;
     if (sides.every(side => side.key === targetKey)) { totals.mirrorGames += 1; continue; }
@@ -7497,7 +7499,7 @@ function renderGameDetail(live = false) {
         ${killzoneReview(result, game)}
 
         <div class="score-grid">
-          ${(game.players || []).map((player) => reviewScoreCard(player, result.scores?.[player.id])).join("")}
+          ${(game.players || []).map((player) => reviewScoreCard(player, result.scores?.[player.id], result.technical)).join("")}
         </div>
         ${result.tiebreakers?.enabled ? tieBreakerReview(game, result) : ""}
         ${game.elo ? eloReview(game) : ""}
@@ -7862,8 +7864,9 @@ function renderResultForm(gameId, options = {}) {
         </section>
         ${debugRandomResultButtonMarkup()}
         <button class="primary-button" type="submit">${adminEdit ? t("games.result.saveAction") : t("games.result.submitAction")}</button>
-        <div class="message" data-message></div>
       </form>
+      <div class="message" data-message></div>
+      ${manualTournamentResult ? technicalWinPanel(game.players) : ""}
     </section>
   `;
 
@@ -7889,12 +7892,11 @@ function renderResultForm(gameId, options = {}) {
     fillDebugRandomResult(game.players, pack);
     refreshResultPreview();
   });
-  resultForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
+  const saveResult = async (result) => {
     try {
       const path = adminEdit ? `/api/admin/games/${game.id}/result` : `/api/games/${game.id}/result`;
       const submitted = await api(path, { method: "POST", body: {
-        ...approvedOpsPayloadFromForm(game.players), skipPreMatch: resultForm.dataset.skipPreMatch === "true",
+        ...result,
         ...(adminEdit ? { expectedResultRevision: game.resultRevision } : {})
       } });
       if (!adminEdit) {
@@ -7914,6 +7916,11 @@ function renderResultForm(gameId, options = {}) {
       }
       setMessage(err.message, true);
     }
+  };
+  wireTechnicalWin(game.players, saveResult);
+  resultForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    return saveResult({ ...approvedOpsPayloadFromForm(game.players), skipPreMatch: resultForm.dataset.skipPreMatch === "true" });
   });
   refreshResultPreview();
 }
@@ -8036,6 +8043,38 @@ function tournamentScoreForPlayer(existingResult, player) {
   };
 }
 
+// Rendered outside the result form, which stays hidden while players make their
+// pre-match choices: a no-show must be recordable at that point.
+function technicalWinPanel(players) {
+  return `
+    <section class="killzone-panel technical-win-panel" data-technical-win-panel>
+      <h3>${t("games.result.technical.title")}</h3>
+      <p class="muted">${t("games.result.technical.hint")}</p>
+      <div class="row-actions">
+        ${players.map((player) => `<button class="small-button" type="button" data-technical-win="${player.id}">${escapeHtml(t("games.result.technical.action", { name: player.name }))}</button>`).join("")}
+      </div>
+    </section>
+  `;
+}
+
+function wireTechnicalWin(players, save) {
+  const buttons = [...document.querySelectorAll("[data-technical-win]")];
+  for (const button of buttons) {
+    button.addEventListener("click", async () => {
+      const winner = players.find((player) => player.id === Number(button.dataset.technicalWin));
+      if (!winner || !await confirmAction({ title: t("games.result.technical.title"),
+        message: t("games.result.technical.confirm", { name: winner.name }),
+        confirmLabel: t("games.result.technical.save"), danger: false })) return;
+      buttons.forEach((item) => { item.disabled = true; });
+      try {
+        await save({ technicalWinnerId: winner.id });
+      } finally {
+        buttons.forEach((item) => { item.disabled = false; });
+      }
+    });
+  }
+}
+
 function renderTournamentResultForm(data, match, options = {}) {
   const { admin = false, publicRoute = false, returnTo = "" } = options;
   const tournament = data.tournament || {};
@@ -8126,8 +8165,9 @@ function renderTournamentResultForm(data, match, options = {}) {
         </section>
         ${debugRandomResultButtonMarkup()}
         <button class="primary-button" type="submit">${admin ? t("tournaments.result.completeMatch") : t("games.result.submitAction")}</button>
-        <div class="message" data-message></div>
       </form>
+      <div class="message" data-message></div>
+      ${admin ? technicalWinPanel(game.players) : ""}
     </section>
   `;
   setTournamentResultContent(panel, publicRoute);
@@ -8153,15 +8193,13 @@ function renderTournamentResultForm(data, match, options = {}) {
     fillDebugRandomResult(game.players, pack);
     refreshResultPreview();
   });
-  resultForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
+  const saveResult = async (result) => {
     try {
       const path = admin
         ? `/api/admin/tournaments/${tournament.id}/matches/${match.id}/result`
         : `/api/tournaments/${tournament.id}/matches/${match.id}/result`;
       const saved = await api(path, { method: "POST", body: {
-        ...approvedOpsPayloadFromForm(game.players), expectedGameId: match.gameId, expectedMatchRevision: match.resultRevision,
-        skipPreMatch: resultForm.dataset.skipPreMatch === "true"
+        ...result, expectedGameId: match.gameId, expectedMatchRevision: match.resultRevision
       } });
       const pending = findTournamentMatch(saved, match.id)?.status === "pending_confirmation";
       window.alert(t(pending ? "message.games.resultSubmittedPending" : "message.games.matchResultSaved"));
@@ -8174,6 +8212,11 @@ function renderTournamentResultForm(data, match, options = {}) {
       if (err.status === 409) await returnFromTournamentResult(tournament, publicRoute, returnTo);
       setMessage(err.message, true);
     }
+  };
+  wireTechnicalWin(game.players, saveResult);
+  resultForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    return saveResult({ ...approvedOpsPayloadFromForm(game.players), skipPreMatch: resultForm.dataset.skipPreMatch === "true" });
   });
   refreshResultPreview();
 }
@@ -8281,11 +8324,11 @@ function killzoneReview(result = {}, game) {
   return `<div class="killzone-review">${escapeHtml(text)} ${killOp}</div>`;
 }
 
-function reviewScoreCard(player, score = {}) {
+function reviewScoreCard(player, score = {}, technical = false) {
   return `
     <div class="score-card review-score-card">
       <h4>${playerNameMarkup(player)}</h4>
-      <div class="review-lines">
+      ${technical ? "" : `<div class="review-lines">
         ${metricRow(t("games.filter.teamLabel"), score.faction ? KTCustomKillTeams.display(canonicalKillTeamName(score.faction)) : "-")}
         ${metricRow(t("op.tac"), score.tacOp || "-")}
         ${metricRow(t("op.crit"), score.crit ?? 0)}
@@ -8293,7 +8336,7 @@ function reviewScoreCard(player, score = {}) {
         ${metricRow(t("op.kill"), score.kill ?? 0)}
         ${metricRow(t("games.result.tiebreaker.primary"), opLabels[score.primary] ? t(opLabels[score.primary]) : t("op.crit"))}
         ${metricRow(t("tournaments.review.primaryBonus"), score.primaryBonus ?? 0)}
-      </div>
+      </div>`}
       <div class="total-line">
         <span>${t("tournaments.score.total")}</span>
         <span>${score.total ?? 0} VP</span>
@@ -9063,7 +9106,7 @@ function resultHeadline(game, result) {
   const scoreText = winner
     ? winnerScoreText(winner, a, b, scoreA, scoreB)
     : `${scoreA.total}-${scoreB.total}`;
-  const suffix = tiebreakerSummary?.decidedBy ? ` ${t("games.result.decidedBySuffix", { reason: tieBreakerLabel(tiebreakerSummary.decidedBy) })}` : "";
+  const suffix = result.technical ? ` (${t("games.result.technical.label")})` : tiebreakerSummary?.decidedBy ? ` ${t("games.result.decidedBySuffix", { reason: tieBreakerLabel(tiebreakerSummary.decidedBy) })}` : "";
   return winner ? `${t("games.result.playerWon", { name: winner.name, score: scoreText })}${suffix}` : t("games.result.draw", { score: scoreText });
 }
 
@@ -9444,6 +9487,13 @@ function tournamentKillTeamStats(games, picks = []) {
   for (const game of games) {
     const [a, b] = game.players || [];
     if (!a || !b) continue;
+    if (game.result?.technical) {
+      // A technical win is its own entry in the tournament table. The registered
+      // kill teams of both players keep only the games they actually played.
+      const [winner, loser] = Number(game.result.winnerId) === Number(a.id) ? [a, b] : [b, a];
+      addTournamentStatLine(rowForFaction(t("games.result.technical.title")), winner, loser, game);
+      continue;
+    }
     const factionFor = player => {
       const score = game.result?.scores?.[player.id] || {};
       const raw = score.faction || score.killTeam || score.team || player.faction || "";
@@ -10331,6 +10381,7 @@ function teamMatchGamesMarkup(match, options = {}) {
       const vpB = visibleResult?.scores?.[playerBId]?.total ?? 0;
       const score = [
         visibleResult ? `${vpA}:${vpB} VP` : "",
+        visibleResult?.technical ? t("games.result.technical.label") : "",
         usesIndividualTeamPoints(match) ? "" : completed ? `${link.gamePointsA}:${link.gamePointsB} GP` : t("teams.results.notCounted")
       ].filter(Boolean).join(" · ");
       result = `<span class="match-result-state" data-result-state="${resultState}">${[status, score].filter(Boolean).map(escapeHtml).join(" · ")}</span>`;

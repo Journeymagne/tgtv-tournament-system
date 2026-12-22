@@ -2816,6 +2816,8 @@ tr:last-child td {
   outline-offset: 3px;
 }
 
+.technical-win-panel { margin-top: 16px; }
+
 .killzone-panel h3 {
   margin: 0 0 12px;
 }

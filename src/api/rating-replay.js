@@ -55,6 +55,7 @@ function inferBaseRatings(
 }
 
 function isRankedGame(game, tournamentPolicies) {
+  if (game.result?.technical) return false;
   if (game.sourceType === "challenge") return true;
   if (game.sourceType === "tournament_match") {
     return game.tournament?.ratingPolicy === "ranked" || tournamentPolicies.get(game.id) === "ranked";

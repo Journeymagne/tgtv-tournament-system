@@ -27,7 +27,7 @@ const { matchParticipant, participantResultKey, winnerParticipantIdFromResult, a
 const { parseKillzone } = require("../domain/scoring");
 const { applyTournamentElo } = require("./tournament-elo");
 const { registrationCatalog, hasRegisteredCustomTeams } = require("../db/repositories/approved-kill-teams");
-const { normalizeFactions, registeredFactions, calculateTournamentResult, validateResultFactions } = require("../domain/tournaments/factions");
+const { normalizeFactions, registeredFactions, calculateTournamentResult, calculateTournamentTechnicalResult, validateResultFactions } = require("../domain/tournaments/factions");
 const { usesSharedTeamTables, teamSizeFor } = require("../domain/team-tournaments");
 const { tournamentSlug } = require("../domain/tournaments/slug");
 const { decodeDataUrl, contentVersion } = require("../domain/data-url");
@@ -1876,7 +1876,7 @@ function resultForTournament(tournament, result, confirmedBy) {
     ...result,
     confirmedBy,
     confirmedAt: confirmedBy ? nowIso() : null,
-    challengeCredit: tournament.challengeCreditPolicy === "count"
+    challengeCredit: tournament.challengeCreditPolicy === "count" && !result.technical
   };
 }
 
@@ -2674,9 +2674,14 @@ async function saveMatchResultAdmin({ client, user, params, body }) {
   const participants = await participantsRepo.lockByTournament(client, tournament.id);
   const { participantA, participantB } = await resolveTournamentResultSides(client, match, participants);
   assertTournamentResultContext(body, match, { participantA, participantB });
-  body = await preMatchResultBody(client, tournament, match, body, [participantA, participantB], { skipUnrevealed: body.skipPreMatch === true });
-  const result = calculateTournamentResult(body, tournament, [participantA, participantB]);
-  validateResultFactions(tournament, result, [participantA, participantB]);
+  let result;
+  if (body.technicalWinnerId != null) {
+    result = calculateTournamentTechnicalResult(body, [participantA, participantB]);
+  } else {
+    body = await preMatchResultBody(client, tournament, match, body, [participantA, participantB], { skipUnrevealed: body.skipPreMatch === true });
+    result = calculateTournamentResult(body, tournament, [participantA, participantB]);
+    validateResultFactions(tournament, result, [participantA, participantB]);
+  }
   const completed = await completeMatch(client, tournament, match, participants, user, result, user.id, {
     replaceCompleted, adminSave: true
   });

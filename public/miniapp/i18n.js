@@ -133,6 +133,7 @@
     "Вернуть на исправление": "Request correction",
     "Ожидаем подтверждение другой стороны. Обновление появится автоматически.": "Awaiting the other side’s confirmation. Updates will appear automatically.",
     "Очки по операциям": "Operation scores",
+    "Техническая победа": "Technical win",
     "Игрок": "Player",
     "Бонус": "Bonus",
     "Другие игры": "Other games",

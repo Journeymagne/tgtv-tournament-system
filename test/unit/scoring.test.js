@@ -6,6 +6,7 @@ const {
   parseKillzone,
   calculateTieBreakers,
   calculateSubmittedResult,
+  calculateTechnicalResult,
   matchScoreFor
 } = require("../../src/domain/scoring");
 const { ValidationError } = require("../../src/http/io");
@@ -179,4 +180,22 @@ test("matchScoreFor переводит результат в очки для Elo
   assert.equal(matchScoreFor({ winnerId: 1 }, 1, 2), 1);
   assert.equal(matchScoreFor({ winnerId: 2 }, 1, 2), 0);
   assert.equal(matchScoreFor({ winnerId: null }, 1, 2), 0.5);
+});
+
+test("техническая победа даёт 12-0 любой из сторон без киллтима и очков операций", () => {
+  for (const [winner, loser] of [[7, -3], [-3, 7]]) {
+    const result = calculateTechnicalResult(winner, 7, -3);
+    assert.equal(result.technical, true);
+    assert.equal(result.winnerId, winner);
+    assert.equal(result.scores[winner].total, 12);
+    assert.equal(result.scores[loser].total, 0);
+    assert.equal(result.scores[winner].faction, "");
+    assert.equal(result.scores[winner].primaryBonus, 0);
+    assert.equal(matchScoreFor(result, winner, loser), 1);
+  }
+  for (const winner of [8, "7", 0, true]) assert.throws(() => calculateTechnicalResult(winner, 7, -3), ValidationError);
+});
+
+test("обычная отправка результата не может записать техническую победу", () => {
+  assert.throws(() => calculateSubmittedResult({ technicalWinnerId: 1, scores: {} }, 1, 2), ValidationError);
 });

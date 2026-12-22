@@ -31,7 +31,7 @@ const { teamGamePermissions, teamGameNeedsConfirmation } = require("../domain/te
 const { participantResultKey } = require("../domain/tournaments/results");
 const { buildTeamIndividualStandings } = require("../domain/team-individual-standings");
 const { registrationCatalog } = require("../db/repositories/approved-kill-teams");
-const { normalizeFactions, registeredFactions, gameFactionChoices, calculateTournamentResult, validateResultFactions } = require("../domain/tournaments/factions");
+const { normalizeFactions, registeredFactions, gameFactionChoices, calculateTournamentResult, calculateTournamentTechnicalResult, validateResultFactions } = require("../domain/tournaments/factions");
 const { applyWtcDoublesSelection } = require('../domain/wtc-doubles');
 const {
   teamSizeFor,
@@ -1676,7 +1676,7 @@ async function overridePairingsAdmin({ client, user, params, body }) {
 async function applyFinalGameResult(client, tournament, game, result, submittedBy, replaceCompleted = false) {
   const gamesApi = require("./games");
   if (replaceCompleted && game.elo) await gamesApi.reverseElo(client, game);
-  if (game.hasProxy || (replaceCompleted && game.ratingParticipants.some(p => !p.userId))) {
+  if (result.technical || game.hasProxy || (replaceCompleted && game.ratingParticipants.some(p => !p.userId))) {
     const elo = await applyTournamentElo(client, tournament, game.ratingParticipants, result, replaceCompleted ? game.elo : null);
     return gamesRepo.saveFinalResult(client, game.id, {
       result: { ...result, confirmedBy: submittedBy, confirmedAt: nowIso() },
@@ -1777,9 +1777,14 @@ async function handleGameRequest(context, action) {
       if (rounds.some(round => round.roundNumber > match.roundNumber)) throw new HttpError(409, "Roll back later rounds before correcting this result");
     }
     if (!["open", "pending_confirmation", "completed"].includes(game.status)) throw new HttpError(409, "This game result cannot be edited");
-    const input = await require("./pre-match").resultBody(client, game, resultBody, tournament, participants, { skipUnrevealed: body.skipPreMatch === true });
-    const result = calculateTournamentResult(input, tournament, participants);
-    validateResultFactions(tournament, result, participants);
+    let result;
+    if (body.technicalWinnerId != null) {
+      result = calculateTournamentTechnicalResult(body, participants);
+    } else {
+      const input = await require("./pre-match").resultBody(client, game, resultBody, tournament, participants, { skipUnrevealed: body.skipPreMatch === true });
+      result = calculateTournamentResult(input, tournament, participants);
+      validateResultFactions(tournament, result, participants);
+    }
     await applyFinalGameResult(client, tournament, game, result, user.id, game.status === "completed");
     await recalculateCompletedGameRatings(client);
     await recomputeTeamMatch(client, match.id);

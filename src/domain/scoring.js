@@ -100,7 +100,32 @@ function calculateTieBreakers(input, playerAId, playerBId, scoreA, scoreB) {
   };
 }
 
+const TECHNICAL_WIN_SCORE = 12;
+
+// Nobody played this match, so neither side has a kill team or operation points.
+function calculateTechnicalResult(winnerId, playerAId, playerBId) {
+  if (![playerAId, playerBId].includes(winnerId)) {
+    throw new ValidationError("Choose one of the two match players as the technical winner");
+  }
+  const score = total => ({
+    crit: 0, kill: 0, tac: 0, faction: "", tacOp: "", primary: "crit", primaryScore: 0, primaryBonus: 0, total
+  });
+  return {
+    technical: true,
+    winnerId,
+    scores: {
+      [playerAId]: score(winnerId === playerAId ? TECHNICAL_WIN_SCORE : 0),
+      [playerBId]: score(winnerId === playerBId ? TECHNICAL_WIN_SCORE : 0)
+    },
+    killzone: null,
+    tiebreakers: null
+  };
+}
+
 function calculateSubmittedResult(body, playerAId, playerBId, pack = null, registeredFactions = []) {
+  if (body.technicalWinnerId != null) {
+    throw new ValidationError("Only a tournament organizer can record a technical win");
+  }
   const scoresByUser = body.scores || {};
   const scoreA = calculateApprovedOps(scoresByUser[playerAId] || {}, registeredFactions[0]);
   const scoreB = calculateApprovedOps(scoresByUser[playerBId] || {}, registeredFactions[1]);
@@ -142,5 +167,6 @@ module.exports = {
   parseKillzone,
   calculateTieBreakers,
   calculateSubmittedResult,
+  calculateTechnicalResult,
   matchScoreFor
 };

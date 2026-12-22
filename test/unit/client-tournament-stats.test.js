@@ -115,3 +115,18 @@ test("empty tournaments still render the combined statistics table and faction l
   assert.match(html, /&lt;img src=x&gt;/);
   assert.doesNotMatch(html, /<img src=x>/);
 });
+
+test("a technical win is its own row in tournament statistics and leaves both kill teams untouched", () => {
+  for (const [locale, label] of [["en", "Technical win"], ["ru", "Техническая победа"]]) {
+    i18n.setLocale(locale);
+    const technical = winnerId => ({ ...game(10 + winnerId, "completed"), result: { technical: true, winnerId, scores: {
+      1: { total: winnerId === 1 ? 12 : 0, faction: "" }, 2: { total: winnerId === 2 ? 12 : 0, faction: "" } } } });
+    const rows = results([game(1, "completed"), technical(1), technical(2)]);
+    const row = name => rows.find(item => item.name === name);
+    assert.equal(rows.length, 3);
+    assert.deepEqual([row(label).matches, row(label).wins, row(label).losses, row(label).totalVp, row(label).vpDiff], [2, 2, 0, 24, 24]);
+    assert.equal(row("Kommandos").matches, 1);
+    assert.equal(row("Death Korps").matches, 1);
+    assert.deepEqual(tacOps([technical(1)]), []);
+  }
+});

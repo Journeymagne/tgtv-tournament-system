@@ -268,7 +268,8 @@
     else if (game.status === "pending_confirmation" && !game.resultPermissions.canSubmit) html += `<p class="notice">${tr("Ожидаем подтверждение другой стороны. Обновление появится автоматически.")}</p>`;
     if (game.resultPermissions.canSubmit) html += scoreForm(game);
     else if (game.tournament?.tacOpChoice === true && uses2026(game) && game.status === "open" && game.players.some(playerIsMe)) html += '<div id="player-pre-match"></div>';
-    if (points) html += `<details><summary>${tr("Очки по операциям")}</summary><div id="operation-scores">${operationScores(game)}</div></details>`;
+    if (game.result?.technical) html += `<p class="notice">${tr("Техническая победа")}</p>`;
+    else if (points) html += `<details><summary>${tr("Очки по операциям")}</summary><div id="operation-scores">${operationScores(game)}</div></details>`;
     if (games.length > 1) html += `<div class="section-title"><h2>${tr("Другие игры")}</h2></div><div data-games-surface="otherGames">${games.filter(g => g.id !== game.id).slice(0, 8).map(matchLink).join("")}</div>`;
     return html;
   }

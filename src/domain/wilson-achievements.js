@@ -14,7 +14,7 @@ function playerAchievements(games, userId) {
   if (!Number.isSafeInteger(userId) || userId <= 0) return [];
   const records = new Map();
   for (const game of games) {
-    if (game.status !== 'completed' || !game.result || game.players?.length !== 2) continue;
+    if (game.status !== 'completed' || !game.result || game.result.technical || game.players?.length !== 2) continue;
     const entries = game.players.map(player => ({ player,
       team: canonicalKillTeam(scoreTeam(game.result.scores?.[player.id] || {}) || scoreTeam(player)) }));
     if (entries.some(entry => !entry.team) || entries[0].team === entries[1].team) continue;

@@ -4063,3 +4063,88 @@ test("team registration validates the roster's answers before creating its entry
   const publicView = await tournamentsApi.getPublic({ client, user: null, params: { slug: tournament.slug } });
   assert.ok(!JSON.stringify(publicView).includes("Team registration private note"));
 });
+
+for (const side of ["participantA", "participantB"]) test(`an organizer records a 12-0 technical win for ${side}`, async () => {
+  const { started, params } = await reviewSoloCup(4, { ratingPolicy: "ranked", challengeCreditPolicy: "count" });
+  const match = started.rounds[0].matches[0];
+  const winner = match[side], loser = match[side === "participantA" ? "participantB" : "participantA"];
+  const matchParams = { ...params, matchId: String(match.id) };
+  const save = (user, body) => tournamentsApi.saveMatchResultAdmin({ client, user, params: matchParams, body });
+  const ratings = async () => (await client.query("SELECT id, rating_tts, rating_irl, rating_combined FROM users ORDER BY id")).rows;
+  const initial = await ratings();
+
+  // Players cannot award it, and the winner must belong to the match.
+  await assert.rejects(tournamentsApi.submitResult({ client, user: { id: winner.userId }, params: matchParams,
+    body: { technicalWinnerId: winner.userId } }), { status: 400 });
+  await assert.rejects(save({ id: winner.userId }, { technicalWinnerId: winner.userId }), { status: 403 });
+  await assert.rejects(save(root, { technicalWinnerId: root.id }), { status: 400 });
+
+  // It also replaces a result that was already rated.
+  await save(root, { scores: scores(loser.userId, winner.userId) });
+  assert.notDeepEqual(await ratings(), initial);
+  const saved = await save(root, { technicalWinnerId: winner.userId });
+  const completed = saved.rounds[0].matches.find(item => item.id === match.id);
+  assert.equal(completed.status, "completed");
+  assert.equal(completed.winnerParticipantId, winner.id);
+  assert.equal(completed.result.technical, true);
+  assert.equal(completed.result.scores[winner.userId].total, 12);
+  assert.equal(completed.result.scores[loser.userId].total, 0);
+  assert.equal(completed.result.challengeCredit, false);
+  assert.equal(completed.elo, null);
+  assert.deepEqual(await ratings(), initial);
+  const row = id => saved.standings.find(item => item.participantId === id);
+  assert.deepEqual([row(winner.id).matchPoints, row(winner.id).wins, row(winner.id).totalVp, row(winner.id).vpDiff], [3, 1, 12, 12]);
+  assert.deepEqual([row(loser.id).matchPoints, row(loser.id).losses, row(loser.id).vpDiff], [0, 1, -12]);
+
+  // A later played game replays Elo history without rating the technical win.
+  const other = started.rounds[0].matches[1];
+  await tournamentsApi.saveMatchResultAdmin({ client, user: root, params: { ...params, matchId: String(other.id) },
+    body: { scores: scores(other.participantA.userId, other.participantB.userId) } });
+  const after = await ratings();
+  for (const id of [winner.userId, loser.userId]) assert.deepEqual(after.find(p => p.id === id), initial.find(p => p.id === id));
+
+  // Correcting it back to a played result restores the ordinary scoring.
+  const corrected = await save(root, { scores: scores(winner.userId, loser.userId) });
+  const played = corrected.rounds[0].matches.find(item => item.id === match.id);
+  assert.equal(played.result.technical, undefined);
+  assert.ok(played.elo);
+});
+
+test("a technical win does not wait for hidden pre-match choices", async () => {
+  const { started, params } = await reviewSoloCup(4, { tacOpChoice: true, approvedOpsId: "approved-ops-2026" });
+  const match = started.rounds[0].matches[0];
+  const matchParams = { ...params, matchId: String(match.id) };
+  await assert.rejects(tournamentsApi.saveMatchResultAdmin({ client, user: root, params: matchParams,
+    body: { scores: scores(match.participantA.userId, match.participantB.userId) } }), { status: 409 });
+  const saved = await tournamentsApi.saveMatchResultAdmin({ client, user: root, params: matchParams,
+    body: { technicalWinnerId: match.participantB.userId } });
+  assert.equal(saved.rounds[0].matches[0].winnerParticipantId, match.participantBId);
+});
+
+for (const pairingType of ["shield_sword", "sword_shield_classic"]) test(`a technical win counts as a 12-0 game in a ${pairingType} team match`, async () => {
+  const { params, started } = await reviewTeamCup(pairingType, false);
+  await tournamentsApi.updateAdmin({ client, user: root, params, body: { tacOpChoice: true } });
+  const match = started.teamMatches[0];
+  const paired = await inTransaction(client, () => teamTournamentsApi.manualPairings({ client, user: root,
+    params: { ...params, matchId: String(match.id) }, body: { pairings: match.rosterA.members.map((member, index) => ({
+      rosterAMemberId: member.id, rosterBMemberId: match.rosterB.members[index].id,
+      tableId: match.tableIds[index], mission: match.missions[index].critOp
+    })) } }));
+  const links = paired.teamMatch.games;
+  const act = (link, user, body, action) => inTransaction(client, () => teamTournamentsApi.handleGameRequest({ client, user,
+    params: { id: String(link.gameId) }, body }, action));
+  const [a] = links[0].game.playerIds;
+  await assert.rejects(act(links[0], { id: a }, { technicalWinnerId: a }, "submit"), error => [400, 409].includes(error.status));
+  await assert.rejects(act(links[0], { id: a }, { technicalWinnerId: a }, "admin-save"), { status: 403 });
+  await assert.rejects(act(links[0], root, { technicalWinnerId: root.id }, "admin-save"), { status: 400 });
+  for (const link of links) {
+    const saved = await act(link, root, { technicalWinnerId: link.game.playerIds[0] }, "admin-save");
+    assert.equal(saved.result.technical, true);
+    assert.equal(saved.elo, null);
+  }
+  const data = await tournamentsApi.getAdmin({ client, user: root, params });
+  const completed = data.teamMatches.find(item => item.id === match.id);
+  assert.equal(completed.phase, "completed");
+  assert.deepEqual([completed.teamTournamentPointsA, completed.teamTournamentPointsB], pairingType === "shield_sword" ? [2, 0] : [9, 0]);
+  if (pairingType === "shield_sword") assert.deepEqual([completed.teamGamePointsA, completed.teamGamePointsB], [60, 0]);
+});

@@ -264,3 +264,10 @@ test("summary API isolates Studio games, merges historic titles by publication a
   assert.deepEqual(official.provisionalPlayers.map(row => [row.userId, row.games]), [[1, 1]]);
   assert.equal((await request(different)).losses, 1);
 });
+
+test("technical wins stay out of kill team statistics", () => {
+  const technical = game(2);
+  technical.result = { ...technical.result, technical: true };
+  assert.deepEqual(eligibleGames([game(1), technical], null, new Set()).map(item => item.id), [1]);
+  assert.equal(summarizeTeam(team, [game(1), technical], season).games, 1);
+});

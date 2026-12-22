@@ -10,7 +10,8 @@ function inSeason(game, season) {
   return gameInSeason(game, season);
 }
 function eligibleGames(games, season, publishedTournamentIds) {
-  return games.filter(game => game.status === "completed" && game.result &&
+  // Kill teams did not play a technical win.
+  return games.filter(game => game.status === "completed" && game.result && !game.result.technical &&
     (!TOURNAMENT_SOURCES.has(game.sourceType) || publishedTournamentIds.has(game.tournament?.id)) &&
     inSeason(game, season));
 }
@@ -50,7 +51,7 @@ function aggregateTeam(team, games, season) {
   const targetKey = factionKey(team);
   const players = new Map(), tacOps = new Map();
   for (const game of games) {
-    if ((game.players || []).length < 2) continue;
+    if (game.result.technical || (game.players || []).length < 2) continue;
     const entries = game.players.slice(0, 2).map(player => {
       const score = game.result.scores?.[player.id] || {};
       return { player, score, team: playedTeam(game, player) };

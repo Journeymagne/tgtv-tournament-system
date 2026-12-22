@@ -79,3 +79,9 @@ test('ranking uses Wilson and selects five players after ordering all candidates
   assert.ok(top[0].wilsonScore > orderSummary(summary).provisionalPlayers[0].wilsonScore);
   assert.equal(orderSummary(summary, { playerSort: 'winRate', playerDirection: 'desc' }).topPlayers[0].userId, 1);
 });
+
+test('technical wins do not count towards kill team mastery', () => {
+  const technical = record(50, 50).map(item => ({ ...item, result: { ...item.result, technical: true } }));
+  assert.ok(playerAchievements(record(50, 50), 1).length > 0);
+  assert.deepEqual(playerAchievements(technical, 1), []);
+});

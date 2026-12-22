@@ -1,7 +1,7 @@
 const { ValidationError } = require("../../http/io");
 const { requireKillTeam } = require("../kill-teams");
 const customTeams = require("../../../public/custom-kill-teams");
-const { calculateSubmittedResult } = require("../scoring");
+const { calculateSubmittedResult, calculateTechnicalResult } = require("../scoring");
 const { opsForGame } = require("../../../public/game-data");
 const { participantResultKey } = require("./results");
 
@@ -52,6 +52,11 @@ function calculateTournamentResult(body, tournament, participants) {
   return calculateSubmittedResult(body, a, b, opsForGame(tournament), scoringFactions(tournament, participants));
 }
 
+function calculateTournamentTechnicalResult(body, participants) {
+  const [a, b] = participants.map(participantResultKey);
+  return calculateTechnicalResult(body.technicalWinnerId, a, b);
+}
+
 function gameFactionChoices(tournament, factions = [], snapshot) {
   if (tournament.swapLimit > 0 || tournament.factionCount > 1 || (tournament.customAllowed && factions.some(customTeams.parse))) return { factions };
   // An organizer may switch a live seat from a custom team back to an official one.
@@ -70,4 +75,4 @@ function validateResultFactions(tournament, result, participants) {
   }
 }
 
-module.exports = { normalizeFactionCount, registeredFactions, normalizeFactions, gameFactionChoices, scoringFactions, calculateTournamentResult, validateResultFactions };
+module.exports = { normalizeFactionCount, registeredFactions, normalizeFactions, gameFactionChoices, scoringFactions, calculateTournamentResult, calculateTournamentTechnicalResult, validateResultFactions };

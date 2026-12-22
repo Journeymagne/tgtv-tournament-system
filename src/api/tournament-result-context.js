@@ -63,6 +63,7 @@ function assertTournamentResultContext(body, match, sides) {
       (!Number.isSafeInteger(body.expectedGameId) || body.expectedGameId !== match.gameId)) {
     throw new HttpError(409, "The tournament game changed. Reopen its result form");
   }
+  if (body.technicalWinnerId != null) return;
   const expected = [participantResultKey(sides.participantA), participantResultKey(sides.participantB)].map(String);
   const scores = body.scores;
   if (!scores || typeof scores !== "object" || Array.isArray(scores) ||
