@@ -1,5 +1,6 @@
 const { HttpError } = require("../http/io");
 const usersRepo = require("../db/repositories/users");
+const { seasonRecord } = require("../db/repositories/season-standings");
 const gamesRepo = require("../db/repositories/games");
 const challengesRepo = require("../db/repositories/challenges");
 const playerTeamsRepo = require("../db/repositories/player-teams");
@@ -29,7 +30,7 @@ async function list({ client, query = new URLSearchParams() }) {
   const requestedMode = query.get("venue");
   const ratingMode = ["combined", "tts", "irl"].includes(requestedMode) ? requestedMode : "combined";
   const rows = await usersRepo.listLeaderboard(client, ratingMode, query.get("q"), query);
-  return { users: rows.map(row => ({...leaderboardUser(row), rank:row.rank})), pagination:rows.pagination };
+  return { users: rows.map(row => ({...leaderboardUser(row), rank:row.rank, ...seasonRecord(row)})), pagination:rows.pagination };
 }
 
 // The picture, served as a file. Public because the leaderboard is: the same

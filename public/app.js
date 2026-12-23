@@ -75,12 +75,15 @@ const state = {
   selectedTeamMatchId: null,
   teamsError: "",
   teamsQuery: "",
+  teamsScope: "",
   teamsTab: "mine",
+  teamsArchiveId: "",
   adminTeams: [],
   adminTeamsQuery: "",
   adminTeamsPage: 1,
   teamLeaderboard: [],
   teamLeaderboardPage: 1,
+  teamLeaderboardQuery: "",
   challengeProgress: [],
   challengeError: "",
   selectedChallengeUserId: null,
@@ -99,9 +102,9 @@ const state = {
   gameFilters: { playerQuery: "", playerId: "", team: "" },
   leaderboardTab: "leaderboard",
   leaderboardVenue: "combined",
+  leaderboardSeason: "",
   leaderboardPage: 1,
   leaderboardQuery: "",
-  leaderboardUserIds: null,
   adminUsersPage: 1,
   adminUsersQuery: "",
   adminSpecialUsers: [], adminSpecialUsersPage: 1, adminSpecialUsersQuery: "",
@@ -1356,7 +1359,10 @@ async function boot() {
     accountJustLoaded = true;
     try { await handleHashNavigation(); } finally { accountJustLoaded = false; }
   } catch (err) {
-    app.innerHTML = `<div class="loading">${escapeHtml(err.message)}</div>`;
+    const error = `<div class="loading" role="alert">${escapeHtml(err.message)}</div>`;
+    const placeholder = app.querySelector(".app-skeleton");
+    if (placeholder) placeholder.outerHTML = error;
+    else app.innerHTML = error;
   }
 }
 
@@ -1441,13 +1447,14 @@ async function handleHashNavigation() {
     restoreNavigationContext(context);
     const tournamentSlug = tournamentSlugFromLocation();
     const teamSlug = playerTeamSlugFromLocation();
+    const initial = Boolean(app.querySelector(".app-skeleton"));
     if (tournamentSlug) {
       state.administrationContext = false;
-      await renderPublicTournamentRoute(tournamentSlug, { force: true });
+      await renderPublicTournamentRoute(tournamentSlug, { force: true, initial });
     } else if (teamSlug) {
       state.administrationContext = false;
       leavePublicTournamentRoute();
-      await renderPlayerTeamRoute(teamSlug, { force: true });
+      await renderPlayerTeamRoute(teamSlug, { force: true, initial });
     } else if (appRouteFromHash()?.view === "roster") {
       await openRosterProfile(appRouteFromHash().selectedRosterId, { navigate: false });
     } else if (guestNeedsLogin(route)) {
@@ -1466,6 +1473,7 @@ async function handleHashNavigation() {
       });
     }
   } catch (err) {
+    if (app.querySelector(".app-skeleton")) throw err;
     setMessage(err.message, true);
   }
 }
@@ -1535,7 +1543,10 @@ function appRouteFromHash(routeSegments = null) {
     return {
       view: "top",
       leaderboardTab: ["users", "teams"].includes(subroute) ? subroute : "leaderboard",
-      leaderboardVenue: ["tts", "irl"].includes(venue) ? venue : "combined"
+      leaderboardVenue: ["tts", "irl"].includes(venue) ? venue : "combined",
+      ...(segments.at(-2) === "season" && ratingSeasons.some(s => s.id === segments.at(-1) && s.startsAt &&
+          !isPreviousEdition(s.startsAt) && Date.parse(s.startsAt) < Date.parse(currentRatingSeason().startsAt))
+        ? { leaderboardSeason: segments.at(-1) } : {})
     };
   }
   if (section === "games") {
@@ -1579,6 +1590,7 @@ function appRouteFromHash(routeSegments = null) {
     return { view: "tournaments", tournamentsTab: "public" };
   }
   if (section === "teams") {
+    if (subroute === "archive") return { view: "teams", teamsTab: "archive", teamsArchiveId: id || "" };
     const invitationId = subroute === "invitation" ? Number(id) : null;
     return {
       view: "teams",
@@ -1666,6 +1678,8 @@ async function applyAppRoute(route) {
   } else if (route.view === "top") {
     state.leaderboardTab = route.leaderboardTab === "users" && !state.me?.isAdmin ? "leaderboard" : route.leaderboardTab || "leaderboard";
     state.leaderboardVenue = route.leaderboardVenue || "combined";
+    state.leaderboardSeason = route.leaderboardSeason || "";
+    if (state.leaderboardSeason) return;
     if (state.leaderboardTab === "users") await adminUi().loadAdminUsers();
     else if (state.leaderboardTab === "teams") await loadTeamLeaderboard();
     else await loadTop();
@@ -1704,8 +1718,12 @@ async function applyAppRoute(route) {
       }
     }
   } else if (route.view === "teams") {
-    state.teamsTab = state.me?.isAdmin ? route.teamsTab || "mine" : "mine";
+    state.teamsTab = route.teamsTab === "archive" ? "archive" : state.me?.isAdmin ? route.teamsTab || "mine" : "mine";
+    state.teamsArchiveId = route.teamsArchiveId || "";
     state.teamProfile = null;
+    if (state.teamsTab === "archive" && state.teamsArchiveId) return;
+    state.teamsScope = state.teamsTab === "archive" ? "archive" : "";
+    state.teamsQuery = "";
     if (route.teamSlug) await loadPlayerTeam(route.teamSlug);
     else if (state.teamsTab === "admin") await adminUi().loadAdminTeams();
     else await loadTeamsDashboard();
@@ -1745,10 +1763,10 @@ function appHashForState() {
     }
     if (state.view === "top") {
       if (state.leaderboardTab === "users") return "#/leaderboard/users";
-      if (state.leaderboardTab === "teams") return state.leaderboardVenue === "combined" ? "#/leaderboard/teams" : `#/leaderboard/teams/${state.leaderboardVenue}`;
-      return state.leaderboardVenue === "combined"
-        ? "#/leaderboard"
-        : `#/leaderboard/${state.leaderboardVenue}`;
+      const tab = state.leaderboardTab === "teams" ? "/teams" : "";
+      const venue = state.leaderboardVenue === "combined" ? "" : "/" + state.leaderboardVenue;
+      const period = state.leaderboardSeason ? "/season/" + state.leaderboardSeason : "";
+      return "#/leaderboard" + tab + venue + period;
     }
     if (state.view === "games") return state.gamesTab === "sessions" ? "#/games/sessions" : "#/games";
     if (state.view === "gameDetail" && state.selectedGameId) {
@@ -1772,6 +1790,7 @@ function appHashForState() {
       return "#/tournaments";
     }
     if (state.view === "teams") {
+      if (!state.teamProfile?.team && state.teamsTab === "archive") return "#/teams/archive" + (state.teamsArchiveId ? "/" + encodeURIComponent(state.teamsArchiveId) : "");
       if (state.focusInvitationId) return `#/teams/invitation/${encodeURIComponent(state.focusInvitationId)}`;
       return state.teamProfile?.team?.slug
         ? `#/teams/${encodeURIComponent(state.teamProfile.team.slug)}`
@@ -1820,7 +1839,7 @@ function currentNavigationEntry() {
 
 function navigationContextKeys() {
   return ["tournamentInfoTab", "tournamentSetupTab", "tournamentTableViews", "tournamentMatchViews", "teamTournamentStandingsTabs", "teamProfileTab", "teamProfileTabTeamId", "profileTab", "profileTabUserId", "statisticsTab",
-    "selectedStatisticsTeam", "selectedSeasonId", "statisticsApprovedOpsId", "statisticsTeamQuery", "statisticsFilters", "statisticsSort", "statisticsSorts", "statisticsTableViews",
+    "teamsScope", "teamsQuery", "selectedStatisticsTeam", "selectedSeasonId", "statisticsApprovedOpsId", "statisticsTeamQuery", "statisticsFilters", "statisticsSort", "statisticsSorts", "statisticsTableViews",
     "gameFilters", "leaderboardPage", "teamLeaderboardPage", "adminUsersPage",
     "adminUsersQuery", "adminTeamsPage", "adminTeamsQuery", "teamsQuery", "challengeTab"];
 }
@@ -2110,7 +2129,7 @@ async function renderPublicTournamentRoute(slug, options = {}) {
   const requestId = ++publicTournamentRequestId;
   const cached = force ? null : getKnownPublicTournament(slug);
   try {
-    if (!cached) publicTournamentContainer().innerHTML = `<div class="loading">${t("tournaments.loading")}</div>`;
+    if (!cached && !options.initial) publicTournamentContainer().innerHTML = `<div class="loading">${t("tournaments.loading")}</div>`;
     const data = cached || await loadPublicTournament(slug, { force });
     if (requestId !== publicTournamentRequestId || !isCurrentPublicTournamentRoute(slug)) return;
     if (data.management) {
@@ -2854,6 +2873,7 @@ function formatLabel(format) {
 }
 
 function tournamentFormatLabel(tournament) {
+  if (tournament?.historyKey) return tournament.rulesSummary || adminLabel("Архив", "Archive");
   const format = tournament?.participantMode === "team"
     ? t("tournaments.participantMode.team")
     : formatLabel(tournament?.format);
@@ -3038,11 +3058,11 @@ function tournamentCompactHeaderMarkup(data, options = {}) {
           </p>`}
         </div>
       </div>
-      ${options.actions || ""}
+      ${tournament.historyKey ? historyTournamentLink(tournament) : options.actions || ""}
     </div>
     <dl class="kt-metric-strip tournament-metrics kt-metric-strip--text">
       ${metricCard(t("tournaments.field.date"), tournamentDateLabel(tournament))}
-      ${metricCard(t("tournaments.field.format"), formatLabel(tournament.format))}
+      ${metricCard(t("tournaments.field.format"), tournament.historyKey ? tournamentFormatLabel(tournament) : formatLabel(tournament.format))}
       ${metricCard(t(isTeam ? "teams.tournament.rosters" : "tournaments.field.participants"), tournamentParticipantCountLabel({ ...tournament, participantCount: count }))}
       ${metricCard(t("tournaments.field.rounds"), tournamentRoundsLabel(tournament, data))}
       ${metricCard(t("tournaments.field.venue"), venueModeLabel(tournament.venueMode))}
@@ -3050,7 +3070,7 @@ function tournamentCompactHeaderMarkup(data, options = {}) {
       ${metricCard(t("games.field.approvedOpsPack"), opsForGame(tournament).name)}
     </dl>
     <dl class="tournament-format-details">
-      ${formatDetails.map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join("")}
+      ${(tournament.historyKey ? formatDetails.slice(0, isTeam ? 2 : 1) : formatDetails).map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join("")}
     </dl>
     ${tournament.venueMode === "irl" && tournament.venueAddress ? `<p class="muted tournament-compact-address">${escapeHtml(tournament.venueAddress)}</p>` : ""}
     ${options.extraActions ? `<div class="row-actions tournament-extra-actions">${options.extraActions}</div>` : ""}
@@ -3554,8 +3574,10 @@ function wireVenueTabs() {
         state.leaderboardVenue = venue;
         state.leaderboardPage = 1;
         state.teamLeaderboardPage = 1;
-        if (state.leaderboardTab === "teams") await loadTeamLeaderboard();
-        else await loadTop();
+        if (!state.leaderboardSeason) {
+          if (state.leaderboardTab === "teams") await loadTeamLeaderboard();
+          else await loadTop();
+        }
       } else {
         state.statisticsVenue = venue;
         state.selectedStatisticsTeam = null;
@@ -3578,13 +3600,17 @@ function wirePageTabs() {
         } else if (section === "leaderboard") {
           state.leaderboardTab = value;
           if (value === "users") await adminUi().loadAdminUsers();
-          else if (value === "teams") await loadTeamLeaderboard();
-          else await loadTop();
+          else if (!state.leaderboardSeason) {
+            if (value === "teams") await loadTeamLeaderboard();
+            else await loadTop();
+          }
         } else if (section === "teams") {
-          state.teamsTab = value === "admin" && state.me?.isAdmin ? "admin" : "mine";
+          state.teamsTab = value === "archive" ? "archive" : value === "admin" && state.me?.isAdmin ? "admin" : "mine";
+          state.teamsArchiveId = "";
+          state.focusInvitationId = null;
           state.teamProfile = null;
           if (state.teamsTab === "admin") await adminUi().loadAdminTeams();
-          else await loadTeamsDashboard();
+          else if (state.teamsTab === "mine") await loadTeamsDashboard();
         } else if (section === "games") {
           state.gamesTab = value;
           if (value === "sessions") await adminUi().loadAdminGames();
@@ -3621,6 +3647,7 @@ function tournamentPublicTabs(active) {
       ["organizations", "/tournament#/tournaments/organizations", t("providers.title")]].map(([id, href, label]) =>
       `<a href="${href}" data-app-link data-app-route class="tab${active === id ? " active" : ""}"${active === id ? ' aria-current="page"' : ""}>${label}</a>`
     ).join("")}
+    <a class="tab" href="/history/">${adminLabel("Архив", "Archive")}</a>
   </nav>`;
 }
 
@@ -3751,6 +3778,10 @@ function tournamentListSections(tournaments, { admin = false, renderCard = publi
   `;
 }
 
+function historyTournamentLink(tournament) {
+  return `<a class="primary-button" href="/history/?event=${encodeURIComponent(tournament.historyKey)}">${adminLabel("Протокол турнира", "Tournament archive")}</a>`;
+}
+
 function publicTournamentCard(tournament) {
   return `
     <div class="row-card tournament-card">
@@ -3780,8 +3811,9 @@ function publicTournamentCard(tournament) {
       <div class="tournament-card-actions">
         <span class="status ${tournamentStatusClass(tournament.status)}">${escapeHtml(tournamentStatusLabel(tournament.status))}</span>
         <div class="tournament-card-buttons">
-          <a href="/tournaments/${escapeHtml(tournament.slug)}" data-app-link class="primary-button" data-tournament-open="${escapeHtml(tournament.slug)}">${t("tournaments.card.open")}</a>
-          ${tournamentEditButton(tournament)}
+          ${tournament.historyKey ? historyTournamentLink(tournament) : `
+            <a href="/tournaments/${escapeHtml(tournament.slug)}" data-app-link class="primary-button" data-tournament-open="${escapeHtml(tournament.slug)}">${t("tournaments.card.open")}</a>
+            ${tournamentEditButton(tournament)}`}
         </div>
       </div>
     </div>
@@ -4116,7 +4148,7 @@ function renderShell() {
       }
       if (targetView === "feedback") state.feedbackMode = "form";
       if (targetView === "documentation") state.documentationPage = "";
-      if (targetView === "top") state.leaderboardTab = "leaderboard";
+      if (targetView === "top") { state.leaderboardTab = "leaderboard"; state.leaderboardSeason = ""; }
       if (targetView === "games") state.gamesTab = "history";
       if (targetView === "tournaments") {
         state.tournamentsPage = 1;
@@ -4127,7 +4159,11 @@ function renderShell() {
         state.selectedTournamentId = null;
         state.adminTournamentDetail = null;
       }
-      if (targetView === "teams") { state.teamProfile = null; state.teamsTab = "mine"; }
+      if (targetView === "teams") {
+        state.teamProfile = null;
+        state.teamsTab = "mine";
+        state.teamsScope = state.teamsQuery = state.teamsArchiveId = "";
+      }
       syncAppHash();
       renderShell();
       try {
@@ -5492,10 +5528,12 @@ function renderProfile() {
         <h2 id="profile-dashboard-title">${escapeHtml(state.me.name)}</h2>
         <p class="muted">${state.me?.isAdmin ? t("profile.hero.role.admin") : t("profile.hero.role.player")} &middot; ${t("profile.hero.joined", { date: fmtDate(state.me.createdAt) })}</p>
         ${profileInfoMarkup(state.me)}
+        <a class="small-button" href="/history/?userId=${encodeURIComponent(state.me.id)}">${adminLabel("Архив турниров", "Tournament archive")}</a>
       </div>
       <button class="ghost-button profile-back-button" data-profile-back>${t("common.back")}</button>
       ${profileRatingsMarkup(state.me)}
     </header>
+    ${KTSeasonHistory.graph("player", state.me.id)}
 
     <dl class="kt-metric-strip">
       ${metricCard(t("profile.metric.matches"), stats.completedGames.length)}
@@ -5714,10 +5752,13 @@ function renderPlayerProfile() {
         <h2>${escapeHtml(user.name)}</h2>
         <p class="muted">${t("profile.hero.role.player")} &middot; ${t("profile.hero.joined", { date: fmtDate(user.createdAt) })}</p>
         ${profileInfoMarkup(user)}
-        <div class="row-actions"><button class="ghost-button" data-player-back>${t("common.back")}</button></div>
+        <div class="row-actions"><button class="ghost-button" data-player-back>${t("common.back")}</button>
+          <a class="small-button" href="/history/?userId=${encodeURIComponent(user.id)}">${adminLabel("Архив турниров", "Tournament archive")}</a>
+        </div>
       </div>
       ${profileRatingsMarkup(user)}
     </section>
+    ${KTSeasonHistory.graph("player", user.id)}
 
     <dl class="kt-metric-strip">
       ${metricCard(t("profile.metric.matches"), stats.matches || 0)}
@@ -6075,7 +6116,7 @@ async function loadGames() {
 
 async function loadStatisticsGames() {
   const data = await api("/api/games");
-  state.statisticsGames = data.games || [];
+  state.statisticsGames = (data.games || []).filter(countsForTeamStatistics);
 }
 
 async function loadGame(gameId) {
@@ -6549,10 +6590,11 @@ function statisticsSortQuery(id, history = false) {
   return new URLSearchParams(history ? { historySort: sort.key, historyDirection: sort.dir } : { sort: sort.key, direction: sort.dir }).toString();
 }
 
-function serverSortHeader(label, key, id) {
+function serverSortHeader(label, key, id, { className = "", title = "" } = {}) {
   const sort = serverSortState(id), active = sort.key === key;
   const nextDirection = active ? sort.dir === "asc" ? "desc" : "asc" : ["name", "leaderName", "rank"].includes(key) ? "asc" : "desc";
-  return `<th aria-sort="${active ? sort.dir === "asc" ? "ascending" : "descending" : "none"}"><button type="button" class="sort-button" data-statistics-server-sort="${escapeHtml(id)}" data-sort-key="${escapeHtml(key)}" aria-label="${escapeHtml(label)}: ${t(nextDirection === "asc" ? "tournaments.table.sortAscending" : "tournaments.table.sortDescending")}">${escapeHtml(label)} ${active ? sort.dir === "asc" ? "↑" : "↓" : "↕"}</button></th>`;
+  const attrs = (className ? ` class="${escapeHtml(className)}"` : "") + (title ? ` title="${escapeHtml(title)}"` : "");
+  return `<th${attrs} aria-sort="${active ? sort.dir === "asc" ? "ascending" : "descending" : "none"}"><button type="button" class="sort-button" data-statistics-server-sort="${escapeHtml(id)}" data-sort-key="${escapeHtml(key)}" aria-label="${escapeHtml(title || label)}: ${t(nextDirection === "asc" ? "tournaments.table.sortAscending" : "tournaments.table.sortDescending")}">${escapeHtml(label)} ${active ? sort.dir === "asc" ? "↑" : "↓" : "↕"}</button></th>`;
 }
 
 function preserveStatisticsForms() {
@@ -6571,6 +6613,12 @@ function preserveStatisticsForms() {
 }
 
 async function refreshStatisticsSort(id) {
+  const season = document.querySelector("[data-season-results]");
+  if (season?.dataset.statisticsTable === id) {
+    season.dispatchEvent(new Event("statistics-sort"));
+    rememberNavigationContext();
+    return;
+  }
   const location = navigationUrl(), choice = JSON.stringify(statisticsSortState(id));
   const current = () => location === navigationUrl() && choice === JSON.stringify(statisticsSortState(id));
   const restoreForms = preserveStatisticsForms();
@@ -7418,15 +7466,18 @@ function renderGameDetail(live = false) {
   }
 
   const result = game.result || game.pendingResult?.result || null;
+  const historical = Boolean(game.result?.historicalKey);
+  const playedAt = historical ? game.submittedAt || result.confirmedAt : game.createdAt;
   const isTournamentGame = game.sourceType === "tournament_match";
   const isTeamTournamentGame = game.sourceType === "team_match_game";
   const tournament = game.tournament || {};
   const match = game.tournamentMatch || {};
-  const statusLabel = game.status === "completed" ? t("play.game.status.completed") : game.status === "pending_confirmation" ? t("play.game.status.pending") : t("play.game.status.active");
+  const statusLabel = game.technicalDraw ? adminLabel("Техническая ничья", "Technical draw") :
+    game.status === "completed" ? t("play.game.status.completed") : game.status === "pending_confirmation" ? t("play.game.status.pending") : t("play.game.status.active");
   const submitter = game.players?.find((player) => ("userId" in player ? player.userId : player.id) === (game.pendingResult?.submittedBy ?? game.submittedBy));
   const isParticipant = game.players?.some((player) => Number("userId" in player ? player.userId : player.id) === state.me?.id);
   const canDeletePending = isParticipant && game.status === "pending_confirmation" && game.pendingResult?.submittedBy === state.me?.id;
-  const playerAction = state.administrationContext && canManageGameUi(game) && !isParticipant ? "" : isTeamTournamentGame ? teamGameResultAction(game) : isParticipant && game.status === "open"
+  const playerAction = historical || (state.administrationContext && canManageGameUi(game) && !isParticipant) ? "" : isTeamTournamentGame ? teamGameResultAction(game) : isParticipant && game.status === "open"
     ? `<button class="primary-button" data-game-result="${game.id}">${resultEntryLabel(game)}</button>
        ${isTournamentGame || isTeamTournamentGame ? "" : `<button class="danger-button" data-exit-game="${game.id}">${t("play.action.exitGame")}</button>`}`
     : canDeletePending
@@ -7436,10 +7487,10 @@ function renderGameDetail(live = false) {
         ? `<button class="primary-button" data-game-review="${game.id}">${t("play.action.reviewResult")}</button>`
         : "";
   const archivedChallenge = game.sourceType === "challenge" && game.players?.some(player => player.hasProfile === false);
-  const adminAction = state.administrationContext && canManageGameUi(game)
+  const adminAction = !historical && state.administrationContext && canManageGameUi(game)
     // Keep the participant workflow (and opponent confirmation) for admins playing a game.
     ? `${playerAction || archivedChallenge || game.canEditResult === false ? "" : `<button class="primary-button" data-admin-edit-game="${game.id}">${result ? t("play.action.editResult") : t("play.action.enterResult")}</button>`}
-       ${state.me?.isAdmin && game.status === "completed" && (game.sourceType === "challenge" || tournament.ratingPolicy === "ranked" || game.elo) ? `<button class="small-button" data-admin-recalculate-rating="${game.id}">${t("games.detail.recalculateRating")}</button>` : ""}
+       ${state.me?.isAdmin && !game.technicalDraw && game.status === "completed" && (game.sourceType === "challenge" || tournament.ratingPolicy === "ranked" || game.elo) ? `<button class="small-button" data-admin-recalculate-rating="${game.id}">${t("games.detail.recalculateRating")}</button>` : ""}
        ${!isTournamentGame && game.status === "pending_confirmation" && game.pendingResult?.result ? `<button class="small-button" data-admin-confirm-game="${game.id}" data-result-revision="${game.resultRevision}">${t("games.detail.forceConfirm")}</button>` : ""}
        ${!isTournamentGame && !isTeamTournamentGame && ["open", "pending_confirmation"].includes(game.status) ? `<button class="danger-button" data-admin-delete-game="${game.id}">${t("games.detail.deleteGame")}</button>` : ""}`
     : "";
@@ -7453,7 +7504,7 @@ function renderGameDetail(live = false) {
         <div>
           <p class="game-detail-eyebrow">${detailTitle}</p>
           <h2>${gamePlayerLinks(game)}</h2>
-          <p class="muted game-detail-date">${fmtDate(game.createdAt)}</p>
+          ${playedAt ? `<p class="muted game-detail-date"><time datetime="${escapeHtml(playedAt)}">${fmtDate(playedAt)}</time></p>` : ""}
         </div>
         <span class="status ${game.status === "completed" ? "completed" : game.status === "pending_confirmation" ? "pending" : "open"}">${statusLabel}</span>
       </div>
@@ -9126,32 +9177,30 @@ async function loadTop() { await loadLeaderboardSearch(); }
 async function loadLeaderboardSearch() {
   const requestId = ++leaderboardSearchRequestId;
   const query = state.leaderboardQuery, venue = state.leaderboardVenue, sortQuery = statisticsSortQuery("leaderboard");
-  const data = await api(`/api/users?venue=${encodeURIComponent(venue)}&q=${encodeURIComponent(query)}&page=${state.leaderboardPage || 1}&${sortQuery}`);
+  const data = await api(`/api/users?venue=${encodeURIComponent(venue)}&q=${encodeURIComponent(query)}&page=${state.leaderboardPage || 1}&${sortQuery}${state.view === "top" ? "&seasonStats=1" : ""}`);
   if (requestId !== leaderboardSearchRequestId || query !== state.leaderboardQuery || venue !== state.leaderboardVenue || sortQuery !== statisticsSortQuery("leaderboard")) return false;
   state.users = data.users || []; state.leaderboardPagination = data.pagination;
-  state.leaderboardUserIds = null;
   return true;
 }
 
-function wireLeaderboardSearch() {
+function wireLeaderboardSearch(team) {
   const input = document.querySelector("[data-leaderboard-search]");
+  const field = team ? "teamLeaderboardQuery" : "leaderboardQuery";
   input?.addEventListener("input", () => {
     clearTimeout(leaderboardSearchDebounce);
-    leaderboardSearchRequestId += 1;
-    state.leaderboardQuery = input.value;
-    state.leaderboardPage = 1;
-    const query = state.leaderboardQuery;
+    state[field] = input.value;
+    state[team ? "teamLeaderboardPage" : "leaderboardPage"] = 1;
+    const query = state[field];
     const venue = state.leaderboardVenue;
     const results = document.querySelector("[data-leaderboard-results]");
-    const isCurrent = () => input.isConnected && query === state.leaderboardQuery && venue === state.leaderboardVenue;
+    const isCurrent = () => input.isConnected && query === state[field] && venue === state.leaderboardVenue;
     results.innerHTML = `<div class="empty">${t("play.search.searching")}</div>`;
     leaderboardSearchDebounce = setTimeout(async () => {
       if (!isCurrent()) return;
       try {
-        if (!await loadLeaderboardSearch() || !isCurrent()) return;
-        results.innerHTML = usersTable(state.users);
+        if (!await (team ? loadTeamLeaderboard() : loadLeaderboardSearch()) || !isCurrent()) return;
+        results.innerHTML = team ? teamsTable(state.teamLeaderboard) : usersTable(state.users);
         wirePaginationControls();
-        wireLeaderboardProfiles();
       } catch (err) {
         if (isCurrent()) results.innerHTML = `<div class="empty">${escapeHtml(err.message)}</div>`;
       }
@@ -9162,8 +9211,9 @@ function wireLeaderboardSearch() {
 async function loadTeamLeaderboard() {
   const sequence = loadTeamLeaderboard.sequence = (loadTeamLeaderboard.sequence || 0) + 1;
   const venue = state.leaderboardVenue, query = statisticsSortQuery("team-leaderboard");
-  const data = await api(`/api/leaderboards/teams?venue=${encodeURIComponent(venue)}&page=${state.teamLeaderboardPage || 1}&${query}`);
-  if (sequence !== loadTeamLeaderboard.sequence || venue !== state.leaderboardVenue || query !== statisticsSortQuery("team-leaderboard")) return false;
+  const search = state.teamLeaderboardQuery;
+  const data = await api(`/api/leaderboards/teams?venue=${encodeURIComponent(venue)}&page=${state.teamLeaderboardPage || 1}&q=${encodeURIComponent(search)}&seasonStats=1&${query}`);
+  if (sequence !== loadTeamLeaderboard.sequence || venue !== state.leaderboardVenue || search !== state.teamLeaderboardQuery || query !== statisticsSortQuery("team-leaderboard")) return false;
   state.teamLeaderboard = data.teams || []; state.teamLeaderboardPagination = data.pagination;
   return true;
 }
@@ -9236,69 +9286,69 @@ function remotePage(items, metadata, fallbackPage) {
 
 function renderTop() {
   const content = document.querySelector("[data-content]");
-  const activeTab = state.leaderboardTab === "users" ? "leaderboard" : state.leaderboardTab;
-  if (state.leaderboardTab !== activeTab) state.leaderboardTab = activeTab;
+  if (state.leaderboardTab === "users") state.leaderboardTab = "leaderboard";
+  const team = state.leaderboardTab === "teams";
   content.innerHTML = `
     ${pageTabs("leaderboard", [
       { id: "leaderboard", label: t("nav.leaderboard") },
-      { id: "teams", label: t("nav.playerTeams") },
-
-    ], activeTab, { publicTabs: true })}
-    ${activeTab === "users" ? adminUi().adminUsersPanel() : `
-      ${venueTabs("leaderboard", state.leaderboardVenue)}
-      <section class="card panel">
+      { id: "teams", label: t("nav.playerTeams") }
+    ], state.leaderboardTab, { publicTabs: true })}
+    ${venueTabs("leaderboard", state.leaderboardVenue)}
+    <section class="card panel">
       <div class="panel-header">
         <div>
-          <h2>${t(activeTab === "teams" ? "teams.leaderboard.title" : "leaderboard.title")}</h2>
-          <p class="muted">${activeTab === "teams" ? t(state.leaderboardVenue === "combined" ? "teams.leaderboard.hintCombined" : "teams.leaderboard.hint") : state.leaderboardVenue === "combined"
-            ? t("leaderboard.hintCombined")
-            : t("leaderboard.hintWithVenue", { venue: state.leaderboardVenue === "irl" ? t("venue.irl") : "TTS" })}</p>
+          <h2>${t(team ? "teams.leaderboard.title" : "leaderboard.title")}</h2>
+          <p class="muted">${KTSeasonHistory.hint(team, state.leaderboardVenue)}</p>
         </div>
+        <div class="season-picker">${KTSeasonHistory.picker(state.leaderboardSeason)}</div>
       </div>
-      ${activeTab === "teams" ? teamsTable(state.teamLeaderboard) : `
-        <div class="filter-row">
-          <div class="field compact-field">
-            <label for="leaderboard-search">${t("leaderboard.users.searchLabel")}</label>
-            <input id="leaderboard-search" type="search" value="${escapeHtml(state.leaderboardQuery)}" placeholder="${t("leaderboard.users.searchPlaceholderTelegram")}" autocomplete="off" data-leaderboard-search>
-            <span class="field-help">${t("leaderboard.users.searchHint")}</span>
-          </div>
-        </div>
-        <div data-leaderboard-results>${usersTable(state.users)}</div>
-      `}
+      <div data-season-results>${state.leaderboardSeason ? "" : `
+        ${KTSeasonHistory.searchField(t(team ? "teams.field.name" : "leaderboard.users.searchPlaceholderTelegram"),
+          team ? state.teamLeaderboardQuery : state.leaderboardQuery)}
+        <div data-leaderboard-results>${team ? teamsTable(state.teamLeaderboard) : usersTable(state.users)}</div>
+      `}</div>
       <div class="message" data-message></div>
-      </section>
-    `}
+    </section>
   `;
   wirePageTabs();
   wireVenueTabs();
-  wirePaginationControls();
-  if (activeTab === "users") adminUi().wireAdminUserControls();
-  else if (activeTab === "teams") wireTeamLinks();
-  else {
-    wireLeaderboardSearch();
-    wireLeaderboardProfiles();
+  content.querySelector("[name=leaderboardSeason]").addEventListener("change", async e => {
+    state.leaderboardSeason = e.target.value;
+    syncAppHash();
+    try {
+      if (!state.leaderboardSeason) await (team ? loadTeamLeaderboard() : loadTop());
+      if (state.view === "top") renderTop();
+    } catch (err) { setMessage(err.message, true); }
+  });
+  if (state.leaderboardSeason) {
+    void KTSeasonHistory.board(content.querySelector("[data-season-results]"), state.leaderboardSeason, state.leaderboardVenue, team);
+    return;
   }
+  wirePaginationControls();
+  wireLeaderboardSearch(team);
 }
 
 function teamsTable(teams, { admin = false } = {}) {
-  const pageData = remotePage(teams, admin ? state.adminTeamsPagination : state.teamLeaderboardPagination, admin ? state.adminTeamsPage : state.teamLeaderboardPage);
-  if (admin) state.adminTeamsPage = pageData.currentPage;
-  else state.teamLeaderboardPage = pageData.currentPage;
+  if (!admin) {
+    const page = remotePage(teams, state.teamLeaderboardPagination, state.teamLeaderboardPage);
+    state.teamLeaderboardPage = page.currentPage;
+    return KTSeasonHistory.liveTable(page, true, state.teamLeaderboardQuery);
+  }
+  const pageData = remotePage(teams, state.adminTeamsPagination, state.adminTeamsPage);
+  state.adminTeamsPage = pageData.currentPage;
   if (!pageData.total) return `<div class="empty">${t("teams.list.empty")}</div>`;
-  const sortId = "team-leaderboard";
-  const heading = (label, key) => admin ? `<th>${escapeHtml(label)}</th>` : serverSortHeader(label, key, sortId);
-  return `<div${admin ? "" : ` data-statistics-table="${sortId}"`}>${admin ? "" : statisticsListControls(sortId, [["rank", "#"], ["name", t("teams.field.name")], ["memberCount", t("teams.members.count")], ["rating", t("tournaments.card.rating")]], "rank", "asc")}<div class="table-wrap"><table class="data-table ${admin ? "admin-teams-table" : "teams-leaderboard-table"}">
-    <colgroup>${admin ? '<col><col class="table-col-text">' : '<col class="table-col-rank"><col>'}<col class="table-col-number"><col ${admin ? 'span="2" ' : ''}class="table-col-rating"></colgroup>
-    <thead><tr>${admin ? "" : heading("#", "rank", sortId)}${heading(t("teams.field.name"), "name", sortId)}${admin ? heading(t("teams.role.leader"), "leaderName", sortId) : ""}${heading(t("teams.members.count"), "memberCount", sortId)}${admin ? heading(t("teams.rating.tts"), "ratingTts", sortId) + heading(t("teams.rating.irl"), "ratingIrl", sortId) : heading(t("tournaments.card.rating"), "rating", sortId)}</tr></thead>
-    <tbody>${pageData.items.map((team, index) => `<tr>
-      ${admin ? "" : `<td class="rank">${team.rank ?? pageData.start + index + 1}</td>`}
+  const heading = label => `<th>${escapeHtml(t(label))}</th>`;
+  return `<div><div class="table-wrap"><table class="data-table admin-teams-table">
+    <colgroup><col><col class="table-col-text"><col class="table-col-number"><col span="2" class="table-col-rating"></colgroup>
+    <thead><tr>${heading("teams.field.name")}${heading("teams.role.leader")}${heading("teams.members.count")}${heading("teams.rating.tts")}${heading("teams.rating.irl")}</tr></thead>
+    <tbody>${pageData.items.map(team => `<tr>
       <td><a href="/teams/${escapeHtml(team.slug)}" data-app-link class="text-button player-name-button leaderboard-player-button" data-team-open="${escapeHtml(team.slug)}" title="${escapeHtml(team.name)}">
         <span class="leaderboard-avatar">${avatarMarkup({ name: team.name, avatarData: team.logoData })}</span><span>${escapeHtml(team.name)}</span>
       </a>${team.archivedAt ? `<span class="status">${t("teams.status.archived")}</span>` : ""}</td>
-      ${admin ? `<td>${escapeHtml(team.leaderName || "—")}</td>` : ""}
-      <td>${team.memberCount ?? 0}</td>${admin ? `<td>${team.ratings.tts}</td><td>${team.ratings.irl}</td>` : `<td>${team.rating}</td>`}
+      <td>${escapeHtml(team.leaderName || "—")}</td>
+      <td>${team.memberCount ?? 0}</td><td>${team.ratings.tts}</td><td>${team.ratings.irl}</td>
     </tr>`).join("")}</tbody>
-  </table></div>${paginationMarkup(admin ? "admin-teams" : "team-leaderboard", pageData, "teams.pagination.teams")}</div>`;
+  </table></div>${paginationMarkup("admin-teams", pageData, "teams.pagination.teams")}</div>`;
 }
 
 function wireTeamLinks() {
@@ -9306,35 +9356,10 @@ function wireTeamLinks() {
 }
 
 function usersTable(users) {
-  const matches = state.leaderboardUserIds && new Set(state.leaderboardUserIds);
-  const rankedUsers = users.map((user, index) => ({ ...user, rank: user.rank || index + 1 }));
-  const pageData = remotePage(matches ? rankedUsers.filter((user) => matches.has(user.id)) : rankedUsers, state.leaderboardPagination, state.leaderboardPage);
-  state.leaderboardPage = pageData.currentPage;
-  if (!pageData.total) return `<div class="empty">${t(state.leaderboardQuery.trim() ? "leaderboard.users.searchEmpty" : "leaderboard.empty")}</div>`;
-  return `<div data-statistics-table="leaderboard">
-    ${statisticsListControls("leaderboard", [["rank", "#"], ["name", t("games.filter.playerLabel")], ["rating", t("tournaments.card.rating")]], "rank", "asc")}
-    <div class="table-wrap">
-      <table class="data-table leaderboard-table" data-statistics-table="leaderboard">
-        <colgroup><col class="table-col-rank"><col><col class="table-col-rating"></colgroup>
-        <thead><tr>${serverSortHeader("#", "rank", "leaderboard")}${serverSortHeader(t("games.filter.playerLabel"), "name", "leaderboard")}${serverSortHeader(t("tournaments.card.rating"), "rating", "leaderboard")}</tr></thead>
-        <tbody>
-          ${pageData.items.map((user) => `
-            <tr>
-              <td class="rank">${user.rank}</td>
-              <td>
-                <a href="/tournament#/players/${user.id}" data-app-link class="text-button player-name-button leaderboard-player-button" data-profile-user="${user.id}" title="${escapeHtml(user.name)}">
-                  <span class="leaderboard-avatar">${avatarMarkup(user, { lazy: true })}</span>
-                  <span>${escapeHtml(user.name)}</span>
-                </a>
-              </td>
-              <td>${user.rating}</td>
-            </tr>
-          `).join("")}
-        </tbody>
-      </table>
-    </div>
-    ${paginationMarkup("leaderboard", pageData, "leaderboard.pagination.players")}
-  </div>`;
+  const page = remotePage(users, state.leaderboardPagination, state.leaderboardPage);
+  state.leaderboardPage = page.currentPage;
+  if (page.items.some(row => row.games === undefined)) return `<div role="status">${t("common.loading")}</div>`;
+  return KTSeasonHistory.liveTable(page, false, state.leaderboardQuery);
 }
 
 function wireLeaderboardProfiles() {
@@ -9402,8 +9427,12 @@ function nextRoundActionState(data) {
 }
 
 function tournamentStatsContent(data) {
+  if (isPreviousEdition(data.tournament?.startsAt) && !(data.tournamentGames || []).some(g =>
+    g.submittedAt && !isPreviousEdition(g.submittedAt))) {
+    return `<div class="empty">${adminLabel("Прошлая редакция. Статистика фракций не рассчитывается.", "Previous edition. Faction statistics are unavailable.")}</div>`;
+  }
   // Personal results count as soon as confirmed, even while their team match is in progress.
-  const games = (data.tournamentGames || []).filter((game) => game.status === "completed" && game.result);
+  const games = (data.tournamentGames || []).filter((game) => game.status === "completed" && game.result && countsForTeamStatistics(game));
   const factionPicks = tournamentFactionPicks(data);
   const teams = tournamentKillTeamStats(games, factionPicks.rows);
   const tacOps = tournamentTacOpStats(games);
@@ -12051,10 +12080,9 @@ function updateTournamentParticipantModeFields(form) {
   }
 }
 
-async function loadTeamsDashboard(query = "") {
-  state.teamsQuery = String(query || "").trim();
+async function loadTeamsDashboard() {
   try {
-    const data = await api(`${state.me ? "/api/teams/dashboard" : "/api/teams"}${state.teamsQuery ? `?q=${encodeURIComponent(state.teamsQuery)}` : ""}`);
+    const data = state.me ? await api("/api/teams/dashboard?membershipOnly=1") : {};
     state.teamsDashboard = data;
     state.teamsError = "";
     return data;
@@ -12266,13 +12294,17 @@ function playerTeamContainer() {
 }
 
 async function renderPlayerTeamRoute(slug, options = {}) {
-  const container = playerTeamContainer();
-  container.innerHTML = `<div class="loading">${t("teams.loading")}</div>`;
+  if (!options.initial) playerTeamContainer().innerHTML = `<div class="loading">${t("teams.loading")}</div>`;
   try {
     const data = await loadPlayerTeam(slug, options);
-    if (data && playerTeamSlugFromLocation() === slug) renderPlayerTeamProfile(data);
+    if (!data || playerTeamSlugFromLocation() !== slug) return;
+    if (options.initial) {
+      state.view = "teams";
+      renderShell();
+    } else renderPlayerTeamProfile(data);
   } catch (err) {
-    container.innerHTML = `<section class="card panel"><h2>${t("teams.notFound")}</h2><p class="muted">${escapeHtml(err.message)}</p></section>`;
+    if (playerTeamSlugFromLocation() !== slug) return;
+    playerTeamContainer().innerHTML = `<section class="card panel"><h2>${t("teams.notFound")}</h2><p class="muted">${escapeHtml(err.message)}</p></section>`;
   }
 }
 
@@ -12282,55 +12314,41 @@ function renderTeams() {
     renderPlayerTeamProfile(state.teamProfile);
     return;
   }
-  const tabs = "";
-  const data = state.teamsDashboard || { myTeams: [], incomingInvitations: [], outgoingInvitations: [], teams: [] };
-  const teamsQuery = String(state.teamsQuery || "").trim();
-  content.innerHTML = `
-    ${tabs}
-    <div class="teams-layout">
-      <div class="teams-page-actions">
+  const data = state.teamsDashboard || {};
+  state.teamProfileTabTeamId = null;
+  const incoming = data.incomingInvitations || [], outgoing = data.outgoingInvitations || [];
+  content.innerHTML = `<div class="teams-layout">
+    ${state.me && (incoming.length || outgoing.length) ? `<section class="card panel">
+      ${incoming.length ? `<h3>${t("teams.invitations.incoming")}</h3><div class="list">${teamInvitationCards(incoming, "incoming")}</div>` : ""}
+      ${outgoing.length ? `<h3>${t("teams.invitations.outgoing")}</h3><div class="list">${teamInvitationCards(outgoing, "outgoing")}</div>` : ""}
+    </section>` : ""}
+    <section class="card panel">
+      <div class="panel-header"><h2>${t("nav.playerTeams")}</h2>
         ${state.me ? `<button class="primary-button" type="button" data-team-create-open>${t("teams.create.title")}</button>` : ""}
       </div>
-      <section class="card panel">
-        <form class="teams-search" data-teams-search>
-          <div class="field"><label for="teams-search">${t("teams.search.label")}</label><input id="teams-search" name="q" value="${escapeHtml(teamsQuery)}" placeholder="${t("teams.search.placeholder")}"></div>
-          <button class="small-button" type="submit">${t("teams.search.submit")}</button>
-        </form>
-        ${teamsQuery || !state.me ? `<div class="list">${playerTeamCards(data.teams || [])}</div>` : ""}
-      </section>
-      ${state.me ? `<section class="card panel">
-        <h3>${t("teams.mine.title")}</h3>
-        <div class="list">${playerTeamCards(data.myTeams || [], t("teams.mine.empty"))}</div>
-      </section>
-      <section class="card panel">
-        <h3>${t("teams.invitations.incoming")}</h3>
-        <div class="list">${teamInvitationCards(data.incomingInvitations || [], "incoming")}</div>
-        <h3>${t("teams.invitations.outgoing")}</h3>
-        <div class="list">${teamInvitationCards(data.outgoingInvitations || [], "outgoing")}</div>
-      </section>
-      ` : ""}
-      <div class="message ${state.teamsError ? "error" : ""}" data-message>${escapeHtml(state.teamsError || "")}</div>
-    </div>`;
+      <div data-team-directory></div>
+    </section>
+    <div class="message ${state.teamsError ? "error" : ""}" data-message>${escapeHtml(state.teamsError || "")}</div>
+  </div>`;
+  void KTSeasonHistory.teamDirectory(content.querySelector("[data-team-directory]"), {
+    id: state.teamsTab === "archive" ? state.teamsArchiveId : "",
+    scope: state.teamsTab === "archive" ? "archive" : state.teamsScope,
+    mine: data.myTeams || [], search: state.teamsQuery,
+    onChange(query, scope) {
+      state.teamsQuery = query;
+      state.teamsScope = scope;
+      const tab = scope === "archive" ? "archive" : "mine";
+      if (tab !== state.teamsTab) {
+        state.teamsTab = tab;
+        syncAppHash({ replace: true });
+      }
+      rememberNavigationContext();
+    }
+  });
   wireTeamsDashboard();
-  wirePageTabs();
   if (state.focusInvitationId) {
     focusNotificationTarget(`[data-invitation-card="${state.focusInvitationId}"]`);
   }
-}
-
-function playerTeamCards(teams, empty = t("teams.list.empty")) {
-  if (!teams.length) return `<div class="empty">${empty}</div>`;
-  return teams.map((team) => `
-    <div class="row-card compact-row-card">
-      <div class="row-main">
-        <div class="row-title">${escapeHtml(team.name)}</div>
-        <div class="row-meta">${t("teams.card.members", { count: team.memberCount ?? 0 })} / ${t("teams.card.elo", { tts: team.ratings?.tts ?? 1000, irl: team.ratings?.irl ?? 1000 })}</div>
-      </div>
-      <div class="row-actions">
-        ${team.archivedAt ? `<span class="status">${t("teams.status.archived")}</span>` : ""}
-        <a href="/teams/${escapeHtml(team.slug)}" data-app-link class="small-button" data-team-open="${escapeHtml(team.slug)}">${t("common.open")}</a>
-      </div>
-    </div>`).join("");
 }
 
 function teamInvitationCards(invitations, direction) {
@@ -12437,11 +12455,6 @@ function openTeamCreator() {
 function wireTeamsDashboard() {
   wireTeamLinks();
   document.querySelector("[data-team-create-open]")?.addEventListener("click", openTeamCreator);
-  document.querySelector("[data-teams-search]")?.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    await loadTeamsDashboard(String(new FormData(event.currentTarget).get("q") || ""));
-    renderTeams();
-  });
   document.querySelectorAll("[data-invitation-action]").forEach((button) => button.addEventListener("click", async () => {
     try {
       await api(`/api/team-invitations/${button.dataset.invitationId}/${button.dataset.invitationAction}`, { method: "POST" });
@@ -12473,12 +12486,15 @@ function renderPlayerTeamProfile(data) {
       ${teamDeletionPanel(team)}
     ` }] : []),
     { id: "history", label: t("teams.profile.tab.history"), content: `
-      <section class="card panel"><h3>${t("teams.history.games")}</h3><div class="list">${teamGameHistory(data.recentGames || [])}</div></section>
+      ${KTSeasonHistory.graph("team", team.id)}
       <section class="card panel"><h3>${t("teams.history.tournaments")}</h3><div class="list">${teamRosterHistory(data.rosters || [])}</div></section>
+      <section class="card panel"><h3>${t("teams.history.games")}</h3><div class="list">${teamGameHistory(data.recentGames || [])}</div></section>
     ` }
   ];
   if (state.teamProfileTabTeamId !== team.id || !tabs.some((tab) => tab.id === state.teamProfileTab)) {
-    state.teamProfileTab = "team";
+    const history = new URLSearchParams(window.location.search).get("tab") === "history" ||
+      (team.archivedAt && !current.length && data.rosters?.some(r => r.tournament?.historyKey));
+    state.teamProfileTab = history ? "history" : "team";
   }
   state.teamProfileTabTeamId = team.id;
   const activeTab = state.teamProfileTab;
@@ -12515,7 +12531,10 @@ function teamMemberCards(members, team, canManage) {
 
 function teamRosterHistory(rosters) {
   if (!rosters.length) return `<div class="empty">${t("teams.history.empty")}</div>`;
-  return rosters.map((roster) => `<div class="row-card compact-row-card"><div class="row-main">
+  const time = r => Date.parse(r.tournament?.startsAt || r.registeredAt) || 0;
+  return [...rosters].sort((a, b) => time(b) - time(a)).map((roster) => roster.tournament?.historyKey
+    ? KTSeasonHistory.archivedRoster(roster)
+    : `<div class="row-card compact-row-card"><div class="row-main">
     <div class="row-title">${teamRosterLabel(roster)}</div>
     <div class="row-meta">${escapeHtml(roster.tournament?.name || "")} / ${t("teams.roster.seed", { seed: roster.seed || "-" })} / ${escapeHtml(teamRosterStatusLabel(roster.status))}</div>
     ${activeRosterMembersForUi(roster).map((member) => `${escapeHtml(member.displayNameSnapshot)} (${escapeHtml(tournamentFactionsLabel(member))})${member.userId && member.userId === roster.captainUserId ? ` — ${t("teams.role.captain")}` : ""}`).join("<br>")}

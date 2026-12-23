@@ -33,7 +33,7 @@ test("direct public tournament pages load data and translations before the app",
   assert.ok(breadcrumb.itemListElement[2].item.endsWith('/tournaments/team-cup'));
   assert.match(html, /"@type":"SportsEvent"/);
   const scripts = [...html.matchAll(/<script src="\/([^?]+)\?[^\"]+" defer><\/script>/g)].map((match) => match[1]);
-  assert.deepEqual(scripts, ["team-picker.js", "companion-sites.js", "companion-i18n.js", "companion-shell.js", "maps/catalog-data.js", "map-catalog.js", "map-catalog-ui.js", "approved-ops-2026/manifest.js", "approved-ops-2026/archetypes.js", "approved-ops-2026/match.js", "custom-kill-teams.js", "game-data.js", "i18n.js", "live-refresh.js", "pairing-warnings.js", "tournament-tables.js", "table-layout.js", "tournament-results.js", "training/journey-ui.js", "resource-quotas.js", "pairing-instructions.js", "app.js"]);
+  assert.deepEqual(scripts, ["team-picker.js", "companion-sites.js", "companion-i18n.js", "companion-shell.js", "maps/catalog-data.js", "map-catalog.js", "map-catalog-ui.js", "approved-ops-2026/manifest.js", "approved-ops-2026/archetypes.js", "approved-ops-2026/match.js", "custom-kill-teams.js", "game-data.js", "i18n.js", "live-refresh.js", "pairing-warnings.js", "tournament-tables.js", "table-layout.js", "tournament-results.js", "training/journey-ui.js", "resource-quotas.js", "pairing-instructions.js", "history/season-ui.js", "app.js"]);
   assert.match(html, /href="\/tournament-results\.css\?v=[^"]+"/);
   assert.ok(html.indexOf('tournament-results.js') < html.indexOf('/app.js'));
   assert.match(html, /<link rel="stylesheet" href="\/training\/journey-shared\.css\?v=[^"]+">/);
@@ -43,7 +43,13 @@ test("direct public tournament pages load data and translations before the app",
   // Losing it here would mean the app renders raw translation keys.
   assert.match(html, /<script src="\/theme-boot\.js\?[^"]+"><\/script>/);
   assert.ok(html.indexOf("theme-boot.js") < html.indexOf("app.js"));
+  assert.ok(html.includes('/app-loading.css?v='));
+  assert.match(html, /<div id="app" class="app-shell">\s*<script src="\/app-loading\.js\?[^"]+"><\/script>\s*<main class="public-tournament-layout">/);
   assert.doesNotMatch(html, /i18n\/(en|ru)\.js/);
+  const home = fs.readFileSync(path.join(__dirname, "../../public/index.html"), "utf8");
+  const archive = fs.readFileSync(path.join(__dirname, "../../public/history/index.html"), "utf8");
+  const gameData = html.match(/\/game-data\.js\?v=[^"]+/)[0];
+  assert.ok(home.includes(gameData) && archive.includes(gameData), "all tournament pages share the same season definitions");
 });
 
 test("first paint respects the tournament locale and labels the start time in UTC", async () => {
@@ -166,11 +172,22 @@ test("the server-rendered shell serves the same asset version as index.html", ()
   const indexSource = fs.readFileSync(path.join(__dirname, "../../public/index.html"), "utf8");
   const seoVersion = seoSource.match(/ASSET_VERSION = "([^"]+)"/)?.[1];
   assert.ok(seoVersion, "seo.js no longer declares ASSET_VERSION");
-  assert.ok(seoSource.includes('"pairing-instructions.js", "app.js"'), "pairing instructions must load before the app on crawlable routes");
-  const indexVersions = [...indexSource.matchAll(/\/(?:app\.js|map-catalog-ui\.css)\?v=([^"]+)/g)]
+  assert.ok(seoSource.includes('"pairing-instructions.js", "history/season-ui.js", "app.js"'), "pairing instructions and season controls must load before the app on crawlable routes");
+  const indexVersions = [...indexSource.matchAll(/\/(?:app\.js|app-loading\.(?:css|js)|map-catalog-ui\.css)\?v=([^"]+)/g)]
     .map((match) => match[1]);
   assert.ok(indexVersions.length >= 2, "index.html no longer versions its own scripts and stylesheet");
   assert.deepEqual([...new Set(indexVersions)], [seoVersion]);
+  for (const asset of ["history/season.css", "history/season-ui.js"]) {
+    assert.ok(indexSource.includes("/" + asset + "?v=" + seoVersion));
+    assert.ok(seoSource.includes('"' + asset + '"') || seoSource.includes("/" + asset + "?v=${ASSET_VERSION}"));
+  }
+  const archive = fs.readFileSync(path.join(__dirname, "../../public/history/index.html"), "utf8");
+  for (const ext of ["css", "js"]) {
+    const file = "/app-loading." + ext + "?v=";
+    assert.ok(indexSource.includes(file + seoVersion));
+    assert.ok(archive.includes(file + seoVersion));
+    assert.ok(seoSource.includes(file + '${ASSET_VERSION}'));
+  }
   const { version } = require('../../src/http/shared-assets.json');
   for (const file of ['theme-boot.js', 'styles.css', 'companion-shell.css', 'companion-shell.js']) {
     assert.ok(indexSource.includes(`/${file}?v=${version}`), `${file} must use the shared asset version`);

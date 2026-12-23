@@ -11,26 +11,26 @@ function personalOwner(user, tournament) {
 }
 
 function canManageTournament(user, tournament) {
-  if (!user) return false;
+  if (!user || tournament?.historyKey) return false;
   const id = tournamentId(tournament);
   return isPlatformAdmin(user) || personalOwner(user, tournament) || Boolean(user.managedTournamentIds?.includes(id));
 }
 
 function canManageJudges(user, tournament) {
-  if (!user) return false;
+  if (!user || tournament?.historyKey) return false;
   return Boolean(isPlatformAdmin(user) || personalOwner(user, tournament)
     || user.judgeManagementTournamentIds?.includes(tournamentId(tournament)));
 }
 
 function canFinishTournament(user, tournament) {
-  return Boolean(user && (isPlatformAdmin(user) || personalOwner(user, tournament)
+  return Boolean(user && !tournament?.historyKey && (isPlatformAdmin(user) || personalOwner(user, tournament)
     || user.organizedTournamentIds?.includes(tournamentId(tournament))));
 }
 
 // Deleting a tournament removes its games and replays ratings. Only the organizer
 // level may delete, and a completed tournament is history: only the super admin.
 function canDeleteTournament(user, tournament) {
-  if (!user) return false;
+  if (!user || tournament?.historyKey) return false;
   if (tournament?.status === 'completed') return Boolean(user.isSuperAdmin);
   return canFinishTournament(user, tournament);
 }

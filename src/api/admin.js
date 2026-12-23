@@ -68,6 +68,7 @@ async function deleteGame({ client, params }) {
 
 async function saveGameResult({ client, user, params, body }) {
   const candidate = await games.findGame(client, params.id);
+  if (candidate.result?.historicalKey) throw new HttpError(409, "Historical tournaments can only be changed in the archive");
   if (candidate.sourceType === "tournament_match") {
     const tournaments = require("./tournaments");
     const match = await require("../db/repositories/tournament-matches").findById(client, candidate.sourceId);
@@ -97,22 +98,15 @@ async function saveGameResult({ client, user, params, body }) {
   body = await require("./pre-match").resultBody(client, game, body);
   const result = calculateSubmittedResult(body, playerA.id, playerB.id, opsForGame(game));
 
-  // Откатываем прежнее Elo и перечитываем рейтинги, чтобы посчитать дельту заново.
-  await games.reverseElo(client, game);
-  const refreshed = await usersRepo.findByIds(client, [playerA.id, playerB.id]);
-  const beforeA = refreshed.find((person) => person.id === playerA.id);
-  const beforeB = refreshed.find((person) => person.id === playerB.id);
-
-  // Admin override is a new submission, not a confirmation, so bump submitted_at
-  // and record the admin as the submitter.
-  const updated = await games.applyElo(client, game, beforeA, beforeB, result, user.id, {
-    newSubmission: true,
-    submittedBy: user.id
+  // Corrections belong to the original game date, including closed seasons.
+  const updated = await gamesRepo.saveFinalResult(client, game.id, {
+    result: { ...result, confirmedBy: user.id, confirmedAt: new Date().toISOString() },
+    elo: game.elo, submittedBy: user.id
   });
-  // The corrected game moves to now; the games after its old place are rated again.
+  // Replay from the original game date, keeping corrections in their season.
   await recalculateRatingsAfter(client, [game, updated]);
 
-  const replayed = await gamesRepo.findById(client, updated.id);
+  const replayed = await gamesRepo.findById(client, game.id);
   const people = await usersRepo.findByIds(client, replayed.playerIds);
   return { game: gameView(replayed, people) };
 }
@@ -136,6 +130,7 @@ async function listUsers({ client, query }) {
 async function recalculateGameRating({ client, user, params }) {
   if (!user?.isAdmin) throw new HttpError(403, "Administrator rights required");
   const game = await games.findGame(client, params.id);
+  if (game.result?.historicalKey) throw new HttpError(409, "Historical tournaments can only be changed in the archive");
   // Replay locks users and games in its usual order and validates the target
   // under those locks. Do not lock a single game first and invert that order.
   await recalculateCompletedGameRatings(client, { requiredGameId: game.id });

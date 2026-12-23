@@ -4,6 +4,7 @@ const tournamentMatchesRepo = require("../db/repositories/tournament-matches");
 const { calculateParticipantElo, frozenRatingParticipant } = require("../domain/elo");
 const { HttpError } = require("../http/io");
 const { logInfo } = require("../http/logger");
+const { currentRatingSeason, ratingSeasons, isPreviousEdition, isTechnicalDraw } = require("../../public/game-data");
 const { isDeepStrictEqual } = require("node:util");
 
 function eloDeltaFor(game, userId, mode) {
@@ -123,7 +124,9 @@ function ratingReplayStart(games) {
 async function recalculateRatingsAfter(client, games) {
   const from = ratingReplayStart(games);
   if (!from) return { mode: "none", games: 0, users: 0 };
-  return recalculateCompletedGameRatings(client, { from });
+  const affectedIds = games.every(game => !game || Array.isArray(game.playerIds))
+    ? [...new Set(games.flatMap(game => game?.playerIds || []))] : null;
+  return recalculateCompletedGameRatings(client, { from, affectedIds });
 }
 
 // The replay orders games by this millisecond text, then by id.
@@ -169,7 +172,7 @@ async function loadSuffix(client, since, includeCombined) {
 // Replays ratings and returns what it covered: { mode: "suffix" | "full",
 // games, users, reason }. With `options.from` (see ratingReplayStart) only the
 // games from that moment on are loaded, locked and replayed.
-async function recalculateCompletedGameRatings(client, options = {}) {
+async function replayPreSeason(client, options = {}) {
   await require("../db/rating-write-lock").acquireRatingWriteLock(client);
   const includeCombined = options.includeCombined !== false;
   const since = options.includeCombined === false || REPAIR_OPTIONS.some((name) => options[name])
@@ -241,4 +244,154 @@ async function recalculateCompletedGameRatings(client, options = {}) {
   return { mode: partial ? "suffix" : "full", games: replayGames.length, users: users.length, ...(reason ? { reason } : {}) };
 }
 
-module.exports = { recalculateCompletedGameRatings, recalculateRatingsAfter, ratingReplayStart };
+function outsideRating(game) {
+  const at = game.submittedAt || game.result?.confirmedAt || game.createdAt;
+  return isPreviousEdition(at) || isTechnicalDraw(game.result);
+}
+
+function isSeasonRankedGame(game, tournamentPolicies) {
+  if (outsideRating(game)) return false;
+  if (game.result?.isBye || (game.result?.technical && (game.result.winnerId == null || !game.result.scores)) || (game.result?.forfeit && !game.result?.technical)) return false;
+  if (game.sourceType === "challenge") return true;
+  if (!tournamentPolicies) return game.ratingPolicy === "ranked";
+  if (game.sourceType === "tournament_match") {
+    return game.tournament?.ratingPolicy === "ranked" || tournamentPolicies.get(game.id) === "ranked";
+  }
+  if (tournamentPolicies.has(game.id)) return tournamentPolicies.get(game.id) === "ranked";
+  return Boolean(game.elo);
+}
+
+function seasonReplayOrder(a, b) {
+  const timestamp = new Date(a.submittedAt || a.createdAt) - new Date(b.submittedAt || b.createdAt);
+  if (timestamp) return timestamp;
+  if (Boolean(a.adjustment) !== Boolean(b.adjustment)) return a.adjustment ? -1 : 1;
+  const first = a.historyKey || "", second = b.historyKey || "";
+  return first === second ? a.id - b.id : first < second ? -1 : 1;
+}
+
+async function listAdjustments(client, { userId, venueMode, startsAt, endsAt } = {}) {
+  const { rows } = await client.query(`
+    SELECT * FROM tournaments.rating_adjustments
+    WHERE ($1::integer IS NULL OR user_id=$1) AND ($2::text IS NULL OR mode=$2)
+      AND ($3::timestamptz IS NULL OR created_at >= $3)
+      AND ($4::timestamptz IS NULL OR created_at < $4)`, [userId, venueMode, startsAt, endsAt]);
+  return rows.map(row => ({ id: row.id, submittedAt: row.created_at, userId: row.user_id,
+    venueMode: row.mode, after: row.rating, adjustment: true }));
+}
+
+// A new season always starts at 1000 on all three tracks. Only explicit
+// administrator changes made within that season can alter the replay base.
+function replaySeasons(users, games, adjustments = [], asOf, initial) {
+  const periods = initial ? new Map([[currentRatingSeason(asOf).id, initial]]) : new Map();
+  function ratingsAt(at) {
+    const { id } = currentRatingSeason(at);
+    if (!periods.has(id)) {
+      const track = () => new Map(users.map(user => [user.id, 1000]));
+      periods.set(id, { tts: track(), irl: track(), combined: track() });
+    }
+    return periods.get(id);
+  }
+  const changes = [];
+  for (const game of [...games, ...adjustments].sort(seasonReplayOrder)) {
+    const ratings = ratingsAt(game.submittedAt || game.createdAt);
+    if (game.adjustment) {
+      ratings[game.venueMode].set(game.userId, game.after);
+      continue;
+    }
+    // Guest-only and deleted-only snapshots carry historical evidence but
+    // have no account balances to change. Keep the original result intact.
+    const hasAccount = game.ratingParticipants?.length
+      ? game.ratingParticipants.some(p => p.userId != null)
+      : game.playerIds?.some(id => ratings.combined.has(id));
+    if (!hasAccount) {
+      if (game.elo && outsideRating(game)) changes.push({ id: game.id, elo: null });
+      continue;
+    }
+    const ranked = isSeasonRankedGame(game);
+    const venue = usersRepo.normalizeVenueMode(game.venueMode);
+    const track = ranked && replayGame(game, ratings[venue], game.elo);
+    const elo = track ? { ...track, combined: replayGame(game, ratings.combined, game.elo?.combined) } : null;
+    if (!isDeepStrictEqual(game.elo, elo)) changes.push({ id: game.id, elo });
+  }
+  return { changes, ratings: ratingsAt(asOf) };
+}
+
+async function listSeasonRatings(client, { seasonId, venueMode = "combined", userId } = {}) {
+  const period = ratingSeasons.find(s => s.id === seasonId);
+  if (seasonId && !period) throw new HttpError(400, "Unknown Elo season");
+  if (!["irl", "tts", "combined"].includes(venueMode)) throw new HttpError(400, "Unknown Elo mode");
+  const filters = { ...period, venueMode, userId };
+  const games = await gamesRepo.listRatingEvents(client, filters);
+  const adjustments = await listAdjustments(client, filters);
+  const totals = new Map();
+  for (const event of [...games, ...adjustments].sort(seasonReplayOrder)) {
+    const id = currentRatingSeason(event.submittedAt).id;
+    const key = id + "/" + event.userId;
+    if (!totals.has(key)) totals.set(key, { userId: event.userId, seasonId: id, venueMode,
+      opening: 1000, peak: 1000, end: 1000, games: 0, wins: 0, losses: 0, draws: 0 });
+    const summary = totals.get(key);
+    summary.peak = Math.max(summary.peak, event.before ?? 1000, event.after);
+    summary.end = event.after;
+    if (!event.adjustment) {
+      summary.games++;
+      summary[event.outcome]++;
+    }
+  }
+  return [...totals.values()].filter(summary => summary.games > 0);
+}
+
+// The first game of a season must reset all account balances. After that
+// committed game, only affected accounts need opening snapshots and replay.
+// Explicit before/after game states supply deleted participants too.
+async function loadCurrentSeasonSuffix(client, from, season, affectedIds) {
+  if (!Array.isArray(affectedIds) || !season.startsAt || Date.parse(from) <= Date.parse(season.startsAt)) return null;
+  const { rows: [prior] } = await client.query(`SELECT EXISTS(SELECT 1 FROM games
+    WHERE status='completed' AND result IS NOT NULL AND elo IS NOT NULL AND elo <> 'null'::jsonb
+      AND COALESCE(submitted_at,created_at) >= $1 AND COALESCE(submitted_at,created_at) < $2) AS present`,
+    [season.startsAt, from]);
+  if (!prior.present) return null;
+  const adjustments = await listAdjustments(client, { startsAt: from });
+  const ids = [...new Set([...affectedIds, ...await gamesRepo.listRatingReplayUserIds(client, from),
+    ...adjustments.map(row => row.userId)])].filter(Number.isInteger);
+  const users = await usersRepo.listForRatingReplay(client, { includeCombined: true, ids });
+  const games = await gamesRepo.listCompletedForRatingReplay(client, { legacy: false, since: from });
+  const known = new Set(ids);
+  if (games.some(game => (game.ratingParticipants.length ? game.ratingParticipants.map(p => p.userId) : game.playerIds)
+    .some(id => id != null && !known.has(id)))) return null;
+  const track = () => new Map(users.map(user => [user.id, 1000]));
+  const initial = { tts: track(), irl: track(), combined: track() };
+  for (const row of await gamesRepo.latestSeasonRatingsBefore(client, ids, season.startsAt, from)) {
+    if (initial[row.track].has(row.user_id)) initial[row.track].set(row.user_id,row.rating);
+  }
+  return { users, games, adjustments, initial };
+}
+// Before 198, replay must use the old schema and historical algorithm.
+// After seasonal Elo is enabled, replay from the earliest affected season boundary.
+async function recalculateCompletedGameRatings(client, options = {}) {
+  await require("../db/rating-write-lock").acquireRatingWriteLock(client);
+  const { rows: [schema] } = await client.query("SELECT to_regclass('tournaments.rating_adjustments') IS NOT NULL AS seasonal");
+  if (!schema.seasonal || options.splitFromLegacyRating || options.resetCombined || options.proxyWinsOnly || options.includeCombined === false) {
+    return replayPreSeason(client, options);
+  }
+  const from = replayMoment(options.from);
+  const targetSeason = from && !options.requiredGameId && !options.asOf ? currentRatingSeason(from) : null;
+  const suffix = targetSeason?.id === currentRatingSeason().id
+    ? await loadCurrentSeasonSuffix(client, from, targetSeason, options.affectedIds) : null;
+  const since = suffix ? from : targetSeason?.startsAt ?? null;
+  const users = suffix?.users ?? await usersRepo.listForRatingReplay(client, { includeCombined: true });
+  const games = suffix?.games ?? await gamesRepo.listCompletedForRatingReplay(client, { legacy: false, since });
+  if (options.requiredGameId) {
+    const target = games.find(game => game.id === options.requiredGameId);
+    if (!target || !isSeasonRankedGame(target)) throw new HttpError(409, "Only completed ranked games can have their rating recalculated");
+  }
+  const replay = replaySeasons(users, games, suffix?.adjustments ?? await listAdjustments(client, { startsAt: since }), options.asOf, suffix?.initial);
+  for (const { id, elo } of replay.changes) await gamesRepo.updateElo(client, id, elo);
+  for (const user of users) {
+    const next = { tts: replay.ratings.tts.get(user.id), irl: replay.ratings.irl.get(user.id), combined: replay.ratings.combined.get(user.id) };
+    if ([next.tts, next.irl, next.combined].every(Number.isInteger) && Object.keys(next).some(track => next[track] !== usersRepo.ratingForVenue(user, track))) await usersRepo.setRatings(client, user.id, next);
+  }
+  await tournamentMatchesRepo.syncEloFromLinkedGames(client);
+  return { mode: since ? "suffix" : "full", games: games.length, users: users.length };
+}
+
+module.exports = { recalculateCompletedGameRatings, recalculateRatingsAfter, ratingReplayStart, listSeasonRatings, replaySeasons, ratingReplayOrder: seasonReplayOrder };

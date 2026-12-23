@@ -250,11 +250,19 @@ test("correcting a team game after account deletion preserves its original date 
     venueMode: tournament.venueMode, playerIds: [a.userId, b.userId] });
   await matches.insertGameLink(client, { teamMatchId: match.id, gameId: game.id, slot: 1,
     rosterAMemberId: a.id, rosterBMemberId: b.id, mission: {} });
-  await users.setRatings(client, b.userId, { tts: 1400, irl: 1400, combined: 1200 });
+  // Replay starts at 1000. The administrator's dated change must precede the
+  // game so the two frozen ratings remain reproducible after account deletion.
+  await require("../helpers/access").grantOwner(client, admin);
+  await require("../../src/api/admin").updateUser({
+    client, user: admin, params: { id: String(b.userId) },
+    body: { ratingTts: 1400, ratingIrl: 1400, ratingCombined: 1200 }
+  });
   const score = n => ({ crit: n, tac: n, kill: n, primary: "crit", faction: "Kommandos" });
   const save = (left, right) => teams.handleGameRequest({ client, user: admin, params: { id: String(game.id) },
     body: { skipPreMatch: true, scores: { [a.userId]: score(left), [b.userId]: score(right) } } }, "admin-save");
   const original = await save(6, 1);
+  assert.equal(original.elo[b.userId].before, 1400);
+  assert.equal(original.elo.combined[b.userId].before, 1200);
   assert.equal(original.elo[a.userId].delta, 29);
   await client.query("DELETE FROM users WHERE id=$1", [b.userId]);
   const corrected = await save(1, 6);

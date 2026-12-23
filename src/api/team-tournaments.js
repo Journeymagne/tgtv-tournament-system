@@ -1,5 +1,5 @@
 const { registrationAnswerSnapshot } = require("../domain/tournaments/registration-fields");
-const { opsForGame } = require("../../public/game-data");
+const { opsForGame, isPreviousEdition } = require("../../public/game-data");
 const { canManageTournament, canFinishTournament, tournamentPermissions } = require("../domain/access");
 const { freshUser, withProviderWriteAccess } = require("./authorization");
 const crypto = require("node:crypto");
@@ -1702,6 +1702,7 @@ async function handleGameRequest(context, action) {
   let { user } = context;
   const candidate = await gamesRepo.findById(client, requirePositiveIntId(params.id, 404, "Game not found"));
   if (!candidate || candidate.sourceType !== "team_match_game") throw new HttpError(404, "Team tournament game not found");
+  if (candidate.result?.historicalKey) throw new HttpError(409, "Historical tournaments can only be changed in the archive");
   const matchCandidate = await teamMatchesRepo.findById(client, candidate.sourceId);
   if (!matchCandidate) throw new HttpError(409, "Team tournament game link is invalid");
   // Pairing undo and result submission acquire locks in the same order.
@@ -1824,6 +1825,7 @@ async function recomputeTeamMatch(client, matchId) {
 // in history and reported every team tournament as changed to its open pages.
 async function recalculateTeamRatings(client) {
   const { isDeepStrictEqual } = require("node:util");
+  await require("../db/rating-write-lock").acquireRatingWriteLock(client);
   const teamRatings = await teamsRepo.lockRatings(client);
   const rows = await teamMatchesRepo.listCompletedForRatingReplay(client);
   const ratings = { tts: new Map(), irl: new Map() };
@@ -1832,7 +1834,10 @@ async function recalculateTeamRatings(client) {
     return map.get(id);
   }
   for (const row of rows) {
-    if (row.team_a_id === row.team_b_id || row.has_proxy) {
+    if (row.phase !== "completed" || row.resolution || row.rating_policy !== "ranked" ||
+        isPreviousEdition(row.completed_at) || (row.team_game_points_a === 0 && row.team_game_points_b === 0) ||
+        !row.team_a_id || !row.team_b_id || row.team_a_id === row.team_b_id || row.has_proxy ||
+        row.team_tournament_points_a == null || row.team_tournament_points_b == null) {
       if (row.team_elo != null) await teamMatchesRepo.update(client, row.id, { teamElo: null });
       continue;
     }

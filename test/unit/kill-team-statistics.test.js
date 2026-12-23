@@ -6,7 +6,8 @@ const { inSeason, eligibleGames, aggregateTeam, orderSummary } = require("../../
 // The two steps the statistics API runs for one team.
 const summarizeTeam = (team, games, season, options) => orderSummary(aggregateTeam(team, games, season), options);
 const { createHandler } = require("../../src/api/kill-team-statistics");
-const season = seasons[1], team = "Kasrkin";
+const q2 = seasons.find(s => s.id === "2026-q2-dataslate");
+const season = seasons.find(s => s.id === "2026-q3-dataslate"), team = "Kasrkin";
 function game(id, { opponent = "Legionaries", winnerId = 1, players, ...extra } = {}) {
   return { id, status: "completed", sourceType: "challenge", submittedAt: "2026-10-01T00:00:00Z",
     players: players || [{ id: 1, userId: 1, name: "Alpha" }, { id: 2, userId: 2, name: "Beta" }],
@@ -23,7 +24,7 @@ test("season membership matches the public screen at boundaries, tournament over
     game(3, { submittedAt: "", createdAt: "", result: { confirmedAt: "2026-09-25T19:59:59Z" } }),
     game(4, { submittedAt: "", createdAt: "" }), game(5, { submittedAt: "bad timestamp" }),
     game(6, { sourceType: "tournament_match", tournament: { seasonId: season.id }, submittedAt: "2020-01-01" }),
-    game(7, { sourceType: "team_match_game", tournament: { seasonId: seasons[0].id } })
+    game(7, { sourceType: "team_match_game", tournament: { seasonId: q2.id } })
   ];
   for (const available of seasons) {
     assert.deepEqual(values.filter(item => inSeason(item, available)).map(item => item.id),
@@ -149,7 +150,7 @@ test("public aggregate cache shares one source load across teams, expires, and r
   now += 1_000; await request(team); assert.equal(loads, 2);
 });
 test("cache changes at season rollover and never caches a failed load", async () => {
-  let active = seasons[0], loads = 0, fail = true;
+  let active = q2, loads = 0, fail = true;
   const get = createHandler({ getSeason: () => active, clock: () => Date.parse("2026-09-25T19:59:30Z"),
     loadCompleted: async () => { loads++; if (fail) throw Error("database unavailable"); return { games: [] }; },
     loadPublishedIds: async () => new Set() });
@@ -164,7 +165,7 @@ test("cache changes at season rollover and never caches a failed load", async ()
 
 test("historical statistics use the requested season for metrics and Tac Ops and keep all-time player rankings", async () => {
   let loads = 0;
-  const latest = seasons[2];
+  const latest = seasons.find(s => s.id === "2026-q4-dataslate");
   const pastGame = game(1, { winnerId: 2 });
   const recentGame = game(2, { submittedAt: "2026-11-12T12:00:00Z" });
   recentGame.result.scores[1].tacOp = "Flank";
@@ -230,7 +231,7 @@ test("a slow load that crosses season end cannot publish the old season with a f
     loadPublishedIds: async () => new Set() });
   const ctx = { query: new URLSearchParams({ team }) };
   const old = await get(ctx);
-  assert.equal(old.body.season.id, seasons[0].id);
+  assert.equal(old.body.season.id, q2.id);
   assert.equal(old.headers["Cache-Control"], "public, max-age=0");
   const next = await get(ctx);
   assert.equal(next.body.season.id, season.id);

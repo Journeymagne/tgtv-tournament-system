@@ -193,7 +193,10 @@ const MIGRATIONS = [
   require("./migrations/193_games_rating_replay_order"),
   require("./migrations/194_rating_history_fixed_point"),
   require("./migrations/195_notification_recipients_once"),
-  require("./migrations/196_review_fixes_release_notes")
+  require("./migrations/196_review_fixes_release_notes"),
+  require("./migrations/197_historical_tournaments"),
+  require("./migrations/198_seasonal_elo"),
+  require("./migrations/199_history_directory")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `

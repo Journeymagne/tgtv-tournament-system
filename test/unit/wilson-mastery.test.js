@@ -20,16 +20,18 @@ test('Wilson preserves precision, rewards evidence and handles an empty sample',
 test('Q4 starts November 9 at local midnight, overriding earlier tournament tags after the boundary', () => {
   const q4 = seasons.find(s => s.id === '2026-q4-dataslate');
   assert.equal(q4.name, '2026 Q4 Dataslate');
-  assert.equal(currentSeason('2026-11-08T19:59:59.999Z').id, seasons[1].id);
+  const q2 = seasons.find(s => s.id === '2026-q2-dataslate');
+  const q3 = seasons.find(s => s.id === '2026-q3-dataslate');
+  assert.equal(currentSeason('2026-11-08T19:59:59.999Z').id, q3.id);
   assert.equal(currentSeason('2026-11-08T20:00:00Z').id, q4.id);
   for (const sourceType of ['challenge', 'tournament_match', 'team_match_game']) {
-    const item = game(1, { sourceType, submittedAt: '2026-11-08T20:00:00Z', tournament: { seasonId: seasons[0].id } });
+    const item = game(1, { sourceType, submittedAt: '2026-11-08T20:00:00Z', tournament: { seasonId: q2.id } });
     assert.equal(gameInSeason(item, q4), true);
-    assert.equal(gameInSeason(item, seasons[0]), false);
-    assert.equal(gameInSeason(item, seasons[1]), false);
+    assert.equal(gameInSeason(item, q2), false);
+    assert.equal(gameInSeason(item, q3), false);
   }
   assert.equal(gameInSeason(game(1, { sourceType: 'tournament_match', submittedAt: '2026-11-08T19:59:59Z',
-    tournament: { seasonId: seasons[0].id } }), seasons[0]), true);
+    tournament: { seasonId: q2.id } }), q2), true);
 });
 test('mastery awards all qualifying faction tiers across all time and revokes them after losses', () => {
   const games = record(9, 11);
@@ -72,7 +74,7 @@ test('ranking uses Wilson and selects five players after ordering all candidates
   const games = record(35, 50);
   games.push(...record(3, 3, { userId: 3 }));
   for (let id = 4; id < 10; id++) games.push(...record(1, 1, { userId: id }));
-  const summary = aggregateTeam('Tempestus Aquilons', games, seasons[2]);
+  const summary = aggregateTeam('Tempestus Aquilons', games, seasons.find(s => s.id === '2026-q4-dataslate'));
   const top = orderSummary(summary).topPlayers;
   assert.equal(top.length, 1); assert.equal(top[0].userId, 1);
   assert.equal(orderSummary(summary).provisionalPlayers.length, 5);

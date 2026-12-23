@@ -25,6 +25,7 @@ function withAction(handler, action) {
 }
 
 module.exports = [
+  ...require('./history-directory').routes,
   ...require('./routes-tournament-providers'),
   ...require('./leagues').routes,
   { method: "GET", path: "/api/statistics/kill-team", handler: killTeamStatistics.get, auth: "none" },

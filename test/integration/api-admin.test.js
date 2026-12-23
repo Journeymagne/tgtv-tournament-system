@@ -69,7 +69,7 @@ test("РЕГРЕСС D1: результат для отменённой игры
   assert.equal((await usersRepo.findById(client, root.id)).rating, 1000);
 });
 
-test("админ может переписать результат завершённой игры, откатив прежнее Elo", async () => {
+test("админ исправляет завершённую игру в исходном сезоне без переноса Elo", async () => {
   const game = await gamesRepo.insert(client, {
     approvedOpsId: "approved-ops-2025", challengeId: null, playerIds: [root.id, player.id]
   });
@@ -82,9 +82,8 @@ test("админ может переписать результат заверш
   });
   assert.equal((await usersRepo.findById(client, root.id)).rating, 1016);
 
-  // Backdate so a bump is unambiguous, not just "happened to differ by a few ms".
   await client.query("UPDATE games SET submitted_at = $2 WHERE id = $1", [
-    game.id, "2020-01-01T00:00:00.000Z"
+    game.id, "2024-12-01T00:00:00.000Z"
   ]);
 
   const overridden = await admin.saveGameResult({
@@ -92,12 +91,11 @@ test("админ может переписать результат заверш
     body: { scores: scores(player.id, root.id) }
   });
 
-  assert.equal((await usersRepo.findById(client, root.id)).rating, 984);
-  assert.equal((await usersRepo.findById(client, player.id)).rating, 1016);
-  assert.ok(
-    new Date(overridden.game.submittedAt).getTime() > new Date("2020-01-01T00:00:00.000Z").getTime(),
-    "админский override — это новая подача результата, submitted_at должен сдвинуться вперёд"
-  );
+  assert.equal((await usersRepo.findById(client, root.id)).rating, 1000);
+  assert.equal((await usersRepo.findById(client, player.id)).rating, 1000);
+  assert.equal(overridden.game.elo[root.id].after, 984);
+  assert.equal(overridden.game.elo[player.id].after, 1016);
+  assert.equal(overridden.game.submittedAt, "2024-12-01T00:00:00.000Z");
 });
 
 test("подтверждение результата игроком сохраняет исходный submitted_at", async () => {

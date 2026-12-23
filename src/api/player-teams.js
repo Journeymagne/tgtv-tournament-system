@@ -1,4 +1,5 @@
 const { HttpError, ValidationError } = require("../http/io");
+const kt24Start = require("../../public/game-data").seasons.find(s => s.id === "kt24-launch").startsAt;
 const { requirePositiveIntId } = require("./params");
 const usersRepo = require("../db/repositories/users");
 const teamsRepo = require("../db/repositories/player-teams");
@@ -88,15 +89,20 @@ async function profileData(client, team, user, query = new URLSearchParams()) {
   const firstRounds = await roundsRepo.listFirstByTournamentIds(client, [...new Set(rosters.map((roster) => roster.tournamentId))]);
   const firstRoundByTournamentId = new Map(firstRounds.map((round) => [round.tournamentId, round]));
   const { rows: tournamentRows } = await client.query(
-    `SELECT id, slug, name, format, venue_mode, status, starts_at, faction_count, custom_allowed
-     FROM tournaments WHERE id = ANY($1::int[])`,
-    [rosters.map((roster) => roster.tournamentId)]
+    `SELECT t.id, t.slug, t.name, t.format, t.venue_mode, t.status, t.starts_at, t.faction_count, t.custom_allowed,
+       t.history_key, entry->>'identityId' AS history_identity, entry->>'rank' AS history_rank
+     FROM tournaments t
+     LEFT JOIN history_events h ON h.tournament_id=t.id
+     LEFT JOIN LATERAL jsonb_array_elements(h.payload->'entries') entry ON entry->>'teamId'=$2::text
+     WHERE t.id = ANY($1::int[])`,
+    [rosters.map((roster) => roster.tournamentId),team.id]
   );
   const tournamentById = new Map(tournamentRows.map((row) => [row.id, {
     id: row.id,
     slug: row.slug,
     name: row.name,
     format: row.format,
+    ...(row.history_key && { historyKey: row.history_key, historyIdentity: row.history_identity, historyRank: row.history_rank }),
     venueMode: row.venue_mode,
     factionCount: row.faction_count || 1,
     customAllowed: row.custom_allowed === true,
@@ -116,11 +122,13 @@ async function profileData(client, team, user, query = new URLSearchParams()) {
        COALESCE(SUM(CASE WHEN ra.team_id = $1 THEN tm.team_tournament_points_a WHEN rb.team_id = $1 THEN tm.team_tournament_points_b ELSE 0 END), 0)::int AS tournament_points,
        COALESCE(SUM(CASE WHEN ra.team_id = $1 THEN tm.team_game_points_a WHEN rb.team_id = $1 THEN tm.team_game_points_b ELSE 0 END), 0)::int AS game_points
      FROM tournament_team_rosters r
+     JOIN tournaments t ON t.id = r.tournament_id
      LEFT JOIN tournament_team_matches tm ON tm.roster_a_id = r.id OR tm.roster_b_id = r.id
      LEFT JOIN tournament_team_rosters ra ON ra.id = tm.roster_a_id
      LEFT JOIN tournament_team_rosters rb ON rb.id = tm.roster_b_id
-     WHERE r.team_id = $1`,
-    [team.id]
+     WHERE r.team_id = $1 AND COALESCE(tm.completed_at, t.starts_at, t.created_at) >= $2::timestamptz
+       AND (tm.team_game_points_a IS DISTINCT FROM 0 OR tm.team_game_points_b IS DISTINCT FROM 0)`,
+    [team.id, kt24Start]
   );
   const { rows: gameRows } = await client.query(
     `SELECT g.id, g.status, g.result, g.elo, g.venue_mode, g.submitted_at,
@@ -187,7 +195,7 @@ async function get({ client, user, params, query }) {
 async function dashboard({ client, user, query }) {
   const myTeams = await teamsRepo.listForUser(client, user.id);
   const invitations = await teamsRepo.listInvitationsForUser(client, user.id);
-  const publicTeams = await teamsRepo.listPublic(client, query?.get("q") || "");
+  const publicTeams = query?.get("membershipOnly") === "1" ? [] : await teamsRepo.listPublic(client, query?.get("q") || "");
   return {
     myTeams: myTeams.map(teamView),
     incomingInvitations: invitations.filter((item) => item.inviteeUserId === user.id),

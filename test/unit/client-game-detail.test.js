@@ -46,6 +46,17 @@ test("locked tournament results and archived challenges have no administrative e
   }
 });
 
+test("archived games show the recorded date and keep corrections in the archive", () => {
+  for (const sourceType of ["tournament_match", "team_match_game"]) {
+    const game = gameFixture({ sourceType, status: "completed", submittedAt: "2024-03-07T12:00:00Z",
+      result: { historicalKey: "arc-1", scores: {} } });
+    const { html } = renderDetail({ game });
+    assert.doesNotMatch(html, /data-admin-edit-game|data-admin-recalculate-rating|data-game-result/);
+    assert.match(html, /datetime="2024-03-07T12:00:00Z"/);
+    assert.doesNotMatch(html, /2026-09-18/);
+  }
+});
+
 test("admin outside the match retains the administrative editor", () => {
   for (const sourceType of ["tournament_match", "team_match_game", "challenge"]) {
     const view = renderDetail({ me: { id: 33, isAdmin: true }, game: gameFixture({ sourceType }) });

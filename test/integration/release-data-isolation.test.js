@@ -45,7 +45,13 @@ test("upgrade from 2.3.2 imports the achievement catalog without demo data or aw
     assert.deepEqual(await migrate(pool), MIGRATIONS.filter((item) => item.version > 21).map((item) => item.version));
     Object.assign(tournament, { registration_fields: [], registration_limit: null, captain_pairing_enabled: true, team_tiebreaker_order: null, faction_count: 1, venue_address: "", pairing_mode: "backet_random", provider_id: null,
       approved_ops_id: "approved-ops-2025", tac_op_choice: true, custom_allowed: false, require_result_confirmation: false,
-      swap_limit: 0, swap_required_losses: 1 });
+      swap_limit: 0, swap_required_losses: 1, history_key: null, team_rating_policy: null });
+    // Migration 185 takes the comparison snapshot before the new season starts.
+    assert.deepEqual((await pool.query("SELECT user_id,tts,irl,combined FROM history_before")).rows,
+      [{user_id:user.id,tts:1234,irl:1150,combined:1384}]);
+    const updated=(await pool.query("SELECT updated_at FROM users WHERE id=$1",[user.id])).rows[0];
+    assert.ok(updated.updated_at >= user.created_at);
+    Object.assign(user, {rating:1000,rating_combined:1000,rating_irl:1000,rating_tts:1000,updated_at:updated.updated_at});
     Object.assign(user, {can_create_tournaments:false, suspended_until:null, suspension_reason:"", is_faq_moderator:false, bcp_email:null});
     Object.assign(game, { source_slot: 0, approved_ops_id: "approved-ops-2025" });
     for (const [table, expected] of Object.entries(before)) {

@@ -2360,11 +2360,9 @@ test("admin tournament match edit replays Elo for later completed games", async 
     params: { id: String(tournament.id), matchId: String(match.id) },
     body: { scores: scores(alpha.id, opponent.id) }
   });
-  const savedMatch = saved.rounds[0].matches.find((item) => item.id === match.id);
-  await client.query("UPDATE games SET submitted_at = $2 WHERE id = $1", [
-    savedMatch.gameId,
-    "2026-01-01T00:00:00.000Z"
-  ]);
+  // The later challenge must fall within this same Elo period. The game ID
+  // breaks ties when both submissions use this transaction's timestamp.
+  assert.ok(saved.rounds[0].matches.find((item) => item.id === match.id).gameId);
 
   const laterGame = await gamesRepo.insert(client, {
     challengeId: null,

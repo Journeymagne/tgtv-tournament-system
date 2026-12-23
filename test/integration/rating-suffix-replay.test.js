@@ -9,6 +9,7 @@ require("../helpers/db");
 const { migrate } = require("../../src/db/migrate");
 const usersRepo = require("../../src/db/repositories/users");
 const gamesRepo = require("../../src/db/repositories/games");
+// This fixture protects the v1.10.32 replay used by pre-season migrations.
 const gamesApi = require("../../src/api/games");
 const { recalculateCompletedGameRatings, recalculateRatingsAfter, ratingReplayStart } = require("../../src/api/rating-replay");
 
@@ -24,6 +25,7 @@ test.beforeEach(async () => {
   client = await pool.connect();
   await client.query("BEGIN");
   await client.query("TRUNCATE games, tournaments, users RESTART IDENTITY CASCADE");
+  await client.query("DROP VIEW tournaments.rating_adjustments");
 });
 test.afterEach(async () => { await client.query("ROLLBACK"); client.release(); });
 
@@ -199,7 +201,7 @@ test("a new latest game is rated without reading the history before it", async (
   assert.ok(partial.length > 2);
   for (const text of partial) {
     assert.doesNotMatch(text, /FROM users ORDER BY id FOR UPDATE/, text);
-    if (/FROM games\b/.test(text) && /FOR UPDATE/.test(text)) assert.match(text, /COALESCE\(submitted_at, created_at\) >= \$1/, text);
+    if (/FROM games\b/.test(text) && /FOR UPDATE/.test(text)) assert.match(text, /COALESCE\((?:g\.)?submitted_at, (?:g\.)?created_at\) >= \$1/, text);
   }
 });
 

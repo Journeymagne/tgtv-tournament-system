@@ -63,10 +63,12 @@ function createHandler({ loadCompleted = gamesApi.listCompleted, loadPublishedId
       .map(key => [key, query.get(key)]));
     const now = clock(), seasonId = query.get("seasonId");
     const requestedPack = query.get("approvedOpsId");
-    if (requestedPack !== null && !Object.hasOwn(approvedOpsPacks, requestedPack)) {
+    if (requestedPack !== null && !Object.hasOwn(approvedOpsPacks, requestedPack) &&
+        !seasons.some(item => item.historical && item.approvedOpsId === requestedPack)) {
       throw new HttpError(400, "Choose a valid Approved Ops pack");
     }
-    const compatible = seasons.filter(item => !requestedPack || !item.approvedOpsId || item.approvedOpsId === requestedPack);
+    const compatible = seasons.filter(item => !requestedPack || item.approvedOpsId === requestedPack ||
+      (!item.approvedOpsId && Object.hasOwn(approvedOpsPacks, requestedPack)));
     const active = getSeason(now);
     const defaultSeason = compatible.some(item => item.id === active.id) ? active : currentSeason(now, compatible);
     const season = seasonId === null ? defaultSeason : compatible.find(item => item.id === seasonId);

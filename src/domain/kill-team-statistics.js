@@ -1,6 +1,6 @@
 const customTeams = require("../../public/custom-kill-teams");
 const { canonicalKillTeam, teamKey } = require("./kill-teams");
-const { opsForGame, gameInSeason, wilsonScore, FACTION_RANKING_MIN_GAMES } = require("../../public/game-data");
+const { opsForGame, gameInSeason, countsForTeamStatistics, wilsonScore, FACTION_RANKING_MIN_GAMES } = require("../../public/game-data");
 const { compareValues } = require("./statistics-sorting");
 const TOURNAMENT_SOURCES = new Set(["tournament_match", "team_match_game"]);
 
@@ -10,8 +10,7 @@ function inSeason(game, season) {
   return gameInSeason(game, season);
 }
 function eligibleGames(games, season, publishedTournamentIds) {
-  // Kill teams did not play a technical win.
-  return games.filter(game => game.status === "completed" && game.result && !game.result.technical &&
+  return games.filter(game => game.status === "completed" && game.result && !game.result.technical && countsForTeamStatistics(game) &&
     (!TOURNAMENT_SOURCES.has(game.sourceType) || publishedTournamentIds.has(game.tournament?.id)) &&
     inSeason(game, season));
 }

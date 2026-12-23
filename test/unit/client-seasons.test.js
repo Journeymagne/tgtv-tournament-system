@@ -49,7 +49,7 @@ test("solo and team tournament games move to their selected season regardless of
     assert.deepEqual(filterGamesBySeason(games, q3).map((game) => game.id), [4]);
     games[1].tournament.seasonId = q3.id;
     assert.deepEqual(filterGamesBySeason(games, q3).map((game) => game.id), [4, 5]);
-    assert.deepEqual(filterGamesBySeason(games, seasons[0]), []);
+    assert.deepEqual(filterGamesBySeason(games, seasons.find(s => s.id === "2026-q2-dataslate")), []);
   }
 });
 

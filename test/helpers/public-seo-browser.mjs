@@ -22,11 +22,15 @@ export async function checkPublicPages(server, leagueSlug, directory) {
       page = await evaluate(tab, `({
         path: location.pathname + location.search + location.hash,
         visible: !!document.querySelector(${JSON.stringify(selector)}),
+        summaryFlashed: window.summaryFlashed,
+        loading: !!document.querySelector('.app-skeleton'),
         canonical: [...document.querySelectorAll('link[rel=canonical]')].map(el => new URL(el.href).pathname + new URL(el.href).search),
         og: document.querySelector('meta[property="og:url"]')?.content,
         text: document.body?.innerText.slice(0, 180)
       })`);
       if (page.path === path && page.visible) {
+        assert.ok(!page.summaryFlashed, 'Server summary appeared during startup at ' + path);
+        assert.ok(!page.loading, 'Loading skeleton remained after rendering ' + path);
         if (canonical) {
           assert.deepEqual(page.canonical, [canonical]);
           const og = new URL(page.og);
@@ -43,6 +47,13 @@ export async function checkPublicPages(server, leagueSlug, directory) {
     tab = await openPage(chrome.port, 'about:blank');
     await tab.send('Network.enable');
     await tab.send('Network.setBlockedURLs', { urls: ['https://*'] });
+    await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `
+      requestAnimationFrame(function sample() {
+        const summary = document.querySelector('#app > main.public-tournament-layout');
+        if (summary?.getClientRects().length) window.summaryFlashed = true;
+        if (document.readyState === 'loading' || summary) requestAnimationFrame(sample);
+      });
+    ` });
     await open('/');
     const tournament = 'a[data-companion-service="tournament"]';
     await ready('/', tournament, null);

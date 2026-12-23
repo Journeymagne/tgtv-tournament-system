@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { FACTION_RANKING_MIN_GAMES, seasons, wilsonScore } = require('../../public/game-data');
 const { aggregateTeam, orderSummary } = require('../../src/domain/kill-team-statistics');
 const { createHandler } = require('../../src/api/kill-team-statistics');
-const team = 'Tempestus Aquilons', season = seasons[2];
+const team = 'Tempestus Aquilons', season = seasons.find(s => s.id === "2026-q4-dataslate");
 function record(userId, games, wins = games, date = '2026-08-01') {
   return Array.from({ length: games }, (_, index) => ({ id: userId * 100 + index, status: 'completed',
     sourceType: 'challenge', submittedAt: date,

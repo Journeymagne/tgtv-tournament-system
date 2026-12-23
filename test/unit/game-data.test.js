@@ -28,12 +28,17 @@ test("game-data exposes every reference table", () => {
     "FACTION_RANKING_MIN_GAMES",
     "LEGACY_APPROVED_OPS",
     "approvedOpsPacks",
+    "countsForTeamStatistics",
     "critOpOptions",
+    "currentRatingSeason",
     "currentSeason",
     "gameInSeason",
     "gameSystemOptions",
+    "isPreviousEdition",
+    "isTechnicalDraw",
     "killzoneOptions",
     "opsForGame",
+    "ratingSeasons",
     "seasons",
     "tacOpOptions",
     "venueModeOptions",
@@ -115,11 +120,11 @@ test("kill team dropdown options match the domain module", () => {
 test("game systems and seasons carry the protected product names", () => {
   assert.deepEqual(gameData.gameSystemOptions, ["Warhammer 40k Kill Team"]);
   assert.deepEqual(
-    gameData.seasons.map((season) => season.name),
+    gameData.seasons.filter(s => !s.historical).map((season) => season.name),
     ["2026 Q2 Dataslate", "2026 Q3 Dataslate", "2026 Q4 Dataslate", "Dataslate Q4 AO 2026"]
   );
-  assert.equal(gameData.seasons[0].endsAt, "2026-09-26T00:00:00+04:00");
-  assert.equal(gameData.seasons[1].startsAt, "2026-09-26T00:00:00+04:00");
+  assert.equal(gameData.seasons.find(s => s.id === "2026-q2-dataslate").endsAt, "2026-09-26T00:00:00+04:00");
+  assert.equal(gameData.seasons.find(s => s.id === "2026-q3-dataslate").startsAt, "2026-09-26T00:00:00+04:00");
 });
 
 test("venue modes cover both keys and reference dictionary labels", () => {

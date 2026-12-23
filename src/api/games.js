@@ -104,12 +104,8 @@ async function viewOf(client, game, options) {
   return gameView(detailed, people);
 }
 
-// `newSubmission` and `submittedBy` are forwarded to gamesRepo.saveFinalResult.
-// The default (newSubmission: false, submittedBy defaulting to the game's
-// existing submitter) is exactly today's behaviour for the player-confirmation
-// path: submitted_at is preserved. An admin override passes
-// { newSubmission: true, submittedBy: <admin id> } so submitted_at bumps to now
-// and the admin is recorded as the submitter.
+// Apply a new game to explicit starting ratings. Confirmations and corrections
+// use chronological replay so they retain their original submission dates.
 async function applyElo(client, game, playerA, playerB, result, confirmedBy, options = {}) {
   const { newSubmission = false, submittedBy = game.submittedBy } = options;
   const venue = usersRepo.normalizeVenueMode(game.venueMode);
@@ -184,7 +180,7 @@ async function finalizeResult(client, game, confirmedBy) {
   // A confirmed result keeps the moment it was submitted. Games completed since
   // then were rated without it, so they are rated again from that moment on.
   const replay = await require("./rating-replay").recalculateRatingsAfter(client, [finalized]);
-  return replay.games > 1 ? gamesRepo.findById(client, finalized.id) : finalized;
+  return gamesRepo.findById(client, finalized.id);
 }
 
 async function cancelGame(client, game) {
@@ -228,6 +224,7 @@ async function listCompleted({ client, query = new URLSearchParams() }) {
 }
 
 async function canEditTournamentResult(client, tournament, game) {
+  if (game.result?.historicalKey) return false;
   if (!["open", "pending_confirmation", "completed"].includes(game.status)) return false;
   if (game.sourceType === "tournament_match") {
     if (tournament.status !== "in_progress") return false;

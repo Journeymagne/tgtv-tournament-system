@@ -1,3 +1,4 @@
+const { playerResults } = require("./season-standings");
 const { DEFAULT_APPROVED_OPS } = require("../../../public/game-data");
 const { GAME_COLUMNS: COLUMNS, mapGame } = require("../rows");
 const gameParticipantsRepo = require("./game-participants");
@@ -189,19 +190,64 @@ async function completedPlayerSuggestions(client, { venue, playerQuery }) {
   return rows;
 }
 
+// One canonical result per match/board. The source key makes replay order
+// stable when a corrected archive is reimported under new database IDs.
+const ratingJoins = `
+  LEFT JOIN tournament_matches sm ON g.source_type = 'tournament_match' AND sm.game_id = g.id
+  LEFT JOIN tournament_team_matches tm ON g.source_type = 'team_match_game' AND tm.id = g.source_id
+  LEFT JOIN tournaments t ON t.id = COALESCE(sm.tournament_id, tm.tournament_id)`;
+
+async function listRatingEvents(client, { userId, venueMode, startsAt, endsAt }) {
+  const { rows } = await client.query(`${playerResults("$1", "$3", "$4", ratingJoins)}
+      AND ($2::int IS NULL OR gp.user_id = $2)`,
+    [venueMode, userId, startsAt, endsAt]);
+  return rows.filter(row => row.entry && !row.entry.fixed).map(row => ({
+    id: row.id, submittedAt: row.played_at, historyKey: row.history_key, userId: row.user_id,
+    before: row.entry.before, after: row.entry.after, outcome: row.outcome
+  }));
+}
+
+// The opening snapshot for a suffix in the current season. A game at the
+// same millisecond as an adjustment follows that adjustment; historic source
+// keys break game ties exactly as in seasonReplayOrder.
+async function latestSeasonRatingsBefore(client, userIds, startsAt, before) {
+  const { rows } = await client.query(`WITH prior AS (
+    SELECT u.id AS user_id, track.name AS track,
+      date_trunc('milliseconds',COALESCE(g.submitted_at,g.created_at)) AS moment, 1 AS kind,
+      COALESCE(t.history_key,'') AS history_key, g.id,
+      (CASE WHEN track.name='combined' THEN g.elo->'combined' ELSE g.elo END)
+        ->COALESCE(gp.result_key,u.id)::text AS entry
+    FROM unnest($1::int[]) AS u(id)
+    JOIN games g ON g.player_ids @> ARRAY[u.id] AND g.status='completed' AND g.result IS NOT NULL
+      AND g.elo IS NOT NULL AND COALESCE(g.submitted_at,g.created_at) >= $2
+      AND COALESCE(g.submitted_at,g.created_at) < $3
+    LEFT JOIN game_participants gp ON gp.game_id=g.id AND gp.user_id=u.id
+    ${ratingJoins}
+    CROSS JOIN LATERAL (VALUES (CASE WHEN g.venue_mode='irl' THEN 'irl' ELSE 'tts' END),('combined')) AS track(name)
+    WHERE gp.user_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM game_participants p WHERE p.game_id=g.id)
+  ), candidates AS (
+    SELECT user_id,track,moment,kind,history_key,id,(entry->>'after')::integer AS rating
+    FROM prior WHERE entry ? 'after' AND NOT COALESCE((entry->>'fixed')::boolean,false)
+    UNION ALL
+    SELECT user_id,mode,date_trunc('milliseconds',created_at),0,'',id,rating FROM tournaments.rating_adjustments
+    WHERE user_id=ANY($1::int[]) AND created_at >= $2 AND created_at < $3
+  ) SELECT DISTINCT ON(user_id,track) user_id,track,rating
+    FROM candidates ORDER BY user_id,track,moment DESC,kind DESC,history_key COLLATE "C" DESC,id DESC`,
+    [userIds, startsAt, before]);
+  return rows;
+}
 // Rating migrations run before migration 044 adds is_proxy. Read that optional
 // field through the row JSON so legacy schemas and current proxy games both work.
-// `since` limits the replay to the games from that moment on. Without it the
-// statements are the ones the rating migrations run on their old schemas.
-async function listCompletedForRatingReplay(client, { since = null } = {}) {
-  const from = since ? " AND COALESCE(submitted_at, created_at) >= $1" : "";
+// Legacy migrations use the tables before historical columns exist.
+async function listCompletedForRatingReplay(client, { since = null, legacy = true } = {}) {
   const joined = since ? " AND COALESCE(g.submitted_at, g.created_at) >= $1" : "";
   const values = since ? [since] : [];
   const { rows } = await client.query(
-    `SELECT * FROM games
-     WHERE status = 'completed' AND result IS NOT NULL${from}
-     ORDER BY COALESCE(submitted_at, created_at), id
-     FOR UPDATE`, values
+    `SELECT g.* ${legacy ? "" : ", t.history_key, t.rating_policy, sm.is_bye"}
+     FROM games g ${legacy ? "" : ratingJoins}
+     WHERE g.status = 'completed' AND g.result IS NOT NULL${joined}
+     ORDER BY COALESCE(g.submitted_at, g.created_at), g.id
+     FOR UPDATE OF g`, values
   );
   const { rows: participants } = await client.query(
     `SELECT gp.game_id, gp.user_id, gp.result_key,
@@ -215,7 +261,8 @@ async function listCompletedForRatingReplay(client, { since = null } = {}) {
     if (!byGame.has(p.game_id)) byGame.set(p.game_id, []);
     byGame.get(p.game_id).push({ userId: p.user_id, resultKey: p.result_key, isProxy: Boolean(p.is_proxy) });
   }
-  return rows.map((row) => ({ ...mapGame(row), ratingParticipants: byGame.get(row.id) || [] }));
+  return rows.map((row) => ({ ...mapGame(row), ratingParticipants: byGame.get(row.id) || [],
+    historyKey: row.history_key, ratingPolicy: row.is_bye ? "unranked" : row.rating_policy }));
 }
 
 // The accounts of the completed games from `since` on. Read without locks: the
@@ -411,6 +458,8 @@ module.exports = {
   listCompletedForRatingReplay,
   listRatingReplayUserIds,
   latestRatingsBefore,
+  latestSeasonRatingsBefore,
+  listRatingEvents,
   listForUser,
   listActive,
   listPendingForUser,

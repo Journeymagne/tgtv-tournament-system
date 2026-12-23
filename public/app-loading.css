@@ -1,0 +1,70 @@
+/* The next render replaces the entire root, including the skeleton. */
+.app-skeleton ~ main { display: none; }
+[data-companion-nav]:empty:has(+ :is(#app, #archive) > .app-skeleton) {
+  min-height: 71px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.app-skeleton {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 18px;
+  width: min(1280px, 100% - 36px);
+  margin: 14px auto 28px;
+  align-items: start;
+  pointer-events: none;
+}
+.app-skeleton :is(.sk-sidebar, .sk-tabs, .sk-panel, .sk-row) {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.app-skeleton i {
+  display: block;
+  height: 12px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--ink) 11%, var(--panel));
+}
+.sk-sidebar { padding: 21px 20px 28px; }
+.sk-sidebar i { width: 68%; margin: 36px 0 0; }
+.sk-sidebar i:first-child { margin: 0 0 58px; width: 81%; }
+.sk-sidebar i:nth-child(3n) { width: 48%; }
+.sk-sidebar i:nth-child(3n + 2) { width: 87%; }
+.sk-tabs { display: flex; padding: 4px; gap: 6px; }
+.sk-tabs i { flex: 1; height: 40px; }
+.sk-tabs i:first-child { background: rgb(var(--accent-rgb) / .22); }
+.sk-panel { margin-top: 8px; padding: 18px; }
+.app-skeleton .sk-title { width: min(48%, 245px); height: 26px; margin: 6px 0 14px; }
+.app-skeleton .sk-caption { width: min(75%, 405px); margin-bottom: 35px; }
+.app-skeleton .sk-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 96px;
+  gap: 14px;
+  align-items: center;
+  background: var(--panel-2);
+  margin-top: 10px;
+  padding: 22px 16px;
+}
+.sk-row > i:first-child { height: 56px; border-radius: 8px; }
+.sk-row > i:last-child { height: 36px; }
+.sk-row div i:first-child { width: 52%; height: 16px; margin-bottom: 13px; }
+.sk-row:nth-child(even) div i:first-child { width: 36%; }
+.sk-row div i:last-child { width: 75%; }
+#archive .app-skeleton { width: 100%; margin: 0; grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 900px) {
+  .app-skeleton { grid-template-columns: minmax(0, 1fr); }
+  .sk-sidebar { display: none; }
+}
+@media (max-width: 600px) {
+  [data-companion-nav]:empty:has(+ :is(#app, #archive) > .app-skeleton) { min-height: 119px; }
+  .app-skeleton { width: calc(100% - 24px); }
+  .sk-panel { padding: 12px; }
+  .app-skeleton .sk-row { grid-template-columns: 40px minmax(0, 1fr); gap: 10px; padding: 16px 12px; }
+  .sk-row > i:first-child { height: 40px; }
+  .sk-row > i:last-child { display: none; }
+  .sk-row div i:last-child { width: 90%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app-skeleton i { animation: sk-pulse 1.2s ease-in-out infinite alternate; }
+}
+@keyframes sk-pulse { to { opacity: .54; } }

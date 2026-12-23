@@ -16,8 +16,9 @@ const dictionaries = {
 const SITE_NAME = "KT Companion";
 const DEFAULT_DESCRIPTION =
   "Kill Team rankings, tournament standings, matchmaking, match results, and All Kill Team Challenge tracking.";
-const ASSET_VERSION = "tournaments-1.10.32";
+const ASSET_VERSION = "history-integration-32";
 const { version: SHARED_ASSET_VERSION, assets: SHARED_ASSETS } = require("./shared-assets.json");
+const loadingScript = `<script src="/app-loading.js?v=${ASSET_VERSION}"></script>`;
 
 function requestOrigin(req) {
   const serviceOrigin = siteOrigin(req);
@@ -220,6 +221,8 @@ function baseHead({ title, description, canonical, imageUrl, robots = "index, fo
     <link rel="stylesheet" href="/tournament-results.css?v=${SHARED_ASSET_VERSION}">
     <link rel="stylesheet" href="/training/journey-shared.css?v=${SHARED_ASSET_VERSION}">
     <link rel="stylesheet" href="/companion-shell.css?v=${SHARED_ASSET_VERSION}">
+    <link rel="stylesheet" href="/history/season.css?v=${ASSET_VERSION}">
+    <link rel="stylesheet" href="/app-loading.css?v=${ASSET_VERSION}">
     <script src="/companion-sites.js?v=${SHARED_ASSET_VERSION}" defer></script>
     <script src="/companion-i18n.js?v=${SHARED_ASSET_VERSION}" defer></script>
     <script src="/companion-shell.js?v=${SHARED_ASSET_VERSION}" defer></script>`;
@@ -228,10 +231,10 @@ function baseHead({ title, description, canonical, imageUrl, robots = "index, fo
 // No locale dictionaries here: theme-boot.js in baseHead() writes a tag for the
 // one the visitor is in, and app.js fetches the other only if they switch.
 function appScript() {
-  return ["maps/catalog-data.js", "map-catalog.js", "map-catalog-ui.js", "approved-ops-2026/manifest.js", "approved-ops-2026/archetypes.js", "approved-ops-2026/match.js", "custom-kill-teams.js", "game-data.js", "i18n.js", "live-refresh.js", "pairing-warnings.js", "tournament-tables.js", "table-layout.js", "tournament-results.js", "training/journey-ui.js", "resource-quotas.js", "pairing-instructions.js", "app.js"]
+  return ["maps/catalog-data.js", "map-catalog.js", "map-catalog-ui.js", "approved-ops-2026/manifest.js", "approved-ops-2026/archetypes.js", "approved-ops-2026/match.js", "custom-kill-teams.js", "game-data.js", "i18n.js", "live-refresh.js", "pairing-warnings.js", "tournament-tables.js", "table-layout.js", "tournament-results.js", "training/journey-ui.js", "resource-quotas.js", "pairing-instructions.js", "history/season-ui.js", "app.js"]
     .map((file) => {
       let version = ASSET_VERSION;
-      if (file === 'maps/catalog-data.js' || file === 'game-data.js') version = 'maps-hivesprawl';
+      if (file === 'maps/catalog-data.js') version = 'maps-hivesprawl';
       else if (SHARED_ASSETS.includes(file)) version = SHARED_ASSET_VERSION;
       return `<script src="/${file}?v=${version}" defer></script>`;
     })
@@ -280,6 +283,7 @@ function tournamentHtml(origin, tournament, locale) {
   <body data-companion-section="tournament">
     <div data-companion-nav></div>
     <div id="app" class="app-shell">
+      ${loadingScript}
       <main class="public-tournament-layout">
 
         <section class="card panel public-tournament-shell">
@@ -413,7 +417,8 @@ async function handleSeoRequest(req, res, { withClient }) {
       `<li><a href="${escapeHtml(path)}">${escapeHtml(name)}</a></li>`).join("");
     const html = `<!doctype html><html lang="${locale}"><head>${head}</head>
       <body data-companion-section="tournament"><div data-companion-nav></div>
-      <div id="app" class="app-shell"><main class="public-tournament-layout"><section class="card panel">
+      <div id="app" class="app-shell">${page.missing ? "" : loadingScript}
+      <main class="public-tournament-layout"><section class="card panel">
       <h1>${escapeHtml(page.title)}</h1><p>${escapeHtml(textFromMarkdown(page.description))}</p>
       ${links ? `<ul>${links}</ul>` : ""}
       </section></main></div>${page.missing ? "" : appScript()}</body></html>`;

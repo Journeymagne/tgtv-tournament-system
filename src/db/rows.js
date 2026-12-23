@@ -166,6 +166,7 @@ function mapTournament(row) {
     providerId: row.provider_id ?? null,
     provider: row.provider || null,
     slug: row.slug,
+    ...(row.history_key && { historyKey: row.history_key }),
     name: row.name || "",
     logoData: row.logo_data || null,
     description: row.description || "",

@@ -18,6 +18,7 @@ function apiService(path, method = 'GET') {
 }
 
 function pageService(path) {
+  if (/^\/history(?:\/|$)/.test(path)) return 'tournaments';
   if (/^\/leagues(?:\/|$)/.test(path) || /^\/tournament-leagues(?:-editor)?\.(?:js|css)$/.test(path)) return 'tournaments';
   if (/^\/tierlist(?:\/|$)/.test(path)) return 'tierlists';
   if (['/companion/css/common.css','/training/journey-shared.css'].includes(path)) return null;

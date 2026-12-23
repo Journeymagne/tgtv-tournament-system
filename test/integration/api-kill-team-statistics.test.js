@@ -9,7 +9,7 @@ const games = require("../../src/db/repositories/games");
 const tournaments = require("../../src/api/tournaments");
 let pool, client, admin, alpha, beta;
 // Keep historical eligibility fixtures stable as the real current season advances.
-const season = seasons[1], oldSeason = seasons[0];
+const season = seasons.find(s => s.id === "2026-q3-dataslate"), oldSeason = seasons.find(s => s.id === "2026-q2-dataslate");
 const createCurrentHandler = createHandler;
 function historicalHandler(options = {}) { return createCurrentHandler({ ...options, getSeason: () => season, clock: () => Date.parse('2026-10-15') }); }
 async function tx(fn) {

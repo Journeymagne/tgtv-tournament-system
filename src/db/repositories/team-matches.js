@@ -214,7 +214,7 @@ async function update(client, id, patch) {
   for (const [field, column] of Object.entries(fields)) {
     if (!Object.prototype.hasOwnProperty.call(patch, field)) continue;
     const value = patch[field] === undefined ? null : patch[field];
-    values.push(jsonFields.has(field) ? JSON.stringify(value) : value);
+    values.push(field === "teamElo" && value === null ? null : jsonFields.has(field) ? JSON.stringify(value) : value);
     const cast = jsonFields.has(field) ? "::jsonb" : field === "tableIds" ? "::int[]" : "";
     assignments.push(`${column} = $${values.length}${cast}`);
   }
@@ -299,16 +299,17 @@ async function listGameLinksForMatches(client, teamMatchIds) {
 
 async function listCompletedForRatingReplay(client) {
   const { rows } = await client.query(
-    `SELECT tm.*, t.venue_mode, ra.team_id AS team_a_id, rb.team_id AS team_b_id,
+    `SELECT tm.*, t.venue_mode, COALESCE(to_jsonb(t)->>'team_rating_policy', t.rating_policy) AS rating_policy,
+            ra.team_id AS team_a_id, rb.team_id AS team_b_id,
             EXISTS (SELECT 1 FROM tournament_team_match_games link
               JOIN game_participants gp ON gp.game_id = link.game_id
               WHERE link.team_match_id = tm.id AND gp.is_proxy) AS has_proxy
      FROM tournament_team_matches tm
      JOIN tournaments t ON t.id = tm.tournament_id
      JOIN tournament_team_rosters ra ON ra.id = tm.roster_a_id
-     JOIN tournament_team_rosters rb ON rb.id = tm.roster_b_id
-     WHERE tm.phase = 'completed' AND tm.resolution IS NULL
-     ORDER BY tm.completed_at, tm.id FOR UPDATE OF tm`
+     LEFT JOIN tournament_team_rosters rb ON rb.id = tm.roster_b_id
+     WHERE tm.phase = 'completed' OR tm.team_elo IS NOT NULL
+     ORDER BY tm.completed_at, COALESCE(to_jsonb(t)->>'history_key', '') COLLATE "C", tm.id FOR UPDATE OF tm`
   );
   return rows;
 }

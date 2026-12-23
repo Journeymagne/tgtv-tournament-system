@@ -78,7 +78,7 @@ for (const venueMode of ["tts", "irl"]) {
       await games.updateElo(client, fixture.game.id, { ...oldTrack, combined: oldTrack });
       await users.addRating(client, alpha.id, 31, venueMode);
       await users.addRating(client, alpha.id, 31, "combined");
-      await client.query("UPDATE games SET submitted_at = '2026-01-01' WHERE id = $1", [fixture.game.id]);
+      // Same transaction time and ascending IDs keep both games in the active season.
       const later = await games.insert(client, { playerIds: [alpha.id, root.id], venueMode });
       await gameApi.applyElo(client, later, await users.findById(client, alpha.id), await users.findById(client, root.id), {
         winnerId: alpha.id, scores: scores(alpha.id, root.id)
@@ -155,7 +155,10 @@ test("deleting an account keeps its opponents' Elo: replay uses its rating at th
   });
   assert.equal(registered.status, 201);
   const strong = registered.body.user;
-  await pool.query("UPDATE users SET rating=1400, rating_tts=1400, rating_irl=1400, rating_combined=1400 WHERE id=$1", [strong.id]);
+  await run(client => require("../../src/api/admin").updateUser({
+    client, user: root, params: { id: String(strong.id) },
+    body: { ratingTts: 1400, ratingIrl: 1400, ratingCombined: 1400 }
+  }), true);
   const expectedDelta = calculateElo(1000, 1400, 1).deltaA;
   const upset = await run(async client => {
     const { body: { tournament } } = await cups.createAdmin({ client, user: root, body: {

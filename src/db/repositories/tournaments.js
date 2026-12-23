@@ -248,7 +248,7 @@ module.exports = {
 
 async function listPage(client, query, user = null, { mine = false } = {}) {
   const {TOURNAMENT_COLUMNS} = require('../rows');
-  const columns=TOURNAMENT_COLUMNS.split(',').map(s=>s.trim()).filter(s=>s&&!['logo_data','rules_link','round_draft','final_results'].includes(s)).map(s=>'t.'+s).join(',');
+  const columns=TOURNAMENT_COLUMNS.split(',').map(s=>s.trim()).filter(s=>s&&!['logo_data','rules_link','round_draft','final_results'].includes(s)).map(s=>'t.'+s).concat('t.history_key').join(',');
   const upcoming = "t.status IN ('registration_open', 'registration_closed', 'draft')";
   const sectionOrder = mine ? "" : `CASE WHEN t.status = 'in_progress' THEN 0 WHEN ${upcoming} THEN 1 ELSE 2 END,
     CASE WHEN ${upcoming} THEN t.starts_at END ASC NULLS LAST, `;

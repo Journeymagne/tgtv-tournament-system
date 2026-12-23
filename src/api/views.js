@@ -1,4 +1,5 @@
 const { contentVersion } = require("../domain/data-url");
+const { isTechnicalDraw } = require("../../public/game-data");
 const { publicId } = require("../domain/entity-id");
 const { winnerParticipantIdFromResult, matchParticipant } = require("../domain/tournaments/results");
 const { buildChallengeTracks } = require("../domain/challenge-progress");
@@ -91,6 +92,7 @@ function tournamentMatchResultRevision(match) {
 
 function gameView(game, people) {
   game = { ...game, publicId: publicId('game', game.id), resultRevision: gameResultRevision(game) };
+  if (game.status === "completed" && isTechnicalDraw(game.result)) game.technicalDraw = true;
   if (Array.isArray(game.players) && game.players.length) {
     return { ...game, players: game.players };
   }
@@ -276,6 +278,7 @@ const { logoUrl } = require("../domain/logos");
 
 function tournamentSummaryView(tournament) {
   return {
+    ...(tournament.historyKey && { historyKey: tournament.historyKey }),
     id: tournament.id,
     ownerUserId: tournament.ownerUserId,
     providerId: tournament.providerId ?? null,

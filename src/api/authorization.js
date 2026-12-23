@@ -13,15 +13,14 @@ async function freshUser(client,user) {
 
 async function tournamentAccess(client,user,id,{lock=false,scopedOnly=false,permission}={}) {
   id = requirePositiveIntId(id,404,"Tournament not found");
-  if (lock) {
-    const provided = await tournaments.lockProviderForTournament(client,id);
-    // Direct domain handlers historically also implement personal tournaments.
-    // Their route checks continue to apply to those legacy records.
-    if (!provided && scopedOnly) return user;
-  }
-  const {rows:[row]} = await client.query(`SELECT id,status,provider_id,owner_user_id FROM tournaments
+  if (lock) await tournaments.lockProviderForTournament(client,id);
+  const {rows:[row]} = await client.query(`SELECT id,status,provider_id,owner_user_id,history_key FROM tournaments
     WHERE id=$1${lock ? ' FOR UPDATE' : ''}`, [id]);
   if (!row) throw new HttpError(404,"Tournament not found");
+  if (lock && row.history_key) throw new HttpError(409,"Historical tournaments can only be changed in the archive");
+  // Personal events keep the route's existing checks. Archive protection
+  // also covers direct handlers called by game and Telegram endpoints.
+  if (lock && scopedOnly && row.provider_id == null) return user;
   const tournament = {id:row.id,providerId:row.provider_id,ownerUserId:row.owner_user_id};
   user = await freshUser(client,user);
   const manager = canManageTournament(user,tournament);
