@@ -1,6 +1,6 @@
 const crypto=require('node:crypto');
 const MarkdownIt=require('markdown-it');
-const {HttpError,ValidationError}=require('../http/io');
+const {HttpError,ValidationError,rateLimited}=require('../http/io');
 const guards=require('../http/request-guards');
 const seed=require('../faq-data/seed.json');
 const access=require('../db/repositories/access');
@@ -11,6 +11,8 @@ const {PUBLIC_DIR}=require('../config');
 const logos=fs.readdirSync(path.join(PUBLIC_DIR,'kill-team-logos')).filter(s=>s.endsWith('.webp')).map(s=>s.slice(0,-5));
 const markdown=new MarkdownIt({html:false,linkify:false,breaks:true});
 const categories=['community','official','conduct','info'];
+// Seconds until the oldest row of the last hour leaves it and frees one place of an hourly limit.
+const HOUR_RETRY="EXTRACT(EPOCH FROM min(created_at)+INTERVAL '1 hour'-NOW())::float8 retry";
 const types=['RAW','Правка','Спор','Произвол','GW','Этикет'];
 function canModerate(user){return Boolean(user&&(user.isAdmin||user.isSuperAdmin||user.isFAQModerator));}
 function moderator(user){if(!canModerate(user))throw new HttpError(403,'FAQ Moderator rights required');}
@@ -128,8 +130,8 @@ async function submit({client,user,body}){
  const data=content(body,{submission:true}),id=crypto.randomUUID();let entryId=null;
  if(body.entryId){const row=await publishedEntry(client,String(body.entryId),'share');entryId=row.id;}
  await require('../resources/quotas').lock(client,user.id);
- const {rows:[limit]}=await client.query("SELECT count(*) n FROM faq_submissions WHERE author_id=$1 AND created_at>NOW()-INTERVAL '1 hour'",[user.id]);
- if(Number(limit.n)>=10)throw new HttpError(429,'Можно отправить до 10 заявок в час.');
+ const {rows:[limit]}=await client.query("SELECT count(*) n,"+HOUR_RETRY+" FROM faq_submissions WHERE author_id=$1 AND created_at>NOW()-INTERVAL '1 hour'",[user.id]);
+ if(Number(limit.n)>=10)throw rateLimited('Можно отправить до 10 заявок в час.',limit.retry);
  await client.query('INSERT INTO faq_submissions(id,author_id,entry_id,content) VALUES($1,$2,$3,$4)',[id,user.id,entryId,JSON.stringify(data)]);return {status:201,body:{id}};
 }
 async function decide({client,user,params,body}){
@@ -174,7 +176,7 @@ async function ask({client,user,params,body}){
  const e=await publishedEntry(client,params.id,'share');
  const id=crypto.randomUUID(),s=text(body.body,'Question',3,2000);
  await require('../resources/quotas').lock(client,user.id);
- const {rows:[limit]}=await client.query("SELECT count(*) n FROM faq_questions WHERE author_id=$1 AND created_at>NOW()-INTERVAL '1 hour'",[user.id]);if(Number(limit.n)>=20)throw new HttpError(429,'Можно оставить до 20 вопросов в час.');
+ const {rows:[limit]}=await client.query("SELECT count(*) n,"+HOUR_RETRY+" FROM faq_questions WHERE author_id=$1 AND created_at>NOW()-INTERVAL '1 hour'",[user.id]);if(Number(limit.n)>=20)throw rateLimited('Можно оставить до 20 вопросов в час.',limit.retry);
  await client.query('INSERT INTO faq_questions(id,entry_id,author_id,body) VALUES($1,$2,$3,$4)',[id,params.id,user.id,s]);return {status:201,body:{id}};
 }
 async function question(client,id){

@@ -27,7 +27,7 @@ function client() {
       for (const value of response.headers.getSetCookie()) {
         if (value.startsWith('sid=')) cookie = value.split(';')[0];
       }
-      const result = { status: response.status, body: await response.json() };
+      const result = { status: response.status, body: await response.json(), retryAfter: response.headers.get('retry-after') };
       if (result.body.user?.id) account = result.body.user.id;
       return result;
     }
@@ -306,4 +306,13 @@ test('card discussions page past the first hundred questions', async () => {
   const [card] = (await expect(client().request('GET', '/api/faq?savedOnly=1&saved=' + encodeURIComponent(entryId)))).entries;
   assert.equal(card.id, entryId);
   assert.equal(card.questionCount, 120);
+});
+
+test('the hourly question limit says when the oldest question of the hour frees a place', async () => {
+  const entryId = seed.entries.find(e => e.category === 'community').id;
+  await getPool().query(`INSERT INTO faq_questions(id,entry_id,author_id,body,created_at)
+    SELECT gen_random_uuid(),$1,$2,'Earlier question '||n,NOW()-INTERVAL '50 minutes'+n*INTERVAL '1 minute' FROM generate_series(0,19) n`, [entryId, player.id]);
+  const refused = await player.http.request('POST', '/api/faq/entries/' + entryId + '/questions', { body: 'One question too many' });
+  assert.equal(refused.status, 429);
+  assert.ok(Number(refused.retryAfter) > 9 * 60 && Number(refused.retryAfter) <= 10 * 60, refused.retryAfter);
 });

@@ -1,4 +1,4 @@
-const { HttpError } = require("./io");
+const { rateLimited } = require("./io");
 
 function createRateLimiter({ windowMs, max, clock = Date.now }) {
   const hits = new Map();
@@ -27,8 +27,10 @@ function createRateLimiter({ windowMs, max, clock = Date.now }) {
       if (!key) return;
       const now = clock();
       if (hits.size > 1000) prune(now);
-      if (freshHits(key, now).length >= max) {
-        throw new HttpError(429, "Too many attempts. Try again later.");
+      const fresh = freshHits(key, now);
+      // The budget frees up when the oldest attempt still counted against it leaves the window.
+      if (fresh.length >= max) {
+        throw rateLimited("Too many attempts. Try again later.", (fresh[fresh.length - max] + windowMs - now) / 1000);
       }
     },
     // Spends one unit of `key`'s budget. Called only for attempts judged to

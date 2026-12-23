@@ -1,4 +1,4 @@
-const { HttpError } = require('../http/io');
+const { HttpError, rateLimited } = require('../http/io');
 const security = require('../domain/miniapp-link-security');
 const miniAuth = require('./miniapp-auth');
 const { configuration } = require('./config');
@@ -37,7 +37,7 @@ async function createChallenge(ctx, person) {
     displayName: messages.short([person.first_name, person.last_name].filter(Boolean).join(' '), 120) };
   const { rows: [row] } = await ctx.client.query('SELECT accounts.miniapp_link_create($1,$2,$3,$4,$5) AS expires_at',
     [security.hash(challenge), telegram.id, security.hash(ctx.body.initData), telegram.username, telegram.displayName]);
-  if (!row.expires_at) throw new HttpError(429, security.LIMITED);
+  if (!row.expires_at) throw rateLimited(security.LIMITED, 900, { 'Cache-Control': 'private, no-store' });
   return { challenge, expiresAt: new Date(row.expires_at).toISOString(), telegram };
 }
 async function confirm(ctx) {

@@ -1,5 +1,5 @@
 const crypto = require('node:crypto');
-const { HttpError, clientKey } = require('../http/io');
+const { HttpError, rateLimited, clientKey } = require('../http/io');
 const { TRUST_PROXY } = require('../config');
 const { assertSameOrigin } = require('../http/request-guards');
 const { normalizeName } = require('./validation');
@@ -28,9 +28,7 @@ function validateRequest(req, body, kind) {
 async function spend(client, policy, value) {
   const { rows: [row] } = await client.query('SELECT accounts.miniapp_link_budget($1,$2) AS allowed', [policy, hash(value)]);
   if (!row.allowed) {
-    const error = new HttpError(429, LIMITED);
-    error.headers = { 'Retry-After': '900', 'Cache-Control': 'private, no-store' };
-    throw error;
+    throw rateLimited(LIMITED, 900, { 'Cache-Control': 'private, no-store' });
   }
 }
 // Called on an autocommit client before the route's business transaction. Spend

@@ -1,7 +1,7 @@
 const crypto = require("node:crypto");
 const { configuration } = require("../telegram/config");
 const { hash, csrfToken, authorize, equal } = require("../telegram/security");
-const { HttpError } = require("../http/io");
+const { HttpError, rateLimited } = require("../http/io");
 const { handleUpdate } = require("../telegram/bot");
 const { DEFAULTS, queueReply } = require("../telegram/data");
 const messages = require("../telegram/messages");
@@ -29,7 +29,7 @@ async function createLink(ctx) {
   if ((await ctx.client.query("SELECT 1 FROM telegram_links WHERE user_id=$1",[ctx.user.id])).rowCount) throw new HttpError(409,"Сначала отвяжите текущий Telegram.");
   const key="link-rate:"+ctx.user.id;
   const {rows:[last]}=await ctx.client.query("SELECT value FROM telegram_state WHERE key=$1",[key]);
-  if (last && Date.now()-Number(last.value)<10000) throw new HttpError(429,"Подождите 10 секунд перед созданием новой ссылки.");
+  if (last && Date.now()-Number(last.value)<10000) throw rateLimited("Подождите 10 секунд перед созданием новой ссылки.",(10000-(Date.now()-Number(last.value)))/1000);
   await ctx.client.query("INSERT INTO telegram_state(key,value) VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value",[key,String(Date.now())]);
   const token=crypto.randomBytes(32).toString("base64url");
   await ctx.client.query(`INSERT INTO telegram_link_tokens(user_id,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL '10 minutes')

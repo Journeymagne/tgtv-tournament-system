@@ -1,4 +1,4 @@
-const { HttpError } = require('../http/io');
+const { HttpError, rateLimited } = require('../http/io');
 const { DEFAULTS, CATALOG } = require('./policy');
 
 async function limits(client, userId) {
@@ -21,9 +21,7 @@ function check(key, limit, current, next) {
 async function spendKey(client, key, budget, seconds, label, amount = 1) {
   const { rows: [row] } = await client.query('SELECT accounts.spend_resource_budget($1,$2,$3,$4) AS retry', [key, budget, seconds, amount]);
   if (row.retry > 0) {
-    const error = new HttpError(429, `${label}: лимит ${budget}. Повторите через ${row.retry} сек.`);
-    error.headers = { 'Retry-After': String(row.retry) };
-    throw error;
+    throw rateLimited(`${label}: лимит ${budget}. Повторите через ${row.retry} сек.`, row.retry);
   }
 }
 async function spend(client, userId, key, seconds, suffix = '', effective = null) {

@@ -1,4 +1,4 @@
-const { HttpError, ValidationError, sessionToken, clearedSessionCookie } = require("../http/io");
+const { HttpError, rateLimited, ValidationError, sessionToken, clearedSessionCookie } = require("../http/io");
 const { COOKIE_SECURE } = require("../config");
 const { configuration } = require("../email/config");
 const { normalizeEmail, hash, spend, password, verifyWebhook } = require("../email/security");
@@ -33,7 +33,7 @@ async function change({ client, user, body, req }) {
   if (!(await verifyPassword(String(body.currentPassword || ""), user.passwordHash))) throw new HttpError(401, "Current password is incorrect");
   const data = await mail.account(client, user.id);
   if (data?.email === email) throw new ValidationError("This email address is already confirmed");
-  if (!(await spend(client, "change:" + user.id, 5, 3600))) throw new HttpError(429, "Too many requests. Please try again later");
+  if (!(await spend(client, "change:" + user.id, 5, 3600))) throw rateLimited("Too many requests. Please try again later", 3600);
   const locale = body.locale === "en" ? "en" : "ru";
   await mail.invalidate(client, user.id, "verify");
   await client.query(

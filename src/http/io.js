@@ -9,6 +9,14 @@ class HttpError extends Error {
   }
 }
 
+// A refusal for asking too often. Every such answer says when to ask again,
+// so a client can wait that long instead of guessing or retrying at once.
+function rateLimited(message, retrySeconds, headers = {}) {
+  const error = new HttpError(429, message);
+  error.headers = { "Retry-After": String(Math.max(1, Math.ceil(retrySeconds))), ...headers };
+  return error;
+}
+
 class ValidationError extends HttpError {
   constructor(message) {
     super(400, message);
@@ -228,6 +236,7 @@ function clearedSessionCookie(secure) {
 
 module.exports = {
   HttpError,
+  rateLimited,
   ValidationError,
   SECURITY_HEADERS,
   ATTACHMENT_SECURITY_HEADERS,

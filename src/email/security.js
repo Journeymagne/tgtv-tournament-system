@@ -1,5 +1,5 @@
 const crypto = require("node:crypto");
-const { ValidationError, HttpError, clientKey } = require("../http/io");
+const { ValidationError, HttpError, rateLimited, clientKey } = require("../http/io");
 const { TRUST_PROXY } = require("../config");
 const { configuration } = require("./config");
 const { assertSameOrigin } = require("../http/request-guards");
@@ -43,9 +43,7 @@ async function checkRequest(client, req) {
   if (!config.enabled) throw new HttpError(503, "Email service is not enabled yet");
   assertSameOrigin(req, "Invalid request origin", { siteUrl: config.site });
   if (!(await spend(client, "ip:" + clientKey(req, TRUST_PROXY), 90, 900))) {
-    const err = new HttpError(429, "Too many requests. Please try again later");
-    err.headers = { "Retry-After": "900" };
-    throw err;
+    throw rateLimited("Too many requests. Please try again later", 900);
   }
 }
 function password(value) {

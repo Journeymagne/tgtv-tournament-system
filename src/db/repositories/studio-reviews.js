@@ -1,5 +1,5 @@
 const { randomUUID } = require("node:crypto");
-const { HttpError } = require("../../http/io");
+const { HttpError, rateLimited } = require("../../http/io");
 
 const versionLabel = value => String(value||'').trim()||'1.0';
 const emptySummary = () => ({ count: 0, themeAverage: null, balanceAverage: null, loreAverage: null, overallAverage: null, scope: "all_versions" });
@@ -93,9 +93,7 @@ async function rate(client, actor, reporting = false) {
      SELECT actor_id,action,created_at FROM studio_comment_audit) activity
     WHERE actor_id=$1 AND action=ANY($2::text[]) AND created_at>NOW()-INTERVAL '1 hour'`,[actor,actions]);
   if (row.count >= (reporting ? 10 : 30) || (!reporting && row.age !== null && row.age < 10)) {
-    const error = new HttpError(429,"Слишком часто. Подождите перед повторной отправкой.");
-    error.headers = { "Retry-After": String(row.count >= (reporting ? 10 : 30) ? 3600 : Math.ceil(10-row.age)) };
-    throw error;
+    throw rateLimited("Слишком часто. Подождите перед повторной отправкой.", row.count >= (reporting ? 10 : 30) ? 3600 : 10-row.age);
   }
 }
 async function retractNotification(client, reviewId) {

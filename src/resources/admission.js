@@ -1,8 +1,8 @@
 const { createHash } = require('node:crypto');
-const { HttpError, sessionToken } = require('../http/io');
+const { rateLimited, sessionToken } = require('../http/io');
 const { MiB } = require('./policy');
 function busy(message = 'Слишком много одновременных запросов. Повторите через 2 сек.') {
-  const error = new HttpError(429, message); error.headers = { 'Retry-After': '2' }; return error;
+  return rateLimited(message, 2);
 }
 function createAdmission({ maxRequests = 64, maxBytes = 128 * MiB, maxKeys = 10000, clock = Date.now } = {}) {
   let requests = 0, bytes = 0;
@@ -17,8 +17,7 @@ function createAdmission({ maxRequests = 64, maxBytes = 128 * MiB, maxKeys = 100
     }
     if (++bucket.hits > max) {
       const retry = Math.max(1, Math.ceil((bucket.until - now) / 1000));
-      const error = new HttpError(429, `Слишком частые запросы. Повторите через ${retry} сек.`);
-      error.headers = { 'Retry-After': String(retry) }; throw error;
+      throw rateLimited(`Слишком частые запросы. Повторите через ${retry} сек.`, retry);
     }
   }
   function enter(weight = 0) {
