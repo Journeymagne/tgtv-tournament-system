@@ -337,3 +337,37 @@ test("Classic bye allocation avoids consecutive three-point free wins", () => {
   const round = buildNextTeamRound({ ...tournament, status: "in_progress", pairingType: "sword_shield_classic" }, rosters.slice(0, 3), matches, 2);
   assert.notEqual(round.pairings.find(match => match.rosterBId === null).rosterAId, 3);
 });
+
+test("a captain keeps pairing undo until a personal game is completed; organizers keep it afterwards", () => {
+  const rosterA = { captainUserId: 101 }, rosterB = { captainUserId: 202 };
+  const base = { tournamentId: 7, pairingType: "captains", pairingHistory: [{ before: {} }], resolution: null };
+  const withGames = (...statuses) => ({ ...base, games: statuses.map((status, index) => ({ slot: index + 1, game: { status } })) });
+  const view = (match, user) => {
+    const { canUndo, undoRequiresOrganizer, undoResetsResults } = redactTeamMatch(match, rosterA, rosterB, user);
+    return { canUndo, undoRequiresOrganizer, undoResetsResults };
+  };
+  const captain = { id: 101 }, otherCaptain = { id: 202 }, outsider = { id: 303 };
+  const admin = { id: 1, isAdmin: true }, manager = { id: 2, managedTournamentIds: [7] };
+  const captainManager = { id: 101, managedTournamentIds: [7] }, otherManager = { id: 3, managedTournamentIds: [8] };
+
+  for (const match of [withGames(), withGames("open", "open"), withGames("open", "pending_confirmation")]) {
+    for (const user of [captain, otherCaptain, admin, manager, captainManager]) {
+      assert.deepEqual({ ...view(match, user), undoResetsResults: undefined }, { canUndo: true, undoRequiresOrganizer: false, undoResetsResults: undefined });
+    }
+    assert.equal(view(match, outsider).canUndo, false);
+  }
+  assert.equal(view(withGames("open", "pending_confirmation"), captain).undoResetsResults, true);
+
+  const completed = withGames("completed", "open", "pending_confirmation");
+  for (const user of [captain, otherCaptain]) {
+    assert.deepEqual(view(completed, user), { canUndo: false, undoRequiresOrganizer: true, undoResetsResults: true });
+  }
+  for (const user of [admin, manager, captainManager]) {
+    assert.deepEqual(view(completed, user), { canUndo: true, undoRequiresOrganizer: false, undoResetsResults: true });
+  }
+  for (const user of [outsider, otherManager, null]) {
+    assert.deepEqual(view(completed, user), { canUndo: false, undoRequiresOrganizer: false, undoResetsResults: true });
+  }
+  // Nothing to undo, or a match the organizer resolved: no button and no note.
+  assert.deepEqual(view({ ...completed, resolution: { type: "bye" } }, captain), { canUndo: false, undoRequiresOrganizer: false, undoResetsResults: true });
+});

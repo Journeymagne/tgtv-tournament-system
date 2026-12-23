@@ -26,7 +26,7 @@ const { recalculateCompletedGameRatings } = require("./rating-replay");
 const { calculateElo, ELO_K } = require("../domain/elo");
 const { normalizeRosterName, teamNameKey, defaultRosterName } = require("../domain/player-teams");
 const { rosterForViewer } = require("../domain/tournaments/privacy");
-const { teamGamePermissions, teamGameNeedsConfirmation } = require("../domain/team-game-permissions");
+const { teamGamePermissions, teamGameNeedsConfirmation, teamPairingUndoLocked } = require("../domain/team-game-permissions");
 const { participantResultKey } = require("../domain/tournaments/results");
 const { buildTeamIndividualStandings } = require("../domain/team-individual-standings");
 const { registrationCatalog } = require("../db/repositories/approved-kill-teams");
@@ -916,6 +916,9 @@ async function earlierPairingSnapshot(client, match) {
 async function undoPairing({ client, user, params, body = {} }) {
   const context = await requireMatchContext(client, params, user);
   const { match, tournament } = context;
+  if (teamPairingUndoLocked(match) && !canManageTournament(user, tournament)) {
+    throw new HttpError(403, "Only a tournament organizer can undo pairing after a personal game is completed");
+  }
   if (!Number.isInteger(body.revision) || body.revision !== match.pairingRevision) {
     throw new HttpError(409, "Pairing changed. Refresh before undoing the last action");
   }
@@ -1383,10 +1386,13 @@ function redactTeamMatch(match, rosterA, rosterB, user) {
   const shieldsRevealed = match.shieldAConfirmed && match.shieldBConfirmed;
   const swordsRevealed = match.swordAConfirmed && match.swordBConfirmed;
   const progress = teamMatchProgress(match);
+  const undoable = Boolean((match.pairingHistory?.length || hasEarlierPairingStep(match)) && !match.resolution);
+  const undoLocked = teamPairingUndoLocked(match);
   return {
     ...match,
     pairingHistory: undefined,
-    canUndo: Boolean((admin || side) && (match.pairingHistory?.length || hasEarlierPairingStep(match)) && !match.resolution),
+    canUndo: undoable && Boolean(admin || (side && !undoLocked)),
+    undoRequiresOrganizer: undoable && undoLocked && Boolean(side && !admin),
     undoResetsResults: (match.games || []).some((link) => ["completed", "pending_confirmation"].includes(link.game?.status)),
     progress,
     ...(match.pairingType === "doubles" ? { scoring: doublesScoring(match, progress) } : {}),

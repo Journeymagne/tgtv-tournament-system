@@ -94,9 +94,9 @@
 
 ## Undo last action
 
-While the tournament is in progress, either captain or an organizer with permission to manage the tournament can select Undo last action in a team match. Both captains return to the previous step. Earlier choices are kept and the last step can be played again. The button is available when the match is open for pairing and has an action to undo.
+While the tournament is in progress, either captain can select Undo last action in a team match until an individual game of that match is completed. After the first completed game, only an organizer with permission to manage the tournament can undo. Both captains return to the previous step. Earlier choices are kept and the last step can be played again. The button is available when the match is open for pairing and has an action to undo.
 
-If the match already has individual games, those games are deleted. If any game has a result awaiting confirmation or a confirmed result, the portal asks you to confirm removal of the results and recalculates player and team ratings. If a later round has already been created, undo later rounds first.
+If the match already has individual games, those games are deleted. If a game has a result awaiting confirmation, the portal asks the captain to confirm its removal. Once a result is confirmed, only an organizer can undo: the portal asks to confirm removal of the results and recalculates player and team ratings. If a later round has already been created, undo later rounds first.
 
 ## Reset pairing
 

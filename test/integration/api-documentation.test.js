@@ -321,3 +321,47 @@ test("pairing terminology migration preserves editorial text and English content
     assert.deepEqual((await connection.query("SELECT locale, markdown, version FROM documentation_pages WHERE page_id='pairing-instructions' ORDER BY locale")).rows, first);
   } finally { await connection.query("ROLLBACK"); connection.release(); }
 });
+
+test("the captain undo rule reaches an existing pairing guide without touching editorial text", async () => {
+  const migration = require("../../src/db/migrations/190_pairing_undo_organizer_help");
+  const editorial = { ru: "Редакторский абзац организатора.", en: "An organizer's own paragraph." };
+  const connection = await pool.connect();
+  try {
+    await connection.query("BEGIN");
+    for (const locale of ["ru", "en"]) {
+      const previous = migration.replacements[locale].map(([before]) => before).join("\n\n");
+      await connection.query("UPDATE documentation_pages SET markdown=$2, version=7 WHERE page_id='pairing-instructions' AND locale=$1",
+        [locale, "## Undo\n\n" + previous + "\n\n" + editorial[locale]]);
+    }
+    await migration.up(connection);
+    const read = async () => (await connection.query(
+      "SELECT locale, markdown, version FROM documentation_pages WHERE page_id='pairing-instructions' ORDER BY locale")).rows;
+    const first = await read();
+    for (const page of first) {
+      assert.equal(page.version, 8);
+      for (const [before, after] of migration.replacements[page.locale]) {
+        assert.equal(page.markdown.includes(before), false);
+        assert.ok(page.markdown.includes(after));
+      }
+      assert.ok(page.markdown.endsWith(editorial[page.locale]));
+    }
+    await migration.up(connection);
+    assert.deepEqual(await read(), first);
+    // A guide that an editor has already rewritten is left alone.
+    await connection.query("UPDATE documentation_pages SET markdown='Own text', version=3 WHERE page_id='pairing-instructions'");
+    await migration.up(connection);
+    assert.deepEqual((await read()).map(page => [page.markdown, page.version]), [["Own text", 3], ["Own text", 3]]);
+  } finally { await connection.query("ROLLBACK"); connection.release(); }
+});
+
+test("a new database is seeded with the current captain undo rule", async () => {
+  const migration = require("../../src/db/migrations/190_pairing_undo_organizer_help");
+  const { rows } = await pool.query("SELECT locale, markdown FROM documentation_pages WHERE page_id='pairing-instructions'");
+  assert.equal(rows.length, 2);
+  for (const page of rows) {
+    for (const [before, after] of migration.replacements[page.locale]) {
+      assert.equal(page.markdown.includes(before), false);
+      assert.ok(page.markdown.includes(after), page.locale);
+    }
+  }
+});

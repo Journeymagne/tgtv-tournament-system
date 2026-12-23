@@ -105,6 +105,9 @@ for(const winner of ['a','b'])for(const right of ['pairings','tables'])test(`TTS
   await games.saveFinalResult(client,link.game.id,{result:{winnerId:ids[0],scores:{[ids[0]]:{total:20,tac:2},[ids[1]]:{total:0,tac:1}}},elo:null});
   await api.recomputeTeamMatch(client,saved.id);assert.equal((await current(f)).teamTournamentPointsA,2);
   await assert.rejects(act(f,'undoPairing',{}),{status:409});
+  await assert.rejects(api.undoPairing({client,user:{id:a.captainUserId},params:{id:f.cup.id,matchId:f.match.id},
+    body:{revision:saved.pairingRevision,confirmResultsReset:true}}),{status:403});
+  assert.equal((await current(f)).games.length,2);
   await act(f,'undoPairing',{confirmResultsReset:true});
   saved=await current(f);assert.equal(saved.phase,'environment_selection');assert.equal(saved.environment.step,3);assert.equal(saved.games.length,0);
   const later=await rounds.insert(client,{tournamentId:f.cup.id,roundNumber:2,status:'active'});

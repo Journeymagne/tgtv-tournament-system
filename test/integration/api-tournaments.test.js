@@ -2909,9 +2909,29 @@ test("captains enter external dice, undo every pairing step, and confirm each ot
       await gamesApi.respondToResult({ client, user: confirmer, params: { ...gameParams, action: "reject-result" } });
       await gamesApi.submitResult({ client, user: submitter, params: gameParams, body: { scores: scores(...link.game.playerIds) } });
     }
+    if (!confirmedGames) {
+      // A result that still waits for confirmation is not a completed game: both captains keep undo.
+      for (const captain of [captainA, captainB]) assert.equal((await read(captain)).canUndo, true);
+    }
     await gamesApi.respondToResult({ client, user: ownGame && link.slot === 1 ? ordinaryPlayer : confirmer, params: { ...gameParams, action: "confirm-result" } });
     await assert.rejects(() => gamesApi.respondToResult({ client, user: confirmer, params: { ...gameParams, action: "confirm-result" } }), { status: 409 });
     confirmedGames += 1;
+    if (confirmedGames === 1) {
+      // The first completed game hands undo over to the organizer.
+      const locked = await read(captainA);
+      assert.equal(locked.canUndo, false);
+      assert.equal(locked.undoRequiresOrganizer, true);
+      assert.equal((await read(captainB)).canUndo, false);
+      const organizerView = await read();
+      assert.equal(organizerView.canUndo, true);
+      assert.equal(organizerView.undoRequiresOrganizer, false);
+      for (const captain of [captainA, captainB]) {
+        await assert.rejects(() => teamTournamentsApi.undoPairing({ client, user: captain, params,
+          body: { revision: locked.pairingRevision, confirmResultsReset: true } }), { status: 403 });
+      }
+      assert.equal((await gamesRepo.findById(client, link.gameId)).status, "completed");
+      assert.equal((await read()).pairingRevision, locked.pairingRevision);
+    }
     if (confirmedGames < 3) {
       const expectedProgress = {
         completed: confirmedGames, total: 3, gpA: confirmedGames * 20, gpB: 0,
@@ -2933,10 +2953,16 @@ test("captains enter external dice, undo every pairing step, and confirm each ot
   assert.equal(completed.phase, "completed");
   assert.equal(completed.progress.completed, 3);
   assert.equal(completed.undoResetsResults, true);
-  await assert.rejects(() => teamTournamentsApi.undoPairing({ client, user: captainA, params, body: { revision: completed.pairingRevision } }), /Confirm removal/);
+  assert.equal(completed.canUndo, false);
+  for (const body of [{ revision: completed.pairingRevision }, { revision: completed.pairingRevision, confirmResultsReset: true }]) {
+    await assert.rejects(() => teamTournamentsApi.undoPairing({ client, user: captainA, params, body }), { status: 403 });
+  }
+  // The organizer still confirms that completed results are removed.
+  await assert.rejects(() => teamTournamentsApi.undoPairing({ client, user: root, params, body: { revision: completed.pairingRevision } }), /Confirm removal/);
   // Matches created before this update did not store pairing snapshots.
   await client.query("UPDATE tournament_team_matches SET pairing_history = '[]'::jsonb WHERE id = $1", [original.id]);
-  const reset = await teamTournamentsApi.undoPairing({ client, user: captainB, params, body: { revision: completed.pairingRevision, confirmResultsReset: true } });
+  assert.equal((await read(captainB)).canUndo, false, "a legacy match follows the same rule");
+  const reset = await teamTournamentsApi.undoPairing({ client, user: root, params, body: { revision: completed.pairingRevision, confirmResultsReset: true } });
   assert.equal(reset.teamMatch.phase, "environment_selection");
   assert.equal(reset.teamMatch.environment.step, 4);
   assert.equal(reset.teamMatch.games.length, 0);

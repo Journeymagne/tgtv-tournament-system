@@ -15,13 +15,17 @@
   another service (1–6). A tie starts another roll-off. The server determines the
   acting side; non-admins cannot supply the opponent's result.
 - Either captain can undo the last saved pairing action, including the other
-  captain's choice. Migration 022 stores private snapshots and a revision counter.
+  captain's choice, until a personal game of the match is completed. From the
+  first completed game only an organizer who can manage the tournament can undo
+  (`teamPairingUndoLocked` in `src/domain/team-game-permissions.js`); the match
+  view carries `canUndo` and `undoRequiresOrganizer`. Migration 022 stores private snapshots and a revision counter.
   Undo uses the revision to reject stale requests. History never enters public
   pairing responses. Earlier matches use their saved choices and audit records
   to return to the preceding logical pairing step.
-- Undoing the final pairing step removes generated personal games. Submitted or
-  confirmed results require an explicit warning and confirmation first; individual
-  and team ratings are recalculated. Audit records retain the previous state.
+- Undoing the final pairing step removes generated personal games. A submitted
+  result requires an explicit warning and confirmation from the captain; confirmed
+  results can be removed only by an organizer, again after a confirmation, and
+  individual and team ratings are recalculated. Audit records retain the previous state.
   A match cannot be undone after a later round has been generated or the tournament
   has closed; later rounds must first be rolled back by an administrator.
 - Both captains can open and report all three personal games. When reporting a

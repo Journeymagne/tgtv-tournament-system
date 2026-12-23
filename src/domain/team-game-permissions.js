@@ -38,4 +38,11 @@ function teamGameNeedsConfirmation(tournament, permissions, status) {
     (tournament.venueMode !== "irl" || permissions.submitsAsCaptain);
 }
 
-module.exports = { teamGamePermissions, teamGameNeedsConfirmation };
+// A captain may take a pairing step back until a personal game of the match is
+// completed. From then on undo deletes a rated result, which only an organizer
+// may do. A result that still waits for confirmation is not a completed game.
+function teamPairingUndoLocked(match) {
+  return (match?.games || []).some((link) => link.game?.status === "completed");
+}
+
+module.exports = { teamGamePermissions, teamGameNeedsConfirmation, teamPairingUndoLocked };
