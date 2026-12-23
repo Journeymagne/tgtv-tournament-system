@@ -291,24 +291,25 @@ test("every result path leaves a history that a replay of the whole history woul
   assert.equal((await stored(played.id)).elo[alpha.id].before, (await stored(cup.game.id)).elo[alpha.id].after);
   await settled("a result confirmed after later games");
 
-  // A corrected tournament result keeps its place; a corrected game moves to now.
+  // Both result corrections keep their original date and season.
   const matchParams = { id: cup.tournament.id, matchId: cup.match.id };
   await run(client => cups.saveMatchResultAdmin({ client, user: root, params: matchParams, body: { scores: scores(alpha.id, cup.guestKey) } }), true);
   assert.equal((await stored(cup.game.id)).result.winnerId, alpha.id);
   await settled("a corrected tournament result");
   await run(client => administration.saveGameResult({ client, user: root, params: { id: String(waiting.id) },
     body: { scores: faction(root.id, alpha.id) } }), true);
-  const moved = await stored(waiting.id);
-  assert.ok(moved.submittedAt > (await stored(played.id)).submittedAt);
-  assert.equal((await stored(cup.game.id)).elo[alpha.id].before, 1000);
-  assert.equal(moved.elo[alpha.id].before, (await stored(played.id)).elo[alpha.id].after);
+  const corrected = await stored(waiting.id);
+  assert.equal(corrected.submittedAt, first.submittedAt);
+  assert.equal((await stored(cup.game.id)).elo[alpha.id].before, corrected.elo[alpha.id].after);
+  assert.equal(corrected.elo[alpha.id].before, 1000);
+  assert.equal((await stored(played.id)).elo[alpha.id].before, (await stored(cup.game.id)).elo[alpha.id].after);
   await settled("a corrected game");
 
   // A removed result and a deleted tournament take their Elo out of every later game.
   const { revision } = await run(client => cups.previewMatchResetAdmin({ client, user: root, params: matchParams }));
   await run(client => cups.resetMatchResultAdmin({ client, user: root, params: matchParams,
     body: { expectedRevision: revision, confirmResultsReset: true } }), true);
-  assert.equal((await stored(played.id)).elo[alpha.id].before, 1000);
+  assert.equal((await stored(played.id)).elo[alpha.id].before, corrected.elo[alpha.id].after);
   await settled("a removed tournament result");
   await run(client => cups.saveMatchResultAdmin({ client, user: root, params: matchParams, body: { scores: scores(cup.guestKey, alpha.id) } }), true);
   await settled("a tournament result saved again");
@@ -316,5 +317,5 @@ test("every result path leaves a history that a replay of the whole history woul
   assert.deepEqual((await pool.query("SELECT count(*)::int AS n FROM games WHERE status='completed'")).rows, [{ n: 2 }]);
   await settled("a deleted tournament");
   const ratings = (await run(client => users.findById(client, alpha.id))).ratings;
-  assert.equal(ratings.irl, (await stored(waiting.id)).elo[alpha.id].after);
+  assert.equal(ratings.irl, (await stored(played.id)).elo[alpha.id].after);
 });

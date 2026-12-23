@@ -33,6 +33,14 @@ module.exports = {
         CHECK (num_nonnulls(participant_id, roster_id, member_id) = 1)
       );
       CREATE INDEX history_entries_by_event ON tournaments.history_entries(tournament_id, entry_id);
+      CREATE TRIGGER tournament_feed_marked_update AFTER UPDATE ON tournaments.history_events
+        FOR EACH ROW WHEN (OLD.* IS DISTINCT FROM NEW.*) EXECUTE FUNCTION tournaments.mark_tournament_feed('own');
+      CREATE TRIGGER tournament_feed_marked_write AFTER INSERT OR DELETE ON tournaments.history_events
+        FOR EACH ROW EXECUTE FUNCTION tournaments.mark_tournament_feed('own');
+      CREATE TRIGGER tournament_feed_marked_update AFTER UPDATE ON tournaments.history_entries
+        FOR EACH ROW WHEN (OLD.* IS DISTINCT FROM NEW.*) EXECUTE FUNCTION tournaments.mark_tournament_feed('own');
+      CREATE TRIGGER tournament_feed_marked_write AFTER INSERT OR DELETE ON tournaments.history_entries
+        FOR EACH ROW EXECUTE FUNCTION tournaments.mark_tournament_feed('own');
       DO $$ BEGIN
         IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='kt_tournaments') THEN
           GRANT SELECT, INSERT, UPDATE, DELETE ON tournaments.history_events, tournaments.history_entries TO kt_tournaments;
