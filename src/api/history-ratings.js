@@ -7,21 +7,22 @@ const games = require("../db/repositories/games");
 const rosters = require("../db/repositories/team-rosters");
 const teamMatches = require("../db/repositories/team-matches");
 const { participantIdentity, participantResultKey, tournamentResultSnapshot } = require("../domain/tournaments/results");
-const { prepareHistory } = require("../domain/history-ratings");
+const { prepareHistory, canShareHistoricalClub } = require("../domain/history-ratings");
 const { isPreviousEdition } = require("../../public/game-data");
 const { recalculateCompletedGameRatings } = require("./rating-replay");
 const { recalculateTeamRatings } = require("./team-tournaments");
 
 async function addEntries(client, tournamentId, event) {
-  const entries = new Map(), profiles = new Set(), names = new Set();
+  const entries = new Map(), profiles = new Map(), names = new Set();
   const results = [], links = [];
   for (const entry of event.entries) {
     const id = event.teams ? entry.teamId : entry.userId;
     if (!entry.id || !entry.name?.trim() || entries.has(entry.id) ||
-        (id != null && (!Number.isSafeInteger(id) || id <= 0 || profiles.has(id)))) {
+        (id != null && (!Number.isSafeInteger(id) || id <= 0 ||
+          (profiles.has(id) && (!event.teams || !canShareHistoricalClub(profiles.get(id),entry)))))) {
       throw new Error("Invalid or duplicate entrant in " + event.key);
     }
-    if (id) profiles.add(id);
+    if (id) profiles.set(id,entry);
     // Homonymous EZL rows identify different seats. Keep the published names.
     let nameKey = entry.name.trim().toLowerCase();
     if (names.has(nameKey)) nameKey += "#" + entry.id;

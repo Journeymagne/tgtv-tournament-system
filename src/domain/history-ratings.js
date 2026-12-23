@@ -148,4 +148,13 @@ function prepareHistory(input) {
   return { events: events.sort((a, b) => a.start.localeCompare(b.start) || a.key.localeCompare(b.key)), skipped, held };
 }
 
-module.exports = { eventIdentity, prepareHistory };
+// A reviewed club affiliation can legitimately cover several tournament lineups.
+function canShareHistoricalClub(a, b) {
+  return Boolean(a && b && a.id !== b.id &&
+    a.bindingReviewed === true && b.bindingReviewed === true &&
+    a.sharedClubReviewed === true && b.sharedClubReviewed === true &&
+    Number.isSafeInteger(a.teamId) && a.teamId > 0 && a.teamId === b.teamId &&
+    a.identityId && a.identityId === b.identityId);
+}
+
+module.exports = { eventIdentity, prepareHistory, canShareHistoricalClub };

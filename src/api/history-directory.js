@@ -4,7 +4,7 @@ const { teamResults } = require("../db/repositories/season-standings");
 const { createHash } = require("node:crypto");
 const { HttpError } = require("../http/io");
 const { acquireRatingWriteLock } = require("../db/rating-write-lock");
-const { eventIdentity } = require("../domain/history-ratings");
+const { eventIdentity, canShareHistoricalClub } = require("../domain/history-ratings");
 const { importHistory, noFactionStats, archiveTeams, removeUnusedTeams } = require("./history-ratings");
 const { listSeasonRatings } = require("./rating-replay");
 const { ratingSeasons, currentRatingSeason, seasons, isPreviousEdition } = require("../../public/game-data");
@@ -46,14 +46,15 @@ function makeDirectory(events) {
 
 function uniqueSeats(event) {
   for(const [group,field] of [[eventPeople(event),"userId"],[eventTeams(event),"teamId"]]) {
-    const bound = new Set(), seen = new Set();
+    const bound = new Map(), seen = new Map();
     for(const item of group) {
       const id=item[field];
-      if ((id && bound.has(id)) || (item.identityId && seen.has(item.identityId))) {
+      const repeated = [id && bound.get(id), item.identityId && seen.get(item.identityId)].filter(Boolean);
+      if (repeated.some(prior => field !== "teamId" || !canShareHistoricalClub(prior, item))) {
         fail("Игрок или команда уже есть в турнире «"+event.name+"»",409);
       }
-      if(id) bound.add(id);
-      if(item.identityId) seen.add(item.identityId);
+      if(id) bound.set(id,item);
+      if(item.identityId) seen.set(item.identityId,item);
     }
   }
 }
@@ -78,7 +79,7 @@ function retainReviews(event, previous) {
       const seat=prior.get(entry.id);
       if (!seat?.bindingReviewed) continue;
       if (seat.name!==entry.name) fail("Изменился участник в проверенной строке турнира "+event.name,409);
-      Object.assign(entry,{bindingReviewed:true,identityId:seat.identityId,userId:seat.userId,teamId:seat.teamId});
+      Object.assign(entry,{bindingReviewed:true,identityId:seat.identityId,userId:seat.userId,teamId:seat.teamId,sharedClubReviewed:seat.sharedClubReviewed===true});
     }
   }
   const fixtures=e=>e.matches.flatMap(m=>[m,...(m.boards||[])]);

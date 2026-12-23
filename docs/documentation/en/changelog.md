@@ -2,6 +2,10 @@
 
 KT Companion release history, newest first.
 
+## 1.10.36 - 24 December 2026
+
+- Historical lineups explicitly confirmed as belonging to one club can share its profile while preserving individual rosters, results and medals.
+
 ## 1.10.35 - 24 December 2026
 
 - The archive supports historical four-player team tournaments. TTGT III: The Three Is Not Enough (20 teams and 47 team fixtures) is prepared for import.

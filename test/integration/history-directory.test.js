@@ -134,3 +134,30 @@ test('source replacement preserves a reviewed identity and match',async()=>{
     assert.equal(event.matches[0].b.score,18);
   }finally{await client.query('ROLLBACK');client.release();await pool.end();}
 });
+test('reviewed lineups of one historical club retain distinct seats and can be reimported', async()=>{
+  const pool=new Pool(poolOptions);
+  await require('../helpers/schema').resetSchemas(pool);
+  await migrate(pool);
+  const client=await pool.connect();
+  try{
+    await client.query('BEGIN');
+    const {rows:[club]}=await client.query("INSERT INTO player_teams(slug,name,name_key) VALUES('reviewed-shared-club','Reviewed shared club','reviewed shared club') RETURNING id");
+    const source={source:'ezl',gid:812345,start:'2025-11-10T12:00:00Z',name:'Shared club archive',teams:true,teamSize:3,
+      entries:[{id:'first',name:'Lineup A',rank:1,members:[],teamId:club.id,identityId:'shared-club',bindingReviewed:true,sharedClubReviewed:true},
+        {id:'second',name:'Lineup B',rank:3,members:[],teamId:club.id,identityId:'shared-club',bindingReviewed:true,sharedClubReviewed:true}],matches:[]};
+    const unreviewed=structuredClone(source);
+    delete unreviewed.entries[1].sharedClubReviewed;
+    await assert.rejects(stageHistory(client,[unreviewed]));
+    const [ready]=await stageHistory(client,[source]);
+    const {inserted}=await importHistory(client,[ready]);
+    assert.equal(inserted.length,1);
+    const rosterQuery=()=>client.query("SELECT name,team_id,final_place FROM tournament_team_rosters WHERE tournament_id=$1 ORDER BY seed",[inserted[0].id]);
+    assert.deepEqual((await rosterQuery()).rows,[{name:'Lineup A',team_id:club.id,final_place:1},{name:'Lineup B',team_id:club.id,final_place:3}]);
+    const refreshed=structuredClone(source);
+    for(const entry of refreshed.entries){delete entry.bindingReviewed;delete entry.sharedClubReviewed;delete entry.identityId;delete entry.teamId;}
+    const [reviewed]=await stageHistory(client,[refreshed]);
+    assert.ok(reviewed.entries.every(e=>e.sharedClubReviewed&&e.teamId===club.id));
+    await importHistory(client,[reviewed],{replace:true});
+    assert.deepEqual((await rosterQuery()).rows,[{name:'Lineup A',team_id:club.id,final_place:1},{name:'Lineup B',team_id:club.id,final_place:3}]);
+  }finally{await client.query('ROLLBACK');client.release();await pool.end();}
+});
