@@ -14,7 +14,11 @@ const assets = [
   'score-stepper.js', 'score-stepper.css', 'custom-kill-teams.js', 'team-picker.js', 'team-picker.css', 'account-email.css', 'faq/faq.css', 'studio/style.css', 'account/account.js',
   'studio/community.js', 'studio/cloud.js', 'studio/login.js', 'studio/account.js', 'i18n/ru.js', 'i18n/en.js',
   'approved-ops-2026/match.css', 'approved-ops-2026/match.js', 'approved-ops-2026/manifest.js', 'approved-ops-2026/archetypes.js',
-  'documentation.js', 'documentation.css', 'tournament-tables.js', 'tournament-results.js', 'tournament-results.css', 'table-layout.js'
+  'documentation.js', 'documentation.css', 'tournament-tables.js', 'tournament-results.js', 'tournament-results.css', 'table-layout.js',
+  // These carried hand-written markers that were not changed with the file, so
+  // browsers kept the previous copy for up to a week after a release.
+  'miniapp/i18n.js', 'pairing-warnings.js', 'pairing-instructions.js', 'tierlist/tierlist.css', 'training/training.css',
+  'telegram-account.js', 'account-email.js', 'training/changelog.js'
 ];
 const versioned = [...assets, 'companion-sites.js'];
 const escaped = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

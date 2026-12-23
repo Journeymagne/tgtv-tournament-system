@@ -14,7 +14,7 @@
     const alive=()=>root.isConnected;
     async function request(path,method="GET",body) {
       const response=await fetch("/api/telegram/"+path,{method,credentials:"same-origin",headers:{"Content-Type":"application/json",...(method!=="GET"?{"X-CSRF-Token":state?.csrfToken,"X-Telegram-Account":String(accountId)}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
-      const result=await response.json();
+      const result=await response.json().catch(()=>({}));
       if(!response.ok) throw Error(result.error||tr("Не удалось сохранить настройки.","Could not save settings."));
       if(result.accountId && result.accountId!==accountId) throw Error(tr("Аккаунт изменился. Обновите страницу.","Account changed. Refresh this page."));
       return result;

@@ -116,7 +116,7 @@ document.addEventListener('click',async event=>{
   if(action==='link'){await navigator.clipboard.writeText(new URL('/studio#/library/'+team.id+'/discussion?comment='+item.id,location.origin).href);status(t('Ссылка скопирована.','Link copied.'));return;}
   if(action==='inbox'){
    working=true;
-   const response=await fetch('/api/notifications',{credentials:'same-origin'});const result=await response.json();if(!response.ok)throw Error(result.error);
+   const response=await fetch('/api/notifications',{credentials:'same-origin'});const result=await response.json().catch(()=>({}));if(!response.ok)throw Error(result.error||t('Не удалось выполнить запрос.','Request failed.'));
    const rows=result.items.filter(item=>item.type==='studio_comment'||item.type==='studio_review');
    host.querySelector('[data-discussion-inbox]').innerHTML=rows.length?rows.map(item=>/^\/studio#\/library\/[0-9a-f-]{36}\/(discussion\?comment=|reviews\?review=)[0-9a-f-]{36}$/.test(item.href)?'<p><a href="'+esc(item.href)+'" data-discussion-notification="'+esc(item.id)+'">'+esc(item.teamName)+' · '+esc(item.authorName)+'</a></p>':'').join(''):'<p>'+t('Новых уведомлений Студии среди последних сообщений нет.','No Studio notifications in the recent inbox.')+'</p>';return;
   }

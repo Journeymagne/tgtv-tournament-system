@@ -14,11 +14,11 @@ async function request(url,options={}){
  if(user)headers['X-Studio-Account']=String(user.id);
  if(options.method&&options.method!=='GET'){
   if(!user){const error=Error(t('Войдите, чтобы продолжить.','Sign in to continue.'));error.status=401;throw error}
-  if(!csrf){const response=await fetch('/api/studio/session',{credentials:'same-origin',headers});const result=await response.json();if(!response.ok){const e=Error(result.error);e.status=response.status;throw e}csrf=result.csrfToken}
+  if(!csrf){const response=await fetch('/api/studio/session',{credentials:'same-origin',headers});const result=await response.json().catch(()=>({}));if(!response.ok){const e=Error(result.error||t('Не удалось выполнить запрос.','Request failed.'));e.status=response.status;throw e}csrf=result.csrfToken}
   headers['X-CSRF-Token']=csrf;headers['Content-Type']='application/json';
  }
  const response=await fetch(url,{...options,headers,credentials:'same-origin',body:options.body?JSON.stringify(options.body):undefined});
- const result=await response.json();
+ const result=await response.json().catch(()=>({}));
  if(!response.ok){const error=Error(result.error||t('Не удалось выполнить запрос.','Request failed.'));error.status=response.status;if(response.status===401||response.status===403)csrf=null;throw error}
  return result;
 }

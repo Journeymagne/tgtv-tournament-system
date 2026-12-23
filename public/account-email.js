@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const $ = id => document.getElementById(id);
-  const escape = value => String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const escape = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   let locale = window.KTAppearance?.locale || "ru", mode = "settings", token = "", busy = false, generation = 0, completed = "", pendingLocale = "";
   const copy = {
     ru: {
@@ -72,7 +72,7 @@
     let response;
     try { response = await fetch(path, { method, credentials: "same-origin", headers: { "Content-Type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) }); }
     catch { throw Error(t("network")); }
-    const data = await response.json();
+    const data = await response.json().catch(() => ({}));
     if (!response.ok) {
       const messages = {
         "Current password is incorrect": "wrongPassword", "Enter a valid email address": "invalidEmail",

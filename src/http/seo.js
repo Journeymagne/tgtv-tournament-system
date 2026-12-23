@@ -17,7 +17,7 @@ const SITE_NAME = "KT Companion";
 const DEFAULT_DESCRIPTION =
   "Kill Team rankings, tournament standings, matchmaking, match results, and All Kill Team Challenge tracking.";
 const ASSET_VERSION = "tournaments-1.10.31";
-const { version: SHARED_ASSET_VERSION } = require("./shared-assets.json");
+const { version: SHARED_ASSET_VERSION, assets: SHARED_ASSETS } = require("./shared-assets.json");
 
 function requestOrigin(req) {
   const serviceOrigin = siteOrigin(req);
@@ -232,7 +232,7 @@ function appScript() {
     .map((file) => {
       let version = ASSET_VERSION;
       if (file === 'maps/catalog-data.js' || file === 'game-data.js') version = 'maps-hivesprawl';
-      else if (file.startsWith('approved-ops-2026/') || ['custom-kill-teams.js', 'tournament-tables.js', 'tournament-results.js', 'table-layout.js'].includes(file)) version = SHARED_ASSET_VERSION;
+      else if (SHARED_ASSETS.includes(file)) version = SHARED_ASSET_VERSION;
       return `<script src="/${file}?v=${version}" defer></script>`;
     })
     .join("\n");

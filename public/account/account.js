@@ -3,7 +3,7 @@
   const $=selector=>document.querySelector(selector);let mode='login';
   async function request(path, options={}) {
     const response=await fetch(path,{credentials:'same-origin',...options,headers:{'Content-Type':'application/json',...options.headers}});
-    const body=await response.json();if(!response.ok)throw Error(body.error||'Не удалось выполнить запрос');return body;
+    const body=await response.json().catch(()=>({}));if(!response.ok)throw Error(body.error||'Не удалось выполнить запрос');return body;
   }
   async function refresh(){
     const session=await KTCompanion.session();$('#account-login').hidden=!!session.user;$('#account-profile').hidden=!session.user;

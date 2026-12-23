@@ -3,7 +3,7 @@
 const $=selector=>document.querySelector(selector),esc=value=>KTCards.esc(String(value??''));
 const labels={selectionCards:'Состав',teamCards:'Правила команды',strategicPloys:'Strategic Ploys',firefightPloys:'Firefight Ploys',equipment:'Equipment',tokenCards:'Жетоны и маркеры',operatives:'Оперативники',lorePages:'Картинки и лор'};
 let cloud,adapter,view='editor',requestVersion=0,query='',offset=0,publication,publicationSection='selectionCards',busy=false,busyAction='',deleteTarget=null,renameTarget=null,libraryTeams=[];
-const date=value=>value?new Date(value).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+const date=value=>value?new Date(value).toLocaleString(root.KTUI?.locale()==='en'?'en-GB':'ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
 function canLeavePublication(){return root.KTReviews.canLeave()&&root.KTDiscussion.canLeave()}
 function resetPublicationPanels(){root.KTReviews.reset();root.KTDiscussion.reset()}
 function statusText(element,value){
@@ -289,7 +289,7 @@ async function publish(){
 }
 async function api(url){
  if(cloud)return cloud.api(url);
- const response=await root.KTAccount.request(url),value=await response.json();
+ const response=await root.KTAccount.request(url),value=await response.json().catch(()=>({}));
  if(!response.ok)throw Error(value.error||'Не удалось загрузить команды.');
  return value;
 }

@@ -8,7 +8,7 @@ async function api(path,options={}){
  if(!response.ok)throw Error(data.error||'Не удалось загрузить набор TTS.');return data;
 }
 async function session(){
- const response=await root.KTAccount.request('/api/session');const data=await response.json();
+ const response=await root.KTAccount.request('/api/session');const data=await response.json().catch(()=>({}));
  if(!response.ok)throw Error(data.error||'Войдите в аккаунт.');csrf=data.csrfToken;
 }
 function setBusy(value){

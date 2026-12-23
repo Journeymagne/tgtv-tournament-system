@@ -1,5 +1,5 @@
 {
-  "version": "shared-842ba8a5876d",
+  "version": "shared-83d750040911",
   "assets": [
     "miniapp/app.js",
     "training/app.js",
@@ -47,6 +47,14 @@
     "tournament-results.js",
     "tournament-results.css",
     "table-layout.js",
+    "miniapp/i18n.js",
+    "pairing-warnings.js",
+    "pairing-instructions.js",
+    "tierlist/tierlist.css",
+    "training/training.css",
+    "telegram-account.js",
+    "account-email.js",
+    "training/changelog.js",
     "companion-sites.js"
   ]
 }

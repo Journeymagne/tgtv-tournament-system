@@ -151,7 +151,7 @@
     let response;
     try { response = await fetch("/api/miniapp" + path, { method, headers, credentials: initData || state.token ? "omit" : "same-origin", cache: "no-store", body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(20000) }); }
     catch { throw new Error(tr("Нет связи с сервером. Проверьте подключение и попробуйте снова.")); }
-    const data = await response.json();
+    const data = await response.json().catch(() => ({}));
     if (!response.ok) { const err = new Error(i18n.error(data.error, response.status, locale)); err.status = response.status; throw err; }
     return data;
   }
@@ -429,6 +429,13 @@
       if (tg.isVersionAtLeast("7.10")) tg.setBottomBarColor(light ? "#ffffff" : "#101010");
     }
   }
+  let telegramTheme = null;
+  function keepTelegramAppearance() {
+    if (!telegramTheme) return;
+    document.documentElement.dataset.theme = telegramTheme;
+    document.documentElement.lang = locale;
+    syncTheme();
+  }
   function applyLocale(value) {
     if (value) locale = i18n.normalize(value);
     document.documentElement.lang = locale;
@@ -465,6 +472,7 @@
     const theme = document.documentElement.dataset.theme === "light" ? "dark" : "light";
     if (window.KTAppearance?.setTheme) window.KTAppearance.setTheme(theme);
     else { document.documentElement.dataset.theme = theme; try { localStorage.setItem("tgtv-theme", theme); } catch {} }
+    if (telegramTheme) telegramTheme = theme;
     syncTheme();
   });
   document.getElementById("refresh-button").addEventListener("click", reload);
@@ -554,8 +562,15 @@
   if (initData) {
     tg.ready(); tg.expand();
     tg.BackButton?.onClick(() => { if (linking) { linkFlow.cancel(); return; } location.hash = "tournament"; });
-    tg.onEvent?.("themeChanged", () => { document.documentElement.dataset.theme = tg.colorScheme === "light" ? "light" : "dark"; syncTheme(); });
-    document.documentElement.dataset.theme = tg.colorScheme === "light" ? "light" : "dark";
+    // Inside Telegram the app follows Telegram's colours and the bot's language.
+    // The shared theme-boot.js restores the website's saved appearance whenever
+    // the window regains focus, so the Telegram one is applied again after it.
+    const followTelegram = () => { telegramTheme = tg.colorScheme === "light" ? "light" : "dark"; keepTelegramAppearance(); };
+    tg.onEvent?.("themeChanged", followTelegram);
+    window.addEventListener("pageshow", keepTelegramAppearance);
+    window.addEventListener("focus", keepTelegramAppearance);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) keepTelegramAppearance(); });
+    followTelegram();
   }
   const start = tg?.initDataUnsafe?.start_param || launch.get("tgWebAppStartParam") || "";
   const explicitDestination = /^#(tournament|match(?:\/\d+)?|standings|profile)$/.test(location.hash) ||
