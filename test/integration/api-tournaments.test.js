@@ -912,12 +912,14 @@ for (const pairingType of ["shield_sword", "sword_shield_classic"]) {
   test(`reset cannot invalidate an earlier ${pairingType} round`, async () => {
     const { tournament, params, started, tables } = await reviewTeamCup(pairingType, false);
     await tournamentsApi.updateAdmin({ client, user: root, params, body: { tacOpChoice: true } });
+    let firstLink;
     for (const match of started.teamMatches) {
       const paired = await inTransaction(client, () => teamTournamentsApi.manualPairings({ client, user: root,
         params: { ...params, matchId: String(match.id) }, body: { pairings: match.rosterA.members.map((a, index) => ({
           rosterAMemberId: a.id, rosterBMemberId: match.rosterB.members[index].id,
           tableId: match.tableIds[index], mission: match.missions[index].critOp
         })) } }));
+      firstLink ||= paired.teamMatch.games[0];
       for (const link of paired.teamMatch.games) await inTransaction(client, () => teamTournamentsApi.handleGameRequest({ client, user: root,
         params: { id: String(link.gameId) }, body: { scores: scores(...link.game.playerIds), skipPreMatch: true } }, "admin-save"));
     }
@@ -930,6 +932,27 @@ for (const pairingType of ["shield_sword", "sword_shield_classic"]) {
     assert.deepEqual(after.rounds, before.rounds);
     assert.deepEqual(after.tournamentGames, before.tournamentGames);
     assert.equal((await client.query("SELECT count(*)::int AS n FROM player_team_audit_events WHERE tournament_id=$1", [tournament.id])).rows[0].n, auditCount);
+
+    // A result of an earlier round follows the rule of individual tournaments:
+    // the next round was paired from it, so it is corrected only after that round is rolled back.
+    const [winnerId, loserId] = firstLink.game.playerIds;
+    const correct = () => inTransaction(client, () => teamTournamentsApi.handleGameRequest({ client, user: root,
+      params: { id: String(firstLink.gameId) }, body: { scores: scores(loserId, winnerId), skipPreMatch: true } }, "admin-save"));
+    const editable = async () => (await gamesApi.getOne({ client, user: root, params: { id: String(firstLink.gameId) } })).game.canEditResult;
+    await assert.rejects(correct(), /Roll back later rounds/);
+    const locked = await tournamentsApi.getAdmin({ client, user: root, params });
+    assert.deepEqual(locked.rounds, before.rounds);
+    assert.deepEqual(locked.tournamentGames, before.tournamentGames);
+    assert.deepEqual(locked.standings, before.standings);
+    assert.equal((await gamesRepo.findById(client, firstLink.gameId)).result.winnerId, winnerId);
+    assert.equal(await editable(), false);
+    await tournamentsApi.rollbackLatestRoundAdmin({ client, user: root, params });
+    assert.equal(await editable(), true);
+    assert.equal((await correct()).result.winnerId, loserId);
+    // A finished tournament keeps its results, as an individual one does.
+    await client.query("UPDATE tournaments SET status='completed' WHERE id=$1", [tournament.id]);
+    await assert.rejects(correct(), /not in progress/);
+    assert.equal(await editable(), false);
   });
 }
 

@@ -104,6 +104,14 @@ for(const winner of ['a','b'])for(const right of ['pairings','tables'])test(`TTS
   const link=saved.games[1],ids=link.game.resultPlayerIds||link.game.playerIds;
   await games.saveFinalResult(client,link.game.id,{result:{winnerId:ids[0],scores:{[ids[0]]:{total:20,tac:2},[ids[1]]:{total:0,tac:1}}},elo:null});
   await api.recomputeTeamMatch(client,saved.id);assert.equal((await current(f)).teamTournamentPointsA,2);
+  // A finished doubles event keeps its results, the same as any other tournament.
+  const gamesApi=require('../../src/api/games'),gameParams={id:String(link.game.id)};
+  const editable=async()=>(await gamesApi.getOne({client,user:owner,params:gameParams})).game.canEditResult;
+  assert.equal(await editable(),true);
+  await client.query("UPDATE tournaments SET status='completed' WHERE id=$1",[f.cup.id]);
+  await assert.rejects(api.handleGameRequest({client,user:owner,params:gameParams,body:{}},'admin-save'),/not in progress/);
+  assert.equal(await editable(),false);
+  await client.query("UPDATE tournaments SET status='in_progress' WHERE id=$1",[f.cup.id]);
   await assert.rejects(act(f,'undoPairing',{}),{status:409});
   await assert.rejects(api.undoPairing({client,user:{id:a.captainUserId},params:{id:f.cup.id,matchId:f.match.id},
     body:{revision:saved.pairingRevision,confirmResultsReset:true}}),{status:403});

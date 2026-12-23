@@ -1684,6 +1684,16 @@ async function applyFinalGameResult(client, tournament, game, result, submittedB
   });
 }
 
+// The team counterpart of assertCompletedMatchEditable in ./tournaments: the next
+// round was paired from the results of this one, so they are corrected only
+// after that round is rolled back. The games page reads the same check.
+async function assertTeamGameEditable(client, tournament, match) {
+  const rounds = await roundsRepo.listByTournament(client, tournament.id);
+  if (rounds.some((round) => round.roundNumber > match.roundNumber)) {
+    throw new HttpError(409, "Roll back later rounds before correcting this result");
+  }
+}
+
 async function handleGameRequest(context, action) {
   const { client, params, body = {} } = context;
   let { user } = context;
@@ -1698,8 +1708,7 @@ async function handleGameRequest(context, action) {
     user = await freshUser(client,user);
     if (action === "admin-save" && !canManageTournament(user,tournament)) throw new HttpError(403, "Tournament access required");
   }
-  const completedDoublesEdit = tournament.status === "completed" && teamSizeFor(matchCandidate) === 2 && action === "admin-save" && canManageTournament(user, tournament);
-  if (tournament.status !== "in_progress" && !completedDoublesEdit) throw new HttpError(409, "Tournament is not in progress");
+  if (tournament.status !== "in_progress") throw new HttpError(409, "Tournament is not in progress");
   const match = await teamMatchesRepo.findById(client, matchCandidate.id, true);
   const game = await gamesRepo.lockById(client, candidate.id);
   if (!match || !game) throw new HttpError(409, "Pairing changed. Open the current game again");
@@ -1755,10 +1764,7 @@ async function handleGameRequest(context, action) {
     await gamesRepo.clearResult(client, game.id);
   } else if (action === "admin-save") {
     if (!canManageTournament(user, tournament)) throw new HttpError(403, "Administrator rights required");
-    if (teamSizeFor(match) === 2) {
-      const rounds = await roundsRepo.listByTournament(client, tournament.id);
-      if (rounds.some(round => round.roundNumber > match.roundNumber)) throw new HttpError(409, "Roll back later rounds before correcting this result");
-    }
+    await assertTeamGameEditable(client, tournament, match);
     if (!["open", "pending_confirmation", "completed"].includes(game.status)) throw new HttpError(409, "This game result cannot be edited");
     let result;
     if (body.technicalWinnerId != null) {
@@ -1771,7 +1777,6 @@ async function handleGameRequest(context, action) {
     await applyFinalGameResult(client, tournament, game, result, user.id, game.status === "completed");
     await recalculateCompletedGameRatings(client);
     await recomputeTeamMatch(client, match.id);
-    if (completedDoublesEdit) await publishFinalStandings(client, tournament, user);
   }
   await audit(client, tournament, user, `team_game_result_${action}`, { entityType: "game", entityId: game.id, metadata: { matchId: match.id, slot: link.slot } });
   return require("./games").viewOf(client, await gamesRepo.findById(client, game.id));
@@ -1928,6 +1933,7 @@ module.exports = {
   selectSword: recordPairingAction(selectSword),
   selectEnvironment: recordPairingAction(selectEnvironment),
   undoPairing,
+  assertTeamGameEditable,
   resetMatchAdmin,
   overridePairingsAdmin: recordPairingAction(overridePairingsAdmin),
   handleGameRequest,

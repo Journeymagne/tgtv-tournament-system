@@ -31,8 +31,8 @@ Standings compare total TP, SOS, then total VP. SOS sums the current total TP of
 every opponent from completed matchups, including withdrawn opponents and each
 played repeat. Fully equal rows use seed and roster ID for stable ordering.
 Corrections recalculate the bonus and standings. Later generated rounds protect
-earlier results. An administrator can correct the final round of a published
-event; publication and podium awards are reconciled.
+earlier results: roll the later round back to correct one. Results of a
+finished event are final, as in every other tournament format.
 
 IRL self-submissions save immediately. A captain reporting the teammate's game
 requires the opposing captain's review, following existing permissions.

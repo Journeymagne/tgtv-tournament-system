@@ -238,17 +238,20 @@ async function canEditTournamentResult(client, tournament, game) {
     }
   }
   const match = await require("../db/repositories/team-matches").findById(client, game.sourceId);
+  if (tournament.status !== "in_progress") return false;
   if (!match || match.resolution || !["in_progress", "completed"].includes(match.phase)) return false;
-  const doubles = require("../domain/team-tournaments").teamSizeFor(match) === 2;
-  if (tournament.status !== "in_progress" && !(doubles && tournament.status === "completed")) return false;
   const removed = await client.query(
     "SELECT id FROM tournament_team_rosters WHERE id = ANY($1::int[]) AND status = 'withdrawn'",
     [[match.rosterAId, match.rosterBId]]
   );
   if (removed.rowCount) return false;
-  if (!doubles) return true;
-  const rounds = await require("../db/repositories/tournament-rounds").listByTournament(client, tournament.id);
-  return !rounds.some(round => round.roundNumber > match.roundNumber);
+  try {
+    await require("./team-tournaments").assertTeamGameEditable(client, tournament, match);
+    return true;
+  } catch (error) {
+    if (error.status === 409) return false;
+    throw error;
+  }
 }
 
 async function getOne({ client, user, params, compactTournament = false }) {
