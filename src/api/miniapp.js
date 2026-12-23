@@ -61,16 +61,24 @@ async function preferences(ctx) {
 
 function route(method, path, handler, write = false) {
   // A result changes ratings and waits for the rating lock. These routes sign
-  // the caller in themselves, so the lock is taken here, after that: the router
-  // takes the lock of a `ratingMutation` route first, and a caller who is not
-  // signed in would wait on it holding a connection of the pool. Signing in
-  // locks no row a rating write locks, so the order cannot deadlock.
+  // the caller in themselves, so the lock is taken here: the router takes the
+  // lock of a `ratingMutation` route before anything else, and a caller who
+  // is not signed in would wait on it holding a connection of the pool.
+  //
+  // Signing in comes after the lock, not before. It renews an ageing session,
+  // which locks that session's row, and deleting an account holds the rating
+  // lock while it removes the account's sessions: a request that waited for
+  // the rating lock with a session row locked would deadlock with it. So a
+  // stranger is turned away by a check that locks nothing, and the caller is
+  // signed in once the lock is held.
   const rating = write && path.startsWith("/games/");
   return { method, path: "/api/miniapp" + path, tx: write, maxBodyBytes: 24576,
     handler: async ctx => {
-      const signedIn = await miniAuth.authenticate(ctx, write);
-      if (rating) await require("../db/rating-write-lock").acquireRatingWriteLock(ctx.client);
-      return handler(signedIn);
+      if (rating) {
+        await miniAuth.assertCredential(ctx);
+        await require("../db/rating-write-lock").acquireRatingWriteLock(ctx.client);
+      }
+      return handler(await miniAuth.authenticate(ctx, write));
     } };
 }
 

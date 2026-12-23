@@ -1,9 +1,10 @@
 const crypto = require("node:crypto");
-const { HttpError } = require("../http/io");
+const { HttpError, sessionToken } = require("../http/io");
 const { configuration } = require("./config");
 const { equal, authorize } = require("./security");
 const users = require("../db/repositories/users");
 const access = require("../db/repositories/access");
+const sessions = require("../db/repositories/sessions");
 const { loadUserFromRequest } = require("../api/auth");
 const telegramAccess = require('./access');
 
@@ -58,25 +59,45 @@ function checkOrigin(req) {
   if (!/^application\/json(?:\s*;|$)/i.test(String(req.headers["content-type"] || ""))) throw new HttpError(415, "Use application/json");
 }
 
+// The claims of a Mini App access token this server signed and that has not
+// run out. No database: the account behind it is looked up by the caller.
+function bearerClaims(auth) {
+  const config = configuration();
+  if (!config.enabled || !config.token || typeof auth !== "string" || auth.length > 2048 || !auth.startsWith("Bearer ")) throw expired();
+  const parts = auth.slice(7).split(".");
+  if (parts.length !== 2 || !equal(parts[1], sign(parts[0], config.token))) throw expired();
+  let claims;
+  try { claims = JSON.parse(Buffer.from(parts[0], "base64url").toString("utf8")); } catch { throw expired(); }
+  const now = Math.floor(Date.now() / 1000);
+  if (!claims || claims.v !== 1 || !Number.isSafeInteger(claims.exp) || !Number.isSafeInteger(claims.iat) || claims.iat > now + 30 || claims.exp <= now || claims.exp - claims.iat !== SESSION_SECONDS || !/^\d+$/.test(claims.tid)) throw expired();
+  return claims;
+}
+
+const SIGN_IN = "Войдите на сайт или откройте миниап через Telegram.";
+
+// Refuses a caller who cannot be signed in, without taking any lock: no
+// session is renewed and no row is read for update. A route that must queue
+// behind a platform-wide lock asks this first, so that a stranger is not left
+// queueing with a database connection in hand, and calls authenticate() once
+// it holds the lock.
+async function assertCredential(ctx) {
+  const auth = ctx.req.headers.authorization;
+  if (auth !== undefined) { bearerClaims(auth); return; }
+  if (!await sessions.findActiveSession(ctx.client, sessionToken(ctx.req))) throw new HttpError(401, SIGN_IN);
+}
+
 async function authenticate(ctx, write = false) {
   if (write && (!ctx.body || typeof ctx.body !== "object" || Array.isArray(ctx.body))) throw new HttpError(400, "Invalid request body");
   let user;
   const auth = ctx.req.headers.authorization;
   if (auth !== undefined) {
-    const config = configuration();
-    if (!config.enabled || !config.token || typeof auth !== "string" || auth.length > 2048 || !auth.startsWith("Bearer ")) throw expired();
-    const parts = auth.slice(7).split(".");
-    if (parts.length !== 2 || !equal(parts[1], sign(parts[0], config.token))) throw expired();
-    let claims;
-    try { claims = JSON.parse(Buffer.from(parts[0], "base64url").toString("utf8")); } catch { throw expired(); }
-    const now = Math.floor(Date.now() / 1000);
-    if (!claims || claims.v !== 1 || !Number.isSafeInteger(claims.exp) || !Number.isSafeInteger(claims.iat) || claims.iat > now + 30 || claims.exp <= now || claims.exp - claims.iat !== SESSION_SECONDS || !/^\d+$/.test(claims.tid)) throw expired();
+    const claims = bearerClaims(auth);
     user = (await linkedUser(ctx.client, claims.tid, claims))?.user;
     if (!user) throw expired();
     if (write) checkOrigin(ctx.req);
   } else {
     user = await loadUserFromRequest(ctx.client, ctx.req);
-    if (!user) throw new HttpError(401, "Войдите на сайт или откройте миниап через Telegram.");
+    if (!user) throw new HttpError(401, SIGN_IN);
     if (write) { checkOrigin(ctx.req); authorize({ ...ctx, user }); }
   }
   await telegramAccess.assertAllowed(ctx.client, user.id);
@@ -90,4 +111,4 @@ async function authenticate(ctx, write = false) {
   return { ...ctx, user };
 }
 
-module.exports = { validateInitData, issueToken, linkedUser, authenticate, checkOrigin, SESSION_SECONDS };
+module.exports = { validateInitData, issueToken, linkedUser, authenticate, assertCredential, checkOrigin, SESSION_SECONDS };
