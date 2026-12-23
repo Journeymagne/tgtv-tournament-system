@@ -55,12 +55,4 @@ module.exports = [
   { method: "PATCH", path: "/api/admin/users/:id", handler: admin.updateUser, auth: "admin", tx: true, ratingMutation: true }
   // Accounts are not deleted through the API or any interface. The platform owner
   // removes one on request with admin.deleteUser, run directly against the database.
-].map(route => {
-  if (route.permission) return route;
-  if (route.path.startsWith("/api/admin/tournaments/:id")) return { ...route, auth: "user", permission: "tournament.manage" };
-  if (route.path === "/api/admin/tournaments") return { ...route, auth: "user",
-    permission: route.method === "POST" ? "tournaments.create" : "administration" };
-  if (/^\/api\/admin\/games\/:id\/(result|confirm-result)$/.test(route.path)) return { ...route, auth: "user", permission: "game.manage" };
-  if (route.path === "/api/tournaments/:slug/rules") return { ...route, loadUser: true };
-  return route;
-});
+];
