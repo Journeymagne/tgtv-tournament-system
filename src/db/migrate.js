@@ -189,7 +189,9 @@ const MIGRATIONS = [
   require("./migrations/189_player_form_technical_win_release_notes"),
   require("./migrations/190_pairing_undo_organizer_help"),
   require("./migrations/191_games_player_ids_gin"),
-  require("./migrations/192_tournament_feed_changes")
+  require("./migrations/192_tournament_feed_changes"),
+  // 193 and 194 belong to the Elo replay change, which is reviewed separately.
+  require("./migrations/195_notification_recipients_once")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `
