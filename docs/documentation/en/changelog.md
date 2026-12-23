@@ -2,6 +2,20 @@
 
 KT Companion release history, newest first.
 
+## 1.10.32 — 23 December 2026
+
+- In team tournaments a captain can undo pairing until a personal game of the match is completed. After the first completed game, the organizer undoes pairing.
+- In team tournaments a result of an earlier round cannot be changed once the next round exists, and the results of a finished tournament stay as they are. Individual tournaments already followed these rules.
+- A team game corrected by the organizer keeps its original date and its place in rating history. When All Kill Team Challenge credit is switched off in a tournament, team games do not count towards it either.
+- In WTC Doubles the result form offers only the factions the player registered. It used to list all of them, and the server then refused the result.
+- In the Telegram Mini App, team tournament standings show the tie-breakers the tournament ranks by. The classic format shows its own columns.
+- "Elo change" in a profile follows Combined MMR, the rating shown beside it.
+- A tournament page refreshes only when that tournament changes.
+- The request limit is counted per account, so players on one club network no longer use up each other's allowance.
+- After a result is saved, ratings are recalculated from the changed game on instead of over the whole history.
+- Player search in administration finds a Telegram username however it was entered: with "@", without it, or as a t.me link.
+- Sign-in and sign-out are accepted only from KT Companion pages.
+
 ## 1.10.31 — 23 December 2026
 
 - Organizers and judges who also play in a tournament can record a technical win directly on the result page of their own match.
