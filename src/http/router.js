@@ -154,10 +154,21 @@ function createRouter(routes, deps) {
     const release = admission.enter(hasBody ? weight : 0);
     try {
       if (hasBody && route.auth && route.auth !== 'none') {
-        const identity = await withClient(client => identify(client, req));
-        if (!identity) throw new HttpError(401, 'You need to sign in');
-        if (route.auth === 'admin' && !identity.isAdmin || route.permission === 'super' && !identity.isSuperAdmin) throw new HttpError(403, 'Administrator rights required');
-        admission.rate('writes:' + identity.id, writeLimit.max, writeLimit.seconds);
+        // This check only keeps a stranger's body out and finds whose write
+        // budget to spend; the route loads the account again inside its
+        // transaction and decides there. A session this instance validated
+        // minutes ago therefore needs no query and no pool connection here,
+        // unless the route needs a role, which that memory does not hold.
+        // The route signs in by the session cookie, so only that credential counts here.
+        const session = requestCredentials(req).find(credential => credential.startsWith('sid:'));
+        let writer = route.auth === 'admin' || route.permission === 'super' || !session ? null : validatedSessions.lookup(session);
+        if (writer == null) {
+          const identity = await withClient(client => identify(client, req));
+          if (!identity) throw new HttpError(401, 'You need to sign in');
+          if (route.auth === 'admin' && !identity.isAdmin || route.permission === 'super' && !identity.isSuperAdmin) throw new HttpError(403, 'Administrator rights required');
+          writer = identity.id;
+        }
+        admission.rate('writes:' + writer, writeLimit.max, writeLimit.seconds);
       }
       return await executeRoute(route, params, req, url);
     } finally {

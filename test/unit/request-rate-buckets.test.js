@@ -7,7 +7,7 @@ const admissionModule = require("../../src/resources/admission");
 const { createAdmission } = admissionModule;
 
 // Sessions known to the fake database: cookie value -> account.
-const SESSIONS = { alpha: { id: 1, isAdmin: false }, bravo: { id: 2, isAdmin: false } };
+const SESSIONS = { alpha: { id: 1, isAdmin: false }, bravo: { id: 2, isAdmin: false }, chief: { id: 3, isAdmin: true } };
 const sid = (req) => /(?:^|;\s*)sid=([^;]*)/.exec(req.headers.cookie || "")?.[1];
 
 function harness({ max = 2, ttlMs = 60_000 } = {}) {
@@ -25,7 +25,8 @@ function harness({ max = 2, ttlMs = 60_000 } = {}) {
   const routes = [
     { method: "GET", path: "/api/me", auth: "user", handler: async ({ user }) => ({ id: user.id }) },
     { method: "GET", path: "/api/public", handler: async () => ({ ok: true }) },
-    { method: "POST", path: "/api/write", auth: "user", handler: async ({ user }) => ({ id: user.id }) }
+    { method: "POST", path: "/api/write", auth: "user", handler: async ({ user }) => ({ id: user.id }) },
+    { method: "POST", path: "/api/admin/write", auth: "admin", handler: async ({ user }) => ({ id: user.id }) }
   ];
   const router = createRouter(routes, deps);
   const server = http.createServer((req, res) => router(req, res));
@@ -138,4 +139,30 @@ test("credentials are read from the session cookie and a Mini App bearer token o
   assert.deepEqual(read({ authorization: "Bearer " + "x".repeat(2048) }), []);
   assert.deepEqual(read({ cookie: "sid=" + "x".repeat(600) }), []);
   assert.deepEqual(read({ cookie: "sid=%zz" }), []);
+});
+
+test("a write from a session this instance already validated loads the account once, inside the route", async () => {
+  const site = harness({ max: 50 });
+  try {
+    // Never seen before: the session is checked before the body is read, then loaded by the route.
+    assert.equal(await site.call("/api/write", { cookie: "sid=alpha", method: "POST" }), 200);
+    assert.deepEqual(site.lookups.splice(0), ["alpha", "alpha"]);
+    // Seen: the route's own load is the only one.
+    assert.equal(await site.call("/api/write", { cookie: "sid=alpha", method: "POST" }), 200);
+    assert.deepEqual(site.lookups.splice(0), ["alpha"]);
+    // An unknown cookie is still refused before the route runs.
+    assert.equal(await site.call("/api/write", { cookie: "sid=forged", method: "POST" }), 401);
+    assert.deepEqual(site.lookups.splice(0), ["forged"]);
+    // A route that needs a role still asks the database for it first: the memory holds only the account.
+    assert.equal(await site.call("/api/me", { cookie: "sid=chief" }), 200);
+    site.lookups.splice(0);
+    assert.equal(await site.call("/api/admin/write", { cookie: "sid=chief", method: "POST" }), 200);
+    assert.deepEqual(site.lookups.splice(0), ["chief", "chief"]);
+    assert.equal(await site.call("/api/admin/write", { cookie: "sid=alpha", method: "POST" }), 403);
+    assert.deepEqual(site.lookups.splice(0), ["alpha"]);
+    // Once the memory lapses, the check before the body comes back.
+    site.advance(61_000);
+    assert.equal(await site.call("/api/write", { cookie: "sid=alpha", method: "POST" }), 200);
+    assert.deepEqual(site.lookups.splice(0), ["alpha", "alpha"]);
+  } finally { await site.close(); }
 });
