@@ -280,11 +280,14 @@
     return `<div class="table-scroll"><table><thead><tr>${headings.map(([, label]) => `<th scope="col">${esc(label)}</th>`).join("")}</tr></thead><tbody>${rows.map(row => `<tr><td>${esc(row.name)}</td>${["crit", "kill", "tac", "primaryBonus"].map(key => `<td>${key === "primaryBonus" && row[key] != null ? "+" : ""}${esc(row[key] ?? "—")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
   }
   function standingsMetrics() {
-    const tournament = state.detail.tournament;
-    const order = tournament.participantMode === "team" ? tournament.teamTiebreakerOrder : tournament.tiebreakerOrder;
-    const metrics = [["totalVp", "VP"], ["strengthOfSchedule", "SoS"]];
-    if (order?.includes("total_primary")) metrics.push(["totalPrimary", tr("Сумма Праймари")]);
-    return metrics;
+    const labels = { totalVp: "VP", strengthOfSchedule: "SoS", totalPrimary: tr("Сумма Праймари"), individualWins: tr("Победы"),
+      vpDiff: tr("Разница VP"), tacOpPoints: "Tac Op" };
+    return ordering.standingsMetrics(state.detail.tournament).map(key => [key, labels[key]]);
+  }
+  // The mean of opponents' team points is kept unrounded for ranking; show it as the website does.
+  function metricValue(row, key) {
+    const value = row[key] ?? "—";
+    return key === "strengthOfSchedule" && state.detail.tournament.pairingType === "wtc_doubles" && Number.isFinite(Number(value)) ? Number(value).toFixed(2) : value;
   }
   function standingsHead() {
     return [["rank", "#"], ["name", state.detail.tournament.participantMode === "team" ? tr("Команда") : tr("Игрок")], ["points", "TP"], ...standingsMetrics()].map(([key, label]) => sortHeading("standings", key, label)).join("");
@@ -292,7 +295,7 @@
   function tableBody() {
     const metrics = standingsMetrics();
     const rows = ordering.sortRows(standingsRows(), sortView("standings"), ordering.columns.standings, locale).filter(row => (!state.onlyMine || row.own) && (!state.query || `${row.name || ""} ${row.faction || ""}`.toLocaleLowerCase(locale).includes(state.query.toLocaleLowerCase(locale))));
-    return rows.length ? rows.map(row => `<tr${row.own ? ' class="my-row"' : ""}><td><span class="rank">${esc(row.rank)}</span></td><td><strong>${esc(row.name || tr("Участник"))}${row.own ? ` <span class="accent">${tr("· вы")}</span>` : ""}</strong><small>${esc(row.faction || "")}</small></td><td class="numeric"><b>${esc(row.points ?? "—")}</b></td>${metrics.map(([key]) => `<td class="numeric">${esc(row[key] ?? "—")}</td>`).join("")}</tr>`).join("") : `<tr><td colspan="${3 + metrics.length}">${tr("Ничего не найдено.")}</td></tr>`;
+    return rows.length ? rows.map(row => `<tr${row.own ? ' class="my-row"' : ""}><td><span class="rank">${esc(row.rank)}</span></td><td><strong>${esc(row.name || tr("Участник"))}${row.own ? ` <span class="accent">${tr("· вы")}</span>` : ""}</strong><small>${esc(row.faction || "")}</small></td><td class="numeric"><b>${esc(row.points ?? "—")}</b></td>${metrics.map(([key]) => `<td class="numeric">${esc(metricValue(row, key))}</td>`).join("")}</tr>`).join("") : `<tr><td colspan="${3 + metrics.length}">${tr("Ничего не найдено.")}</td></tr>`;
   }
   function standingsScreen() {
     let html = heading(tr("Турнирная таблица")) + picker();

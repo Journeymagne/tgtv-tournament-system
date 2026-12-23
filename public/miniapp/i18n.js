@@ -7,6 +7,7 @@
     "Соперник": "Opponent",
     "Сумма Праймари": "Total Primary",
     "Разница VP": "VP difference",
+    "Победы": "Wins",
     "Изменение рейтинга": "Rating change",
     "Сортировать: {column}": "Sort by {column}",
     "Сбросить сортировку": "Reset sorting",

@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const sorting = require('../../public/miniapp/sorting');
+const { resolveTournamentOrder } = require('../../src/domain/leagues/rules');
 
 const source = fs.readFileSync(require.resolve('../../public/miniapp/app'), 'utf8');
 function appFunction(name, context) {
@@ -15,7 +16,8 @@ function appFunction(name, context) {
 }
 
 test('every Mini App standings column sorts numerically or by name without changing official ranks', () => {
-  assert.deepEqual(Object.keys(sorting.columns.standings), ['rank', 'name', 'points', 'totalVp', 'strengthOfSchedule', 'totalPrimary']);
+  assert.deepEqual(Object.keys(sorting.columns.standings), ['rank', 'name', 'points', 'totalVp', 'strengthOfSchedule', 'totalPrimary',
+    'individualWins', 'vpDiff', 'tacOpPoints']);
   assert.deepEqual(Object.keys(sorting.columns), ['standings']);
   for (const [surface, fields] of Object.entries(sorting.columns)) {
     if (surface !== 'standings') continue;
@@ -32,19 +34,43 @@ test('every Mini App standings column sorts numerically or by name without chang
 });
 
 test('table headers expose every column, current direction and keyboard buttons', () => {
-  const context = { state: { detail: { tournament: { participantMode: 'team' } } },
+  const context = { state: { detail: { tournament: { participantMode: 'solo' } } }, ordering: sorting,
     sortView: () => ({ key: 'points', direction: 'desc' }), esc: String, tr: key => key };
   context.sortHeading = appFunction('sortHeading', context);
   context.standingsMetrics = appFunction('standingsMetrics', context);
   const render = appFunction('standingsHead', context);
   assert.ok(!render().includes('data-sort-key="totalPrimary"'));
-  context.state.detail.tournament.teamTiebreakerOrder = ['total_primary'];
+  context.state.detail.tournament.tiebreakerOrder = ['total_primary'];
   const html = render();
   assert.ok(html.includes('data-sort-key="totalPrimary"'));
   for (const key of ['rank', 'name', 'points', 'totalVp', 'strengthOfSchedule']) assert.ok(html.includes('data-sort-key="' + key + '"'));
   assert.ok(html.includes('aria-sort="descending"'));
   assert.ok(html.includes('type="button"'));
   assert.ok(html.includes(' ↓'));
+});
+
+test('a team table shows the tie-breakers its tournament ranks by, in the order the server applies them', () => {
+  const field = { individual_wins: 'individualWins', vp_diff: 'vpDiff', total_primary: 'totalPrimary', total_vp: 'totalVp',
+    strength_of_schedule: 'strengthOfSchedule', average_sos: 'strengthOfSchedule', tac_op: 'tacOpPoints' };
+  const orders = [null, ['total_vp', 'individual_wins'], ['vp_diff', 'total_primary', 'tac_op'], ['strength_of_schedule', 'total_vp']];
+  for (const pairingType of [null, 'sword_shield_classic', 'doubles', 'wtc_doubles']) for (const teamTiebreakerOrder of orders) {
+    const tournament = { participantMode: 'team', pairingType, teamTiebreakerOrder };
+    assert.deepEqual(sorting.standingsMetrics(tournament), resolveTournamentOrder(tournament).map(key => field[key]), JSON.stringify(tournament));
+    for (const key of sorting.standingsMetrics(tournament)) assert.equal(sorting.columns.standings[key], 'number', key);
+  }
+  // A 3x3 roster has no strength of schedule: the column of zeros is gone.
+  assert.deepEqual(sorting.standingsMetrics({ participantMode: 'team' }), ['individualWins', 'totalVp', 'tacOpPoints']);
+  assert.deepEqual(sorting.standingsMetrics({ participantMode: 'solo' }), ['totalVp', 'strengthOfSchedule']);
+
+  const detail = { tournament: { participantMode: 'team', pairingType: 'wtc_doubles' } };
+  const context = { state: { detail, onlyMine: false, query: '' }, ordering: sorting, locale: 'ru', esc: String, tr: key => key,
+    sortView: () => ({ key: null, direction: 'asc' }),
+    standingsRows: () => [{ rank: 1, name: 'Alpha', points: 4, individualWins: 3, strengthOfSchedule: 2.3333333, totalVp: 61, tacOpPoints: 9 }] };
+  context.standingsMetrics = appFunction('standingsMetrics', context);
+  context.metricValue = appFunction('metricValue', context);
+  const body = appFunction('tableBody', context)();
+  assert.ok(body.includes('>2.33<') && !body.includes('2.3333333'));
+  assert.ok(body.indexOf('>3<') < body.indexOf('>2.33<') && body.indexOf('>2.33<') < body.indexOf('>61<') && body.indexOf('>61<') < body.indexOf('>9<'));
 });
 
 test('missing scores stay last in both directions, ties are stable, and resetting preserves source order', () => {
