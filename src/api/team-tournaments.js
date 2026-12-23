@@ -1574,13 +1574,13 @@ function matchIdForLink(matches, link) {
 async function resetMatchAdmin({ client, user, params, body }) {
   const context = await requireMatchContext(client, params, user);
   if (!canManageTournament(user, context.tournament)) throw new HttpError(403, "Administrator rights required");
-  if (context.match.pairingType === 'wtc_doubles' && (!Number.isInteger(body.revision) || body.revision !== context.match.pairingRevision))
+  // Every format rejects a reset built on a stale view; WTC Doubles also requires the revision.
+  const staleRevision = body.revision !== undefined && body.revision !== context.match.pairingRevision;
+  if (staleRevision || (context.match.pairingType === 'wtc_doubles' && !Number.isInteger(body.revision)))
     throw new HttpError(409,'Pairing changed. Refresh before resetting this pairing');
   const rounds = await roundsRepo.listByTournament(client, context.tournament.id);
   if (rounds.some(round => round.roundNumber > context.match.roundNumber)) throw new HttpError(409, "Roll back later rounds before changing this pairing");
-  if (teamSizeFor(context.match) === 2) {
-    if (context.match.games.some(link => link.game?.status === "pending_confirmation") && body.confirmResultsReset !== true) throw new HttpError(409, "Confirm removal of submitted personal results before resetting pairing");
-  }
+  if (context.match.games.some(link => link.game?.status === "pending_confirmation") && body.confirmResultsReset !== true) throw new HttpError(409, "Confirm removal of submitted personal results before resetting pairing");
   const targetPhase = context.match.captainPairingEnabled === false ? "environment_selection" : String(body.phase || "awaiting_roll");
   const allowed = ["awaiting_roll", "shield_selection", "sword_selection", "environment_selection"];
   if (context.match.pairingVersion === 2 && context.match.pairingType !== "sword_shield_classic") allowed.push("mission_ban");
@@ -1593,16 +1593,7 @@ async function resetMatchAdmin({ client, user, params, body }) {
     throw new HttpError(409, "Confirm removal of existing personal results before resetting pairing");
   }
   const games = (context.match.games || []).map((link) => link.game).filter(Boolean);
-  for (const game of games) {
-    if (game.elo) {
-      for (const playerId of game.playerIds) {
-        const delta = Number(game.elo?.[playerId]?.delta || 0);
-        if (delta) await usersRepo.addRating(client, playerId, -delta, context.tournament.venueMode);
-        const combinedDelta = Number(game.elo?.combined?.[playerId]?.delta || 0);
-        if (combinedDelta) await usersRepo.addRating(client, playerId, -combinedDelta, "combined");
-      }
-    }
-  }
+  for (const game of games) await require("./games").reverseElo(client, game);
   await gamesRepo.removeBySourceIds(client, "team_match_game", [context.match.id]);
   const clear = {
     phase: targetPhase,
@@ -1657,12 +1648,16 @@ async function overridePairingsAdmin({ client, user, params, body }) {
 
 async function applyFinalGameResult(client, tournament, game, result, submittedBy, replaceCompleted = false) {
   const gamesApi = require("./games");
+  // Same rule as individual tournaments: the organizer's challenge setting decides.
+  result = { ...result, challengeCredit: tournament.challengeCreditPolicy === "count" && !result.technical };
+  // A correction of a saved result keeps its place in rating history.
+  const newSubmission = !replaceCompleted;
   if (replaceCompleted && game.elo) await gamesApi.reverseElo(client, game);
   if (game.hasProxy || (replaceCompleted && game.ratingParticipants.some(p => !p.userId))) {
     const elo = await applyTournamentElo(client, tournament, game.ratingParticipants, result, replaceCompleted ? game.elo : null);
     return gamesRepo.saveFinalResult(client, game.id, {
       result: { ...result, confirmedBy: submittedBy, confirmedAt: nowIso() },
-      elo, submittedBy, newSubmission: !replaceCompleted
+      elo, submittedBy, newSubmission
     });
   }
   const people = await usersRepo.lockByIds(client, game.playerIds);
@@ -1674,11 +1669,11 @@ async function applyFinalGameResult(client, tournament, game, result, submittedB
       result: { ...result, confirmedBy: submittedBy, confirmedAt: nowIso() },
       elo: null,
       submittedBy,
-      newSubmission: true
+      newSubmission
     });
   }
   return gamesApi.applyElo(client, game, playerA, playerB, result, submittedBy, {
-    newSubmission: true,
+    newSubmission,
     submittedBy
   });
 }

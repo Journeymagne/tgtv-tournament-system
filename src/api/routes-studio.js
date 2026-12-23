@@ -1,5 +1,3 @@
-const auth = require("./auth");
-const admin = require("./admin");
 const studio = require("./studio");
 const studioTts = require("./studio-tts");
 const studioReviews = require("./studio-reviews");

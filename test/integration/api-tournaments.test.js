@@ -2968,7 +2968,8 @@ test("non-captain admin can run both captain sides, edit pairs and reset a compl
   let rollNumber = 0;
   t.mock.method(require("node:crypto"), "randomInt", () => rollNumber++ % 2 === 0 ? 6 : 2);
   const tournament = await createPublishedTournament({ name: "Admin Team Cup", format: "swiss", participantMode: "team",
-    teamSize: 3, pairingType: "shield_sword", swissRoundCount: 1, singleEliminationSize: null, venueMode: "tts" });
+    teamSize: 3, pairingType: "shield_sword", swissRoundCount: 1, singleEliminationSize: null, venueMode: "tts",
+    challengeCreditPolicy: "none" });
   const tournamentParams = { id: String(tournament.id) };
   const playersById = new Map();
   for (let index = 0; index < 4; index += 1) {
@@ -3032,6 +3033,21 @@ test("non-captain admin can run both captain sides, edit pairs and reset a compl
   const completed = await tournamentsApi.getAdmin({ client, user: root, params: tournamentParams });
   assert.equal(completed.rounds[0].status, "completed");
   const params = { ...tournamentParams, matchId: String(generated.teamMatches[0].id) };
+  // A correction keeps the game where it was played in rating history, and the
+  // tournament's challenge setting applies to team games as it does to solo ones.
+  const edited = completed.teamMatches[0].games[0];
+  await client.query("UPDATE games SET submitted_at = '2026-01-01T10:00:00Z' WHERE id = $1", [edited.gameId]);
+  const beforeEdit = await gamesRepo.findById(client, edited.gameId);
+  assert.equal(beforeEdit.result.challengeCredit, false);
+  await teamTournamentsApi.handleGameRequest({ client, user: root, params: { id: String(edited.gameId) },
+    body: { scores: scores(...[...edited.game.playerIds].reverse()) } }, "admin-save");
+  const afterEdit = await gamesRepo.findById(client, edited.gameId);
+  assert.notEqual(afterEdit.result.winnerId, beforeEdit.result.winnerId);
+  assert.equal(afterEdit.submittedAt, beforeEdit.submittedAt, "an organizer's correction must not re-date a played game");
+  assert.equal(afterEdit.result.challengeCredit, false);
+  const current = (await teamTournamentsApi.getPairingMatch({ client, user: root, params })).teamMatch;
+  await assert.rejects(() => teamTournamentsApi.resetMatchAdmin({ client, user: root, params,
+    body: { phase: "shield_selection", revision: current.pairingRevision - 1, confirmResultsReset: true } }), /Refresh/);
   await assert.rejects(() => teamTournamentsApi.resetMatchAdmin({ client, user: root, params, body: { phase: "shield_selection" } }), /Confirm removal/);
   await teamTournamentsApi.resetMatchAdmin({ client, user: root, params, body: { phase: "shield_selection", confirmResultsReset: true } });
   const reset = await tournamentsApi.getAdmin({ client, user: root, params: tournamentParams });
