@@ -254,7 +254,16 @@ async function verifyCredentials(client, body) {
   return user;
 }
 
-async function login({ client, body }) {
+// Signing in and out change which account the browser acts for, so a page of
+// another site must not be able to do either: signing a visitor into someone
+// else's account, or out of their own. A browser names the page's site in
+// Origin on every POST; clients that are not browsers send none and are served.
+function assertOwnPage(req) {
+  if (req) require("../http/request-guards").assertSameOrigin(req);
+}
+
+async function login({ client, body, req }) {
+  assertOwnPage(req);
   const user = await verifyCredentials(client, body);
 
   await require('../resources/quotas').spend(client, user.id, 'loginMinute', 60);
@@ -268,6 +277,7 @@ async function login({ client, body }) {
 }
 
 async function logout({ client, req }) {
+  assertOwnPage(req);
   await sessions.deleteByToken(client, sessionToken(req));
   require("../resources/admission").validatedSessions.forget("sid:" + sessionToken(req));
   return {

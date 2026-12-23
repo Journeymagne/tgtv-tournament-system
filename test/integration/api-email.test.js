@@ -271,6 +271,33 @@ test("regional registration and recovery retain their domain without allowing cr
   }
   assert.equal((await regionalRequest("/api/auth/password/forgot", { email: "regional@example.com" }, "evil.test", "https://evil.test")).status, 403);
 });
+test("sign-in and sign-out refuse a page of another site and still serve clients that send no Origin", async () => {
+  const owner = await signup();
+  const credentials = { name: "EmailOwner", password: "old-password-123" };
+  const session = async cookie => (await request("/api/session", "GET", undefined, cookie)).body.user?.id ?? null;
+  for (const [host, badOrigin] of [["killteamcompanion.com", "https://evil.test"], ["killteamcompanion.com", "https://ktcompanion.ru"],
+    ["killteamcompanion.com", "http://killteamcompanion.com"], ["evil.test", "https://evil.test"]]) {
+    const refused = await regionalRequest("/api/login", credentials, host, badOrigin);
+    assert.equal(refused.status, 403, badOrigin + " on " + host);
+    assert.equal(refused.cookie, undefined);
+    assert.equal((await regionalRequest("/api/logout", {}, host, badOrigin, owner.cookie)).status, 403);
+  }
+  assert.equal(await session(owner.cookie), owner.body.user.id, "a refused sign-out leaves the session alone");
+  // A wrong password from a foreign page is refused for its origin, before the password is looked at.
+  assert.equal((await regionalRequest("/api/login", { ...credentials, password: "wrong-password-123" }, "killteamcompanion.com", "https://evil.test")).status, 403);
+
+  const regional = await regionalRequest("/api/login", credentials);
+  assert.equal(regional.status, 200);
+  assert.equal(await session(regional.cookie), owner.body.user.id);
+  assert.equal((await regionalRequest("/api/logout", {}, undefined, undefined, regional.cookie)).status, 200);
+  assert.equal(await session(regional.cookie), null);
+
+  // Native clients and scripts send no Origin header.
+  const native = await request("/api/login", "POST", credentials);
+  assert.equal(native.status, 200);
+  assert.equal((await request("/api/logout", "POST", {}, native.cookie)).status, 200);
+  assert.equal(await session(native.cookie), null);
+});
 test("registration stores only a token hash; email stays out of shared session and public profiles", async () => {
   const owner = await signup();
   const { token, job } = await tokenFor(owner.body.user.id);

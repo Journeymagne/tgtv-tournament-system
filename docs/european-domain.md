@@ -24,6 +24,14 @@ Unknown page hosts still redirect to the primary origin. Session cookies remain
 host-only: the same account works on both domains, with a separate login on each.
 The European `www` host redirects to the European apex at nginx.
 
+Sign-in and sign-out are among those origin checks. A browser request to
+`/api/login` or `/api/logout` whose `Origin` header is not the configured
+origin of the host it reached is refused with 403, so a page of another site
+cannot sign a visitor in or out. Requests without `Origin`, such as native
+clients and scripts, are served. A host that serves pages but is missing from
+`COMPANION_ORIGIN` and `COMPANION_ALIASES` would therefore lose sign-in
+whenever `SITE_URL` names another origin.
+
 ## Origin nginx
 
 Preserve the current HTTPS site, analytics includes, certificate and upload
