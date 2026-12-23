@@ -49,7 +49,7 @@ async function listCompletedForUser(client, userId, venueMode = null) {
   const venue = ["tts", "irl"].includes(venueMode) ? venueMode : null;
   const { rows } = await client.query(
     `SELECT ${COLUMNS} FROM games
-     WHERE status = 'completed' AND $1 = ANY(player_ids)
+     WHERE status = 'completed' AND player_ids @> ARRAY[$1::int]
        AND ($2::text IS NULL OR venue_mode = $2)
      ORDER BY COALESCE(submitted_at, created_at) DESC, id DESC`,
     [userId, venue]
@@ -215,7 +215,7 @@ async function listCompletedForRatingReplay(client) {
 
 async function listForUser(client, userId) {
   const { rows } = await client.query(
-    `SELECT ${COLUMNS} FROM games WHERE $1 = ANY(player_ids)
+    `SELECT ${COLUMNS} FROM games WHERE player_ids @> ARRAY[$1::int]
      ORDER BY created_at DESC, id DESC`,
     [userId]
   );
@@ -235,7 +235,7 @@ async function listActive(client) {
 async function listPendingForUser(client, userId) {
   const { rows } = await client.query(
     `SELECT ${COLUMNS} FROM games
-     WHERE status = 'pending_confirmation' AND $1 = ANY(player_ids)
+     WHERE status = 'pending_confirmation' AND player_ids @> ARRAY[$1::int]
      ORDER BY COALESCE(submitted_at, created_at) DESC, id DESC`,
     [userId]
   );
@@ -246,7 +246,7 @@ async function findActiveBetween(client, userId, otherUserId) {
   const { rows } = await client.query(
     `SELECT ${COLUMNS} FROM games
      WHERE status = ANY($3::text[]) AND source_type = 'challenge'
-       AND $1 = ANY(player_ids) AND $2 = ANY(player_ids)
+       AND player_ids @> ARRAY[$1::int, $2::int]
      LIMIT 1`,
     [userId, otherUserId, ACTIVE_STATUSES]
   );

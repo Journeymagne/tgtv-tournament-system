@@ -103,7 +103,7 @@ async function listWithGameCounts(client, query = new URLSearchParams()) {
   const special = `is_admin OR can_create_tournaments OR is_faq_moderator OR EXISTS (SELECT 1 FROM platform_ownership p WHERE p.owner_user_id=users.id) OR ${owner} OR ${organizationOwner} OR ${judge}`;
   const result = await require('../../resources/pages').select(client, `SELECT ${COLUMNS},is_faq_moderator,
     ${owner} AS has_owned_tournaments,${organizationOwner} AS has_owned_organizations,${judge} AS has_judge_assignments,
-    (SELECT count(*)::int FROM games WHERE status='completed' AND users.id=ANY(player_ids)) AS games_played
+    (SELECT count(*)::int FROM games WHERE status='completed' AND player_ids @> ARRAY[users.id]) AS games_played
     FROM users WHERE ($1='' OR strpos(lower(name),$1)>0 OR strpos(lower(COALESCE(register_nickname,'')),$1)>0
       OR strpos(lower(COALESCE(telegram_contact,'')),$1)>0) AND (NOT $2::boolean OR (${special}))
     ORDER BY rating_tts DESC,name,id`, [term, mode === 'special'], query);
