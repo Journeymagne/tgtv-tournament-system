@@ -106,14 +106,17 @@ test("challengeProgressView сохраняет прежнюю форму отв�
   assert.equal(view.tracks.allKillTeam.user.id, 1);
 });
 
-test("playerStats counts the combined delta, falls back to the only delta of an old game and skips unrated games", () => {
+test("playerStats counts the combined delta of the current Elo season, falls back to an only delta and skips unrated games", () => {
   const { playerStats } = require("../../src/api/views");
+  const submittedAt = new Date().toISOString();
   const games = [
     { result: { winnerId: 7 }, elo: { 7: { delta: 16 }, 9: { delta: -16 }, combined: { 7: { delta: 9 }, 9: { delta: -9 } } } },
     { result: { winnerId: 9 }, elo: { 7: { delta: -12 }, 9: { delta: 12 } } },
     { result: { winnerId: null }, elo: null },
     { result: { winnerId: 7 }, elo: { 7: { delta: 4 }, combined: { 7: { delta: 0 } } } }
-  ];
+  ].map(game => ({ ...game, submittedAt }));
+  const pastSeason = { result: { winnerId: 7 }, submittedAt: "2025-10-01T00:00:00Z", elo: { 7: { delta: 300 } } };
+  assert.deepEqual(playerStats([...games, pastSeason], 7), { matches: 5, wins: 3, draws: 1, losses: 1, eloDelta: -3, winRate: 60 });
   assert.deepEqual(playerStats(games, 7), { matches: 4, wins: 2, draws: 1, losses: 1, eloDelta: -3, winRate: 50 });
   assert.deepEqual(playerStats([], 7), { matches: 0, wins: 0, draws: 0, losses: 0, eloDelta: 0, winRate: 0 });
 });

@@ -68,6 +68,7 @@ const state = {
   selectedRosterId: null,
   profileTab: "activity",
   profileTabUserId: null,
+  profileStatistics: null,
   teamProfileTab: "team",
   teamProfileTabTeamId: null,
   teamPairings: [],
@@ -1843,7 +1844,7 @@ function currentNavigationEntry() {
 }
 
 function navigationContextKeys() {
-  return ["tournamentInfoTab", "tournamentSetupTab", "tournamentTableViews", "tournamentMatchViews", "teamTournamentStandingsTabs", "teamProfileTab", "teamProfileTabTeamId", "profileTab", "profileTabUserId", "statisticsTab",
+  return ["tournamentInfoTab", "tournamentSetupTab", "tournamentTableViews", "tournamentMatchViews", "teamTournamentStandingsTabs", "teamProfileTab", "teamProfileTabTeamId", "profileTab", "profileTabUserId", "profileStatistics", "statisticsTab",
     "teamsScope", "teamsQuery", "selectedStatisticsTeam", "selectedSeasonId", "statisticsApprovedOpsId", "statisticsTeamQuery", "statisticsFilters", "statisticsSort", "statisticsSorts", "statisticsTableViews",
     "gameFilters", "leaderboardPage", "teamLeaderboardPage", "adminUsersPage",
     "adminUsersQuery", "adminTeamsPage", "adminTeamsQuery", "teamsQuery", "challengeTab"];
@@ -5507,16 +5508,14 @@ function profileSettingsMarkup() {
 
 function profileSectionsMarkup(user, { activity, settings }) {
   const canViewSettings = Boolean(state.me && (state.me.id === user.id || state.me.isAdmin));
-  if (state.profileTabUserId !== user.id || !canViewSettings || !["activity", "settings"].includes(state.profileTab)) {
-    state.profileTab = "activity";
-  }
-  state.profileTabUserId = user.id;
-  if (!canViewSettings) return activity;
-  const activeTab = state.profileTab;
   const tabs = [
     { id: "activity", label: t("profile.tab.activity"), content: activity },
-    { id: "settings", label: t("profile.tab.settings"), content: settings }
+    { id: "statistics", label: t("profile.tab.statistics"), content: `<div data-profile-statistics="${Number(user.id)}"></div>` }
   ];
+  if (canViewSettings) tabs.push({ id: "settings", label: t("profile.tab.settings"), content: settings });
+  if (state.profileTabUserId !== user.id || !tabs.some(tab => tab.id === state.profileTab)) state.profileTab = "activity";
+  state.profileTabUserId = user.id;
+  const activeTab = state.profileTab;
   return `<div class="tabs page-tabs profile-tabs" role="tablist" aria-label="${t("profile.tabsAria")}">
     ${tabs.map(tab => `<button type="button" class="tab ${activeTab === tab.id ? "active" : ""}" role="tab"
       id="profile-tab-${tab.id}" data-profile-tab="${tab.id}" aria-controls="profile-panel-${tab.id}"
@@ -5538,6 +5537,7 @@ function wireProfileTabs() {
       tab.tabIndex = active ? 0 : -1;
     }
     for (const panel of panels) panel.hidden = panel.dataset.profilePanel !== state.profileTab;
+    renderProfileStatistics();
     rememberNavigationContext();
   };
   buttons.forEach((button, index) => {
@@ -5554,6 +5554,163 @@ function wireProfileTabs() {
       buttons[next].focus();
     });
   });
+  renderProfileStatistics();
+}
+
+// Each request is kept for a minute, so a rerender of the profile, a filter tried
+// twice or Back from a rival draws at once. Older numbers stay on screen while new
+// ones load.
+const profileStatisticsRequests = new Map();
+
+function profileStatisticsRequest(url) {
+  const previous = profileStatisticsRequests.get(url);
+  if (previous && (!previous.settledAt || Date.now() - previous.settledAt < 60_000)) return previous;
+  const request = { data: previous?.data || null, error: "", settledAt: 0 };
+  profileStatisticsRequests.set(url, request);
+  api(url).then(data => { request.data = data; }, error => { request.error = error.message; })
+    .then(() => { request.settledAt = Date.now(); renderProfileStatistics(); });
+  return request;
+}
+
+function renderProfileStatistics() {
+  const panel = document.querySelector("[data-profile-statistics]");
+  if (!panel || state.profileTab !== "statistics") return;
+  const userId = Number(panel.dataset.profileStatistics);
+  if (state.profileStatistics?.userId !== userId) {
+    state.profileStatistics = { userId, venue: "combined", season: "", expanded: [] };
+  }
+  const view = state.profileStatistics;
+  if (!panel.hasChildNodes()) {
+    // The own profile is one card already; another player's page has a card per block.
+    if (!panel.closest(".panel")) panel.classList.add("card", "panel");
+    panel.innerHTML = `${profileStatisticsFilters(view)}<div class="team-detail profile-statistics" data-profile-statistics-results></div>`;
+    wireProfileStatistics(panel);
+  }
+  for (const button of panel.querySelectorAll("[data-profile-statistics-venue]")) {
+    const active = button.dataset.profileStatisticsVenue === view.venue;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  }
+  panel.querySelector("[data-profile-statistics-season]").value = view.season;
+
+  const url = `/api/users/${userId}/statistics?` + new URLSearchParams({ venue: view.venue, season: view.season });
+  const statistics = profileStatisticsRequest(url);
+  const history = profileStatisticsRequest(`/api/history/graph?userId=${userId}`);
+  const results = panel.querySelector("[data-profile-statistics-results]");
+  results.setAttribute("aria-busy", String(!statistics.settledAt));
+  if (statistics.data) {
+    results.innerHTML = profileStatisticsMarkup(statistics.data, history, view);
+    scopeAdministrationLinks(results);
+  } else if (statistics.error) {
+    results.innerHTML = `<div class="empty"><p role="alert">${escapeHtml(statistics.error)}</p><button type="button" class="small-button" data-profile-statistics-retry>${t("providers.retry")}</button></div>`;
+  } else if (!results.hasChildNodes()) results.innerHTML = `<div class="empty" role="status">${t("common.loading")}</div>`;
+}
+
+function wireProfileStatistics(panel) {
+  const update = () => { renderProfileStatistics(); rememberNavigationContext(); };
+  panel.addEventListener("click", event => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    const { profileStatisticsVenue: venue, profileStatisticsMore: block } = button.dataset;
+    const view = state.profileStatistics;
+    if (venue) view.venue = venue;
+    else if (block) view.expanded = view.expanded.includes(block) ? view.expanded.filter(id => id !== block) : [...view.expanded, block];
+    else if (button.matches("[data-profile-statistics-retry]")) {
+      for (const [url, request] of profileStatisticsRequests) if (request.error) profileStatisticsRequests.delete(url);
+      panel.querySelector("[data-profile-statistics-results]").replaceChildren();
+    } else return;
+    update();
+    if (block) panel.querySelector(`[data-profile-statistics-more="${block}"]`)?.focus({ preventScroll: true });
+  });
+  panel.addEventListener("change", event => {
+    if (!event.target.matches("[data-profile-statistics-season]")) return;
+    state.profileStatistics.season = event.target.value;
+    update();
+  });
+}
+
+function profileStatisticsFilters(view) {
+  const current = currentRatingSeason();
+  const periods = ratingSeasons.slice(0, ratingSeasons.indexOf(current) + 1)
+    .filter(season => season.startsAt && !isPreviousEdition(season.startsAt)).reverse();
+  const venues = [["combined", t("profile.statistics.allGames")], ["tts", "TTS"], ["irl", t("venue.irl")]];
+  return `<div class="statistics-toolbar">
+    <div class="tabs stats-tabs" role="group" aria-label="${t("profile.statistics.venueAria")}">
+      ${venues.map(([id, label]) => `<button type="button" class="tab" data-profile-statistics-venue="${id}">${label}</button>`).join("")}
+    </div>
+    <div class="stats-season-row">
+      <label for="profile-statistics-season">${t("tournaments.field.season")}</label>
+      <select id="profile-statistics-season" data-profile-statistics-season>
+        <option value="">${t("stats.season.alltime")}</option>
+        ${periods.map(season => `<option value="${escapeHtml(season.id)}" ${season.id === view.season ? "selected" : ""}>${escapeHtml(season.name)}</option>`).join("")}
+      </select>
+    </div>
+  </div>`;
+}
+
+function profileStatisticsMarkup(data, history, view) {
+  if (!data.games) return `<div class="empty">${t("profile.statistics.empty")}</div>`;
+  const outcomes = { wins: "profile.statistics.win", draws: "profile.statistics.draw", losses: "profile.statistics.loss" };
+  const score = data.score.games ? `${statDecimal(data.score.own)} : ${statDecimal(data.score.opponent)}` : "—";
+  const opponentNote = key => t("profile.statistics.opponentAverage", { value: statDecimal(data.operations.opponent[key]) });
+  const record = { key: "wins", label: t("tournaments.standings.column.wdl"), value: row => `${row.wins}-${row.draws}-${row.losses}` };
+  const average = { key: "avgPoints", label: t("profile.statistics.averageShort"), value: row => statDecimal(row.avgPoints) };
+  const table = (id, name, rows, columns, nameCell) => profileStatisticsTable({ id, name, rows, columns, nameCell }, view);
+  const section = (title, body, hint = "") => `<section class="team-detail-section">
+    <div class="panel-header"><div><h3>${title}</h3>${hint ? `<p class="muted">${hint}</p>` : ""}</div></div>${body}</section>`;
+  return `
+    <p class="muted">${plural("games.count", data.games)} · ${plural("stats.count.wins", data.wins)} · ${plural("stats.count.losses", data.losses)} · ${plural("stats.count.draws", data.draws)}</p>
+    <dl class="kt-metric-strip">
+      ${metricCard(t("profile.statistics.averageScore"), score)}
+      ${metricCard(t("profile.statistics.bestStreak"), data.bestStreak)}
+      ${metricCard(t("profile.statistics.recent"), data.recent.map(outcome => t(outcomes[outcome])).join(" "), false, t("profile.statistics.recentNote"))}
+      ${metricCard(t("profile.statistics.opponents"), data.opponents, false, t("profile.statistics.opponentsNote"))}
+    </dl>
+    ${section(t("profile.statistics.elo"), profileStatisticsElo(history, view))}
+    ${section(t(view.userId === state.me?.id ? "profile.statistics.ownTeams" : "profile.statistics.teams"), table("teams", t("games.filter.teamLabel"), data.teams, [record, average]))}
+    ${section(t("profile.statistics.matchups"), table("matchups", t("profile.statistics.opponentTeam"), data.matchups, [record, average]),
+      t("profile.statistics.matchupsHint"))}
+    ${section(t("profile.statistics.operations"), data.operations.games ? `<dl class="kt-metric-strip">
+      ${[["crit", "Crit Op"], ["tac", "Tac Op"], ["kill", "Kill Op"], ["primary", "Primary"]].map(([key, label]) =>
+        metricCard(label, statDecimal(data.operations.own[key]), false, opponentNote(key))).join("")}
+    </dl>` : `<div class="empty">${t("profile.statistics.operationsEmpty")}</div>`,
+      data.operations.games && data.operations.games < data.games
+        ? t("profile.statistics.operationsHint", { counted: data.operations.games, total: data.games }) : "")}
+    ${section("Tac Ops", table("tacOps", "Tac Op", data.tacOps, [
+      { key: "wins", label: t("stats.column.wins"), value: row => row.wins }, { ...average, label: t("stats.column.avgVp") }]))}
+    ${section(t("profile.statistics.rivals"), table("rivals", t("games.filter.playerLabel"), data.rivals, [record, average],
+      row => `<a href="/tournament#/players/${row.userId}" data-app-link data-app-route class="text-link-button inline-profile-link">${escapeHtml(row.name)}</a>`), t("profile.statistics.rivalsHint"))}`;
+}
+
+function profileStatisticsElo(history, view) {
+  if (history.data) return `<div class="season-elo"><div class="graph">${KTSeasonHistory.periodGraph(history.data, view.season, view.venue)}</div></div>`;
+  return `<div class="empty" role="status">${history.error ? escapeHtml(history.error) : t("common.loading")}</div>`;
+}
+
+// Five rows, or three once the table turns into cards; the styles hide the rest.
+// A win rate over fewer than five games is too thin to highlight.
+function profileStatisticsTable({ id, name, rows, columns, nameCell }, view) {
+  if (!rows.length) return `<div class="empty">${t("profile.statistics.tableEmpty")}</div>`;
+  const tableId = `profile:${view.userId}:${id}`, expanded = view.expanded.includes(id);
+  const all = [{ key: "games", label: t("stats.column.games"), value: row => row.games }, ...columns,
+    { key: "winRate", label: t("stats.column.winrate"), value: row =>
+      `<span class="${row.games < 5 ? "muted" : "rating-pill stat-rate"}">${row.winRate}%</span>` }];
+  return `<div class="table-wrap">
+    <table class="data-table statistics-table" data-statistics-table="${tableId}" style="--table-metric-count:${all.length}"${expanded ? " data-expanded" : ""}>
+      <colgroup><col><col span="${all.length}" class="table-col-number"></colgroup>
+      <thead><tr>${serverSortHeader(name, "name", tableId)}${all.map(column => serverSortHeader(column.label, column.key, tableId)).join("")}</tr></thead>
+      <tbody>${sortStatisticsRows(rows, serverSortState(tableId)).map(row => `<tr>
+        <td><strong>${nameCell ? nameCell(row) : escapeHtml(row.name)}</strong></td>
+        ${all.map(column => `<td data-label="${escapeHtml(column.label)}">${column.value(row)}</td>`).join("")}
+      </tr>`).join("")}</tbody>
+    </table>
+  </div>
+  ${rows.length > 3 ? `<button type="button" class="small-button profile-statistics-more${rows.length > 5 ? "" : " is-cards-only"}" data-profile-statistics-more="${id}" aria-expanded="${expanded}">${
+    expanded ? t("profile.statistics.showLess") : t("profile.statistics.showAll", { count: rows.length })}</button>` : ""}`;
+}
+
+function statDecimal(value) {
+  return value == null ? "—" : new Intl.NumberFormat(i18n.getLocale(), { maximumFractionDigits: 1 }).format(value);
 }
 
 function renderProfile() {
@@ -5589,7 +5746,6 @@ function renderProfile() {
       <button class="ghost-button profile-back-button" data-profile-back>${t("common.back")}</button>
       ${profileRatingsMarkup(state.me)}
     </header>
-    ${KTSeasonHistory.graph("player", state.me.id)}
 
     <dl class="kt-metric-strip">
       ${metricCard(t("profile.metric.matches"), stats.completedGames.length)}
@@ -5814,7 +5970,6 @@ function renderPlayerProfile() {
       </div>
       ${profileRatingsMarkup(user)}
     </section>
-    ${KTSeasonHistory.graph("player", user.id)}
 
     <dl class="kt-metric-strip">
       ${metricCard(t("profile.metric.matches"), stats.matches || 0)}
@@ -6637,6 +6792,7 @@ function statisticsPlayerKey(player, game) {
 
 function serverSortState(id) {
   if (id === "faction-players") return statisticsSortState(id, "wilsonScore", "desc");
+  if (id.startsWith("profile:")) return statisticsSortState(id, "games", "desc");
   return statisticsSortState(id, id === "admin-teams" ? "" : id === "games" || id.startsWith("player-history:") || id.startsWith("team-history:") ? "date" : "rank",
     id === "games" || id.includes("-history:") ? "desc" : "asc");
 }
@@ -6669,6 +6825,11 @@ function preserveStatisticsForms() {
 }
 
 async function refreshStatisticsSort(id) {
+  if (id.startsWith("profile:")) {
+    renderProfileStatistics();
+    rememberNavigationContext();
+    return;
+  }
   const season = document.querySelector("[data-season-results]");
   if (season?.dataset.statisticsTable === id) {
     season.dispatchEvent(new Event("statistics-sort"));
@@ -7673,11 +7834,11 @@ function eloReview(game) {
   `;
 }
 
-function metricCard(label, value, wide = false) {
+function metricCard(label, value, wide = false, note = "") {
   return `
     <div${wide ? ' class="kt-metric-wide"' : ""}>
       <dt>${escapeHtml(label)}</dt>
-      <dd>${escapeHtml(value)}</dd>
+      <dd>${escapeHtml(value)}${note ? `<span class="kt-metric-note">${escapeHtml(note)}</span>` : ""}</dd>
     </div>
   `;
 }

@@ -1,5 +1,5 @@
 const { contentVersion } = require("../domain/data-url");
-const { isTechnicalDraw } = require("../../public/game-data");
+const { isTechnicalDraw, currentRatingSeason } = require("../../public/game-data");
 const { publicId } = require("../domain/entity-id");
 const { winnerParticipantIdFromResult, matchParticipant } = require("../domain/tournaments/results");
 const { buildChallengeTracks } = require("../domain/challenge-progress");
@@ -126,15 +126,19 @@ function challengeProgressView(games, user) {
 }
 
 // The profile strip of a player, for their own profile and for anyone else's.
-// "Elo change" follows the rating printed beside it, the combined one; a game
-// rated before that track existed has a single delta, which counts as is.
+// The Elo change follows the rating printed beside it: the combined track of the
+// current season, which starts again from 1000. A game rated before that track
+// existed has a single delta, which counts as is.
 function playerStats(completedGames, userId) {
   const wins = completedGames.filter((game) => game.result?.winnerId === userId).length;
   const draws = completedGames.filter((game) => game.result && !game.result.winnerId).length;
   const losses = completedGames.filter(
     (game) => game.result?.winnerId && game.result.winnerId !== userId
   ).length;
-  const eloDelta = completedGames.reduce(
+  const season = currentRatingSeason().id;
+  const eloDelta = completedGames.filter(
+    (game) => currentRatingSeason(game.submittedAt || game.createdAt).id === season
+  ).reduce(
     (sum, game) => sum + Number(game.elo?.combined?.[userId]?.delta ?? game.elo?.[userId]?.delta ?? 0),
     0
   );

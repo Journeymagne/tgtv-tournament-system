@@ -65,6 +65,7 @@ module.exports = [
   { method: "GET", path: "/api/users", handler: users.list, auth: "none" },
   { method: "GET", path: "/api/users/search", handler: users.search, auth: "user" },
   { method: "GET", path: "/api/users/:id", handler: users.profile, auth: "none", loadUser: true },
+  { method: "GET", path: "/api/users/:id/statistics", handler: require("./player-statistics").get, auth: "none" },
   { method: "GET", path: "/api/challenge-progress", handler: users.challengeProgress, auth: "none", loadUser: true },
   { method: "GET", path: "/api/teams", handler: playerTeams.list, auth: "none" },
   { method: "GET", path: "/api/teams/dashboard", handler: playerTeams.dashboard, auth: "user" },

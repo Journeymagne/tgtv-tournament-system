@@ -4829,6 +4829,27 @@ tr:last-child td {
   display: none;
 }
 
+/* Long tables open with their most played rows; cards are taller, so fewer fit. */
+.profile-statistics > * { margin: 0; }
+.profile-statistics[aria-busy="true"] { opacity: .6; }
+.profile-statistics .season-elo { margin: 0; }
+.profile-statistics .statistics-table:not([data-expanded]) tbody tr:nth-child(n + 6),
+.profile-statistics-more.is-cards-only { display: none; }
+.profile-statistics-more { margin-top: 12px; }
+
+/* Four figures make two even rows where the strip would otherwise hold three. */
+@container metric-strip (max-width: 650px) {
+  .profile-statistics .kt-metric-strip > div { flex-basis: 50%; }
+  .profile-statistics .kt-metric-strip > div:nth-child(n) { border-inline-start-color: var(--line); }
+  .profile-statistics .kt-metric-strip > div:nth-child(odd) { border-inline-start-color: transparent; }
+}
+
+@container team-detail (max-width: 791px) {
+  .profile-statistics .statistics-table tbody tr { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .profile-statistics .statistics-table:not([data-expanded]) tbody tr:nth-child(n + 4) { display: none; }
+  .profile-statistics-more.is-cards-only { display: inline-flex; }
+}
+
 .profile-dashboard-grid.profile-settings-grid {
   grid-auto-rows: auto;
 }

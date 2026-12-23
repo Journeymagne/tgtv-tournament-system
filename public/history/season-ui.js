@@ -17,7 +17,7 @@ const KTSeasonHistory = (() => {
       `<option value="${esc(key)}"${String(key) === value ? " selected" : ""}>${esc(text)}</option>`).join("")}</select></label>`;
   }
 
-  function ratingGraph(data, kind, season, venue) {
+  function ratingGraph(data, kind, season, venue, controls = true) {
     const periods = [...data.seasons].reverse();
     const games = [...data.games].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
     const current = season || games.at(-1)?.seasonId || periods[0]?.id;
@@ -25,7 +25,7 @@ const KTSeasonHistory = (() => {
     const mode = venue || "combined";
     const choices = [["irl", "IRL"], ["tts", "TTS"]];
     choices.unshift(["combined", t("Общий", "Combined")]);
-    const header = `<div class="editor">
+    const header = !controls ? `<p class="muted">${esc(periods.find(s => s.id === current)?.name)}</p>` : `<div class="editor">
       ${select("graphSeason", t("Сезон Elo", "Elo season"), periods.map(s => [s.id, s.name]), current)}
       ${select("graphVenue", t("Площадка", "Venue"), choices, mode)}</div>`;
     const rows = selected.filter(g => mode === "combined" || g.venueMode === mode)
@@ -51,6 +51,9 @@ const KTSeasonHistory = (() => {
       </details>`;
   }
 
+
+  // The profile statistics have their own season and venue filters.
+  const periodGraph = (data, season, venue) => ratingGraph(data, "player", season, venue, false);
 
   function graph(kind, id) {
     return `<details class="season-elo card panel" data-kind="${kind}" data-graph="${esc(id)}">
@@ -252,7 +255,7 @@ const KTSeasonHistory = (() => {
     } catch (err) { target.textContent = err.message; }
   }
 
-  return { picker, hint, board, graph, teamDirectory, standings, table, liveTable, searchField, directory, archivedRoster, ratingGraph };
+  return { picker, hint, board, graph, teamDirectory, standings, table, liveTable, searchField, directory, archivedRoster, ratingGraph, periodGraph };
 })();
 
 if (typeof module !== "undefined") module.exports = KTSeasonHistory;

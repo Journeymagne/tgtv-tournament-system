@@ -20,6 +20,8 @@ test("only the profile owner and administrators can see the settings tab and its
     assert.ok(html.includes("PUBLIC_ACTIVITY"));
     assert.equal(html.includes('data-profile-tab="settings"'), allowed);
     assert.equal(html.includes("PRIVATE_SETTINGS"), allowed);
+    assert.ok(html.includes('data-profile-tab="statistics"'), "statistics are as public as the profile");
+    assert.ok(html.includes('data-profile-statistics="1"'));
     if (!allowed) assert.equal(state.profileTab, "activity");
   }
 });
@@ -35,6 +37,14 @@ test("settings start closed for a new profile and stay selected when that profil
   html = render({ id: 1 }, sections);
   assert.match(html, /data-profile-panel="activity" hidden/);
   assert.match(html, /data-profile-panel="settings" >/);
+});
+
+test("a guest who opened the statistics tab keeps it when the profile rerenders", () => {
+  const state = { me: null, profileTab: "statistics", profileTabUserId: 1 };
+  const html = renderer(state)({ id: 1 }, { activity: "PUBLIC_ACTIVITY", settings: "" });
+  assert.equal(state.profileTab, "statistics");
+  assert.match(html, /data-profile-panel="statistics" >/);
+  assert.match(html, /data-profile-panel="activity" hidden/);
 });
 
 test("all account forms are grouped together in the owner's settings", () => {
