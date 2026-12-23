@@ -70,14 +70,32 @@ function compareSpecificity(a, b) {
   return 0;
 }
 
+// Sorting a few hundred routes on every request is wasted work: a route table
+// is built once at startup. The ordered candidates are kept per table and
+// method, and rebuilt if the table grows or shrinks afterwards.
+const candidateCache = new WeakMap();
+
+function candidatesFor(routes, method) {
+  let cached = candidateCache.get(routes);
+  if (!cached || cached.size !== routes.length) {
+    cached = { size: routes.length, byMethod: new Map() };
+    candidateCache.set(routes, cached);
+  }
+  let candidates = cached.byMethod.get(method);
+  if (!candidates) {
+    candidates = routes
+      .filter((route) => route.method === method)
+      .sort(compareSpecificity)
+      .map((route) => ({ route, segments: segmentsOf(route.path) }));
+    cached.byMethod.set(method, candidates);
+  }
+  return candidates;
+}
+
 function matchRoute(routes, method, pathname) {
   const pathSegments = segmentsOf(pathname);
-  const candidates = routes
-    .filter((route) => route.method === method)
-    .sort(compareSpecificity);
-
-  for (const route of candidates) {
-    const params = matchSegments(segmentsOf(route.path), pathSegments);
+  for (const { route, segments } of candidatesFor(routes, method)) {
+    const params = matchSegments(segments, pathSegments);
     if (params) return { route, params };
   }
   return null;

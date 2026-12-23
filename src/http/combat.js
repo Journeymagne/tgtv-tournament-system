@@ -2,10 +2,16 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { ROOT } = require("../config");
 const { SECURITY_HEADERS, sendJson, sendText } = require("./io");
+const { MIN_COMPRESS_BYTES, negotiateEncoding } = require("./compression");
+const { COMPRESSIBLE, loadFile, encodedBody } = require("./static");
 
 const SERVICE_ROOT = path.join(ROOT, "services", "combat-lab");
 const BUILD_ROOT = path.join(SERVICE_ROOT, "build-companion");
 const BUILD_PREFIX = BUILD_ROOT + path.sep;
+// The build names everything under static/ by content hash, so a changed file
+// always arrives under a new URL and the old one can be kept by the browser.
+const HASHED_PREFIX = path.join(BUILD_ROOT, "static") + path.sep;
+const CATALOG_FILE = path.join(SERVICE_ROOT, "public/catalog.json");
 const { version: ASSET_VERSION } = require("./shared-assets.json");
 const MIME = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -16,7 +22,7 @@ const MIME = {
 };
 let catalog;
 function getCatalog() {
-  if (!catalog) catalog = JSON.parse(fs.readFileSync(path.join(SERVICE_ROOT, "public/catalog.json"), "utf8"));
+  if (!catalog) catalog = JSON.parse(fs.readFileSync(CATALOG_FILE, "utf8"));
   return catalog;
 }
 function buildReady() {
@@ -74,16 +80,39 @@ function sendFile(req, res, filename, missingStatus = 404) {
       });
       return;
     }
-    res.writeHead(200, {
+    const ext = path.extname(filename);
+    const headers = {
       ...SECURITY_HEADERS,
-      "Content-Type": MIME[path.extname(filename)] || "application/octet-stream",
-      "Content-Length": stat.size,
-      "Cache-Control": path.extname(filename) === ".html" ? "no-store" : "no-cache"
-    });
+      "Content-Type": MIME[ext] || "application/octet-stream",
+      "Cache-Control": filename.startsWith(HASHED_PREFIX) ? "public, max-age=604800, immutable" : "no-cache",
+      ETag: `"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`
+    };
+    if (COMPRESSIBLE.has(ext)) { sendCompressible(req, res, filename, headers); return; }
+    if (req.headers["if-none-match"] === headers.ETag) { res.writeHead(304, headers); res.end(); return; }
+    res.writeHead(200, { ...headers, "Content-Length": stat.size });
     if (req.method === "HEAD") { res.end(); return; }
     const stream = fs.createReadStream(filename);
     stream.on("error", () => res.destroy());
     stream.pipe(res);
+  });
+}
+// Scripts, styles and the catalog are megabyte-scale text. They are read and
+// compressed once per file version and answered with 304 on revalidation,
+// instead of being streamed uncompressed on every visit.
+function sendCompressible(req, res, filename, headers) {
+  loadFile(filename, (error, entry) => {
+    if (error) { sendText(res, 404, "Not found"); return; }
+    if (res.headersSent) return;
+    headers = { ...headers, ETag: entry.etag };
+    if (req.headers["if-none-match"] === entry.etag) { res.writeHead(304, headers); res.end(); return; }
+    const canCompress = entry.raw.length >= MIN_COMPRESS_BYTES;
+    const encoding = canCompress ? negotiateEncoding(req.headers["accept-encoding"]) : null;
+    if (canCompress) headers.Vary = "Accept-Encoding";
+    const body = encodedBody(entry, encoding);
+    if (encoding && body !== entry.raw) headers["Content-Encoding"] = encoding;
+    headers["Content-Length"] = body.length;
+    res.writeHead(200, headers);
+    res.end(req.method === "HEAD" ? undefined : body);
   });
 }
 function handleCombatRequest(req, res) {
@@ -107,7 +136,7 @@ function handleCombatRequest(req, res) {
     sendJson(res, ready ? 200 : 503, { status: ready ? "ok" : "unavailable", buildReady: ready, service: "Companion Combat Lab", snapshot: "2026-09-25", ...getCatalog().counts });
     return true;
   }
-  if (pathname === "/api/catalog") { sendJson(res, 200, getCatalog()); return true; }
+  if (pathname === "/api/catalog") { sendFile(req, res, CATALOG_FILE); return true; }
   if (pathname.startsWith("/api/")) { sendText(res, 404, "Not found"); return true; }
   const pdf = /^\/library\/([a-z0-9-]+)\.pdf$/.exec(pathname);
   if (pdf) {
@@ -125,4 +154,4 @@ function handleCombatRequest(req, res) {
   });
   return true;
 }
-module.exports = { handleCombatRequest, companionHtml };
+module.exports = { handleCombatRequest, companionHtml, sendFile };

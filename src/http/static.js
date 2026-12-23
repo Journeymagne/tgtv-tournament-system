@@ -194,4 +194,4 @@ function sendStatic(req, res) {
   });
 }
 
-module.exports = { resolveStaticPath, sendStatic, MIME };
+module.exports = { resolveStaticPath, sendStatic, MIME, COMPRESSIBLE, loadFile, encodedBody };

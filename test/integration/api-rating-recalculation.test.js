@@ -111,8 +111,11 @@ for (const venueMode of ["tts", "irl"]) {
     assert.equal(state.later.submittedAt, seeded.later.submittedAt);
     const link = (await pool.query("SELECT elo FROM tournament_match_results WHERE game_id = $1", [seeded.game.id])).rows[0];
     assert.deepEqual(link.elo, state.game.elo);
+    const rowVersions = async () => (await pool.query("SELECT id, xmin::text AS version FROM games ORDER BY id")).rows;
+    const versions = await rowVersions();
     assert.equal((await admin.post(path)).status, 200);
     assert.deepEqual(await snapshot(), state, "second recalculation must be idempotent");
+    assert.deepEqual(await rowVersions(), versions, "a replay that changes no Elo must not rewrite game rows");
     const audit = await pool.query("SELECT * FROM tournament_audit_events WHERE event_type = 'game_rating_recalculated'");
     assert.equal(audit.rows.length, 2);
     assert.ok(audit.rows.every(row => row.actor_user_id === root.id));

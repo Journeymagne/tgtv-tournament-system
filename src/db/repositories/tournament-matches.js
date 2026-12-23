@@ -95,12 +95,13 @@ async function listByRound(client, roundId) {
   return rows.map(mapTournamentMatch);
 }
 
-function mapMatchLinks(rows) {
+function mapMatchLinks(rows, tournaments) {
   return rows.map((row) => {
     const match = mapTournamentMatch(row.match);
     if (match) match.table = mapTournamentTable(row.tournament_table);
     return {
-      tournament: mapTournament(row.tournament),
+      // One shared object per tournament: its games must not each carry a copy.
+      tournament: tournaments.get(match?.tournamentId) || null,
       match,
       participantA: mapTournamentParticipant(row.participant_a),
       participantB: mapTournamentParticipant(row.participant_b)
@@ -114,14 +115,12 @@ function tournamentProjection({hasProviders}, compact) {
   return hasProviders ? `${columns}, ${providerSummarySql('t.provider_id')}` : columns;
 }
 
-function matchLinksQuery(schema, { compactTournament = false } = {}) { return `SELECT
-        (SELECT row_to_json(summary) FROM (SELECT ${tournamentProjection(schema, compactTournament)}) summary) AS tournament,
+function matchLinksQuery(schema) { return `SELECT
         row_to_json(tm) AS match,
         row_to_json(pa) AS participant_a,
         row_to_json(pb) AS participant_b,
         row_to_json(tt) AS tournament_table
      FROM ${schema.relation} tm
-     JOIN tournaments t ON t.id = tm.tournament_id
      LEFT JOIN tournament_participants pa ON pa.id = tm.participant_a_id
      LEFT JOIN tournament_participants pb ON pb.id = tm.participant_b_id
      LEFT JOIN tournament_tables tt ON tt.id = tm.table_id`; }
@@ -129,12 +128,25 @@ function matchLinksQuery(schema, { compactTournament = false } = {}) { return `S
 async function listByGameIds(client, gameIds, options) {
   const ids = [...new Set(gameIds)].filter((id) => Number.isInteger(id));
   if (!ids.length) return [];
+  const schema = await readMatchSchema(client);
   const { rows } = await client.query(
-    `${matchLinksQuery(await readMatchSchema(client), options)}
+    `${matchLinksQuery(schema)}
      WHERE tm.game_id = ANY($1::int[])`,
     [ids]
   );
-  return mapMatchLinks(rows);
+  // A tournament row carries its logo and rules file. Reading it once per game
+  // made a player's history transfer the same blobs dozens of times.
+  const tournamentIds = [...new Set(rows.map((row) => row.match.tournament_id))];
+  const tournaments = new Map();
+  if (tournamentIds.length) {
+    const { rows: tournamentRows } = await client.query(
+      `SELECT t.id, (SELECT row_to_json(summary) FROM (SELECT ${tournamentProjection(schema, options?.compactTournament === true)}) summary) AS tournament
+       FROM tournaments t WHERE t.id = ANY($1::int[])`,
+      [tournamentIds]
+    );
+    for (const row of tournamentRows) tournaments.set(row.id, mapTournament(row.tournament));
+  }
+  return mapMatchLinks(rows, tournaments);
 }
 
 async function ratingPoliciesByGameIds(client, gameIds) {

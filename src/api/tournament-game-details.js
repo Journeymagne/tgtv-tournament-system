@@ -33,6 +33,13 @@ async function attachTournamentGameDetails(client, games, options) {
     participantsByGameId.get(participant.gameId).push(participant);
   }
 
+  // Games of one tournament share its summary: building it hashes the logo.
+  const summaries = new Map();
+  const summaryFor = (tournament) => {
+    if (!summaries.has(tournament)) summaries.set(tournament, tournamentSummaryView(tournament));
+    return summaries.get(tournament);
+  };
+
   const detailedGames = games.map((game) => {
     const link = byGameId.get(game.id);
     if (!link) return game;
@@ -62,7 +69,7 @@ async function attachTournamentGameDetails(client, games, options) {
     return {
       ...game,
       players,
-      tournament: tournamentSummaryView(link.tournament),
+      tournament: summaryFor(link.tournament),
       tournamentMatch: tournamentMatchView(link.match, participantById)
     };
   });

@@ -3,6 +3,7 @@ const gamesRepo = require("../db/repositories/games");
 const tournamentMatchesRepo = require("../db/repositories/tournament-matches");
 const { calculateParticipantElo, frozenRatingParticipant } = require("../domain/elo");
 const { HttpError } = require("../http/io");
+const { isDeepStrictEqual } = require("node:util");
 
 function eloDeltaFor(game, userId, mode) {
   const track = mode === "combined" ? game.elo?.combined : game.elo;
@@ -135,7 +136,9 @@ async function recalculateCompletedGameRatings(client, options = {}) {
     const venueElo = ranked ? replayGame(game, ratings[venue], game.elo) : null;
     const combinedElo = includeCombined && ranked ? replayGame(game, ratings.combined, game.elo?.combined) : null;
     const elo = venueElo && includeCombined ? { ...venueElo, combined: combinedElo } : venueElo;
-    await gamesRepo.updateElo(client, game.id, elo);
+    // A replay reproduces the stored Elo of every game that precedes the changed
+    // one, so rewriting all of them would cost one UPDATE per game in history.
+    if (!isDeepStrictEqual(elo ?? null, game.elo ?? null)) await gamesRepo.updateElo(client, game.id, elo);
   }
 
   for (const user of users) {
