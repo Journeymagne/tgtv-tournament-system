@@ -21,3 +21,10 @@
 *.jpg   binary
 *.webp  binary
 *.woff2 binary
+
+# Kept in the repository, left out of release archives (git archive in scripts/deploy-release.js).
+# docs/ and scripts/ stay: docs/documentation is read at runtime and by migrations.
+/design   export-ignore
+/review   export-ignore
+/test     export-ignore
+/.github  export-ignore

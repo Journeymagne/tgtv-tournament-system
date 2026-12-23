@@ -42,7 +42,10 @@ Without `--ref`, the script requires a clean repository, fetches the selected
 branch and accepts only a fast-forward to the exact remote tip. With `--ref`,
 it checks out that tag or commit (detached HEAD), refuses refs that are not
 ancestors of `origin/<branch>`, and deploys that tree. Only committed files
-enter a release (`git archive`); ignored local files are not deployed. The
+enter a release (`git archive`); ignored local files are not deployed, and
+neither are the folders marked `export-ignore` in `.gitattributes` (`design/`,
+`review/`, `test/`, `.github/`). A path the running release needs must never
+get that attribute; `test/unit/release-archive.test.js` guards the list. The
 wrapper holds an OS lock across the whole operation. Do not invoke
 `scripts/deploy-release.js` directly. For the first upgrade, update the copy
 of `update_tgtv-ts.sh` used on the host too: an old copy still uses the old
