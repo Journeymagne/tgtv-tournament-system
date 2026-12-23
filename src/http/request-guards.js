@@ -25,6 +25,14 @@ function assertAccount(req, user, header, status, message) {
   if (req.headers[header] !== String(user.id)) throw new HttpError(status, message);
 }
 
+// The same promise for routes whose clients have no header of their own: the
+// body may name the account the page was loaded for. Clients that predate the
+// field leave it out and are served as before.
+function expectsOtherAccount(body, user) {
+  const expected = body?.expectedAccountId;
+  return expected !== undefined && expected !== user.id && expected !== String(user.id);
+}
+
 function tokensEqual(given, expected) {
   const a = Buffer.from(String(given || "")), b = Buffer.from(String(expected || ""));
   return a.length === b.length && crypto.timingSafeEqual(a, b);
@@ -34,4 +42,4 @@ function assertCsrf(req, expected, message) {
   if (!tokensEqual(req.headers["x-csrf-token"], expected)) throw new HttpError(403, message);
 }
 
-module.exports = { sameOrigin, assertSameOrigin, assertAccount, assertCsrf, tokensEqual };
+module.exports = { sameOrigin, assertSameOrigin, assertAccount, expectsOtherAccount, assertCsrf, tokensEqual };

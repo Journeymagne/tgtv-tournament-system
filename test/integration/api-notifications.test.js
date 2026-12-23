@@ -427,3 +427,21 @@ test('delivery waits for an initially absent inbox watermark transaction', async
     reader.release(); writer.release();
   }
 });
+
+test("\"read all\" from a page opened for another account leaves this account's notifications unread", async () => {
+  await createIndividualPairing();
+  const stale = await listFor(alpha);
+  const mine = await listFor(bravo);
+  assert.ok(mine.unreadCount > 0);
+  // Alpha's page is still open; Bravo has since signed in on this browser.
+  const refused = await notificationsApi.markRead({ client, user: bravo, body: { through: stale.generatedAt, expectedAccountId: alpha.id } });
+  assert.equal(refused.status, 409);
+  assert.equal(refused.body.code, "account_changed");
+  assert.equal((await listFor(bravo)).unreadCount, mine.unreadCount);
+  // The account's own page, and a client that predates the field, are served.
+  for (const expectedAccountId of [bravo.id, String(bravo.id), undefined]) {
+    const read = await notificationsApi.markRead({ client, user: bravo, body: { through: mine.generatedAt, expectedAccountId } });
+    assert.ok(read.lastSeenAt);
+  }
+  assert.equal((await listFor(bravo)).unreadCount, 0);
+});

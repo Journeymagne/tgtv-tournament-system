@@ -6,6 +6,7 @@ const quotas = require("../resources/quotas");
 const { requiredProfileText } = require("../domain/validation");
 const { feedbackView } = require("./views");
 const { requirePositiveIntId } = require("./params");
+const { expectsOtherAccount } = require("../http/request-guards");
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
@@ -18,8 +19,8 @@ async function checkOpenQuota(client, userId) {
 }
 
 async function create({ client, user, body, req }) {
-  const { expectedAccountId, clientRequestId } = body || {};
-  if (expectedAccountId !== undefined && expectedAccountId !== user.id && expectedAccountId !== String(user.id)) {
+  const { clientRequestId } = body || {};
+  if (expectsOtherAccount(body, user)) {
     return { status: 409, body: { code: "account_changed", error: "Your account changed. Reopen support before sending." } };
   }
   const screen = requiredProfileText(body?.screen, "Screen", 80);

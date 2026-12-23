@@ -1,6 +1,7 @@
 const { HttpError, ValidationError } = require("../http/io");
 const notificationsRepo = require("../db/repositories/notifications");
 const { toIso } = require("../db/rows");
+const { expectsOtherAccount } = require("../http/request-guards");
 
 async function list({ client, user }) {
   const { rows } = await client.query("SELECT NOW() AS generated_at");
@@ -16,6 +17,11 @@ async function list({ client, user }) {
 }
 
 async function markRead({ client, user, body }) {
+  // "Read all" from a panel left open while another account signed in would
+  // hide notifications that account has never seen.
+  if (expectsOtherAccount(body, user)) {
+    return { status: 409, body: { code: "account_changed", error: "Your account changed. Reload the page to continue." } };
+  }
   if (Object.hasOwn(body, "id")) {
     if (typeof body.id !== "string" || body.id.length > 100 ||
         !/^[a-z][a-z0-9_]*:[a-zA-Z0-9-]{1,64}$/.test(body.id)) {

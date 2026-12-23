@@ -35,7 +35,8 @@ test("a click saves only its item and an older poll cannot restore its unread st
   let finishOldPoll, gets = 0;
   const ui = client(state, async (url, options) => {
     if (url === "/api/notifications/read") {
-      assert.deepEqual(options, { method: "POST", body: { id: items[0].id } });
+      // The page names the account it was opened for; the server refuses another one.
+      assert.deepEqual(options, { method: "POST", body: { id: items[0].id, expectedAccountId: 1 } });
       return { id: items[0].id, readAt: "2026-09-18T12:00:00.000Z" };
     }
     if (++gets === 1) return new Promise(resolve => { finishOldPoll = resolve; });

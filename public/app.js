@@ -1143,7 +1143,7 @@ async function markAllNotificationsRead() {
   state.notificationsReadError = false;
   renderNotificationControl();
   try {
-    const result = await api("/api/notifications/read", { method: "POST", body: { through } });
+    const result = await api("/api/notifications/read", { method: "POST", body: { through, expectedAccountId: viewerId } });
     if (state.me?.id !== viewerId) return;
     notificationRequestId += 1;
     state.notifications = state.notifications.map((item) => item.unread &&
@@ -1165,7 +1165,7 @@ async function markAllNotificationsRead() {
 async function markNotificationRead(item) {
   const viewerId = state.me?.id;
   if (!viewerId) return false;
-  const result = await api("/api/notifications/read", { method: "POST", body: { id: item.id } });
+  const result = await api("/api/notifications/read", { method: "POST", body: { id: item.id, expectedAccountId: viewerId } });
   if (state.me?.id !== viewerId) return false;
   notificationRequestId += 1;
   state.notifications = state.notifications.map((candidate) => candidate.id === item.id
@@ -4975,7 +4975,8 @@ async function submitFeedback(event) {
       method: "POST",
       body: {
         screen: form.get("screen"),
-        description: form.get("description")
+        description: form.get("description"),
+        expectedAccountId: state.me?.id
       }
     });
     formElement?.reset();

@@ -1,7 +1,7 @@
 (function(){
   'use strict';
   const host=document.querySelector('.companion-tools');if(!host)return;
-  const styles=document.createElement('link');styles.rel='stylesheet';styles.href='/companion-notifications.css?v=shared-fc1913953509';document.head.append(styles);
+  const styles=document.createElement('link');styles.rel='stylesheet';styles.href='/companion-notifications.css?v=shared-6fd4c3aba1ad';document.head.append(styles);
   const panel=document.createElement('details');panel.className='shared-notifications';panel.hidden=true;
   const toggle=document.createElement('summary');toggle.setAttribute('aria-label','Уведомления');
   toggle.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z"/><path d="M10 21h4"/></svg>';
@@ -29,7 +29,7 @@
       const name=document.createElement('strong');name.textContent=title(item);const info=document.createElement('span');
       info.textContent=[item.provider?.name||item.teamName||item.tournament?.name||item.team?.name,item.authorName||item.actor?.name,item.excerpt].filter(Boolean).join(' · ');
       const time=document.createElement('small');time.textContent=new Date(item.createdAt).toLocaleString(english()?'en':'ru');link.append(name,info,time);
-      link.addEventListener('click',async event=>{if(event.button||event.ctrlKey||event.metaKey||event.shiftKey)return;event.preventDefault();if(version!==generation)return;try{if(item.unread)await api('/read',{id:item.id});if(version===generation)location.assign(link.href);}catch(error){showError(error,version);}});
+      link.addEventListener('click',async event=>{if(event.button||event.ctrlKey||event.metaKey||event.shiftKey)return;event.preventDefault();if(version!==generation)return;try{if(item.unread)await api('/read',{id:item.id,expectedAccountId:userId});if(version===generation)location.assign(link.href);}catch(error){showError(error,version);}});
       list.append(link);
     }
     if(inbox&&!inbox.items.length)status.textContent=english()?'No notifications yet':'Пока нет уведомлений';
@@ -44,6 +44,7 @@
   function showError(error,version){
     if(version!==generation)return;
     if(error.status===401){setIdentity(null);return;}
+    if(error.status===409){status.textContent=english()?'Your account changed. Reload the page.':'Аккаунт изменился. Обновите страницу.';return;}
     status.textContent=error.message;
   }
   async function refresh(){
@@ -56,7 +57,7 @@
   readAll.addEventListener('click',async()=>{
     if(!inbox||!userId)return;
     const version=generation,through=inbox.generatedAt;readAll.disabled=true;
-    try{await api('/read',{through});if(version!==generation)return;await busy;if(version===generation)await refresh();}
+    try{await api('/read',{through,expectedAccountId:userId});if(version!==generation)return;await busy;if(version===generation)await refresh();}
     catch(error){showError(error,version);if(version===generation)readAll.disabled=false;}
   });
   panel.addEventListener('toggle',()=>{if(panel.open)void refresh();});
