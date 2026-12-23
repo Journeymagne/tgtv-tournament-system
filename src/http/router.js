@@ -1,7 +1,7 @@
 const { HttpError, readBody, clientKey, sendJson, sendBinary } = require("./io");
 const { logRequest, logError } = require("./logger");
 const { createRateLimiter } = require("./rate-limit");
-const { LOGIN_RATE_LIMIT, TRUST_PROXY } = require("../config");
+const { LOGIN_RATE_LIMIT, TRUST_PROXY, REQUEST_RATE, WRITE_RATE } = require("../config");
 
 // Module-level singleton by default (one counter per process, see
 // rate-limit.js). createRouter accepts an override through deps.authLimiter
@@ -119,14 +119,32 @@ function createRouter(routes, deps) {
     loadUser,
     enforceResources = require('../resources/enforce').before,
     authLimiter = defaultAuthLimiter,
-    trustProxy = TRUST_PROXY
+    trustProxy = TRUST_PROXY,
+    admission = require('../resources/admission').admission,
+    validatedSessions = require('../resources/admission').validatedSessions,
+    requestLimit = REQUEST_RATE,
+    writeLimit = WRITE_RATE
   } = deps;
+  const { requestCredentials } = require('../resources/admission');
+
+  // loadUser returns a user only for a session the database holds, so this is
+  // the one place a session cookie earns its account's request budget.
+  async function identify(client, req) {
+    const user = await loadUser(client, req);
+    if (user) for (const credential of requestCredentials(req)) {
+      if (credential.startsWith('sid:')) validatedSessions.remember(credential, user.id);
+    }
+    return user;
+  }
 
   async function runRoute(route, params, req, url) {
-    const { admission } = require('../resources/admission');
     const { MAX_REQUEST_BYTES } = require('../config');
     const hasBody = METHODS_WITH_BODY.has(route.method);
-    admission.rate('ip:' + clientKey(req, trustProxy), 1200, 60);
+    // A signed-in player has their own budget, so a venue behind one address
+    // does not share one; guests and unknown credentials spend the address's.
+    let accountId = null;
+    for (const credential of requestCredentials(req)) if ((accountId = validatedSessions.lookup(credential)) != null) break;
+    admission.rate(accountId != null ? 'account:' + accountId : 'ip:' + clientKey(req, trustProxy), requestLimit.max, requestLimit.seconds);
     const maximum = route.maxBodyBytes || MAX_REQUEST_BYTES;
     const declared = req.headers['content-length'];
     // HTTP framing enforces Content-Length. Unknown/chunked uploads reserve the
@@ -136,10 +154,10 @@ function createRouter(routes, deps) {
     const release = admission.enter(hasBody ? weight : 0);
     try {
       if (hasBody && route.auth && route.auth !== 'none') {
-        const identity = await withClient(client => loadUser(client, req));
+        const identity = await withClient(client => identify(client, req));
         if (!identity) throw new HttpError(401, 'You need to sign in');
         if (route.auth === 'admin' && !identity.isAdmin || route.permission === 'super' && !identity.isSuperAdmin) throw new HttpError(403, 'Administrator rights required');
-        admission.rate('writes:' + identity.id, 120, 60);
+        admission.rate('writes:' + identity.id, writeLimit.max, writeLimit.seconds);
       }
       return await executeRoute(route, params, req, url);
     } finally {
@@ -207,13 +225,13 @@ function createRouter(routes, deps) {
         let user = null;
 
         if (auth !== "none") {
-          user = await loadUser(client, req);
+          user = await identify(client, req);
           if (!user) throw new HttpError(401, "You need to sign in");
           if (auth === "admin" && !user.isAdmin) {
             throw new HttpError(403, "Administrator rights required");
           }
         } else if (route.loadUser) {
-          user = await loadUser(client, req);
+          user = await identify(client, req);
         }
 
         if (route.permission) user = await require("../api/authorization").authorize({ client, user, params, route, body });

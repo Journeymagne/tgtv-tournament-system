@@ -82,6 +82,13 @@ async function authenticate(ctx, write = false) {
     if (write) { checkOrigin(ctx.req); authorize({ ...ctx, user }); }
   }
   await telegramAccess.assertAllowed(ctx.client, user.id);
+  // Mini App routes authenticate here, not in the router, so this is where
+  // the credential that was just validated earns the account's request budget.
+  const { validatedSessions, requestCredentials } = require("../resources/admission");
+  const validated = auth !== undefined ? "bearer:" : "sid:";
+  for (const credential of requestCredentials(ctx.req)) {
+    if (credential.startsWith(validated)) validatedSessions.remember(credential, user.id);
+  }
   return { ...ctx, user };
 }
 

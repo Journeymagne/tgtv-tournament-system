@@ -63,6 +63,14 @@ module.exports = {
   // attack while leaving room for a room full of real, occasionally-mistyped
   // sign-ins (Blocker 1).
   LOGIN_RATE_LIMIT: { windowMs: 15 * 60 * 1000, max: 30 },
+  // Requests per minute, per process: a signed-in account has its own budget,
+  // guests share the budget of their address (src/http/router.js). The gateway
+  // of the split services has no database and cannot tell an account from a
+  // guest, so it only stops a flood from one address and leaves the rule above
+  // to the service behind it.
+  REQUEST_RATE: { max: 1200, seconds: 60 },
+  WRITE_RATE: { max: 120, seconds: 60 },
+  GATEWAY_ADDRESS_RATE: { max: 6000, seconds: 60 },
   // Off by default: req.socket.remoteAddress is the only address the app can
   // trust without any configuration, because a bare Node http server sees
   // real client sockets. Behind the reverse proxy this app actually runs

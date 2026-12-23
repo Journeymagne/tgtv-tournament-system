@@ -123,9 +123,17 @@ test('explicit confirmation creates the link and returns an immediately usable M
   assert.equal((await pool.query('SELECT COUNT(*)::int AS n FROM sessions')).rows[0].n, 0);
   const links = (await pool.query('SELECT user_id,telegram_id FROM telegram_links')).rows;
   assert.deepEqual(links.map(row => ({ userId: row.user_id, telegramId: String(row.telegram_id) })), [{ userId: account.id, telegramId: String(telegramId) }]);
+  // Only a token the server has just validated earns the account's request budget.
+  const { validatedSessions } = require('../../src/resources/admission');
+  const bearer = 'bearer:Bearer ' + confirmed.body.accessToken;
+  const tampered = confirmed.body.accessToken.slice(0, -2) + (confirmed.body.accessToken.endsWith('aa') ? 'bb' : 'aa');
+  assert.equal(validatedSessions.lookup(bearer), null);
+  assert.equal((await request('/api/miniapp/summary', undefined, tampered)).status, 401);
+  assert.equal(validatedSessions.lookup('bearer:Bearer ' + tampered), null);
   const summary = await request('/api/miniapp/summary', undefined, confirmed.body.accessToken);
   assert.equal(summary.status, 200);
   assert.equal(summary.body.user.id, account.id);
+  assert.equal(validatedSessions.lookup(bearer), account.id);
 });
 
 test('incorrect linking credentials return the ordinary generic 401 without any authorization', async () => {

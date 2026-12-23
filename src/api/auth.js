@@ -269,6 +269,7 @@ async function login({ client, body }) {
 
 async function logout({ client, req }) {
   await sessions.deleteByToken(client, sessionToken(req));
+  require("../resources/admission").validatedSessions.forget("sid:" + sessionToken(req));
   return {
     status: 200,
     body: { ok: true },

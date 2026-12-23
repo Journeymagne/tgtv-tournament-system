@@ -2,7 +2,7 @@ const http = require('node:http');
 const https = require('node:https');
 const { sendJson, SECURITY_HEADERS } = require('../http/io');
 const { apiService, pageService, SERVICES, DEFAULT_PORTS } = require('./catalog');
-const { TRUST_PROXY } = require('../config');
+const { TRUST_PROXY, GATEWAY_ADDRESS_RATE } = require('../config');
 const { clientKey } = require('../http/io');
 
 function upstreams() {
@@ -31,7 +31,7 @@ function createGateway() {
     let release = () => {};
     try {
       const { admission } = require('../resources/admission');
-      admission.rate('gateway:' + clientKey(req, TRUST_PROXY), 1200, 60);
+      admission.rate('gateway:' + clientKey(req, TRUST_PROXY), GATEWAY_ADDRESS_RATE.max, GATEWAY_ADDRESS_RATE.seconds);
       const bytes = Number(req.headers['content-length'] || 0);
       if (!Number.isSafeInteger(bytes) || bytes < 0 || bytes > 100 * 1024 * 1024) {
         sendJson(res, 413, { error: 'Request exceeds 100 MiB' }, { Connection: 'close' }); req.resume(); return true;
