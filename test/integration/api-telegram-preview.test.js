@@ -281,3 +281,23 @@ test('public API host without a worker preserves ordinary-player notification el
   assert.equal((await request(player, '/api/telegram/preferences', 'PATCH', { enabled: true })).status, 200);
   assert.ok(await payloadFor(pool, rows[0]));
 });
+
+test('a Mini App result from a caller who is not signed in is refused without waiting for the rating lock', async () => {
+  const holder = await pool.connect();
+  const waited = () => new Promise(resolve => setTimeout(() => resolve({ status: 'waited for the lock' }), 1500));
+  let signedIn;
+  try {
+    await holder.query('BEGIN');
+    await require('../../src/db/rating-write-lock').acquireRatingWriteLock(holder);
+    for (const path of ['/api/miniapp/games/1/result', '/api/miniapp/games/1/pre-match']) {
+      assert.equal((await Promise.race([request(null, path, 'POST', {}), waited()])).status, 401, path);
+    }
+    // A signed-in caller still takes its turn behind other rating writes.
+    signedIn = request(admin, '/api/miniapp/games/1/result', 'POST', {});
+    assert.equal((await Promise.race([signedIn, waited()])).status, 'waited for the lock');
+  } finally {
+    await holder.query('ROLLBACK');
+    holder.release();
+  }
+  assert.equal((await signedIn).status, 404);
+});

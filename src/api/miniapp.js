@@ -60,9 +60,18 @@ async function preferences(ctx) {
 }
 
 function route(method, path, handler, write = false) {
+  // A result changes ratings and waits for the rating lock. These routes sign
+  // the caller in themselves, so the lock is taken here, after that: the router
+  // takes the lock of a `ratingMutation` route first, and a caller who is not
+  // signed in would wait on it holding a connection of the pool. Signing in
+  // locks no row a rating write locks, so the order cannot deadlock.
+  const rating = write && path.startsWith("/games/");
   return { method, path: "/api/miniapp" + path, tx: write, maxBodyBytes: 24576,
-    ratingMutation: write && path.startsWith("/games/"),
-    handler: async ctx => handler(await miniAuth.authenticate(ctx, write)) };
+    handler: async ctx => {
+      const signedIn = await miniAuth.authenticate(ctx, write);
+      if (rating) await require("../db/rating-write-lock").acquireRatingWriteLock(ctx.client);
+      return handler(signedIn);
+    } };
 }
 
 module.exports = { routes: [
