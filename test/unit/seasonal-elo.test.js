@@ -46,7 +46,7 @@ test("every Approved Ops release resets TTS, IRL and combined, including inactiv
 
 test("balance updates, chosen deck and separate tournament seasons do not reset Elo", () => {
   const first = game(2, "2026-04-28T20:00:00Z");
-  const last = { ...game(1, "2026-12-15T18:00:00+04:00"),
+  const last = { ...game(1, "2026-11-15T18:00:00+04:00"),
     sourceType: "team_match_game", approvedOpsId: "approved-ops-2026", ratingPolicy: "ranked" };
   const { ratings, changes } = replaySeasons(users, [last, first], [], last.submittedAt);
   assert.equal(changes[1].elo[1].before, 1016);
@@ -85,3 +85,12 @@ test("only verified ranked boards affect real players, applying dated administra
   assert.deepEqual(second.changes, []);
   assert.deepEqual(second.ratings, ratings);
 });
+
+ test("AO 2026 begins on the Companion release at midnight in Yerevan", () => {
+   assert.equal(currentRatingSeason("2026-12-02T19:59:59Z").id, "approved-ops-2025");
+   assert.equal(currentRatingSeason("2026-12-02T20:00:00Z").id, "approved-ops-2026");
+   const replay=replaySeasons(users,[game(1,"2026-12-02T19:59:59Z"),game(2,"2026-12-02T20:00:00Z"),game(3,"2026-12-10T12:00:00Z")],[],"2026-12-24T00:00:00Z");
+   assert.equal(replay.changes[1].elo[1].before,1000);
+   assert.equal(replay.changes[2].elo[1].before,1016);
+   assert.equal(replay.ratings.irl.get(1),1031);
+ });

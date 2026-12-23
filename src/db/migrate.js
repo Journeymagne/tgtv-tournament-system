@@ -199,7 +199,9 @@ const MIGRATIONS = [
   require("./migrations/199_history_directory"),
   require("./migrations/200_historical_tournaments_release_notes"),
   require("./migrations/201_round_count_release_notes"),
-  require("./migrations/202_historical_four_player_teams")
+  require("./migrations/202_historical_four_player_teams"),
+  require("./migrations/203_ao_2026_companion_season_start"),
+  require("./migrations/204_ttgt3_elo_release_notes")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `

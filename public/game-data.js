@@ -100,14 +100,14 @@ function countsForTeamStatistics(game) {
     !game.result?.historicalSeries && !game.result?.historicalNoStats;
 }
 
-// Personal Elo follows retail release dates at midnight in Yerevan, regardless
+// Personal Elo follows season start dates at midnight in Yerevan (AO 2026 follows its Companion release), regardless
 // of the deck the players selected or the tournament's statistics period.
 const ratingReleases = [
   ["kt21", "KT21 · Critical Ops", null],
   ["approved-ops-2023", "Approved Ops 2023", "2023-12-09"],
   ["approved-ops-2024", "Approved Ops 2024", KT24_LAUNCH],
   ["approved-ops-2025", "Approved Ops 2025", "2025-09-20"],
-  ["approved-ops-2026", "Approved Ops 2026", "2026-12-19"]
+  ["approved-ops-2026", "Approved Ops 2026", AO_2026_START.slice(0, 10)]
 ];
 const ratingSeasons = ratingReleases.map(([id, name, date], i) => ({
   id, name,

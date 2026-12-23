@@ -2,6 +2,11 @@
 
 KT Companion release history, newest first.
 
+## 1.10.35 - 24 December 2026
+
+- The archive supports historical four-player team tournaments. TTGT III: The Three Is Not Enough (20 teams and 47 team fixtures) is prepared for import.
+- The Approved Ops 2026 personal Elo season starts on December 3, the date the deck was introduced in KT Companion. Ratings are recalculated with all games from that date.
+
 ## 1.10.34 — 24 December 2026
 
 - The organizer and administrators can change the number of Swiss rounds while a tournament is running, under Settings → Format. The number cannot go below the rounds already created.
