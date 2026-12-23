@@ -53,6 +53,8 @@ test("upgrade from 2.3.2 imports the achievement catalog without demo data or aw
     assert.ok(updated.updated_at >= user.created_at);
     Object.assign(user, {rating:1000,rating_combined:1000,rating_irl:1000,rating_tts:1000,updated_at:updated.updated_at});
     Object.assign(user, {can_create_tournaments:false, suspended_until:null, suspension_reason:"", is_faq_moderator:false, bcp_email:null});
+    // Migration 206 initializes the new independent club rating; no matches exist in this fixture.
+    Object.assign(team, { rating_combined: 1000 });
     Object.assign(game, { source_slot: 0, approved_ops_id: "approved-ops-2025" });
     for (const [table, expected] of Object.entries(before)) {
       assert.deepEqual((await pool.query(`SELECT * FROM ${table} ORDER BY id`)).rows, expected, `${table} must be preserved without demo rows`);
