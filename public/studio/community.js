@@ -28,7 +28,7 @@ function status(){
  if(view==='drafts'&&cloud)renderDrafts();
  for(const button of document.querySelectorAll('[data-rename-draft],[data-rename-publication],[data-delete-draft],[data-delete-publication]'))button.disabled=busy;
 }
-function track(project){if(cloud)cloud.track(project);status()}
+function track(project,serialized){if(cloud)cloud.track(project,serialized);status()}
 function authorLink(team){
  if(!team.author)return '';
  const href=(root.KTCompanion?.serviceUrl('tournament')||'/tournament')+'#/players/'+encodeURIComponent(team.author.id);

@@ -130,12 +130,14 @@
       if (!visible() || !current) return;
       if (writes) { schedule(); return; }
       const requestRevision = revision;
-      const before = JSON.stringify(current.snapshot);
       inFlight = true;
       try {
         const data = await fetchData(current);
         if (!visible() || writes || revision !== requestRevision || !sameTarget(current, target())) return;
-        if (JSON.stringify(current.project(data)) === before) { pending = null; return; }
+        // An unchanged tournament feed hands back the object that is already on
+        // screen; only a different object is worth serialising to compare.
+        const next = current.project(data);
+        if (next === current.snapshot || JSON.stringify(next) === JSON.stringify(current.snapshot)) { pending = null; return; }
         pending = { target: current, data, revision: requestRevision };
         flush();
       } catch {

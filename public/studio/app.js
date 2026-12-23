@@ -68,12 +68,24 @@ async function renameProject(id,name){
   renderPreview();
  }
 }
+// Typing saves once the keys pause: a project carries its images inline and runs
+// to megabytes, so serialising and storing it on every character stalls the field
+// being typed in. Anything else the user does, and leaving the page, saves first.
+let persistTimer=0;
+function persistSoon(){clearTimeout(persistTimer);persistTimer=setTimeout(persist,400)}
+function persistPending(){if(persistTimer)void persist()}
+for(const type of ['pointerdown','focusout','change','submit'])document.addEventListener(type,persistPending,true);
+document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.key==='Enter'||e.key==='Escape')persistPending()},true);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)persistPending()},true);
+window.addEventListener('pagehide',persistPending,true);
 function persist(edited=true){
+ // A save that replaces a waiting one still carries the edit that was waiting.
+ if(persistTimer){clearTimeout(persistTimer);persistTimer=0;edited=true}
  if(removedProjects.has(data.team.id))return Promise.resolve(false);
  KTModel.syncTeamKeywords(data);
  for(const c of data.selectionCards)c.size=c.selectionGroups.reduce((n,g)=>n+g.count,0)||1;
  const revision=++saveRevision,key=STORAGE+':'+data.team.id,value=JSON.stringify(data),team={...data.team};
- if(edited)window.KTCommunity?.track(JSON.parse(value));
+ if(edited)window.KTCommunity?.track(data,value);
  return KTStorage.save(key,value).then(saved=>{
   if(removedProjects.has(team.id)){void KTStorage.remove(key);return false}
   const currentSave=revision===saveRevision&&team.id===data.team.id;
@@ -529,7 +541,7 @@ function updateField(el){
   if(value==='recruitment')obj.groupCaps??=[];
   renderEditor();
  }
- persist();renderPreview();refreshSectionCount();
+ persistSoon();renderPreview();refreshSectionCount();
  if(key==='name')$('#record-list .active .record-name')?.replaceChildren(document.createTextNode(value||'Пустая карточка'));
  if(obj===data.team){renderProjectTitle();$('#breadcrumb').textContent=data.team.name+' / КАРТОЧКИ'}
  if(key.startsWith('archetypes.'))$('#archetype-count').textContent=obj.archetypes.filter(a=>a.trim()).length+' / 4';

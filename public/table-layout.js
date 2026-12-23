@@ -5,6 +5,7 @@
   const widthProperty = "--table-layout-width";
   const viewportSelector = ".table-wrap, [data-table-viewport]";
   let frame = 0;
+  let settled = null;
   const observed = new Set();
   const resize = new ResizeObserver(schedule);
   resize.observe(app);
@@ -19,6 +20,7 @@
     if (!layout) {
       for (const target of observed) resize.unobserve(target);
       observed.clear();
+      settled = null;
       return;
     }
 
@@ -60,7 +62,19 @@
     }
     const ordinaryWidth = layout.getBoundingClientRect().width;
     const ordinaryOverflow = overflow();
-    if (!ordinaryOverflow) { updateScrollRegions(); return; }
+    if (!ordinaryOverflow) { settled = null; updateScrollRegions(); return; }
+
+    // Each probe below lays the whole page out again, and this runs on every
+    // change inside the app. When the ordinary layout, the viewport and every
+    // table measure as they did last time, the width found then is applied
+    // again and only checked.
+    const signature = [ordinaryWidth, window.innerWidth, ...tables.flatMap(table =>
+      [table.scrollWidth, (table.closest(viewportSelector) || table.parentElement).clientWidth])].join(" ");
+    const settle = width => { settled = { signature, width }; updateScrollRegions(); };
+    if (settled?.signature === signature) {
+      if (settled.width) layout.style.setProperty(widthProperty, settled.width);
+      if (!settled.width || settled.width === "100vw" || !overflow()) { updateScrollRegions(); return; }
+    }
 
     // CSS keeps the normal gutters, including the existing mobile overrides.
     layout.style.setProperty(widthProperty, "100vw");
@@ -68,10 +82,10 @@
     const fullOverflow = overflow();
     if (upper <= ordinaryWidth + 1 || fullOverflow >= ordinaryOverflow) {
       layout.style.removeProperty(widthProperty);
-      updateScrollRegions();
+      settle("");
       return;
     }
-    if (fullOverflow) { updateScrollRegions(); return; } // Use available space when the screen cannot fit all columns.
+    if (fullOverflow) { settle("100vw"); return; } // Use available space when the screen cannot fit all columns.
 
     // Find only the extra space these tables need, rather than filling every
     // wide monitor. All probes finish in this frame, before the browser paints.
@@ -83,7 +97,7 @@
       else upper = middle;
     }
     layout.style.setProperty(widthProperty, `${Math.ceil(upper)}px`);
-    updateScrollRegions();
+    settle(`${Math.ceil(upper)}px`);
   }
 
   new MutationObserver(records => {

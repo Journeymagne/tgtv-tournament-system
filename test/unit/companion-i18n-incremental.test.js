@@ -1,0 +1,75 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+const source = fs.readFileSync(require.resolve('../../public/companion-i18n'), 'utf8');
+
+// A page reduced to what the translator touches: the body, the nodes a change
+// reports, and a count of full-document passes.
+function page(locale = 'en') {
+  const events = {};
+  let observer, walks = 0;
+  const body = { dataset: { companionSection: 'studio' }, querySelectorAll: () => [] };
+  const window = { KTAppearance: { locale }, addEventListener(type, handler) { events[type] = handler; } };
+  const document = { title: '', head: { querySelectorAll: () => [] }, body, documentElement: { lang: locale },
+    querySelector: () => null,
+    createTreeWalker(root) {
+      if (root === body) walks += 1;
+      const nodes = [...(root.textNodes || [])];
+      return { nextNode: () => nodes.shift() || null };
+    } };
+  vm.runInContext(source, vm.createContext({ window, document, NodeFilter: { SHOW_TEXT: 4 },
+    MutationObserver: class { constructor(callback) { observer = callback; } observe(target, options) { this.options = options; } },
+    queueMicrotask: fn => fn() }));
+  const parent = { closest: () => null };
+  const textNode = data => ({ nodeType: 3, data, isConnected: true, parentElement: parent });
+  const element = (attributes, textNodes = []) => ({ nodeType: 1, isConnected: true, textNodes,
+    matches: () => Object.keys(attributes).length > 0, closest: () => null, querySelectorAll: () => [],
+    getAttribute: name => attributes[name] ?? null, setAttribute(name, value) { attributes[name] = value; }, attributes });
+  return { window, events, body, textNode, element, walks: () => walks, change: records => observer(records) };
+}
+
+test('a DOM change translates the nodes it touched without walking the whole page', () => {
+  const p = page();
+  assert.equal(p.walks(), 1, 'the page is translated once on load');
+  const added = p.textNode('Команд: 3');
+  const inside = p.textNode('Оперативников: 7');
+  const panel = p.element({ title: 'Страница 2' }, [inside]);
+  p.change([{ type: 'childList', addedNodes: [added, panel], target: p.body }]);
+  assert.equal(added.data, 'Teams: 3');
+  assert.equal(inside.data, 'Operatives: 7');
+  assert.equal(panel.attributes.title, 'Page 2');
+  added.data = 'Команд: 4';
+  p.change([{ type: 'characterData', target: added }]);
+  assert.equal(added.data, 'Teams: 4');
+  const field = p.element({ placeholder: 'Подпись 1' });
+  p.change([{ type: 'attributes', attributeName: 'placeholder', target: field }]);
+  assert.equal(field.attributes.placeholder, 'Caption 1');
+  assert.equal(p.walks(), 1, 'none of these changes needed a full pass');
+});
+
+test('a language or section change and a new dictionary still translate the whole page', () => {
+  const p = page();
+  p.window.KTAppearance.locale = 'ru';
+  p.events['kt:locale']();
+  assert.equal(p.walks(), 2);
+  p.window.KTUI.register('studio', { pairs: [['Привет', 'Hello']] });
+  assert.equal(p.walks(), 3);
+  p.body.dataset.companionSection = 'faq';
+  p.change([{ type: 'childList', addedNodes: [p.textNode('Команд: 1')], target: p.body }]);
+  assert.equal(p.walks(), 4);
+});
+
+test('nodes removed before the pass and a text restored to its source are handled like the full pass', () => {
+  const p = page();
+  const gone = p.textNode('Команд: 9'); gone.isConnected = false;
+  const kept = p.textNode('Команд: 2');
+  p.change([{ type: 'childList', addedNodes: [gone, kept], target: p.body }]);
+  assert.equal(gone.data, 'Команд: 9');
+  assert.equal(kept.data, 'Teams: 2');
+  p.window.KTAppearance.locale = 'ru';
+  p.body.textNodes = [kept];
+  p.events['kt:locale']();
+  assert.equal(kept.data, 'Команд: 2', 'the original text returns with the original language');
+});

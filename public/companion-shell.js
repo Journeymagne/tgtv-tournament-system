@@ -275,7 +275,7 @@
   });
   window.KTCompanion = { ready, session, setUser, changed, loginUrl, accountReturnUrl, returnAfterLogin, serviceUrl, setTournamentHeader, brandLogoUrl };
   if (active !== 'tournament' && mounts[0]) {
-    const script = document.createElement('script'); script.src='/companion-notifications.js?v=shared-f872daa4fa9f'; document.head.append(script);
+    const script = document.createElement('script'); script.src='/companion-notifications.js?v=shared-34f278da26e4'; document.head.append(script);
   }
   const exports = document.querySelector(".studio-export-menu");
   if (exports) {
@@ -293,10 +293,15 @@
       else void session().catch(() => {});
     }
   });
-  window.addEventListener("focus", () => { void session().catch(() => {}); });
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) void session().catch(() => {});
-  });
+  // Returning to the tab fires focus and visibilitychange together; one check answers both.
+  let resumedAt = 0;
+  const resume = () => {
+    if (Date.now() - resumedAt < 1000) return;
+    resumedAt = Date.now();
+    void session().catch(() => {});
+  };
+  window.addEventListener("focus", resume);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) resume(); });
   window.addEventListener("pagehide", event => {
     if (event.persisted) invalidateSession();
   });

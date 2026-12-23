@@ -114,7 +114,7 @@ test("returning to My Games leaves the result form before a slow or failed refre
     let resolveRefresh, rejectRefresh;
     const refresh = new Promise((resolve, reject) => { resolveRefresh = resolve; rejectRefresh = reject; });
     const applyRoute = new Function("state", "renderShell", "refresh",
-      `${sourceOf("applyAppRoute")}; return applyAppRoute;`
+      `let accountJustLoaded = false; ${sourceOf("applyAppRoute")}; return applyAppRoute;`
     )(state, () => rendered.push({ view: state.view, mode: state.gameDetailMode, games: state.games }), () => refresh);
     const navigation = applyRoute({ view: "play" });
     assert.deepEqual(rendered, [{ view: "play", mode: "", games: [{ id: 42 }] }]);
@@ -187,4 +187,19 @@ test("public navigation keeps the server origin, catalog page and no tracking or
   nav.syncPublicCanonical();
   assert.equal(nav.canonical.href, "https://ktcompanion.ru/teams/club");
   assert.equal(nav.og.content, nav.canonical.href);
+});
+
+test("the first route after boot reuses the account boot has just loaded", async () => {
+  const state = { view: "top", games: [] };
+  let refreshes = 0;
+  const make = (fresh) => new Function("state", "renderShell", "refresh",
+    `let accountJustLoaded = ${fresh}; ${sourceOf("applyAppRoute")}; return applyAppRoute;`
+  )(state, () => {}, async () => { refreshes += 1; });
+  const afterBoot = make(true);
+  await afterBoot({ view: "play" });
+  assert.equal(refreshes, 0, "boot already asked for the account");
+  await afterBoot({ view: "play" });
+  assert.equal(refreshes, 1, "only the first route is covered");
+  await make(false)({ view: "play" });
+  assert.equal(refreshes, 2);
 });

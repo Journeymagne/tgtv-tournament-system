@@ -221,3 +221,22 @@ test("the pairing undo button wired on every live update sends one request", asy
   await button.click();
   assert.deepEqual(requests, [["/api/tournaments/9/team-matches/5/undo", { revision: 3, confirmResultsReset: false }]]);
 });
+
+test("an unchanged feed that returns the object on screen is not serialised", async () => {
+  let serialised = 0;
+  const detail = { rounds: [1, 2, 3], toJSON() { serialised += 1; return { rounds: this.rounds }; } };
+  const h = liveHarness({ fetch: () => h.response });
+  h.current.snapshot = detail;
+  h.response = detail;
+  await h.controller.run();
+  await h.controller.run();
+  assert.equal(serialised, 0);
+  assert.deepEqual(h.renders, []);
+  // A different object still goes through the comparison: equal content is left alone, new content renders.
+  h.response = { rounds: [1, 2, 3] };
+  await h.controller.run();
+  assert.deepEqual(h.renders, []);
+  h.response = { rounds: [1, 2, 3, 4] };
+  await h.controller.run();
+  assert.deepEqual(h.renders, [{ rounds: [1, 2, 3, 4] }]);
+});

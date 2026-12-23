@@ -934,10 +934,10 @@ function userInitials(user) {
 // Players carry avatarUrl -- a cacheable /api/users/:id/avatar link, versioned
 // by content -- instead of an inline base64 image. Team logos are still stored
 // as data URLs and pass avatarData; both render the same way.
-function avatarMarkup(user) {
+function avatarMarkup(user, { lazy = false } = {}) {
   const src = user?.avatarUrl || user?.avatarData;
   if (src) {
-    return `<img src="${escapeHtml(src)}" decoding="async" alt="">`;
+    return `<img src="${escapeHtml(src)}" decoding="async"${lazy ? ' loading="lazy"' : ""} alt="">`;
   }
   return `<span>${escapeHtml(userInitials(user))}</span>`;
 }
@@ -1301,23 +1301,25 @@ function wireNotificationControl() {
     renderNotificationControl();
     document.querySelector("[data-notification-toggle]")?.focus();
   });
+  // Returning to the tab fires visibilitychange and focus together; one request answers both.
+  let resumedAt = 0;
+  const resume = () => {
+    if (!state.me || Date.now() - resumedAt < 1000) return;
+    resumedAt = Date.now();
+    loadNotifications();
+  };
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && state.me) {
-      loadNotifications();
-    } else {
-      scheduleNotificationPoll();
-    }
+    if (document.visibilityState === "visible" && state.me) resume();
+    else scheduleNotificationPoll();
   });
-  window.addEventListener("focus", () => {
-    if (state.me) loadNotifications();
-  });
+  window.addEventListener("focus", resume);
   document.addEventListener("selectionchange", () => {
     if (state.notificationsOpen) renderNotificationControl();
   });
 }
 
 
-async function refresh() {
+async function refresh({ awaitNotifications = true } = {}) {
   const data = await api("/api/me");
   state.me = data.user;
   window.KTCompanion?.setUser(state.me);
@@ -1328,16 +1330,28 @@ async function refresh() {
   state.challenges = data.challenges || [];
   state.games = data.games || [];
   state.teamPairings = data.teamPairings || [];
-  if (state.me) await loadNotifications();
-  else resetNotifications();
+  if (!state.me) resetNotifications();
+  else if (awaitNotifications) await loadNotifications();
+  // The bell draws its own loading state and result, so the first screen does not wait for it.
+  else loadNotifications().catch((err) => console.error(err));
 }
+
+// True while the first route is applied right after boot loaded the account.
+let accountJustLoaded = false;
 
 async function boot() {
   try {
-    await refresh();
+    await refresh({ awaitNotifications: false });
     if (state.me && window.KTCompanion?.returnAfterLogin()) return;
-    await loadTop();
-    await handleHashNavigation();
+    // state.users feeds the leaderboard and the invite list of a team page. Only
+    // those first screens wait for it: a leaderboard route loads the page it shows,
+    // and every other route receives the list in the background.
+    const route = appRouteFromHash();
+    const ownPage = route?.view === "top" && !["users", "teams"].includes(route.leaderboardTab);
+    if (!tournamentSlugFromLocation() && (!route || playerTeamSlugFromLocation() || route.view === "teams")) await loadTop();
+    else if (!ownPage) loadTop().catch(() => {});
+    accountJustLoaded = true;
+    try { await handleHashNavigation(); } finally { accountJustLoaded = false; }
   } catch (err) {
     app.innerHTML = `<div class="loading">${escapeHtml(err.message)}</div>`;
   }
@@ -1379,9 +1393,18 @@ function render() {
 }
 
 wireStatisticsOrderEvents();
-window.addEventListener("hashchange", handleHashNavigation);
+// A history step or a fragment change reports the same address twice, as popstate
+// and then as hashchange. The route is loaded for the first of the pair.
+let locationHandled = "", locationHandledAt = 0;
+function handleLocationEvent() {
+  const href = window.location.href, now = Date.now();
+  if (href === locationHandled && now - locationHandledAt < 100) return;
+  locationHandled = href; locationHandledAt = now;
+  handleHashNavigation();
+}
+window.addEventListener("hashchange", handleLocationEvent);
 window.addEventListener("popstate", syncPublicCanonical);
-window.addEventListener("popstate", handleHashNavigation);
+window.addEventListener("popstate", handleLocationEvent);
 document.addEventListener("click", rememberNavigationContext, true);
 document.addEventListener("click", (event) => {
   const link = event.target.closest('a[href^="/tournament#/achievements/"], a[href^="/tournament#/administration/achievements/"]');
@@ -1632,7 +1655,8 @@ async function applyAppRoute(route) {
   } else if (route.view === "play") {
     // Returning from a result form must not wait for the next account refresh.
     renderShell();
-    await refresh();
+    if (accountJustLoaded) accountJustLoaded = false;
+    else await refresh();
   } else if (route.view === "teamPairing") {
     if (!state.selectedTeamMatchId) throw new Error(t("teams.pairing.notFound"));
     await loadTeamPairing(state.selectedTeamMatchId, { force: true });
@@ -7226,11 +7250,25 @@ function searchTextStartsWith(text, query) {
   return String(text || "").toLowerCase().startsWith(rawQuery) || searchKey(text).startsWith(queryKey);
 }
 
+// Statistics resolve a name for every player of every game, so the catalogue is
+// keyed once instead of being scanned on each call. The first name wins a shared key.
+function optionsByStatKey(options) {
+  const byKey = new Map();
+  for (const item of options) {
+    const key = statKey(item);
+    if (!byKey.has(key)) byKey.set(key, item);
+  }
+  return byKey;
+}
+let killTeamOptionByKey = null;
+const tacOpByKey = new WeakMap();
+
 function canonicalKillTeamName(value) {
   const raw = String(value || "").trim();
   if (!raw) return "";
   const key = statKey(raw);
-  return killTeamAliases.get(key) || killTeamOptions.find((item) => statKey(item) === key) || raw;
+  killTeamOptionByKey ||= optionsByStatKey(killTeamOptions);
+  return killTeamAliases.get(key) || killTeamOptionByKey.get(key) || raw;
 }
 
 function validKillTeamName(value) {
@@ -7253,7 +7291,9 @@ function canonicalTacOpName(value, game) {
   const raw = String(value || "").trim();
   if (!raw) return "";
   const key = statKey(raw);
-  return opsForGame(game).tacOpOptions.find((item) => statKey(item) === key) || raw;
+  const options = opsForGame(game).tacOpOptions;
+  if (!tacOpByKey.has(options)) tacOpByKey.set(options, optionsByStatKey(options));
+  return tacOpByKey.get(options).get(key) || raw;
 }
 
 function renderChallenge() {
@@ -9308,7 +9348,7 @@ function usersTable(users) {
               <td class="rank">${user.rank}</td>
               <td>
                 <a href="/tournament#/players/${user.id}" data-app-link class="text-button player-name-button leaderboard-player-button" data-profile-user="${user.id}" title="${escapeHtml(user.name)}">
-                  <span class="leaderboard-avatar">${avatarMarkup(user)}</span>
+                  <span class="leaderboard-avatar">${avatarMarkup(user, { lazy: true })}</span>
                   <span>${escapeHtml(user.name)}</span>
                 </a>
               </td>

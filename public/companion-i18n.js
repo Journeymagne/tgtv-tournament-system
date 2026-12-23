@@ -369,42 +369,74 @@
       ?? section?.[english ? "enUpper" : "ruUpper"].get(key)
       ?? (english ? en : ru).get(key) ?? (english ? enUpper : ruUpper).get(key);
     if (translation !== undefined) return value.replace(value.trim(), translation);
-    if (english) for (const [pattern, replacement] of [...(section?.patterns || []), ...patterns]) if (pattern.test(key)) return key.replace(pattern, replacement);
+    if (english) for (const [pattern, replacement] of section ? (section.all ||= [...section.patterns, ...patterns]) : patterns) if (pattern.test(key)) return key.replace(pattern, replacement);
     return value;
   }
   const skip = 'script,style,svg,textarea,input,[contenteditable],[data-ui-skip],.physical-card,#record-list,.project-name,.team-tile h2,.team-tile>p:not(.draft-note),.team-author a,.nested>summary:not([data-ui-label]),.project-templates [data-create-project]:not([data-create-project="empty"]) strong,#publication-title,.published-card h3,#logPreview,select[data-field$="operativeId"] option:not([value=""]),#source-equipment option:not([value=""]),#weapon-profile-select option:not([value=""])';
   const originals = new WeakMap(), attributes = new WeakMap();
+  const labelled = "[placeholder],[title],[aria-label]", labels = ["placeholder", "title", "aria-label"];
+  function translateText(node) {
+    if (!node.parentElement || node.parentElement.closest(skip)) return;
+    const previous = originals.get(node);
+    const source = previous && node.data === previous.output ? previous.source : node.data;
+    const output = text(source);
+    originals.set(node, { source, output });
+    if (output !== node.data) node.data = output;
+  }
+  function translateLabels(element) {
+    if (element.closest("svg,.physical-card,[data-ui-skip]")) return;
+    let saved = attributes.get(element); if (!saved) { saved = {}; attributes.set(element, saved); }
+    for (const attr of labels) {
+      const current = element.getAttribute(attr); if (current === null) continue;
+      const previous = saved[attr]; const source = previous && current === previous.output ? previous.source : current;
+      const output = text(source); saved[attr] = { source, output };
+      if (output !== current) element.setAttribute(attr, output);
+    }
+  }
   function translate(root = document.body) {
     const tournament = document.body.dataset.companionSection === "tournament";
     if (tournament && root === document.body) root = document.querySelector(".companion-utility");
     if (!root) return;
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    for (let node; (node = walker.nextNode());) {
-      if (!node.parentElement || node.parentElement.closest(skip)) continue;
-      const previous = originals.get(node);
-      const source = previous && node.data === previous.output ? previous.source : node.data;
-      const output = text(source);
-      originals.set(node, { source, output });
-      if (output !== node.data) node.data = output;
-    }
-    for (const element of root.querySelectorAll("[placeholder],[title],[aria-label]")) {
-      if (element.closest("svg,.physical-card,[data-ui-skip]")) continue;
-      let saved = attributes.get(element); if (!saved) { saved = {}; attributes.set(element, saved); }
-      for (const attr of ["placeholder", "title", "aria-label"]) {
-        const current = element.getAttribute(attr); if (current === null) continue;
-        const previous = saved[attr]; const source = previous && current === previous.output ? previous.source : current;
-        const output = text(source); saved[attr] = { source, output };
-        if (output !== current) element.setAttribute(attr, output);
-      }
-    }
+    for (let node; (node = walker.nextNode());) translateText(node);
+    for (const element of root.querySelectorAll(labelled)) translateLabels(element);
   }
   window.KTUI = { text, translate, locale, register };
-  let queued = false;
-  function schedule() {
-    if (queued) return;
-    queued = true; queueMicrotask(() => { queued = false; translate(); });
+  // A full pass visits every text node of the page, so a DOM change is answered by
+  // translating only the nodes it touched. Whatever changes how every node should
+  // read (the language, the section, a new dictionary) still runs the full pass.
+  const added = new Set(), changed = new Set();
+  let queued = false, full = true, applied = "";
+  function flush() {
+    queued = false;
+    const roots = [...added], targets = [...changed];
+    added.clear(); changed.clear();
+    const section = document.body.dataset.companionSection || "", state = locale() + "|" + section;
+    if (full || state !== applied || section === "tournament" || roots.length > 200) {
+      full = false; applied = state; translate();
+      return;
+    }
+    for (const node of roots) {
+      if (!node.isConnected) continue;
+      if (node.nodeType === 3) translateText(node);
+      else if (node.nodeType === 1) { if (node.matches(labelled)) translateLabels(node); translate(node); }
+    }
+    for (const node of targets) {
+      if (!node.isConnected) continue;
+      if (node.nodeType === 3) translateText(node); else translateLabels(node);
+    }
   }
-  new MutationObserver(schedule).observe(document.body, { childList:true, characterData:true, subtree:true });
+  function schedule(records) {
+    if (!Array.isArray(records)) full = true;
+    else for (const record of records) {
+      if (record.type === "childList") for (const node of record.addedNodes) added.add(node);
+      else changed.add(record.target);
+    }
+    if (queued) return;
+    queued = true; queueMicrotask(flush);
+  }
+  new MutationObserver(schedule).observe(document.body,
+    { childList:true, characterData:true, subtree:true, attributes:true, attributeFilter:labels });
   window.addEventListener("kt:locale", schedule);
-  translate();
+  flush();
 })();

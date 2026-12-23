@@ -336,3 +336,19 @@ for(const remoteRevision of [1,2])test(`an unadopted restored upload at remote r
  assert.deepEqual(h.uploads.map(row=>row.project.team.name),['Restored A','Independent B']);
  assert.deepEqual(h.uploads.map(row=>row.revision),[1,1],'the independent branch must retain its own base revision after either normal or conflict acknowledgement');
 });
+
+test('a project tracked with its own serialisation yields the same recovery snapshot and stays independent of the editor', async()=>{
+ const snapshot=async(withSerialised)=>{
+  const storage=memory(),h=harness(storage);await h.cloud.connect();
+  h.project.strategicPloys[0].body='First edit';
+  h.cloud.track(h.project,withSerialised?JSON.stringify(h.project):undefined);
+  h.project.strategicPloys[0].body='Later edit that was never tracked';
+  await h.cloud.flush();
+  const records=storage.keys().map(key=>storage.getItem(key)).filter(value=>value.includes('"recoveryId"')).map(value=>JSON.parse(value).project);
+  return {records,uploaded:h.calls.filter(call=>call.method==='PUT').map(call=>JSON.parse(call.body).project)};
+ };
+ const plain=await snapshot(false),reused=await snapshot(true);
+ assert.deepEqual(reused,plain);
+ for(const project of [...reused.records,...reused.uploaded])assert.equal(project.strategicPloys[0].body,'First edit');
+ assert.ok(reused.records.length+reused.uploaded.length>0);
+});

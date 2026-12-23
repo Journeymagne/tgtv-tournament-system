@@ -38,9 +38,12 @@ function create({request,storage,journal,loadProject,onChange=()=>{},onRemove=()
   for(const key of record.supersedes||[]){const old=pending.get(key);if(old){await writes.get(key);acknowledged.push(old)}await durable.remove(key)}
   return acknowledged;
  }
- function remember(project,revision,supersedes=[],sourceId=project.team.id,branchId){
+ // serialized, when given, is JSON.stringify(project): the editor saves on every
+ // keystroke and has already produced it, so a multi-megabyte project with
+ // inline images is not serialised again here.
+ function remember(project,revision,supersedes=[],sourceId=project.team.id,branchId,serialized){
   const id=project.team.id,key=PENDING+(root.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2));
-  const record={key,id,project:JSON.parse(JSON.stringify(project)),revision:revision??0,recoveryId:makeId(),supersedes,sourceId,branchId:branchId||key,persisted:false};
+  const record={key,id,project:JSON.parse(serialized??JSON.stringify(project)),revision:revision??0,recoveryId:makeId(),supersedes,sourceId,branchId:branchId||key,persisted:false};
   pending.set(key,record);active.set(id,key);
   // Only this editing lineage is superseded. Another tab's independent snapshot
   // has a different immutable key and must survive both edits and acknowledgements.
@@ -110,10 +113,10 @@ function create({request,storage,journal,loadProject,onChange=()=>{},onRemove=()
   })().finally(()=>connection=null);
   return connection;
  }
- function track(project){
+ function track(project,serialized){
   const id=project.team.id,previous=entries.get(id);
   if(isDeleted(id)||removing.has(id)||recoveries.has(id))return;
-  const value=JSON.stringify(project);
+  const value=serialized??JSON.stringify(project);
   if(snapshots.get(id)===value)return;
   snapshots.set(id,value);
   entries.set(id,{...previous,id,name:project.team.name,subtitle:project.team.subtitle,version:project.team.version,logo:project.team.logo||'',operativeCount:project.operatives.length,revision:previous?.revision??null,dirty:true,error:previous?.conflict?previous.error:''});
@@ -121,7 +124,7 @@ function create({request,storage,journal,loadProject,onChange=()=>{},onRemove=()
   // A restored payload is independent of the editor until the adapter adopts
   // it. Edits made while adoption awaits storage must preserve both branches.
   const independent=detached.has(previousRecord?.key);
-  remember(project,previous?.revision,independent?[]:lineage(previousRecord),id,independent?undefined:previousRecord?.branchId||previousRecord?.key);
+  remember(project,previous?.revision,independent?[]:lineage(previousRecord),id,independent?undefined:previousRecord?.branchId||previousRecord?.key,value);
   generation.set(id,(generation.get(id)||0)+1);notify();
   // Upload this tab's snapshot, independent of browser storage and other tabs.
   if(!previous)void save(id).catch(()=>{});else soon();
