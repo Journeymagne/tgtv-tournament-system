@@ -52,6 +52,24 @@ test('leagues sit before organizations and open as public standings with a share
   assert.match(parsed.tabs, /href="\/tournaments"[\s\S]*?href="\/leagues"[^>]+aria-current="page"[\s\S]*?tournaments\/organizations"/);
 });
 
+test('the archive is a tab of the tournament section with its own address', () => {
+  const open = pathname => appFunctions(['hashSegments', 'pathSegments', 'tournamentSlugFromHash', 'appRouteFromHash', 'publicAppRoute',
+    'activeTournamentTab', 'leaguePageUrl', 'tournamentPublicTabs'], `
+    const tournamentSlugFromLocation = tournamentSlugFromHash;
+    const route = appRouteFromHash();
+    route && ({public: publicAppRoute(route), tab: activeTournamentTab(route.tournamentsTab, false),
+      tabs: tournamentPublicTabs(activeTournamentTab(route.tournamentsTab, false))})
+  `, { window: {location: {hash: '', pathname, search: '?event=cup'}}, sharedChallengeTokenFromHash: () => '', t: key => key, adminLabel: ru => ru });
+  for (const pathname of ['/history', '/history/']) {
+    const parsed = open(pathname);
+    assert.equal(parsed.public, true);
+    assert.equal(parsed.tab, 'archive');
+    assert.match(parsed.tabs, /href="\/history\/" data-app-link data-app-route class="tab active" aria-current="page"/);
+    assert.equal(parsed.tabs.match(/aria-current/g).length, 1);
+  }
+  assert.equal(open('/history/unknown'), null);
+});
+
 test('tournament backlinks support zero, one and multiple leagues', () => {
   const render = appFunctions(['leagueResultsActions', 'leaguePageUrl', 'leagueHash', 'escapeHtml'], 'leagueResultsActions', {adminLabel: ru => ru});
   assert.equal(render([]), '');

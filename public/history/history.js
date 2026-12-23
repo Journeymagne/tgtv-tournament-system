@@ -1,4 +1,6 @@
-(() => {
+// The archive tab of the tournament section. app.js loads this file on demand
+// and owns the address, the navigation and the page around it.
+const KTArchive = (() => {
   "use strict";
 
   const en = () => globalThis.KTAppearance?.locale === "en";
@@ -6,14 +8,17 @@
   const esc = value => String(value ?? "").replace(/[&<>"']/g,
     char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
   const url = params => "/history/?" + new URLSearchParams(params);
-  const link = (params, label) => `<a href="${esc(url(params))}">${esc(label)}</a>`;
-  const tag = (text, warn = false) => `<span class="tag${warn ? " warn" : ""}">${esc(text)}</span>`;
-  const empty = text => `<p class="empty">${esc(text || t("Ничего не найдено", "No results"))}</p>`;
+  const route = "data-app-link data-app-route";
+  const textLink = (href, label) => `<a class="text-link-button" ${route} href="${esc(href)}">${esc(label)}</a>`;
+  const link = (params, label) => textLink(url(params), label);
+  const tag = (text, warn = false) => `<span class="status${warn ? " open" : ""}">${esc(text)}</span>`;
+  const empty = text => `<div class="empty">${esc(text || t("Ничего не найдено", "No results"))}</div>`;
   const collect = (items, getter) => [...new Set(items.map(getter).filter(Boolean))];
   const terms = (q, values) => {
     const haystack = values.join(" ").toLowerCase();
     return (q || "").toLowerCase().split(/\s+/).every(term => haystack.includes(term));
   };
+  const listHeading = (label, count) => `<div class="archive-heading"><h3>${esc(label)}</h3><span>${esc(count)}</span></div>`;
   const seasonName = id => (typeof seasons !== "undefined" && seasons.find(s => s.id === id)?.name) || id;
   const validDate = value => value && Number.isFinite(Date.parse(value));
   // Imported local midnight can be the previous day in UTC.
@@ -27,23 +32,23 @@
   const title = () => t("Архив турниров", "Tournament archive");
   function tabs(view) {
     const items = [["events", t("Турниры", "Events")], ["players", t("Игроки", "Players")]];
-    return `<nav class="kt-tabs" aria-label="${title()}">${items.map(([id, label]) =>
-      `<a class="kt-tab${view === id ? " tab active" : ""}" href="${url({ view: id })}"${view === id ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>`;
+    return `<nav class="tabs" aria-label="${title()}">${items.map(([id, label]) =>
+      `<a class="tab${view === id ? " active" : ""}" ${route} href="${url({ view: id })}"${view === id ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>`;
   }
 
-  function select(name, label, pairs, value = "", all = true) {
-    const options = all ? [["", t("Все", "All")], ...pairs] : pairs;
-    return `<label>${label}<select name="${name}"${all ? "" : " required"}>${options.map(([key, text]) =>
+  function select(name, label, pairs, value = "") {
+    const options = [["", t("Все", "All")], ...pairs];
+    return `<label class="field archive-${name}"><span>${label}</span><select name="${name}">${options.map(([key, text]) =>
       `<option value="${esc(key)}"${String(key) === value ? " selected" : ""}>${esc(text)}</option>`).join("")}</select></label>`;
   }
 
   function filters(fields, state, hint = t("Ник или название", "Name or alias")) {
     const open = ["venue", "org", "year", "season", "format", "mode"].some(name => state[name]);
-    return `<form id="filters" class="filters">
-      <label class="search">${t("Поиск", "Search")}<input type="search" name="q" placeholder="${hint}" value="${esc(state.q)}"></label>
-      ${state.view === "events" ? `<button type="button" data-filters aria-expanded="${open}">${t("Фильтры", "Filters")}</button>` : ""}
+    return `<form class="archive-filters" data-archive-filters>
+      <label class="field archive-search"><span>${t("Поиск", "Search")}</span><input type="search" name="q" placeholder="${hint}" value="${esc(state.q)}"></label>
+      ${state.view === "events" ? `<button class="small-button" type="button" data-filters aria-expanded="${open}">${t("Фильтры", "Filters")}</button>` : ""}
       ${fields}
-      <a class="reset" href="${url({ view: state.view })}">${t("Сбросить", "Reset")}</a>
+      <a class="small-button archive-reset" ${route} href="${url({ view: state.view })}">${t("Сбросить", "Reset")}</a>
     </form>`;
   }
 
@@ -81,27 +86,26 @@
       if (n % 100 >= 11 && n % 100 <= 14) return many;
       return n % 10 === 1 ? one : n % 10 >= 2 && n % 10 <= 4 ? few : many;
     };
-    return events.map(e => `<a class="event" href="${esc(url({ event: e.key, ...focuses.has(e.key) ? { focus: focuses.get(e.key) } : {} }))}">
-      <div class="date">${esc(date(e.start) || t("Дата уточняется", "Date pending"))}${tag(venueText(e), e.needsVenue)}</div>
-      <div><strong>${esc(e.name)}</strong><small>${eventMeta(e)}</small></div>
-      <div class="count">${esc(e.entryCount)} <small>${e.teams
+    return events.map(e => `<a class="row-card archive-event" ${route} href="${esc(url({ event: e.key, ...focuses.has(e.key) ? { focus: focuses.get(e.key) } : {} }))}">
+      <div class="archive-date"><span>${esc(date(e.start) || t("Дата уточняется", "Date pending"))}</span>${tag(venueText(e), e.needsVenue)}</div>
+      <div class="row-main"><div class="row-title">${esc(e.name)}</div><div class="row-meta">${eventMeta(e)}</div></div>
+      <div class="archive-count">${esc(e.entryCount)} <small>${e.teams
         ? plural(e.entryCount, "команда", "команды", "команд", "team") : plural(e.entryCount, "игрок", "игрока", "игроков", "player")}</small></div>
-      <div class="count">${esc(e.matchCount)} <small>${plural(e.matchCount, "матч", "матча", "матчей", "match")}</small></div>
-      <span class="arrow" aria-hidden="true">→</span>
+      <div class="archive-count">${esc(e.matchCount)} <small>${plural(e.matchCount, "матч", "матча", "матчей", "match")}</small></div>
     </a>`).join("") || empty();
   }
 
   function sourceLinks(e) {
     return [[e.url, t("Первоисточник", "Source")], [e.links?.standings, t("Таблица в источнике", "Original standings")]]
       .filter(([href]) => /^https?:\/\//i.test(href)).map(([href, name]) =>
-        `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${name} ↗</a>`).join(" ");
+        `<a class="small-button" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${name} ↗</a>`).join("");
   }
 
   function participant(entry, isTeam, side = {}) {
     const name = entry?.name || side.name || side.entryId || "—";
     const faction = side.faction || entry?.faction;
     const label = entry?.identityId && !entry.placeholder && !entry.isProxy ? (isTeam
-      ? `<a href="${entry.teamSlug ? "/teams/" + encodeURIComponent(entry.teamSlug) + "?tab=history" : "/tournament#/teams/archive/" + encodeURIComponent(entry.teamId || entry.identityId)}">${esc(name)}</a>`
+      ? textLink(entry.teamSlug ? "/teams/" + encodeURIComponent(entry.teamSlug) + "?tab=history" : "/tournament#/teams/archive/" + encodeURIComponent(entry.teamId || entry.identityId), name)
       : link({ player: entry.identityId }, name)) : esc(name);
     const proxy = entry?.isProxy || side.isProxy ? tag(t("Прокси", "Proxy")) : "";
     return label + proxy + (faction ? `<small>${esc(faction)}</small>` : "");
@@ -123,7 +127,7 @@
       grouped.get(heading).push(row);
     }
     return [...grouped].map(([heading, items]) =>
-      `<section class="group"><h3>${esc(heading)} <span>${items.length}</span></h3>${items.map(render).join("")}</section>`).join("") || empty();
+      `<section class="archive-group" data-group="${esc(heading)}">${listHeading(heading, items.length)}${items.map(render).join("")}</section>`).join("") || empty();
   }
 
   function reason(code) {
@@ -198,23 +202,25 @@
     if (visibleByes.length) rounds.push("BYE · " + byesHeading);
     const people = [...entries.values(), ...members.values()].filter(p => p.identityId && !p.placeholder && !p.isProxy)
       .sort((a, b) => a.name.localeCompare(b.name));
-    const format = e.stageLabels?.length ? `<details class="labels"><summary>${t("Этапы по данным источника", "Stages in the source")}</summary>
+    const format = e.stageLabels?.length ? `<details class="archive-labels"><summary>${t("Этапы по данным источника", "Stages in the source")}</summary>
       <ul>${e.stageLabels.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : "";
-    return `<section class="summary">
-        <div class="actions">${tag(venueText(e), e.needsVenue)} ${esc(date(e.start) || t("Дата уточняется", "Date pending"))}${sourceLinks(e)}</div>
-        <h2>${esc(e.name)}</h2><p>${eventMeta(e)}</p>${format}
-        <div class="editor">
+    return `<section class="card panel">
+        <div class="panel-header"><div>
+          <h2>${esc(e.name)}</h2><p class="muted">${eventMeta(e)}</p>
+          <div class="archive-date">${tag(venueText(e), e.needsVenue)}<span>${esc(date(e.start) || t("Дата уточняется", "Date pending"))}</span></div>
+        </div><div class="row-actions">${sourceLinks(e)}</div></div>${format}
+        <div class="archive-filters">
           ${people.length ? select("focus", t("Участник", "Entrant"), people.map(p => [p.identityId, p.name]), focus) : ""}
           ${rounds.length > 1 ? select("round", t("Этап или раунд", "Stage or round"), rounds.map(r => [r, r])) : ""}
         </div>
-        ${selected ? `<p>${t("Выбран участник", "Selected entrant")} · <b>${esc(selected.name)}</b> ·
+        ${selected ? `<p class="muted">${t("Выбран участник", "Selected entrant")} · <b>${esc(selected.name)}</b> ·
           ${link({ event: e.key }, t("Показать всех", "Show everyone"))}</p>` : ""}
       </section>
-      <section class="panels">
-        <details open><summary>${t("Турнирная таблица", "Standings")}</summary>${standings}</details>
-        <details open data-matches><summary>${t("Матчи", "Matches")} · ${matches.length}</summary>
+      <section class="archive-panels">
+        <details class="card panel" open><summary>${t("Турнирная таблица", "Standings")}</summary>${standings}</details>
+        <details class="card panel" open data-matches><summary>${t("Матчи", "Matches")} · ${matches.length}</summary>
           ${games}
-          ${visibleByes.length ? `<section class="group"><h3>BYE · ${byesHeading}</h3>
+          ${visibleByes.length ? `<section class="archive-group" data-group="BYE · ${byesHeading}">${listHeading("BYE · " + byesHeading, visibleByes.length)}
             ${visibleByes.map(b => `<div class="bye">${esc(b.name)} <small>${esc(stageText(b.stage, b.group, b.round))}</small></div>`).join("")}</section>` : ""}
         </details>
       </section>`;
@@ -223,8 +229,8 @@
   const aliases = p => [...new Set(p.aliases || [])].filter(name => name !== p.name).join(" · ");
   function directory(data, f) {
     const rows = data.players.filter(p => terms(f.q, playerText(p))).sort((a, b) => a.name.localeCompare(b.name));
-    return rows.map(p => `<a class="person" href="${esc(url({ player: p.id }))}">
-      <div><strong>${esc(p.name)}</strong><small>${esc(aliases(p))}</small></div>
+    return rows.map(p => `<a class="row-card compact-row-card archive-person" ${route} href="${esc(url({ player: p.id }))}">
+      <div class="row-main"><div class="row-title">${esc(p.name)}</div><div class="row-meta">${esc(aliases(p))}</div></div>
       ${p.userId ? "" : tag(t("Гость", "Guest"))}
       <span>${t("Турниры", "Events")} · ${p.eventKeys.length}</span>
     </a>`).join("") || empty();
@@ -237,11 +243,11 @@
     const names = [...new Set(records.flatMap(playerText))].filter(name => name !== p.name);
     const focuses = new Map(records.flatMap(record => record.eventKeys.map(key => [key, record.id])));
     const events = data.events.filter(e => focuses.has(e.key));
-    return `<section class="summary">
-      <h2>${esc(p.name)}</h2><p>${esc(names.join(" · "))}</p>
-      ${p.userId ? `<a href="/tournament#/players/${encodeURIComponent(p.userId)}">${t("Профиль игрока", "Player profile")} ↗</a>`
-        : tag(t("Гость", "Guest"))}</section>
-      <h2>${t("История участия", "Participation history")} · ${events.length}</h2>${eventList(filterEvents(events, {}), focuses)}`;
+    return `<section class="card panel">
+      <div class="panel-header"><div><h2>${esc(p.name)}</h2><p class="muted">${esc(names.join(" · "))}</p></div>
+        ${p.userId ? `<a class="small-button" ${route} href="/tournament#/players/${encodeURIComponent(p.userId)}">${t("Профиль игрока", "Player profile")}</a>`
+          : tag(t("Гость", "Guest"))}</div>
+      ${listHeading(t("История участия", "Participation history"), events.length)}<div class="list">${eventList(filterEvents(events, {}), focuses)}</div></section>`;
   }
 
   function destination(state) {
@@ -259,92 +265,79 @@
     return state.view && !["events", "players"].includes(state.view) ? "/history/" : "";
   }
 
-  if (typeof module !== "undefined") {
-    module.exports = { filterEvents, eventDetail, tabs, profile, destination };
-    return;
+  const parse = search => {
+    const state = Object.fromEntries(new URLSearchParams(search));
+    state.view = !state.event && (state.player || state.userId || state.view === "players") ? "players" : "events";
+    return state;
+  };
+
+  async function load(search, api) {
+    const state = Object.fromEntries(new URLSearchParams(search));
+    const redirect = destination(state);
+    if (redirect) return { redirect };
+    if (state.event) return { event: (await api("/api/history/events/" + encodeURIComponent(state.event))).event };
+    return { data: await api("/api/history") };
   }
 
-  const root = document.getElementById("archive");
-  const state = Object.fromEntries(new URLSearchParams(location.search));
-  const redirect = destination(state);
-  if (redirect) return location.replace(redirect);
-  const view = state.view = !state.event && (state.player || state.userId || state.view === "players") ? "players" : "events";
-  let data, currentEvent;
-
-  async function api(path = "") {
-    const response = await fetch("/api/history" + path, { credentials: "same-origin", cache: "no-store" });
-    if (!response.ok) throw Error(t("Не удалось получить данные", "Request failed"));
-    return response.json();
+  function results(data, state) {
+    const events = state.view === "events" && filterEvents(data.events, state, [...data.players, ...data.teams]);
+    return events ? listHeading(t("Турниры", "Events"), events.length) + `<div class="list">${eventList(events)}</div>`
+      : `<div class="list">${directory(data, state)}</div>`;
   }
 
-  function results() {
-    if (view === "players") return directory(data, state);
-    const events = filterEvents(data.events, state, [...data.players, ...data.teams]);
-    return `<h2>${t("Турниры", "Events")} · ${events.length}</h2>${eventList(events)}`;
+  function page({ data, event }, state) {
+    const back = view => `<div>${textLink(url({ view }), "← " + title())}</div>`;
+    if (event) return back("events") + eventDetail(event, state.focus);
+    if (state.player || state.userId) return back("players") + profile(data, state.player, state.userId);
+    return `<section class="card panel">
+      <div class="panel-header"><div><h2>${title()}</h2>
+        <p class="muted">${t("Таблицы, матчи и составы прошедших турниров.", "Standings, matches and rosters of past tournaments.")}</p></div></div>
+      ${tabs(state.view)}
+      ${state.view === "players" ? filters("", state, t("Ник игрока", "Player name")) : eventFilters(data.events, state)}
+      <div data-archive-results aria-live="polite">${results(data, state)}</div>
+    </section>`;
   }
 
-  function heading() {
-    return `<header><a href="/tournaments">← ${t("Все турниры", "All tournaments")}</a>
-      <h1>${title()}</h1></header>${tabs(view)}`;
-  }
+  // replaceUrl keeps the filters in the address without adding a history step.
+  function mount(root, content, { search, replaceUrl }) {
+    const state = parse(search);
+    const show = () => { root.innerHTML = page(content, state); };
+    root.classList.add("kt-archive");
+    show();
 
-  async function load() {
-    document.title = title() + " | KT Companion";
-    try {
-      if (state.event) {
-        currentEvent = (await api("/events/" + encodeURIComponent(state.event))).event;
-        document.title = currentEvent.name + " | KT Companion";
-        root.innerHTML = heading() + eventDetail(currentEvent, state.focus);
-        return;
-      }
-      data = await api();
-      if (state.player || state.userId) {
-        root.innerHTML = heading() + profile(data, state.player, state.userId);
-        return;
-      }
-      const search = view === "players" ? filters("", state, t("Ник игрока", "Player name")) : eventFilters(data.events, state);
-      root.innerHTML = heading() + search + `<div id="results" aria-live="polite">${results()}</div>`;
-    } catch (error) {
-      root.innerHTML = heading() + empty(error.message) + `<a href="${esc(location.href)}">${t("Повторить", "Retry")}</a>`;
+    function updateFilter(field) {
+      state[field.name] = field.value;
+      const params = new URLSearchParams(Object.entries(state).filter(([, value]) => value));
+      replaceUrl("/history/?" + params);
+      root.querySelector("[data-archive-results]").innerHTML = results(content.data, state);
     }
+    root.addEventListener("click", ({ target }) => {
+      const button = target.closest("[data-filters]");
+      if (button) button.setAttribute("aria-expanded", button.getAttribute("aria-expanded") !== "true");
+    });
+    root.addEventListener("input", ({ target }) => {
+      if (target.name === "q") updateFilter(target);
+    });
+    root.addEventListener("change", ({ target }) => {
+      if (target.name === "focus") {
+        state.focus = target.value;
+        replaceUrl(url({ event: state.event, ...state.focus ? { focus: state.focus } : {} }));
+        show();
+        root.querySelector("[name=focus]").focus({ preventScroll: true });
+      } else if (target.name === "round") {
+        const panel = root.querySelector("[data-matches]");
+        panel.open = true;
+        for (const group of panel.querySelectorAll("[data-group]")) {
+          group.hidden = Boolean(target.value && target.value !== group.dataset.group);
+        }
+        panel.scrollIntoView({ block: "start" });
+      } else if (target.tagName === "SELECT" && target.closest("[data-archive-filters]")) updateFilter(target);
+    });
+    root.addEventListener("submit", event => event.preventDefault());
   }
 
-  function updateFilters(field) {
-    state[field.name] = field.value;
-    const params = new URLSearchParams(location.search);
-    if (field.value) params.set(field.name, field.value);
-    else params.delete(field.name);
-    history.replaceState(null, "", "?" + params);
-    document.getElementById("results").innerHTML = results();
-  }
-
-  root.addEventListener("click", ({ target }) => {
-    if (target.hasAttribute("data-filters")) target.setAttribute("aria-expanded", target.getAttribute("aria-expanded") !== "true");
-  });
-  root.addEventListener("input", ({ target }) => {
-    if (target.name === "q") updateFilters(target);
-  });
-  root.addEventListener("change", ({ target }) => {
-    if (target.name === "focus") {
-      const params = { event: state.event };
-      state.focus = target.value;
-      if (state.focus) params.focus = state.focus;
-      history.replaceState(null, "", url(params));
-      root.innerHTML = heading() + eventDetail(currentEvent, state.focus);
-      root.querySelector("[name=focus]").focus({ preventScroll: true });
-    }
-    if (target.name === "round") {
-      const panel = root.querySelector("[data-matches]");
-      panel.open = true;
-      for (const group of panel.querySelectorAll(".group")) {
-        const label = group.querySelector("h3").firstChild.textContent.trim();
-        group.hidden = Boolean(target.value && target.value !== label);
-      }
-      panel.scrollIntoView({ block: "start" });
-    }
-    if (target.tagName === "SELECT" && target.form?.id === "filters") updateFilters(target);
-  });
-  root.addEventListener("submit", event => event.preventDefault());
-  window.addEventListener("kt:locale", () => location.reload());
-  void load();
+  return { load, mount, filterEvents, eventDetail, tabs, profile, destination };
 })();
+
+if (typeof module !== "undefined") module.exports = KTArchive;
+else globalThis.KTArchive = KTArchive;

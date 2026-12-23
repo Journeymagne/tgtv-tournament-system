@@ -47,9 +47,8 @@ test("direct public tournament pages load data and translations before the app",
   assert.match(html, /<div id="app" class="app-shell">\s*<script src="\/app-loading\.js\?[^"]+"><\/script>\s*<main class="public-tournament-layout">/);
   assert.doesNotMatch(html, /i18n\/(en|ru)\.js/);
   const home = fs.readFileSync(path.join(__dirname, "../../public/index.html"), "utf8");
-  const archive = fs.readFileSync(path.join(__dirname, "../../public/history/index.html"), "utf8");
   const gameData = html.match(/\/game-data\.js\?v=[^"]+/)[0];
-  assert.ok(home.includes(gameData) && archive.includes(gameData), "all tournament pages share the same season definitions");
+  assert.ok(home.includes(gameData), "all tournament pages share the same season definitions");
 });
 
 test("first paint respects the tournament locale and labels the start time in UTC", async () => {
@@ -181,11 +180,9 @@ test("the server-rendered shell serves the same asset version as index.html", ()
     assert.ok(indexSource.includes("/" + asset + "?v=" + seoVersion));
     assert.ok(seoSource.includes('"' + asset + '"') || seoSource.includes("/" + asset + "?v=${ASSET_VERSION}"));
   }
-  const archive = fs.readFileSync(path.join(__dirname, "../../public/history/index.html"), "utf8");
   for (const ext of ["css", "js"]) {
     const file = "/app-loading." + ext + "?v=";
     assert.ok(indexSource.includes(file + seoVersion));
-    assert.ok(archive.includes(file + seoVersion));
     assert.ok(seoSource.includes(file + '${ASSET_VERSION}'));
   }
   const { version } = require('../../src/http/shared-assets.json');
@@ -263,6 +260,26 @@ test("unknown records return 404, database errors propagate and never masquerade
   }
   for (const url of ["/tournaments?page=0", "/tournaments?page=abc", "/teams/%00", "/leagues/%2F"]) {
     assert.equal((await visit(url, () => assert.fail("no query required"))).code, 404);
+  }
+});
+
+test("the archive is served inside the tournament app and shared records carry their own title", async () => {
+  const names = { "tg-cup": "Cup <1>" };
+  const query = async (_sql, [key]) => ({ rows: names[key] ? [{ name: names[key] }] : [] });
+  for (const [url, canonical, title] of [
+    ["/history/", "/history/", "Архив турниров"],
+    ["/history", "/history/", "Архив турниров"],
+    ["/history/?event=tg-cup&focus=p-1", "/history/?event=tg-cup", "Cup &lt;1&gt;"],
+    // The visitor may still see a pending record as an administrator, so the page loads the app.
+    ["/history/?event=pending", "/history/", "Архив турниров"]
+  ]) {
+    const { code, html } = await visit(url, query);
+    assert.equal(code, 200);
+    assert.ok(html.includes(`<title>${title} | KT Companion</title>`), url);
+    assert.ok(html.includes(`<link rel="canonical" href="http://ktcompanion.ru${canonical}">`) ||
+      html.includes(`<link rel="canonical" href="https://ktcompanion.ru${canonical}">`), url);
+    assert.match(html, /<div id="app" class="app-shell">/);
+    assert.match(html, /<script src="\/app\.js\?/);
   }
 });
 

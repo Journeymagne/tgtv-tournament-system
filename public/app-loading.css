@@ -1,6 +1,6 @@
 /* The next render replaces the entire root, including the skeleton. */
 .app-skeleton ~ main { display: none; }
-[data-companion-nav]:empty:has(+ :is(#app, #archive) > .app-skeleton) {
+[data-companion-nav]:empty:has(+ #app > .app-skeleton) {
   min-height: 71px;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
@@ -50,13 +50,12 @@
 .sk-row div i:first-child { width: 52%; height: 16px; margin-bottom: 13px; }
 .sk-row:nth-child(even) div i:first-child { width: 36%; }
 .sk-row div i:last-child { width: 75%; }
-#archive .app-skeleton { width: 100%; margin: 0; grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 900px) {
   .app-skeleton { grid-template-columns: minmax(0, 1fr); }
   .sk-sidebar { display: none; }
 }
 @media (max-width: 600px) {
-  [data-companion-nav]:empty:has(+ :is(#app, #archive) > .app-skeleton) { min-height: 119px; }
+  [data-companion-nav]:empty:has(+ #app > .app-skeleton) { min-height: 119px; }
   .app-skeleton { width: calc(100% - 24px); }
   .sk-panel { padding: 12px; }
   .app-skeleton .sk-row { grid-template-columns: 40px minmax(0, 1fr); gap: 10px; padding: 16px 12px; }

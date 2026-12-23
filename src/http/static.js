@@ -47,7 +47,7 @@ function resolveStaticPath(pathname) {
     return null;
   }
   if (requested.includes("\0")) return null;
-  if (requested === '/history' || requested === '/history/') requested = '/history/index.html';
+  if (requested === '/history' || requested === '/history/') requested = '/index.html';
   if (requested === '/tierlist' || requested === '/tierlist/') requested = '/tierlist/index.html';
   if (requested === '/account' || requested === '/account/') requested = '/account/index.html';
   if (requested === '/knowthykt' || requested === '/knowthykt/') requested = '/training/index.html';

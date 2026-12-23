@@ -176,6 +176,8 @@ test("public navigation keeps the server origin, catalog page and no tracking or
     ["/tournaments?page=2&utm_source=test", "/tournaments?page=2"],
     ["/tournaments?page=1", "/tournaments"],
     ["/leagues/cup?track=org", "/leagues/cup"],
+    ["/history/?view=events&q=cup", "/history/"],
+    ["/history/?event=tg-cup&focus=p-1", "/history/?event=tg-cup"],
     ["/teams/club#members", "/teams/club"],
     ["/tournament#/leaderboard", "/tournament"]
   ]) {

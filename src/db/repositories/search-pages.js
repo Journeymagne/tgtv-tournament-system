@@ -34,4 +34,9 @@ async function leagueEvents(client, id) {
   return rows;
 }
 
-module.exports = { sitemap, leagueEvents };
+async function historyEventName(client, key) {
+  const { rows } = await client.query("SELECT payload->>'name' AS name FROM history_events WHERE history_key = $1", [key]);
+  return rows[0]?.name || "";
+}
+
+module.exports = { sitemap, leagueEvents, historyEventName };

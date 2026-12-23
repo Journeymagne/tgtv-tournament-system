@@ -217,7 +217,7 @@ const KTSeasonHistory = (() => {
       <div class="row-meta">${esc(meta.join(" · "))}</div>
       <strong>${esc(roster.name)}</strong>
       <div>${esc((roster.members || []).map(m => m.displayNameSnapshot).filter(Boolean).join(" · "))}</div></div>
-      <a class="small-button" href="/history/?${esc(query)}">${t("Протокол", "Results")}</a></article>`;
+      <a class="small-button" data-app-link data-app-route href="/history/?${esc(query)}">${t("Протокол", "Results")}</a></article>`;
   }
 
   async function teamDirectory(target, { id, scope, mine, search, onChange }) {

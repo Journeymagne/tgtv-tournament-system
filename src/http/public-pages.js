@@ -1,7 +1,7 @@
 const tournaments = require("../db/repositories/tournaments");
 const leagues = require("../db/repositories/leagues");
 const teams = require("../db/repositories/player-teams");
-const { leagueEvents } = require("../db/repositories/search-pages");
+const { leagueEvents, historyEventName } = require("../db/repositories/search-pages");
 
 function catalogPage(page) {
   return page === 1 ? "/tournaments" : `/tournaments?page=${page}`;
@@ -44,6 +44,18 @@ async function publicPage(url, locale, withClient) {
       path: "/leagues", title: ru ? "Лиги Kill Team" : "Kill Team leagues",
       description: ru ? "Турниры и турнирные таблицы лиг Kill Team" : "Kill Team league events and standings",
       links: list.map(league => ["/leagues/" + encodeURIComponent(league.slug), league.name])
+    };
+  }
+  if (/^\/history\/?$/.test(url.pathname)) {
+    const key = url.searchParams.get("event");
+    const name = key && await withClient(client => historyEventName(client, key));
+    const archive = ru ? "Архив турниров" : "Tournament archive";
+    return {
+      path: "/history/" + (name ? "?event=" + encodeURIComponent(key) : ""),
+      title: name || archive,
+      description: [name, ru ? "Протоколы турниров Kill Team, результаты матчей и история участия игроков" :
+        "Kill Team tournament records, match results and player history"].filter(Boolean).join(" · "),
+      links: name ? [["/history/", archive]] : [["/tournaments", ru ? "Турниры" : "Tournaments"]]
     };
   }
 

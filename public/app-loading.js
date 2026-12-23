@@ -2,7 +2,6 @@
 // summary. Without this script the original heading and links stay visible.
 (() => {
   const script = document.currentScript;
-  const archive = script.parentElement.id === "archive";
   const ru = document.documentElement.lang === "ru";
   const frame = document.createElement("div");
   frame.className = "app-skeleton";
@@ -11,7 +10,7 @@
   frame.setAttribute("data-ui-skip", "");
   const row = '<div class="sk-row"><i></i><div><i></i><i></i></div><i></i></div>';
   frame.innerHTML = `
-    ${archive ? "" : '<div class="sk-sidebar" aria-hidden="true">' + "<i></i>".repeat(10) + "</div>"}
+    <div class="sk-sidebar" aria-hidden="true">${"<i></i>".repeat(10)}</div>
     <div class="sk-content" aria-hidden="true">
       <div class="sk-tabs"><i></i><i></i><i></i><i></i></div>
       <div class="sk-panel">
@@ -34,7 +33,7 @@
   }
   function onError(event) {
     const source = event.target instanceof HTMLScriptElement ? event.target.src : event.filename;
-    if (source && new URL(source, location.href).pathname === (archive ? "/history/history.js" : "/app.js")) recover();
+    if (source && new URL(source, location.href).pathname === "/app.js") recover();
   }
   window.addEventListener("error", onError, true);
   document.addEventListener("DOMContentLoaded", () => {

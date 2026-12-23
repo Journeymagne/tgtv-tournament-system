@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { filterEvents, eventDetail, tabs, profile, destination } = require("../../public/history/history");
+const { load, filterEvents, eventDetail, tabs, profile, destination } = require("../../public/history/history");
 const { standings, directory, archivedRoster, ratingGraph } = require("../../public/history/season-ui");
 const seasonUi = require("node:fs").readFileSync(require.resolve("../../public/history/season-ui"), "utf8");
 function seasonTable() {
@@ -84,7 +84,7 @@ test("one linked player retains the original entry in each tournament", () => {
   assert.doesNotMatch(html, /data-graph|data-edit/);
   assert.match(html, /event=tg-cup&amp;focus=early/);
   assert.match(html, /event=new&amp;focus=later/);
-  assert.match(html, /История участия · 2/);
+  assert.match(html, /История участия<\/h3><span>2</);
 });
 
 test("archive navigation contains only tournaments and players, even for administrators", () => {
@@ -94,6 +94,24 @@ test("archive navigation contains only tournaments and players, even for adminis
   const match = { ...cup.matches[0], checks: ["ezl_diff"], heldReason: "invalid-table", resultType: "played" };
   assert.doesNotMatch(eventDetail({ ...cup, matches: [match] }), /Расхождение|Неоднозначный|рейтинг|Elo/i);
   for (const view of ["identities", "review", "audit"]) assert.equal(destination({ view }), "/history/");
+});
+
+test("every internal archive link stays inside the tournament app", () => {
+  const data = { events: [cup], players: [{ id: "early", name: "Early", userId: 1, eventKeys: [cup.key] }] };
+  for (const html of [tabs("events"), eventDetail(cup), profile(data, "early")]) {
+    const links = html.match(/<a [^>]*href="\/[^>]*>/g);
+    assert.ok(links.length);
+    for (const link of links) assert.match(link, /data-app-link data-app-route/);
+  }
+});
+
+test("archive opens records on one address and hands legacy views back to the app", async () => {
+  const requests = [];
+  const api = async path => { requests.push(path); return { event: cup }; };
+  assert.deepEqual(await load("?view=teams", api), { redirect: "/tournament#/teams/archive" });
+  assert.deepEqual(await load("?event=tg%2Fcup", api), { event: cup });
+  await load("?q=cup&venue=irl", api);
+  assert.deepEqual(requests, ["/api/history/events/tg%2Fcup", "/api/history"]);
 });
 
 test("old deep links open the corresponding leaderboard or team", () => {

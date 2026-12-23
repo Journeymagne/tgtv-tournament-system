@@ -112,6 +112,7 @@ const state = {
   tournamentsTab: "public",
   leagueSlug: "",
   leagueTrack: null,
+  tournamentArchive: null,
   providerSlug: "",
   providerInvitationId: "",
   searchResults: [],
@@ -1499,6 +1500,7 @@ function appRouteFromHash(routeSegments = null) {
       const page = Number(new URLSearchParams(window.location.search).get("page"));
       return { view: "tournaments", tournamentsTab: "public", page: Number.isSafeInteger(page) && page > 0 ? page : 1 };
     }
+    if (section === "history" && !slug) return { view: "tournaments", tournamentsTab: "archive" };
     if (section === "leagues" && !extra) {
       const track = new URLSearchParams(window.location.search).get("track");
       return { view: "tournaments", tournamentsTab: "leagues", leagueSlug: slug || "",
@@ -1716,7 +1718,7 @@ async function applyAppRoute(route) {
       if (state.tournamentsTab === "public") {
         state.tournamentsPage = route.page || 1;
         await loadTournaments();
-      }
+      } else if (state.tournamentsTab === "archive") await loadTournamentArchive();
     }
   } else if (route.view === "teams") {
     state.teamsTab = route.teamsTab === "archive" ? "archive" : state.me?.isAdmin ? route.teamsTab || "mine" : "mine";
@@ -1777,6 +1779,7 @@ function appHashForState() {
         : `#/games/game/${encodeURIComponent(state.selectedGameId)}${state.gameDetailMode ? `/${state.gameDetailMode}` : ""}`;
     }
     if (state.view === "tournaments") {
+      if (state.tournamentsTab === "archive") return "#/tournaments/archive";
       if (state.tournamentsTab === "leagues") return leagueHash(state.leagueSlug, state.leagueTrack);
       if (state.tournamentsTab === "organizations") {
         const path = state.providerSlug ? `/${encodeURIComponent(state.providerSlug)}` : "";
@@ -1824,7 +1827,8 @@ function syncAppHash(options = {}) {
   if (!hash) return;
   if (hash === "#/tournaments") return pushAppLocation(catalogPageUrl(state.tournamentsPage), options);
   if (hash.startsWith("#/tournaments/leagues")) return pushAppLocation(leaguePageUrl(state.leagueSlug, state.leagueTrack), options);
-  const fromPublicPage = /^\/(?:tournaments|teams|leagues)(?:\/|$)/.test(window.location.pathname);
+  if (hash === "#/tournaments/archive") return pushAppLocation("/history/" + (state.tournamentArchive?.search || ""), options);
+  const fromPublicPage = /^\/(?:tournaments|teams|leagues|history)(?:\/|$)/.test(window.location.pathname);
   const url = fromPublicPage ? "/tournament" + hash : window.location.pathname + window.location.search + hash;
   pushAppLocation(url, options);
 }
@@ -1865,8 +1869,11 @@ function syncPublicCanonical() {
   const link = document.querySelector('link[rel="canonical"]');
   if (!link) return;
   const { pathname, search } = window.location;
-  const page = Number(new URLSearchParams(search).get("page"));
-  const path = pathname === "/tournaments" && Number.isSafeInteger(page) ? catalogPageUrl(page) : pathname;
+  const params = new URLSearchParams(search);
+  const page = Number(params.get("page"));
+  const event = pathname === "/history/" && params.get("event");
+  const path = event ? "/history/?event=" + encodeURIComponent(event)
+    : pathname === "/tournaments" && Number.isSafeInteger(page) ? catalogPageUrl(page) : pathname;
   const href = new URL(path, link.href).href;
   link.href = href;
   const og = document.querySelector('meta[property="og:url"]');
@@ -3639,17 +3646,17 @@ function wirePageTabs() {
 }
 
 function activeTournamentTab(tab, canAdmin) {
-  return ["leagues", "organizations"].includes(tab) || (tab === "admin" && canAdmin) ? tab : "public";
+  return ["leagues", "organizations", "archive"].includes(tab) || (tab === "admin" && canAdmin) ? tab : "public";
 }
 
 function tournamentPublicTabs(active) {
   return `<nav class="tabs page-tabs" aria-label="${t("nav.tournaments")}">
     ${[["public", "/tournaments", t("providers.tournamentTab")],
       ["leagues", leaguePageUrl(), adminLabel("Лиги", "Leagues")],
-      ["organizations", "/tournament#/tournaments/organizations", t("providers.title")]].map(([id, href, label]) =>
+      ["organizations", "/tournament#/tournaments/organizations", t("providers.title")],
+      ["archive", "/history/", adminLabel("Архив", "Archive")]].map(([id, href, label]) =>
       `<a href="${href}" data-app-link data-app-route class="tab${active === id ? " active" : ""}"${active === id ? ' aria-current="page"' : ""}>${label}</a>`
     ).join("")}
-    <a class="tab" href="/history/">${adminLabel("Архив", "Archive")}</a>
   </nav>`;
 }
 
@@ -3693,6 +3700,13 @@ function renderTournaments(live = false) {
     if (!content.querySelector("[data-tournament-providers]")) {
       content.innerHTML = `${tournamentPublicTabs(activeTab)}<div data-tournament-providers></div>`;
       void mountTournamentProviders(content.querySelector("[data-tournament-providers]"));
+    }
+    return;
+  }
+  if (activeTab === "archive") {
+    if (!content.querySelector("[data-tournament-archive]")) {
+      content.innerHTML = `${tournamentPublicTabs(activeTab)}<div data-tournament-archive></div>`;
+      mountTournamentArchive(content.querySelector("[data-tournament-archive]"));
     }
     return;
   }
@@ -3781,7 +3795,7 @@ function tournamentListSections(tournaments, { admin = false, renderCard = publi
 }
 
 function historyTournamentLink(tournament) {
-  return `<a class="primary-button" href="/history/?event=${encodeURIComponent(tournament.historyKey)}">${adminLabel("Протокол турнира", "Tournament archive")}</a>`;
+  return `<a class="primary-button" data-app-link data-app-route href="/history/?event=${encodeURIComponent(tournament.historyKey)}">${adminLabel("Протокол турнира", "Tournament archive")}</a>`;
 }
 
 function publicTournamentCard(tournament) {
@@ -4345,6 +4359,46 @@ async function mountTournamentLeagues(container, options) {
   }
 }
 
+let tournamentArchiveUiPromise;
+// Loaded before the render, like the tournament list, so Back returns to the same place in it.
+async function loadTournamentArchive() {
+  const { pathname, search } = window.location;
+  const archive = { search };
+  state.tournamentArchive = null;
+  try {
+    tournamentArchiveUiPromise ??= loadTournamentAssets(
+      ["history/history.css", "history/history.js"], "tournaments-1.10.38",
+      "KTArchive", adminLabel("Не удалось загрузить архив", "Could not load the archive")
+    ).catch(error => { tournamentArchiveUiPromise = null; throw error; });
+    archive.ui = await tournamentArchiveUiPromise;
+    archive.content = await archive.ui.load(search, api);
+  } catch (error) { archive.error = error.status === 404 ? adminLabel("Турнир не найден", "Tournament not found") : error.message; }
+  if (pathname !== window.location.pathname || search !== window.location.search) return;
+  if (archive.content?.redirect) {
+    pushAppLocation(archive.content.redirect, { replace: true });
+    return handleHashNavigation();
+  }
+  state.tournamentArchive = archive;
+  // A record opened from the middle of the list starts at its top; Back restores the saved position.
+  if (!Number.isFinite(currentNavigationEntry()?.context?.scrollY)) window.scrollTo(0, 0);
+}
+
+function mountTournamentArchive(container) {
+  const archive = state.tournamentArchive;
+  if (!archive) {
+    container.innerHTML = `<section class="card panel" role="status">${t("common.loading")}</section>`;
+  } else if (archive.error) {
+    container.innerHTML = `<section class="card panel"><p role="alert">${escapeHtml(archive.error)}</p><button type="button" class="small-button">${t("providers.retry")}</button></section>`;
+    container.querySelector("button").onclick = handleHashNavigation;
+  } else archive.ui.mount(container, archive.content, {
+    search: archive.search,
+    replaceUrl: url => {
+      pushAppLocation(url, { replace: true });
+      archive.search = window.location.search;
+    }
+  });
+}
+
 async function mountTournamentProviders(container) {
   const isCurrent = () => state.view === "tournaments" && state.tournamentsTab === "organizations" && container.isConnected;
   container.innerHTML = `<section class="card panel" role="status">${t("common.loading")}</section>`;
@@ -4410,7 +4464,7 @@ function loadAdminUi() {
   if (adminUiPromise) return adminUiPromise;
   adminUiPromise = new Promise((resolve) => {
     const script = document.createElement("script");
-    script.src = "/admin.js?v=tournaments-1.10.37";
+    script.src = "/admin.js?v=tournaments-1.10.38";
     // Resolves either way: a failed load leaves the placeholder below in
     // charge, so the rest of the page still renders for the administrator.
     script.onload = () => resolve(window.TGTV_ADMIN || null);
@@ -5530,7 +5584,7 @@ function renderProfile() {
         <h2 id="profile-dashboard-title">${escapeHtml(state.me.name)}</h2>
         <p class="muted">${state.me?.isAdmin ? t("profile.hero.role.admin") : t("profile.hero.role.player")} &middot; ${t("profile.hero.joined", { date: fmtDate(state.me.createdAt) })}</p>
         ${profileInfoMarkup(state.me)}
-        <a class="small-button" href="/history/?userId=${encodeURIComponent(state.me.id)}">${adminLabel("Архив турниров", "Tournament archive")}</a>
+        <a class="small-button" data-app-link data-app-route href="/history/?userId=${encodeURIComponent(state.me.id)}">${adminLabel("Архив турниров", "Tournament archive")}</a>
       </div>
       <button class="ghost-button profile-back-button" data-profile-back>${t("common.back")}</button>
       ${profileRatingsMarkup(state.me)}
@@ -5755,7 +5809,7 @@ function renderPlayerProfile() {
         <p class="muted">${t("profile.hero.role.player")} &middot; ${t("profile.hero.joined", { date: fmtDate(user.createdAt) })}</p>
         ${profileInfoMarkup(user)}
         <div class="row-actions"><button class="ghost-button" data-player-back>${t("common.back")}</button>
-          <a class="small-button" href="/history/?userId=${encodeURIComponent(user.id)}">${adminLabel("Архив турниров", "Tournament archive")}</a>
+          <a class="small-button" data-app-link data-app-route href="/history/?userId=${encodeURIComponent(user.id)}">${adminLabel("Архив турниров", "Tournament archive")}</a>
         </div>
       </div>
       ${profileRatingsMarkup(user)}
