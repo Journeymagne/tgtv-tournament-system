@@ -1,7 +1,6 @@
-const { createHash, timingSafeEqual } = require('node:crypto');
+const { createHash } = require('node:crypto');
 const { HttpError, sessionToken } = require('../http/io');
-const { siteOrigin } = require('../http/sites');
-const { COOKIE_SECURE } = require('../config');
+const guards = require('../http/request-guards');
 const validation = require('../domain/tierlists');
 const store = require('../db/repositories/tierlists');
 function catalogData() {
@@ -13,16 +12,12 @@ function csrfToken(req) {
   if (!token) throw new HttpError(401, 'Войдите в KT Companion.');
   return createHash('sha256').update('kt-tierlists-csrf:' + token).digest('hex');
 }
-function equalToken(a, b) {
-  return typeof a === 'string' && /^[a-f0-9]{64}$/.test(a) && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
-}
 function authorize(ctx, write = false) {
   if (!ctx.user) throw new HttpError(401, 'Войдите в KT Companion.');
   if (!write) return;
-  if (ctx.req.headers['x-tierlist-account'] !== String(ctx.user.id)) throw new HttpError(401, 'Аккаунт изменился. Обновите страницу тирлистов.');
-  if (!equalToken(ctx.req.headers['x-csrf-token'], csrfToken(ctx.req))) throw new HttpError(403, 'Сессия входа изменилась. Обновите страницу.');
-  const origin = (siteOrigin(ctx.req) || `${COOKIE_SECURE || ctx.req.socket?.encrypted ? 'https' : 'http'}://${ctx.req.headers.host}`).replace(/\/+$/, '');
-  if (ctx.req.headers.origin && ctx.req.headers.origin !== origin) throw new HttpError(403, 'Недопустимый источник запроса.');
+  guards.assertAccount(ctx.req, ctx.user, 'x-tierlist-account', 401, 'Аккаунт изменился. Обновите страницу тирлистов.');
+  guards.assertCsrf(ctx.req, csrfToken(ctx.req), 'Сессия входа изменилась. Обновите страницу.');
+  guards.assertSameOrigin(ctx.req, 'Недопустимый источник запроса.');
 }
 function response(ctx, body, status = 200) {
   return { status, body: { ...body, accountId: ctx.user.id, csrfToken: csrfToken(ctx.req) }, headers: { 'Cache-Control': 'no-store' } };

@@ -54,9 +54,7 @@ async function linkedUser(client, telegramId, identity) {
 }
 
 function checkOrigin(req) {
-  const { siteOrigin } = require("../http/sites");
-  const origin = siteOrigin(req) || process.env.SITE_URL || `${req.socket?.encrypted ? "https" : "http"}://${req.headers.host}`;
-  if (req.headers.origin && req.headers.origin !== origin.replace(/\/+$/, "")) throw new HttpError(403, "Invalid origin");
+  require("../http/request-guards").assertSameOrigin(req);
   if (!/^application\/json(?:\s*;|$)/i.test(String(req.headers["content-type"] || ""))) throw new HttpError(415, "Use application/json");
 }
 

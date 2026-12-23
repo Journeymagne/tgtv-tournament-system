@@ -19,10 +19,7 @@ async function update(ctx) {
   if (ctx.req) {
     if (!/^application\/json(?:\s*;|$)/i.test(String(ctx.req.headers['content-type'] || ''))) throw new HttpError(415, 'Use application/json');
     if (ctx.req.headers['sec-fetch-site'] === 'cross-site') throw new HttpError(403, 'Cross-site requests are not allowed');
-    if (ctx.req.headers.origin) {
-      let origin; try { origin = new URL(ctx.req.headers.origin); } catch { throw new HttpError(403, 'Invalid origin'); }
-      if (origin.host !== ctx.req.headers.host) throw new HttpError(403, 'Cross-site requests are not allowed');
-    }
+    require('../http/request-guards').assertSameOrigin(ctx.req, 'Cross-site requests are not allowed');
   }
   if (!user.isSuperAdmin || await access.ownerId(client) !== user.id) throw new HttpError(403, 'Super administrator rights required');
   const id = requirePositiveIntId(ctx.params.id, 404, 'User not found');

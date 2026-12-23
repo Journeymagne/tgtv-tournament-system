@@ -1,7 +1,6 @@
 const { createHash } = require("node:crypto");
 const { HttpError, sessionToken } = require("../http/io");
-const { siteOrigin } = require("../http/sites");
-const { COOKIE_SECURE } = require("../config");
+const guards = require("../http/request-guards");
 const model = require("../../public/studio/model");
 const store = require("../db/repositories/studio");
 const PROJECT_ID = /^[a-zA-Z0-9_-]{1,100}$/;
@@ -15,17 +14,14 @@ function csrfToken(req) {
 function checkAccount({ req, user }) {
   // An editor left open while another account signs in must never upload its
   // old local projects into the new account, including after reconnecting.
-  if (req.headers["x-studio-account"] !== String(user.id)) {
-    throw new HttpError(401, "Аккаунт изменился. Обновите страницу Студии, чтобы продолжить.");
-  }
+  guards.assertAccount(req, user, "x-studio-account", 401, "Аккаунт изменился. Обновите страницу Студии, чтобы продолжить.");
 }
 
 function checkWrite(ctx) {
   checkAccount(ctx);
   const { req } = ctx;
-  if (req.headers["x-csrf-token"] !== csrfToken(req)) throw new HttpError(403, "Сессия истекла. Обновите страницу.");
-  const expectedOrigin = (siteOrigin(req) || process.env.SITE_URL || `${COOKIE_SECURE || req.socket?.encrypted ? "https" : "http"}://${req.headers.host}`).replace(/\/+$/, "");
-  if (req.headers.origin && req.headers.origin !== expectedOrigin) throw new HttpError(403, "Недопустимый источник запроса.");
+  guards.assertCsrf(req, csrfToken(req), "Сессия истекла. Обновите страницу.");
+  guards.assertSameOrigin(req, "Недопустимый источник запроса.");
 }
 
 async function validate(body, id, publishing, bytes = Infinity) {

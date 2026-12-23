@@ -1,6 +1,7 @@
 const crypto=require('node:crypto');
 const MarkdownIt=require('markdown-it');
 const {HttpError,ValidationError}=require('../http/io');
+const guards=require('../http/request-guards');
 const seed=require('../faq-data/seed.json');
 const access=require('../db/repositories/access');
 const {KILL_TEAMS}=require('../domain/kill-teams');
@@ -248,11 +249,11 @@ const routes=[
 ];
 const safeRoutes=routes.map(route=>({...route,handler:context=>{
  const req=context.req;
- if(route.auth==='user'&&req.headers['x-faq-account']!==String(context.user.id))throw new HttpError(409,'Аккаунт Companion изменился. Обнови FAQ, чтобы продолжить.');
+ if(route.auth==='user')guards.assertAccount(req,context.user,'x-faq-account',409,'Аккаунт Companion изменился. Обнови FAQ, чтобы продолжить.');
  if(['POST','PATCH','DELETE','PUT'].includes(route.method)){
   if(!/^application\/json(?:\s*;|$)/i.test(String(req.headers['content-type']||'')))throw new HttpError(415,'Use application/json');
   if(req.headers['sec-fetch-site']==='cross-site')throw new HttpError(403,'Cross-site requests are not allowed');
-  if(req.headers.origin){let origin;try{origin=new URL(req.headers.origin);}catch{throw new HttpError(403,'Invalid request origin');}if(origin.host!==req.headers.host)throw new HttpError(403,'Cross-site requests are not allowed');}
+  guards.assertSameOrigin(req,'Cross-site requests are not allowed');
  }
  return route.handler(context);
 }}));

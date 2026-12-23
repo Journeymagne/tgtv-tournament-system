@@ -1,7 +1,6 @@
 const { createHash } = require("node:crypto");
 const { HttpError, sessionToken } = require("../http/io");
-const { siteOrigin } = require("../http/sites");
-const { COOKIE_SECURE } = require("../config");
+const guards = require("../http/request-guards");
 const bank = require("../domain/training");
 const store = require("../db/repositories/training");
 const catalogStore = require('../db/repositories/training-catalog');
@@ -16,15 +15,10 @@ function csrfToken(req) {
 }
 
 function authorize(ctx, write = false) {
-  if (ctx.req.headers["x-training-account"] !== String(ctx.user.id)) {
-    throw new HttpError(401, "Аккаунт изменился. Обновите страницу тренажёра.");
-  }
+  guards.assertAccount(ctx.req, ctx.user, "x-training-account", 401, "Аккаунт изменился. Обновите страницу тренажёра.");
   if (!write) return;
-  if (ctx.req.headers["x-csrf-token"] !== csrfToken(ctx.req)) {
-    throw new HttpError(403, "Сессия входа изменилась. Обновите страницу.");
-  }
-  const origin = (siteOrigin(ctx.req) || process.env.SITE_URL || `${COOKIE_SECURE || ctx.req.socket?.encrypted ? "https" : "http"}://${ctx.req.headers.host}`).replace(/\/+$/, "");
-  if (ctx.req.headers.origin && ctx.req.headers.origin !== origin) throw new HttpError(403, "Недопустимый источник запроса.");
+  guards.assertCsrf(ctx.req, csrfToken(ctx.req), "Сессия входа изменилась. Обновите страницу.");
+  guards.assertSameOrigin(ctx.req, "Недопустимый источник запроса.");
   if (!ctx.body || typeof ctx.body !== "object" || Array.isArray(ctx.body)) throw new HttpError(400, "Некорректный запрос.");
 }
 
