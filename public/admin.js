@@ -858,6 +858,11 @@ function adminTournamentSetupForm(data, { active, creating, canApplyTiebreakers 
   const readOnly = ["completed", "cancelled"].includes(tournament.status);
   const lockAttrs = tournament.status === "in_progress" || readOnly ? "disabled" : "";
   const textLockAttrs = readOnly ? "disabled" : "";
+  const running = tournament.status === "in_progress";
+  const createdRounds = running
+    ? Math.max(1, Number(tournament.roundDraft?.roundNumber) || 0, ...(data.rounds || []).map((round) => Number(round.roundNumber) || 0))
+    : 1;
+  const canChangeRounds = running && tournament.format === "swiss" && canFinishTournamentUi(data);
   const canChangeSeason = creating || Boolean(state.me?.isSuperAdmin);
   const existingRulesLinkType = tournament.rulesLinkType || "";
   const rulesLinkValue = existingRulesLinkType === "url" ? tournament.rulesLink : "";
@@ -935,7 +940,8 @@ function adminTournamentSetupForm(data, { active, creating, canApplyTiebreakers 
           </div>
           <div class="field" data-format-field="swiss">
             <label for="tournament-setup-rounds">${t("admin.tournament.field.swissRounds")}</label>
-            <input id="tournament-setup-rounds" name="swissRoundCount" type="number" min="1" value="${tournament.swissRoundCount || 3}" ${lockAttrs}>
+            <input id="tournament-setup-rounds" name="swissRoundCount" type="number" min="${createdRounds}" value="${tournament.swissRoundCount || 3}" ${canChangeRounds ? 'aria-describedby="tournament-setup-rounds-help"' : lockAttrs}>
+            ${canChangeRounds ? `<span class="field-help" id="tournament-setup-rounds-help">${t("admin.tournament.field.swissRoundsRunningHelp", { count: createdRounds })}</span>` : ""}
           </div>
           <div class="field" data-format-field="swiss">
             <label for="tournament-setup-pairing-mode">${t("admin.tournament.field.pairingMode")}</label>
@@ -2373,7 +2379,8 @@ function adminTournamentBodyFromForm(form, options = {}) {
   }
 
   const swissRoundField = form.elements.swissRoundCount;
-  if (swissRoundField && !swissRoundField.disabled && body.format === "swiss") {
+  // The format select is locked after start, so its value is not part of the body.
+  if (swissRoundField && !swissRoundField.disabled && (body.format ?? form.elements.format?.value) === "swiss") {
     body.swissRoundCount = Number(swissRoundField.value || 0);
   }
   const singleEliminationSizeField = form.elements.singleEliminationSize;

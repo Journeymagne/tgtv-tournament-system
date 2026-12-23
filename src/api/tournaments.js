@@ -481,6 +481,18 @@ function assertEditableSetup(tournament) {
   }
 }
 
+// The number of rounds decides when a running tournament can be finished, so a
+// change after start needs the organizer level. Rounds that already exist stay,
+// including a rolled-back round whose pairings are kept as a draft.
+async function assertRoundCountChange(client, tournament, user, count) {
+  if (!canFinishTournament(user, tournament)) {
+    throw new HttpError(403, "Only the organizer can change the number of rounds after start");
+  }
+  const rounds = await roundsRepo.listByTournament(client, tournament.id);
+  const created = Math.max(0, Number(tournament.roundDraft?.roundNumber) || 0, ...rounds.map((round) => round.roundNumber));
+  if (count < created) throw new HttpError(409, "The number of rounds cannot be lower than the number already created");
+}
+
 async function updateAdmin({ client, user, params, body }) {
   if (Object.hasOwn(body,"providerId") || Object.hasOwn(body,"provider_id")) throw new HttpError(403,"Tournament organization cannot be changed");
   if (Object.hasOwn(body, "ownerUserId") || Object.hasOwn(body, "owner_user_id")) throw new HttpError(403, "Tournament ownership cannot be changed here");
@@ -496,12 +508,16 @@ async function updateAdmin({ client, user, params, body }) {
   const seasonOnly = user.isSuperAdmin && Object.keys(body).length > 0 && Object.keys(body).every(key => key === "seasonId");
   if (!seasonOnly) assertEditableSetup(tournament);
   if (tournament.status === TOURNAMENT_STATUSES.IN_PROGRESS) {
-    const allowed = new Set(["description", "rulesSummary", "rulesLink", "logoData", "startsAt", "tournamentRules", "venueAddress", "pairingMode", "tacOpChoice", "requireResultConfirmation", "swapLimit", "swapRequiredLosses", ...(user.isSuperAdmin ? ["seasonId"] : []), ...(tournament.participantMode === "team" ? ["captainPairingEnabled", "teamTiebreakerOrder"] : [])]);
+    const allowed = new Set(["description", "rulesSummary", "rulesLink", "logoData", "startsAt", "tournamentRules", "venueAddress", "pairingMode", "tacOpChoice", "requireResultConfirmation", "swapLimit", "swapRequiredLosses", ...(tournament.format === TOURNAMENT_FORMATS.SWISS ? ["swissRoundCount"] : []), ...(user.isSuperAdmin ? ["seasonId"] : []), ...(tournament.participantMode === "team" ? ["captainPairingEnabled", "teamTiebreakerOrder"] : [])]);
     for (const key of Object.keys(body || {})) {
       if (!allowed.has(key)) throw new HttpError(409, "Tournament setup is locked after start");
     }
   }
   const patch = normalizeTournamentPatch(body, tournament);
+  if (tournament.status === TOURNAMENT_STATUSES.IN_PROGRESS && Object.hasOwn(patch, "swissRoundCount") &&
+      patch.swissRoundCount !== tournament.swissRoundCount) {
+    await assertRoundCountChange(client, tournament, user, patch.swissRoundCount);
+  }
   if (patch.approvedOpsId && patch.approvedOpsId !== tournament.approvedOpsId &&
       (tournament.roundDraft || (await roundsRepo.listByTournament(client, tournament.id)).length)) {
     throw new HttpError(409, "Remove the prepared round before changing the Approved Ops pack");

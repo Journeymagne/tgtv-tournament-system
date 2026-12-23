@@ -61,3 +61,12 @@ test('disabling individual custom order submits an empty order even though its f
     customIndividualTiebreakers: { checked: false, disabled: false } }, querySelectorAll: () => [] });
   assert.deepEqual(body.tiebreakerOrder, []);
 });
+
+test('a running Swiss tournament submits its round count although the format select is locked', () => {
+  const collect = new Function('setFormValue', `${sourceOf(admin, 'adminTournamentBodyFromForm')}; return adminTournamentBodyFromForm;`)(() => {});
+  const body = (format, disabled) => collect({ dataset: {}, elements: { participantMode: { value: 'individual', disabled: true },
+    format: { value: format, disabled: true }, swissRoundCount: { value: '5', disabled } }, querySelectorAll: () => [] });
+  assert.equal(body('swiss', false).swissRoundCount, 5);
+  assert.equal(Object.hasOwn(body('swiss', true), 'swissRoundCount'), false);
+  assert.equal(Object.hasOwn(body('single_elimination', false), 'swissRoundCount'), false);
+});

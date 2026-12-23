@@ -2,6 +2,17 @@
 
 KT Companion release history, newest first.
 
+## 1.10.34 — 24 December 2026
+
+- The organizer and administrators can change the number of Swiss rounds while a tournament is running, under Settings → Format. The number cannot go below the rounds already created.
+
+## 1.10.33 — 24 December 2026
+
+- Added a historical tournament archive for EZL, TTS and TG, including results and rosters.
+- Personal Elo is now seasonal for IRL, TTS and Combined. Team Elo carries over between seasons.
+- Historical games from the previous edition and technical draws do not affect personal Elo.
+- Historical records are corrected through the archive interface.
+
 ## 1.10.32 — 23 December 2026
 
 - In team tournaments a captain can undo pairing until a personal game of the match is completed. After the first completed game, the organizer undoes pairing.

@@ -159,6 +159,58 @@ test("Swap settings persist at creation and can be edited in progress by the org
   assert.equal(disabled.tournament.swapRequiredLosses, 2);
 });
 
+test("the organizer level changes the number of Swiss rounds while a tournament is running", async () => {
+  const { tournament, started, params } = await reviewSoloCup(4, { swissRoundCount: 3 });
+  const [owner, judge, outsider] = [await createUser("Rounds organizer"), await createUser("Rounds judge"), await createUser("Rounds spectator")];
+  await client.query("UPDATE tournaments SET owner_user_id=$2 WHERE id=$1", [tournament.id, owner.id]);
+  const assignedJudge = { ...judge, managedTournamentIds: [tournament.id], organizedTournamentIds: [] };
+  const change = (user, body) => tournamentsApi.updateAdmin({ client, params, user, body });
+  const count = async () => (await client.query("SELECT swiss_round_count AS n FROM tournaments WHERE id=$1", [tournament.id])).rows[0].n;
+
+  await assert.rejects(change(outsider, { swissRoundCount: 2 }), { status: 403 });
+  await assert.rejects(change(assignedJudge, { swissRoundCount: 2 }), { status: 403 });
+  assert.equal(await count(), 3);
+  // A judge's settings form may repeat the current value next to an allowed edit.
+  await change(assignedJudge, { swissRoundCount: 3, swapLimit: 1 });
+  await assert.rejects(change(owner, { swissRoundCount: 0 }), { status: 400 });
+  await assert.rejects(change(owner, { format: "single_elimination" }), { status: 409 });
+
+  assert.equal((await change(owner, { swissRoundCount: 4 })).tournament.swissRoundCount, 4);
+  assert.equal((await change(root, { swissRoundCount: 5 })).tournament.swissRoundCount, 5);
+  assert.equal((await change({ ...root, isAdmin: false, isSuperAdmin: true }, { swissRoundCount: 3 })).tournament.swissRoundCount, 3);
+
+  const finish = async round => {
+    for (const match of round.matches) await tournamentsApi.saveMatchResultAdmin({ client, user: root,
+      params: { ...params, matchId: String(match.id) }, body: { scores: scores(match.participantA.userId, match.participantB.userId) } });
+  };
+  await finish(started.rounds[0]);
+  const second = await tournamentsApi.generateNextRoundAdmin({ client, user: root, params });
+  await assert.rejects(change(owner, { swissRoundCount: 1 }), { status: 409 });
+  // The rolled-back second round is kept as a draft, so it still counts.
+  await tournamentsApi.rollbackLatestRoundAdmin({ client, user: root, params });
+  await assert.rejects(change(owner, { swissRoundCount: 1 }), { status: 409 });
+  const restored = await tournamentsApi.generateNextRoundAdmin({ client, user: root, params });
+  assert.equal(restored.rounds.length, second.rounds.length);
+  await finish(restored.rounds[1]);
+
+  await assert.rejects(tournamentsApi.publishFinalStandingsAdmin({ client, user: owner, params, body: {} }), { status: 409 });
+  await change(owner, { swissRoundCount: 2 });
+  const { participants } = await tournamentsApi.getAdmin({ client, user: root, params });
+  await assert.rejects(tournamentsApi.generateNextRoundAdmin({ client, user: root, params }), { status: 409 });
+  const published = await tournamentsApi.publishFinalStandingsAdmin({ client, user: owner, params,
+    body: { participantIds: participants.map(entry => entry.id) } });
+  assert.equal(published.tournament.status, "completed");
+  await assert.rejects(change(owner, { swissRoundCount: 3 }), { status: 409 });
+});
+
+test("a running team tournament accepts a new round count and a running bracket does not", async () => {
+  const team = await reviewTeamCup();
+  const changed = await tournamentsApi.updateAdmin({ client, user: root, params: team.params, body: { swissRoundCount: 1 } });
+  assert.equal(changed.tournament.swissRoundCount, 1);
+  const bracket = await reviewSoloCup(8, { format: "single_elimination", swissRoundCount: undefined, singleEliminationSize: 8 });
+  await assert.rejects(tournamentsApi.updateAdmin({ client, user: root, params: bracket.params, body: { swissRoundCount: 4 } }), { status: 409 });
+});
+
 test("Approved Ops 2026 conceals both choices through concurrent confirmations and binds the revealed choices to the score", async () => {
   const preMatch = require("../../src/api/pre-match");
   const { started } = await reviewSoloCup(4, { tacOpChoice: true });

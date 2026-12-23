@@ -924,6 +924,7 @@ const TGTV_I18N_RU = {
   "admin.tournament.playerCount": { one: "{n} игрок", few: "{n} игрока", many: "{n} игроков", other: "{n} игрока" },
   "admin.tournament.field.pairingMode": "Генерация парингов",
   "admin.tournament.field.swissRounds": "Раунды швейцарки",
+  "admin.tournament.field.swissRoundsRunningHelp": "Число раундов можно менять во время турнира. Уже создано: {count}, меньше поставить нельзя.",
   "admin.tournament.field.startsAt": "Начало",
   "admin.tournament.field.ratingPolicy": "Учёт рейтинга",
   "admin.tournament.field.enabled": "Включено",

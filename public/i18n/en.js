@@ -915,6 +915,7 @@ const TGTV_I18N_EN = {
   "admin.tournament.playerCount": { one: "{n} player", other: "{n} players" },
   "admin.tournament.field.pairingMode": "Pairing generation",
   "admin.tournament.field.swissRounds": "Swiss rounds",
+  "admin.tournament.field.swissRoundsRunningHelp": "You can change the number of rounds while the tournament is running. Already created: {count}, the number cannot go below that.",
   "admin.tournament.field.startsAt": "Starts at",
   "admin.tournament.field.ratingPolicy": "Rating policy",
   "admin.tournament.field.enabled": "Enabled",
