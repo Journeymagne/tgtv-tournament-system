@@ -57,19 +57,24 @@ function calculateTournamentTechnicalResult(body, participants) {
   return calculateTechnicalResult(body.technicalWinnerId, a, b);
 }
 
+// Whether a result may name only a faction the player registered. The form
+// offers what this allows, so the picker and the check cannot disagree.
+function restrictsResultFactions(tournament, factions = []) {
+  return tournament.swapLimit > 0 || tournament.factionCount > 1 || tournament.pairingType === "wtc_doubles" ||
+    Boolean(tournament.customAllowed && factions.some(customTeams.parse));
+}
+
 function gameFactionChoices(tournament, factions = [], snapshot) {
-  if (tournament.swapLimit > 0 || tournament.factionCount > 1 || (tournament.customAllowed && factions.some(customTeams.parse))) return { factions };
+  if (restrictsResultFactions(tournament, factions)) return { factions };
   // An organizer may switch a live seat from a custom team back to an official one.
   if (tournament.customAllowed && customTeams.parse(snapshot)) return { faction: factions[0] || "" };
   return {};
 }
 
 function validateResultFactions(tournament, result, participants) {
-  const restrictAll = tournament.swapLimit > 0 || tournament.factionCount > 1 || tournament.pairingType === "wtc_doubles";
   for (const participant of participants) {
     const factions = registeredFactions(participant);
-    const restrict = restrictAll || (tournament.customAllowed && factions.some(customTeams.parse));
-    if (restrict && factions.length && !factions.includes(result.scores?.[participantResultKey(participant)]?.faction)) {
+    if (restrictsResultFactions(tournament, factions) && factions.length && !factions.includes(result.scores?.[participantResultKey(participant)]?.faction)) {
       throw new ValidationError("Choose a registered faction for each player");
     }
   }

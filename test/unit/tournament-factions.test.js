@@ -92,3 +92,17 @@ test("hidden and historical participants do not leak additional factions", () =>
   const replacement = { ...member, faction: "Legionaries", factions: ["Legionaries", "Blooded"] };
   assert.deepEqual(matchParticipant({ participantSnapshots: { [member.id]: { faction: "Kommandos" } } }, replacement).factions, ["Kommandos"]);
 });
+
+test("the result form offers registered factions exactly where the result check requires one", () => {
+  const custom = "studio:b7047ffe-dad1-4431-b749-9652e928837d:Home brew";
+  const foreign = { scores: { 9: { faction: "Legionaries" } } };
+  for (const swapLimit of [0, 2]) for (const factionCount of [1, 3]) for (const pairingType of [null, "doubles", "wtc_doubles"])
+    for (const customAllowed of [false, true]) for (const factions of [["Kommandos"], [custom]]) {
+      const tournament = { swapLimit, factionCount, pairingType, customAllowed };
+      const offered = Boolean(gameFactionChoices(tournament, factions, factions[0]).factions);
+      let required = false;
+      try { validateResultFactions(tournament, foreign, [{ userId: 9, factions }]); } catch { required = true; }
+      assert.equal(offered, required, JSON.stringify({ ...tournament, factions }));
+    }
+  assert.deepEqual(gameFactionChoices({ factionCount: 1, pairingType: "wtc_doubles" }, ["Kommandos"]), { factions: ["Kommandos"] });
+});
