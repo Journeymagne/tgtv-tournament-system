@@ -9,7 +9,7 @@ const { requireInteger } = require("../domain/validation");
 const { calculateSubmittedResult } = require("../domain/scoring");
 const { hashPassword, generateTemporaryPassword } = require("../domain/passwords");
 const { requirePositiveIntId } = require("./params");
-const { recalculateCompletedGameRatings } = require("./rating-replay");
+const { recalculateCompletedGameRatings, recalculateRatingsAfter } = require("./rating-replay");
 const { attachTournamentGameDetails } = require("./tournament-game-details");
 const { requireKillTeam, CLASSIFIED_TRACK, ALL_KILL_TEAM_TRACK, WILDCARDS } =
   require("../domain/kill-teams");
@@ -109,7 +109,8 @@ async function saveGameResult({ client, user, params, body }) {
     newSubmission: true,
     submittedBy: user.id
   });
-  await recalculateCompletedGameRatings(client);
+  // The corrected game moves to now; the games after its old place are rated again.
+  await recalculateRatingsAfter(client, [game, updated]);
 
   const replayed = await gamesRepo.findById(client, updated.id);
   const people = await usersRepo.findByIds(client, replayed.playerIds);

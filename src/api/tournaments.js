@@ -32,7 +32,7 @@ const { usesSharedTeamTables, teamSizeFor } = require("../domain/team-tournament
 const { tournamentSlug } = require("../domain/tournaments/slug");
 const { decodeDataUrl, contentVersion } = require("../domain/data-url");
 const pairingWarnings = require("./pairing-warnings");
-const { recalculateCompletedGameRatings } = require("./rating-replay");
+const { recalculateCompletedGameRatings, recalculateRatingsAfter } = require("./rating-replay");
 const {
   normalizeNewTournament,
   normalizeTournamentPatch,
@@ -579,7 +579,7 @@ async function deleteAdmin({ client, user, params }) {
     const deletedGames = await teamTournaments.deleteTournamentGames(client, tournament.id);
     await revertGameEloDeltas(client, deletedGames);
     const removed = await tournamentsRepo.remove(client, tournament.id);
-    await recalculateCompletedGameRatings(client);
+    await recalculateRatingsAfter(client, deletedGames);
     await teamTournaments.recalculateTeamRatings(client);
     return { ok: true, tournament: tournamentSummaryView(removed), deletedGames: deletedGames.length };
   }
@@ -593,9 +593,13 @@ async function deleteAdmin({ client, user, params }) {
     matches.map((match) => match.id)
   );
   await revertGameEloDeltas(client, deletedGames);
-  await revertGameEloDeltas(client, matches.filter((match) => !match.gameId));
+  // A match rated before matches had games holds no place in the game history,
+  // so taking its Elo back moves the opening ratings: replay the whole history.
+  const withoutGame = matches.filter((match) => !match.gameId);
+  await revertGameEloDeltas(client, withoutGame);
   const removed = await tournamentsRepo.remove(client, tournament.id);
-  await recalculateCompletedGameRatings(client);
+  if (withoutGame.some((match) => match.elo)) await recalculateCompletedGameRatings(client);
+  else await recalculateRatingsAfter(client, deletedGames);
   return {
     ok: true,
     tournament: tournamentSummaryView(removed),
@@ -962,7 +966,8 @@ async function resetMatchResultAdmin({ client, user, params, body = {} }) {
   });
   await gamesRepo.removeBySourceIds(client, "tournament_match", [match.id]);
   await revertGameEloDeltas(client, games.length ? games : [match]);
-  await recalculateCompletedGameRatings(client);
+  if (games.length) await recalculateRatingsAfter(client, games);
+  else if (match.elo) await recalculateCompletedGameRatings(client);
   if (updated.status === MATCH_STATUSES.ACTIVE) {
     const { participantA, participantB } = requireMatchParticipants(updated, participants);
     await ensureTournamentGame(client, tournament, updated, participantA, participantB);
@@ -2531,7 +2536,9 @@ async function completeMatch(
   } else {
     await syncSwiss(client, tournament, user, completed, participants);
   }
-  await recalculateCompletedGameRatings(client);
+  // `game` is the game as it was before this result: a correction starts the
+  // replay at the place the game held, a new result at the place it takes.
+  await recalculateRatingsAfter(client, [game, updatedGame]);
   return matchesRepo.findById(client, match.id);
 }
 

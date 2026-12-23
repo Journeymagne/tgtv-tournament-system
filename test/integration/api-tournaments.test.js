@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { Pool } = require("pg");
 
+const { assertRatingHistorySettled } = require("../helpers/rating-history");
 const { TEST_DATABASE_URL } = require("../helpers/db");
 const { migrate } = require("../../src/db/migrate");
 const authApi = require("../../src/api/auth");
@@ -61,8 +62,10 @@ test.beforeEach(async () => {
   root = await createUser("Root", { isAdmin: true });
 });
 
-test.afterEach(() => {
-  client.release();
+test.afterEach(async (t) => {
+  try {
+    if (t.passed !== false) await assertRatingHistorySettled(client, t.name);
+  } finally { client.release(); }
 });
 
 async function createUser(name, overrides = {}) {
@@ -909,10 +912,19 @@ test("a roster member's Swap uses personal table losses and preserves the played
 });
 
 for (const pairingType of ["shield_sword", "sword_shield_classic"]) {
-  test(`reset cannot invalidate an earlier ${pairingType} round`, async () => {
+  test(`reset cannot invalidate an earlier ${pairingType} round`, async (t) => {
     const { tournament, params, started, tables } = await reviewTeamCup(pairingType, false);
     await tournamentsApi.updateAdmin({ client, user: root, params, body: { tacOpChoice: true } });
     let firstLink;
+    // Counts the replays of team Elo and of personal Elo by the row locks each one opens with.
+    const replays = { team: 0, personal: 0 };
+    const query = client.query.bind(client);
+    client.query = (sql, values) => {
+      if (/FROM player_teams ORDER BY id FOR UPDATE/.test(String(sql))) replays.team++;
+      if (/SELECT id, rating, rating_tts, rating_irl\b.* FROM users\b.* FOR UPDATE/.test(String(sql))) replays.personal++;
+      return query(sql, values);
+    };
+    t.after(() => { client.query = query; });
     for (const match of started.teamMatches) {
       const paired = await inTransaction(client, () => teamTournamentsApi.manualPairings({ client, user: root,
         params: { ...params, matchId: String(match.id) }, body: { pairings: match.rosterA.members.map((a, index) => ({
@@ -923,6 +935,14 @@ for (const pairingType of ["shield_sword", "sword_shield_classic"]) {
       for (const link of paired.teamMatch.games) await inTransaction(client, () => teamTournamentsApi.handleGameRequest({ client, user: root,
         params: { id: String(link.gameId) }, body: { scores: scores(...link.game.playerIds), skipPreMatch: true } }, "admin-save"));
     }
+    // Team Elo is replayed once per team match, when its last personal result decides it,
+    // and personal Elo once per saved result.
+    const personalResults = (await client.query("SELECT count(*)::int AS n FROM games WHERE status='completed'")).rows[0].n;
+    assert.deepEqual(replays, { team: started.teamMatches.length, personal: personalResults });
+    // Saving the same result again leaves the team result as it was: no team replay.
+    await inTransaction(client, () => teamTournamentsApi.handleGameRequest({ client, user: root,
+      params: { id: String(firstLink.gameId) }, body: { scores: scores(...firstLink.game.playerIds), skipPreMatch: true } }, "admin-save"));
+    assert.deepEqual(replays, { team: started.teamMatches.length, personal: personalResults + 1 });
     await tournamentsApi.generateNextRoundAdmin({ client, user: root, params, body: { tables } });
     const before = await tournamentsApi.getAdmin({ client, user: root, params });
     const auditCount = (await client.query("SELECT count(*)::int AS n FROM player_team_audit_events WHERE tournament_id=$1", [tournament.id])).rows[0].n;

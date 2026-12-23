@@ -180,7 +180,11 @@ async function finalizeResult(client, game, confirmedBy) {
     playerB.id,
     opsForGame(game)
   );
-  return applyElo(client, game, playerA, playerB, normalized, confirmedBy);
+  const finalized = await applyElo(client, game, playerA, playerB, normalized, confirmedBy);
+  // A confirmed result keeps the moment it was submitted. Games completed since
+  // then were rated without it, so they are rated again from that moment on.
+  const replay = await require("./rating-replay").recalculateRatingsAfter(client, [finalized]);
+  return replay.games > 1 ? gamesRepo.findById(client, finalized.id) : finalized;
 }
 
 async function cancelGame(client, game) {

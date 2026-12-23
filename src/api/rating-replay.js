@@ -3,6 +3,7 @@ const gamesRepo = require("../db/repositories/games");
 const tournamentMatchesRepo = require("../db/repositories/tournament-matches");
 const { calculateParticipantElo, frozenRatingParticipant } = require("../domain/elo");
 const { HttpError } = require("../http/io");
+const { logInfo } = require("../http/logger");
 const { isDeepStrictEqual } = require("node:util");
 
 function eloDeltaFor(game, userId, mode) {
@@ -99,11 +100,85 @@ function proxyWinHistory(orderedGames, policies) {
   });
 }
 
+const EARLIEST_MOMENT = new Date(0).toISOString();
+
+// The moment the replay has to start from after these games changed: the
+// earliest place any of them holds, or held, among completed games. Pass every
+// state that matters: the game before the change and the game after it.
+// Null when none of them is completed, which means no rated game changed.
+// A completed game that does not say when it was played counts as the earliest.
+function ratingReplayStart(games) {
+  let earliest = null;
+  for (const game of games || []) {
+    if (game?.status !== "completed") continue;
+    const at = replayMoment(game.submittedAt || game.createdAt) || EARLIEST_MOMENT;
+    if (!earliest || at < earliest) earliest = at;
+  }
+  return earliest;
+}
+
+// Replays ratings after a change to these games: each game as it was before the
+// change and as it is after it. Call it once per transaction, after the stored
+// Elo of every overwritten or removed game has been taken back from its players.
+async function recalculateRatingsAfter(client, games) {
+  const from = ratingReplayStart(games);
+  if (!from) return { mode: "none", games: 0, users: 0 };
+  return recalculateCompletedGameRatings(client, { from });
+}
+
+// The replay orders games by this millisecond text, then by id.
+function replayMoment(value) {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+const REPAIR_OPTIONS = ["splitFromLegacyRating", "resetCombined", "proxyWinsOnly", "requiredGameId"];
+
+// Loads what a replay from `since` needs, or says why the whole history has to
+// be replayed instead.
+//
+// A replay from a later game opens each player with "current rating minus the
+// stored Elo of the games being replayed". That is the rating a replay of the
+// whole history reaches at the same point only if the stored Elo of the earlier
+// games is what that replay would compute. Every result handler keeps it so;
+// a rating edited by hand does not, so the opening rating is checked against
+// what the player's latest earlier game left, and a difference sends the replay
+// back to the whole history, as before this function existed.
+async function loadSuffix(client, since, includeCombined) {
+  const ids = await gamesRepo.listRatingReplayUserIds(client, since);
+  const users = await usersRepo.listForRatingReplay(client, { includeCombined, ids });
+  const games = await gamesRepo.listCompletedForRatingReplay(client, { since });
+  const loaded = new Set(users.map((user) => user.id));
+  const known = new Set(ids);
+  for (const game of games) {
+    const players = game.ratingParticipants.length
+      ? game.ratingParticipants.map((p) => p.userId).filter((id) => id != null)
+      : game.playerIds || [];
+    // An account that appeared between the unlocked read and the locks.
+    if (players.some((id) => !known.has(id))) return { reason: "accounts" };
+  }
+  const opening = inferBaseRatings(users, games, { includeCombined });
+  for (const { userId, track, after } of await gamesRepo.latestRatingsBefore(client, [...loaded], since)) {
+    if (track === "combined" && !includeCombined) continue;
+    if (opening[track].get(userId) !== after) return { reason: "history" };
+  }
+  return { users, games };
+}
+
+// Replays ratings and returns what it covered: { mode: "suffix" | "full",
+// games, users, reason }. With `options.from` (see ratingReplayStart) only the
+// games from that moment on are loaded, locked and replayed.
 async function recalculateCompletedGameRatings(client, options = {}) {
   await require("../db/rating-write-lock").acquireRatingWriteLock(client);
   const includeCombined = options.includeCombined !== false;
-  const users = await usersRepo.listForRatingReplay(client, { includeCombined });
-  const games = await gamesRepo.listCompletedForRatingReplay(client);
+  const since = options.includeCombined === false || REPAIR_OPTIONS.some((name) => options[name])
+    ? null : replayMoment(options.from);
+  const suffix = since ? await loadSuffix(client, since, includeCombined) : null;
+  const partial = Boolean(suffix?.games);
+  const reason = partial ? undefined : suffix?.reason;
+  const users = partial ? suffix.users : await usersRepo.listForRatingReplay(client, { includeCombined });
+  const games = partial ? suffix.games : await gamesRepo.listCompletedForRatingReplay(client);
   games.sort(ratingReplayOrder);
   const tournamentGameIds = games
     .filter((game) => game.sourceType === "tournament_match")
@@ -162,6 +237,8 @@ async function recalculateCompletedGameRatings(client, options = {}) {
   }
 
   await tournamentMatchesRepo.syncEloFromLinkedGames(client);
+  if (reason) logInfo("rating replay covered the whole history", { reason, from: since, games: replayGames.length });
+  return { mode: partial ? "suffix" : "full", games: replayGames.length, users: users.length, ...(reason ? { reason } : {}) };
 }
 
-module.exports = { recalculateCompletedGameRatings };
+module.exports = { recalculateCompletedGameRatings, recalculateRatingsAfter, ratingReplayStart };

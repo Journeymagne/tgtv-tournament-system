@@ -23,7 +23,10 @@ test.beforeEach(async () => {
   `);
 });
 
-test('upgrade preserves unlinked guest history, canonical results, conflict evidence and JSON-null byes', async () => {
+test('upgrade preserves unlinked guest history, canonical results, conflict evidence and JSON-null byes', async t => {
+  // Migration 194 replays the rating history and would rate the placeholder Elo below anew.
+  // This test is about what the normalization keeps; test/integration/rating-suffix-replay.test.js covers the replay.
+  t.mock.method(MIGRATIONS.find(migration => migration.version === 194), 'up', async () => {});
   const result = { winnerId: -11, scores: { '-11': { total: 15 }, '-12': { total: 8 } } };
   await pool.query(`UPDATE tournament_matches SET status='completed',result=$1,winner_participant_id=11,elo='{"legacy":42}' WHERE id=21`, [result]);
   await pool.query(`INSERT INTO tournament_matches(tournament_id,round_id,round_number,status,is_bye,participant_a_id,

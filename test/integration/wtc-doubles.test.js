@@ -13,7 +13,7 @@ let pool,client,owner;
 test.before(async()=>{pool=new Pool(require('../helpers/schema').poolOptions);await require('../helpers/schema').resetSchemas(pool);await migrate(pool)});
 test.after(async()=>pool.end());
 test.beforeEach(async()=>{client=await pool.connect();await client.query('BEGIN');await client.query('TRUNCATE accounts.users RESTART IDENTITY CASCADE');owner=await users.insert(client,{name:'WTC Owner',passwordHash:'test',rating:1000,isAdmin:true})});
-test.afterEach(async()=>{await client.query('ROLLBACK');client.release()});
+test.afterEach(async t=>{try{if(t.passed!==false)await require('../helpers/rating-history').assertRatingHistorySettled(client,t.name)}finally{await client.query('ROLLBACK');client.release()}});
 async function fixture(venueMode='tts') {
   let cup=await tournaments.insert(client,normalizeNewTournament({name:'WTC Doubles',participantMode:'team',format:'swiss',pairingType:'wtc_doubles',venueMode,ratingPolicy:'unranked'},owner.id,'wtc-doubles'));
   for(let i=0;i<4;i++) {

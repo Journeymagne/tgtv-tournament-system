@@ -22,7 +22,7 @@ const rostersRepo = require("../db/repositories/team-rosters");
 const teamMatchesRepo = require("../db/repositories/team-matches");
 const { tournamentSummaryView, tournamentTableView, gameView } = require("./views");
 const { applyTournamentElo } = require("./tournament-elo");
-const { recalculateCompletedGameRatings } = require("./rating-replay");
+const { recalculateRatingsAfter } = require("./rating-replay");
 const { calculateElo, ELO_K } = require("../domain/elo");
 const { normalizeRosterName, teamNameKey, defaultRosterName } = require("../domain/player-teams");
 const { rosterForViewer } = require("../domain/tournaments/privacy");
@@ -932,11 +932,12 @@ async function undoPairing({ client, user, params, body = {} }) {
   if (hasResults && body.confirmResultsReset !== true) {
     throw new HttpError(409, "Confirm removal of personal results before undoing this pairing action");
   }
+  let removedGames = [];
   if (match.games.length) {
     for (const link of match.games) {
       if (link.game?.elo) await require("./games").reverseElo(client, link.game);
     }
-    await gamesRepo.removeBySourceIds(client, "team_match_game", [match.id]);
+    removedGames = await gamesRepo.removeBySourceIds(client, "team_match_game", [match.id]);
   }
   await teamMatchesRepo.update(client, match.id, {
     ...previous.before, pairingHistory: match.pairingHistory.slice(0, -1), pairingRevision: match.pairingRevision + 1,
@@ -945,7 +946,8 @@ async function undoPairing({ client, user, params, body = {} }) {
   });
   await roundsRepo.update(client, match.roundId, { status: "active", completedAt: null });
   if (hasResults) {
-    await recalculateCompletedGameRatings(client);
+    // One replay for the whole team match, from its earliest removed result.
+    await recalculateRatingsAfter(client, removedGames);
     await recalculateTeamRatings(client);
   }
   const updated = await teamMatchesRepo.findById(client, match.id);
@@ -1600,7 +1602,7 @@ async function resetMatchAdmin({ client, user, params, body }) {
   }
   const games = (context.match.games || []).map((link) => link.game).filter(Boolean);
   for (const game of games) await require("./games").reverseElo(client, game);
-  await gamesRepo.removeBySourceIds(client, "team_match_game", [context.match.id]);
+  const removedGames = await gamesRepo.removeBySourceIds(client, "team_match_game", [context.match.id]);
   const clear = {
     phase: targetPhase,
     pairingHistory: [],
@@ -1623,7 +1625,8 @@ async function resetMatchAdmin({ client, user, params, body }) {
   if (["awaiting_roll", "shield_selection", "sword_selection"].includes(targetPhase)) Object.assign(clear, { swordAMemberId: null, swordBMemberId: null, swordAConfirmed: false, swordBConfirmed: false });
   const updated = await teamMatchesRepo.update(client, context.match.id, clear);
   await roundsRepo.update(client, context.match.roundId, { status: "active", completedAt: null });
-  await recalculateCompletedGameRatings(client);
+  // One replay for the whole team match, from its earliest removed result.
+  await recalculateRatingsAfter(client, removedGames);
   await recalculateTeamRatings(client);
   await audit(client, context.tournament, user, "team_match_reset", { entityType: "team_match", entityId: context.match.id, before: context.match, after: updated });
   return { teamMatch: redactTeamMatch(updated, context.rosterA, context.rosterB, user) };
@@ -1740,7 +1743,7 @@ async function handleGameRequest(context, action) {
     const result = calculateTournamentResult(input, tournament, participants);
     validateResultFactions(tournament, result, participants);
     if (!teamGameNeedsConfirmation(tournament, permissions, game.status)) {
-      await applyFinalGameResult(client, tournament, game, result, user.id);
+      await recalculateRatingsAfter(client, [await applyFinalGameResult(client, tournament, game, result, user.id)]);
       await recomputeTeamMatch(client, match.id);
     } else {
       await gamesRepo.savePendingResult(client, game.id, { submittedBy: user.id, pendingResult: {
@@ -1756,7 +1759,7 @@ async function handleGameRequest(context, action) {
     const input = await require("./pre-match").resultBody(client, game, game.pendingResult.result, tournament, participants);
     const pendingResult = calculateTournamentResult({ ...input, tiebreakers: { enabled: false } }, tournament, participants);
     if (tournament.swapLimit > 0) validateResultFactions(tournament, pendingResult, participants);
-    await applyFinalGameResult(client, tournament, game, pendingResult, user.id);
+    await recalculateRatingsAfter(client, [await applyFinalGameResult(client, tournament, game, pendingResult, user.id)]);
     await recomputeTeamMatch(client, match.id);
   } else if (action === "reject") {
     if (game.status !== "pending_confirmation" || !game.pendingResult?.result) throw new HttpError(409, "There is no submitted result to reject");
@@ -1774,8 +1777,8 @@ async function handleGameRequest(context, action) {
       result = calculateTournamentResult(input, tournament, participants);
       validateResultFactions(tournament, result, participants);
     }
-    await applyFinalGameResult(client, tournament, game, result, user.id, game.status === "completed");
-    await recalculateCompletedGameRatings(client);
+    const saved = await applyFinalGameResult(client, tournament, game, result, user.id, game.status === "completed");
+    await recalculateRatingsAfter(client, [game, saved]);
     await recomputeTeamMatch(client, match.id);
   }
   await audit(client, tournament, user, `team_game_result_${action}`, { entityType: "game", entityId: game.id, metadata: { matchId: match.id, slot: link.slot } });
@@ -1795,6 +1798,10 @@ async function recomputeTeamMatch(client, matchId) {
   }
   const classic = usesIndividualTeamPoints(match);
   const teamPoints = complete ? teamPointsForMatch(match, progress) : null;
+  // Team Elo follows the team result alone, so it is replayed when the match is
+  // completed, reopened or decided differently, not on every personal result.
+  const teamResultChanged = complete !== (match.phase === "completed") ||
+    (teamPoints?.a ?? null) !== match.teamTournamentPointsA || (teamPoints?.b ?? null) !== match.teamTournamentPointsB;
   const updated = await teamMatchesRepo.update(client, match.id, {
     phase: complete ? "completed" : "in_progress",
     gamePoints: progress.details,
@@ -1808,7 +1815,7 @@ async function recomputeTeamMatch(client, matchId) {
   if (complete && roundMatches.every((item) => item.id === match.id || item.phase === "completed")) {
     await roundsRepo.update(client, match.roundId, { status: "completed", completedAt: nowIso() });
   }
-  if (complete || match.phase === "completed") await recalculateTeamRatings(client);
+  if (teamResultChanged) await recalculateTeamRatings(client);
   return updated;
 }
 

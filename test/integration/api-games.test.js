@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { Pool } = require("pg");
 
+const { assertRatingHistorySettled } = require("../helpers/rating-history");
 const { TEST_DATABASE_URL } = require("../helpers/db");
 const { migrate } = require("../../src/db/migrate");
 const api = require("../../src/api/games");
@@ -36,8 +37,14 @@ test.beforeEach(async () => {
   });
 });
 
-test.afterEach(() => {
-  client.release();
+// These two tests write completed games with a placeholder Elo straight into the
+// table; every other test goes through the handlers that keep the history settled.
+const PLACEHOLDER_ELO = new Set(["список завершённых игр фильтруется по площадке",
+  "game history pages contain 25 games and filters search beyond the loaded page"]);
+test.afterEach(async (t) => {
+  try {
+    if (t.passed !== false && !PLACEHOLDER_ELO.has(t.name)) await assertRatingHistorySettled(client, t.name);
+  } finally { client.release(); }
 });
 
 function scores(winnerId, loserId) {

@@ -115,13 +115,14 @@ async function listWithGameCounts(client, query = new URLSearchParams()) {
     hasOwnedOrganizations:Boolean(row.has_owned_organizations),hasJudgeAssignments:Boolean(row.has_judge_assignments)})), {pagination:result.pagination});
 }
 
-async function listForRatingReplay(client, { includeCombined = true } = {}) {
+async function listForRatingReplay(client, { includeCombined = true, ids = null } = {}) {
   // Keep the migration/replay query intentionally minimal. Migration 012 calls
   // this immediately after adding the venue rating columns, so selecting the
   // evolving public USER_COLUMNS list would make it depend on future schema.
   const combinedColumn = includeCombined ? ", rating_combined" : "";
   const { rows } = await client.query(
-    `SELECT id, rating, rating_tts, rating_irl${combinedColumn} FROM users ORDER BY id FOR UPDATE`
+    `SELECT id, rating, rating_tts, rating_irl${combinedColumn} FROM users${ids ? " WHERE id = ANY($1::int[])" : ""} ORDER BY id FOR UPDATE`,
+    ids ? [ids] : []
   );
   return rows.map(mapUser);
 }

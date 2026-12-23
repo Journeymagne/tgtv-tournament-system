@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { Pool } = require("pg");
 
+const { assertRatingHistorySettled } = require("../helpers/rating-history");
 const { TEST_DATABASE_URL } = require("../helpers/db");
 const { migrate } = require("../../src/db/migrate");
 const api = require("../../src/api/challenges");
@@ -37,8 +38,10 @@ test.beforeEach(async () => {
   });
 });
 
-test.afterEach(() => {
-  client.release();
+test.afterEach(async (t) => {
+  try {
+    if (t.passed !== false) await assertRatingHistorySettled(client, t.name);
+  } finally { client.release(); }
 });
 
 test("создание челленджа отдаёт 201 и share-токен", async () => {

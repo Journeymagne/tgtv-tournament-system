@@ -253,3 +253,65 @@ test("deleted challenge opponent keeps each rating track in chronological replay
   assert.equal(await games.findById(pool, third.id), null);
   assert.ok(await games.findById(pool, first.id));
 });
+
+test("every result path leaves a history that a replay of the whole history would not change", async () => {
+  const { assertRatingHistorySettled } = require("../helpers/rating-history");
+  const administration = require("../../src/api/admin");
+  const settled = label => run(client => assertRatingHistorySettled(client, label), true);
+  const faction = (a, b) => ({
+    [a]: { crit: 6, kill: 4, tac: 5, primary: "crit", faction: "Kasrkin", tacOp: "" },
+    [b]: { crit: 2, kill: 3, tac: 1, primary: "kill", faction: "Legionaries", tacOp: "" }
+  });
+  const open = () => run(client => games.insert(client, { approvedOpsId: "approved-ops-2025", challengeId: null, playerIds: [alpha.id, root.id], venueMode: "irl" }), true);
+  const submit = (game, winner, loser) => run(client => gameApi.submitResult({ client, user: winner, params: { id: String(game.id) },
+    body: { scores: faction(winner.id, loser.id) } }), true);
+  const confirm = (game, user) => run(client => gameApi.respondToResult({ client, user, params: { id: String(game.id), action: "confirm-result" } }), true);
+  const stored = id => run(client => games.findById(client, id));
+
+  // Alpha's win waits for confirmation while two later results are saved.
+  const waiting = await open();
+  await submit(waiting, alpha, root);
+  const cup = await run(client => guestGame(client), true);
+  await settled("a tournament result");
+  const played = await open();
+  await submit(played, root, alpha);
+  await confirm(played, alpha);
+  await settled("a confirmed game");
+  assert.equal((await stored(cup.game.id)).elo[alpha.id].before, 1000);
+
+  // The confirmed result keeps the moment it was submitted, before both of them.
+  await confirm(waiting, root);
+  const first = await stored(waiting.id);
+  assert.ok(first.submittedAt < (await stored(cup.game.id)).submittedAt);
+  assert.equal(first.elo[alpha.id].before, 1000);
+  assert.equal((await stored(cup.game.id)).elo[alpha.id].before, first.elo[alpha.id].after);
+  assert.equal((await stored(played.id)).elo[alpha.id].before, (await stored(cup.game.id)).elo[alpha.id].after);
+  await settled("a result confirmed after later games");
+
+  // A corrected tournament result keeps its place; a corrected game moves to now.
+  const matchParams = { id: cup.tournament.id, matchId: cup.match.id };
+  await run(client => cups.saveMatchResultAdmin({ client, user: root, params: matchParams, body: { scores: scores(alpha.id, cup.guestKey) } }), true);
+  assert.equal((await stored(cup.game.id)).result.winnerId, alpha.id);
+  await settled("a corrected tournament result");
+  await run(client => administration.saveGameResult({ client, user: root, params: { id: String(waiting.id) },
+    body: { scores: faction(root.id, alpha.id) } }), true);
+  const moved = await stored(waiting.id);
+  assert.ok(moved.submittedAt > (await stored(played.id)).submittedAt);
+  assert.equal((await stored(cup.game.id)).elo[alpha.id].before, 1000);
+  assert.equal(moved.elo[alpha.id].before, (await stored(played.id)).elo[alpha.id].after);
+  await settled("a corrected game");
+
+  // A removed result and a deleted tournament take their Elo out of every later game.
+  const { revision } = await run(client => cups.previewMatchResetAdmin({ client, user: root, params: matchParams }));
+  await run(client => cups.resetMatchResultAdmin({ client, user: root, params: matchParams,
+    body: { expectedRevision: revision, confirmResultsReset: true } }), true);
+  assert.equal((await stored(played.id)).elo[alpha.id].before, 1000);
+  await settled("a removed tournament result");
+  await run(client => cups.saveMatchResultAdmin({ client, user: root, params: matchParams, body: { scores: scores(cup.guestKey, alpha.id) } }), true);
+  await settled("a tournament result saved again");
+  await run(client => cups.deleteAdmin({ client, user: root, params: { id: cup.tournament.id } }), true);
+  assert.deepEqual((await pool.query("SELECT count(*)::int AS n FROM games WHERE status='completed'")).rows, [{ n: 2 }]);
+  await settled("a deleted tournament");
+  const ratings = (await run(client => users.findById(client, alpha.id))).ratings;
+  assert.equal(ratings.irl, (await stored(waiting.id)).elo[alpha.id].after);
+});

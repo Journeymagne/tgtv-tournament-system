@@ -191,19 +191,24 @@ async function completedPlayerSuggestions(client, { venue, playerQuery }) {
 
 // Rating migrations run before migration 044 adds is_proxy. Read that optional
 // field through the row JSON so legacy schemas and current proxy games both work.
-async function listCompletedForRatingReplay(client) {
+// `since` limits the replay to the games from that moment on. Without it the
+// statements are the ones the rating migrations run on their old schemas.
+async function listCompletedForRatingReplay(client, { since = null } = {}) {
+  const from = since ? " AND COALESCE(submitted_at, created_at) >= $1" : "";
+  const joined = since ? " AND COALESCE(g.submitted_at, g.created_at) >= $1" : "";
+  const values = since ? [since] : [];
   const { rows } = await client.query(
     `SELECT * FROM games
-     WHERE status = 'completed' AND result IS NOT NULL
+     WHERE status = 'completed' AND result IS NOT NULL${from}
      ORDER BY COALESCE(submitted_at, created_at), id
-     FOR UPDATE`
+     FOR UPDATE`, values
   );
   const { rows: participants } = await client.query(
     `SELECT gp.game_id, gp.user_id, gp.result_key,
        COALESCE((to_jsonb(gp)->>'is_proxy')::boolean, FALSE) AS is_proxy
      FROM game_participants gp JOIN games g ON g.id = gp.game_id
-     WHERE g.status = 'completed' AND g.result IS NOT NULL
-     ORDER BY gp.game_id, gp.slot`
+     WHERE g.status = 'completed' AND g.result IS NOT NULL${joined}
+     ORDER BY gp.game_id, gp.slot`, values
   );
   const byGame = new Map();
   for (const p of participants) {
@@ -211,6 +216,39 @@ async function listCompletedForRatingReplay(client) {
     byGame.get(p.game_id).push({ userId: p.user_id, resultKey: p.result_key, isProxy: Boolean(p.is_proxy) });
   }
   return rows.map((row) => ({ ...mapGame(row), ratingParticipants: byGame.get(row.id) || [] }));
+}
+
+// The accounts of the completed games from `since` on. Read without locks: the
+// replay locks accounts before games, and it learns here which accounts to lock.
+async function listRatingReplayUserIds(client, since) {
+  const { rows } = await client.query(
+    `SELECT DISTINCT gp.user_id FROM games g JOIN game_participants gp ON gp.game_id = g.id
+     WHERE g.status = 'completed' AND g.result IS NOT NULL AND gp.user_id IS NOT NULL
+       AND COALESCE(g.submitted_at, g.created_at) >= $1
+     UNION
+     SELECT DISTINCT unnest(g.player_ids) FROM games g
+     WHERE g.status = 'completed' AND g.result IS NOT NULL AND COALESCE(g.submitted_at, g.created_at) >= $1`,
+    [since]
+  );
+  return rows.map((row) => row.user_id).filter((id) => Number.isInteger(id));
+}
+
+// For each account and rating track, the rating its latest rated game before
+// `before` left it with. Tracks: the game's venue, and "combined". "Latest" is
+// the replay's own order: the millisecond, then the id.
+async function latestRatingsBefore(client, userIds, before) {
+  const { rows } = await client.query(
+    `SELECT DISTINCT ON (u.id, track.name) u.id AS user_id, track.name AS track,
+       (CASE WHEN track.name = 'combined' THEN g.elo -> 'combined' ELSE g.elo END) -> u.id::text ->> 'after' AS after
+     FROM unnest($1::int[]) AS u(id)
+     JOIN games g ON g.player_ids @> ARRAY[u.id] AND g.status = 'completed' AND g.result IS NOT NULL
+       AND g.elo IS NOT NULL AND COALESCE(g.submitted_at, g.created_at) < $2
+     CROSS JOIN LATERAL (VALUES (CASE WHEN g.venue_mode = 'irl' THEN 'irl' ELSE 'tts' END), ('combined')) AS track(name)
+     WHERE (CASE WHEN track.name = 'combined' THEN g.elo -> 'combined' ELSE g.elo END) -> u.id::text ? 'after'
+     ORDER BY u.id, track.name, date_trunc('milliseconds', COALESCE(g.submitted_at, g.created_at)) DESC, g.id DESC`,
+    [userIds, before]
+  );
+  return rows.map((row) => ({ userId: row.user_id, track: row.track, after: Number(row.after) }));
 }
 
 async function listForUser(client, userId) {
@@ -371,6 +409,8 @@ module.exports = {
   listCompletedForUser,
   listPublishedCompletedForUser,
   listCompletedForRatingReplay,
+  listRatingReplayUserIds,
+  latestRatingsBefore,
   listForUser,
   listActive,
   listPendingForUser,
