@@ -27,11 +27,6 @@ async function findActiveSession(client, token) {
   return { user: mapUser(row), expiresAt: row.expires_at };
 }
 
-async function findActiveUser(client, token) {
-  const session = await findActiveSession(client, token);
-  return session ? session.user : null;
-}
-
 async function extend(client, token, expiresAt) {
   if (!token) return;
   if (!['monolith','accounts'].includes(process.env.SERVICE_NAME || 'monolith')) {
@@ -49,16 +44,10 @@ async function deleteByUserId(client, userId) {
   await client.query("DELETE FROM sessions WHERE user_id = $1", [userId]);
 }
 
-async function deleteExpired(client) {
-  await client.query("DELETE FROM sessions WHERE expires_at <= NOW()");
-}
-
 module.exports = {
   create,
   findActiveSession,
-  findActiveUser,
   extend,
   deleteByToken,
-  deleteByUserId,
-  deleteExpired
+  deleteByUserId
 };

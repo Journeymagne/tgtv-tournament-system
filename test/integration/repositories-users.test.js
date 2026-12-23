@@ -180,10 +180,10 @@ test("remove удаляет пользователя и его сессии", as
 
   await users.remove(client, created.id);
   assert.equal(await users.findById(client, created.id), null);
-  assert.equal(await sessions.findActiveUser(client, "token-1"), null);
+  assert.equal(await sessions.findActiveSession(client, "token-1"), null);
 });
 
-test("findActiveUser возвращает пользователя по действующему токену", async () => {
+test("findActiveSession возвращает пользователя по действующему токену", async () => {
   const created = await users.insert(client, newUser("Alpha"));
   await sessions.create(client, {
     token: "token-live",
@@ -191,12 +191,12 @@ test("findActiveUser возвращает пользователя по дейс
     expiresAt: new Date(Date.now() + 60000).toISOString()
   });
 
-  const found = await sessions.findActiveUser(client, "token-live");
+  const found = (await sessions.findActiveSession(client, "token-live")).user;
   assert.equal(found.id, created.id);
   assert.equal(found.passwordHash, "salt:hash");
 });
 
-test("findActiveUser не возвращает пользователя по истёкшему токену", async () => {
+test("findActiveSession не возвращает пользователя по истёкшему токену", async () => {
   const created = await users.insert(client, newUser("Alpha"));
   await sessions.create(client, {
     token: "token-dead",
@@ -204,10 +204,10 @@ test("findActiveUser не возвращает пользователя по и�
     expiresAt: new Date(Date.now() - 1000).toISOString()
   });
 
-  assert.equal(await sessions.findActiveUser(client, "token-dead"), null);
+  assert.equal(await sessions.findActiveSession(client, "token-dead"), null);
 });
 
-test("deleteExpired убирает только просроченные сессии", async () => {
+test("уборка убирает только просроченные сессии", async () => {
   const created = await users.insert(client, newUser("Alpha"));
   await sessions.create(client, {
     token: "live",
@@ -220,8 +220,8 @@ test("deleteExpired убирает только просроченные сес�
     expiresAt: new Date(Date.now() - 1000).toISOString()
   });
 
-  await sessions.deleteExpired(client);
-  assert.ok(await sessions.findActiveUser(client, "live"));
+  await require("../../src/resources/cleanup").sweep(client);
+  assert.ok(await sessions.findActiveSession(client, "live"));
   const { rows } = await client.query("SELECT token FROM sessions");
   assert.deepEqual(rows.map((row) => row.token), ["live"]);
 });

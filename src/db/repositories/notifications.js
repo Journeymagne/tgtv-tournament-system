@@ -25,19 +25,6 @@ async function markReadThrough(client, userId, through) {
   return toIso(rows[0]?.last_seen_at);
 }
 
-async function rememberItems(client, userId, items, lastSeenAt) {
-  if (!items.length) return;
-  await client.query(
-    `INSERT INTO notification_inbox_items (user_id, notification_id, payload, created_at, read_at)
-     SELECT $1, item->>'id', item, (item->>'createdAt')::timestamptz,
-       CASE WHEN (item->>'createdAt')::timestamptz <= $3::timestamptz THEN $3::timestamptz END
-     FROM jsonb_array_elements($2::jsonb) AS item
-     ON CONFLICT (user_id, notification_id) DO UPDATE SET payload = EXCLUDED.payload
-       WHERE notification_inbox_items.payload IS DISTINCT FROM EXCLUDED.payload`,
-    [userId, JSON.stringify(items), lastSeenAt]
-  );
-}
-
 async function listRecent(client, userId) {
   const { rows } = await client.query(
     `SELECT payload, read_at FROM notification_inbox_items
@@ -65,4 +52,4 @@ async function markRememberedReadThrough(client, userId, through) {
   );
 }
 
-module.exports = { getLastSeenAt, markReadThrough, rememberItems, listRecent, markItemRead, markRememberedReadThrough };
+module.exports = { getLastSeenAt, markReadThrough, listRecent, markItemRead, markRememberedReadThrough };

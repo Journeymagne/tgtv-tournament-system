@@ -217,14 +217,6 @@ async function findInvitation(client, id) {
   return mapInvitation(rows[0]);
 }
 
-async function pendingInvitation(client, providerId, userId) {
-  const { rows } = await client.query(
-    `SELECT * FROM ${INVITATIONS} WHERE provider_id=$1 AND invitee_user_id=$2 AND status='pending'`,
-    [providerId, userId]
-  );
-  return mapInvitation(rows[0]);
-}
-
 async function listPendingInvitations(client, { providerId = null, inviteeUserId = null } = {}) {
   if (providerId == null && inviteeUserId == null) return [];
   const { rows } = await client.query(
@@ -273,6 +265,6 @@ async function audit(client, event) {
 module.exports = {
   findById, findBySlug, isSlugTaken, getLogo, list, insert, update,
   activeMembership, listMemberships, listMembershipsForUser, addMembership, setMembershipRole, endMembership,
-  insertInvitation, findInvitation, pendingInvitation, listPendingInvitations, setInvitationStatus, revokePendingInvitations,
+  insertInvitation, findInvitation, listPendingInvitations, setInvitationStatus, revokePendingInvitations,
   audit
 };

@@ -101,7 +101,7 @@ test('a provider permits one pending invitation per recipient', async () => {
   await providers.setInvitationStatus(pool, first.id, 'declined');
   const second = await providers.insertInvitation(pool, invitation);
   assert.notEqual(second.id, first.id);
-  assert.equal((await providers.pendingInvitation(pool, provider.id, other.id)).id, second.id);
+  assert.deepEqual((await providers.listPendingInvitations(pool, { providerId: provider.id, inviteeUserId: other.id })).map(item => item.id), [second.id]);
 });
 
 test('provider ownership requires an active organizer at commit', async () => {

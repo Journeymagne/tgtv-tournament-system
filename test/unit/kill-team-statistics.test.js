@@ -2,7 +2,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const { seasons } = require("../../public/game-data");
-const { inSeason, eligibleGames, summarizeTeam } = require("../../src/domain/kill-team-statistics");
+const { inSeason, eligibleGames, aggregateTeam, orderSummary } = require("../../src/domain/kill-team-statistics");
+// The two steps the statistics API runs for one team.
+const summarizeTeam = (team, games, season, options) => orderSummary(aggregateTeam(team, games, season), options);
 const { createHandler } = require("../../src/api/kill-team-statistics");
 const season = seasons[1], team = "Kasrkin";
 function game(id, { opponent = "Legionaries", winnerId = 1, players, ...extra } = {}) {

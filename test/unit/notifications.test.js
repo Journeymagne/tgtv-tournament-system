@@ -3,10 +3,11 @@ const assert = require("node:assert/strict");
 
 const notificationsApi = require("../../src/api/notifications");
 const { listActive } = require("../../src/notifications/tournament-source");
-const { rememberItems } = require("../../src/db/repositories/notifications");
+// The delivery worker fills the inbox in production; api-notifications.test.js
+// runs it against the database. Here the inbox is filled directly.
 async function deliveredClient(options = {}) {
   const client = fakeClient(options);
-  await rememberItems(client, 1, await listActive(client, 1), options.lastSeenAt || null);
+  client.deliver(await listActive(client, 1), options.lastSeenAt || null);
   return client;
 }
 
@@ -15,6 +16,11 @@ function fakeClient(options = {}) {
   const createdAt = new Date("2026-09-04T11:00:00.000Z");
   const stored = new Map();
   return {
+    deliver(items, lastSeenAt) {
+      for (const item of JSON.parse(JSON.stringify(items))) {
+        stored.set(item.id, { payload: item, read_at: lastSeenAt && item.createdAt <= lastSeenAt ? lastSeenAt : null });
+      }
+    },
     async query(sql, params = []) {
       if (sql === 'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))') {
         assert.equal(params[0], 'notification-inbox:1');
@@ -84,13 +90,6 @@ function fakeClient(options = {}) {
       }
       if (sql.includes("INSERT INTO notification_inbox_state")) {
         return { rows: [{ last_seen_at: now }] };
-      }
-      if (sql.includes("INSERT INTO notification_inbox_items")) {
-        for (const item of JSON.parse(params[1])) {
-          const readAt = stored.get(item.id)?.read_at || (params[2] && item.createdAt <= params[2] ? params[2] : null);
-          stored.set(item.id, { payload: item, read_at: readAt });
-        }
-        return { rows: [] };
       }
       // These fixtures contain no Studio review or comment notifications to prune.
       if (sql.includes("DELETE FROM notification_inbox_items n") &&

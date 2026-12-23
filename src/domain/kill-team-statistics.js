@@ -110,7 +110,4 @@ function orderSummary(summary, options = {}) {
     topTacOps: select(summary.topTacOps, 'tacOp', ['rank', 'name', 'games', 'wins', 'winRate', 'avgPoints'], 3)
   };
 }
-function summarizeTeam(team, games, season, options) {
-  return orderSummary(aggregateTeam(team, games, season), options);
-}
-module.exports = { TOURNAMENT_SOURCES, inSeason, eligibleGames, aggregateTeam, orderSummary, summarizeTeam, realUserId, scoreTeam, factionKey, playedTeam };
+module.exports = { TOURNAMENT_SOURCES, inSeason, eligibleGames, aggregateTeam, orderSummary, realUserId, scoreTeam, factionKey, playedTeam };
