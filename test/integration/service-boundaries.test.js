@@ -211,6 +211,14 @@ test('scoped services share sessions, save prepared rounds and survive a tournam
     await ok(organizer.post(tournamentRoute, { ...event, providerId: otherProvider.id }), 403);
     const { tournament } = await ok(organizer.post(tournamentRoute, { ...event, providerId: provider.id }), 201);
     assert.equal(tournament.providerId, provider.id);
+    // The tournaments role reads the tournament's own live revision, and a
+    // profile edit made under the accounts role moves it for the owner's event.
+    const feed = `/api/tournaments/revision?tournament=${tournament.id}`;
+    const before = (await ok(organizer.get(feed))).revision;
+    assert.match(before, new RegExp(`^t${tournament.id}:\\d+:\\d+$`));
+    assert.equal((await ok(organizer.get(feed))).revision, before);
+    await ok(organizer.patch('/api/me', { registerNickname: 'Service organizer two' }));
+    assert.notEqual((await ok(organizer.get(feed))).revision, before);
   });
   for (const service of ['studio', 'knowthykt', 'tournaments', 'tierlists']) {
     const env = environments(base, 'ci-services')[service];

@@ -321,8 +321,14 @@ async function remove(client, teamId) {
   await client.query("DELETE FROM player_teams WHERE id = $1", [teamId]);
 }
 
-async function resetRatings(client) {
-  await client.query("UPDATE player_teams SET rating_tts = 1000, rating_irl = 1000");
+// Locks every team for a rating replay and returns its ratings.
+async function lockRatings(client) {
+  const { rows } = await client.query("SELECT id, rating_tts, rating_irl FROM player_teams ORDER BY id FOR UPDATE");
+  return rows.map((row) => ({ id: row.id, tts: row.rating_tts, irl: row.rating_irl }));
+}
+
+async function setRatings(client, teamId, { tts, irl }) {
+  await client.query("UPDATE player_teams SET rating_tts = $2, rating_irl = $3, updated_at = NOW() WHERE id = $1", [teamId, tts, irl]);
 }
 
 async function setRating(client, teamId, venue, rating) {
@@ -372,7 +378,8 @@ module.exports = {
   hasUnfinishedRoster,
   deletionBlockReason,
   remove,
-  resetRatings,
+  lockRatings,
+  setRatings,
   setRating,
   audit
 };

@@ -10829,7 +10829,7 @@ function wireTeamGameResultButtons(root = document) {
   });
 }
 
-const tournamentFeed = { key: "", revision: null, data: null, anchor: null, epoch: -1, userId: null };
+const tournamentFeed = { key: "", revision: null, data: null, anchor: null, epoch: -1, userId: null, fetchedAt: 0 };
 
 function tournamentLiveEditing() {
   return tournamentWritesPending > 0 || Boolean(document.querySelector('dialog[open], .tournament-settings-menu[open], [data-round-setup-modal], [data-live-dirty], .tournament-registration-shell, [data-tournament-result-form], [data-result-form]'))
@@ -10840,9 +10840,16 @@ async function fetchLiveRefresh(target) {
   if (!["tournament", "adminTournament"].includes(target.kind)) return api(target.url);
   const epoch = tournamentRefreshEpoch;
   const userId = state.me?.id ?? null;
-  const feed = await api("/api/tournaments/revision");
+  // Ask for the revision of this tournament: the platform-wide one moves on
+  // every change anywhere and made each open page download its tournament again.
+  const tournamentId = Number(target.kind === "tournament" ? state.publicTournamentDetail?.tournament?.id : target.id);
+  const feed = await api(Number.isInteger(tournamentId) && tournamentId > 0
+    ? `/api/tournaments/revision?tournament=${tournamentId}` : "/api/tournaments/revision");
+  // A tournament's revision does not move for what belongs to the viewer (their
+  // own teams), so an unchanged revision is trusted for a minute at most.
   if (target.key === tournamentFeed.key && target.anchor === tournamentFeed.anchor &&
       epoch === tournamentFeed.epoch && userId === tournamentFeed.userId && feed.revision === tournamentFeed.revision &&
+      Date.now() - tournamentFeed.fetchedAt < 60000 &&
       JSON.stringify(feed) === tournamentFeed.data?._livePermissionsKey) return tournamentFeed.data;
   if ((feed.isAdmin || feed.capabilities?.canOpenAdministration) && !await loadAdminUi()) throw new Error("Could not load admin controls");
   const id = target.kind === "tournament" ? state.publicTournamentDetail?.tournament?.id : null;
@@ -10853,7 +10860,7 @@ async function fetchLiveRefresh(target) {
   // rendering it for several polling cycles. The controller owns stale-response
   // rejection and applies only after interactions finish.
   if (epoch === tournamentRefreshEpoch && userId === (state.me?.id ?? null)) {
-    Object.assign(tournamentFeed, { key: target.key, anchor: target.anchor, epoch, userId, revision: feed.revision, data });
+    Object.assign(tournamentFeed, { key: target.key, anchor: target.anchor, epoch, userId, revision: feed.revision, data, fetchedAt: Date.now() });
   }
   return data;
 }

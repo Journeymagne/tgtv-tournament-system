@@ -435,3 +435,128 @@ test("round table editor rejects pairings, invalid slots/numbers, non-admins, st
   await client.query("UPDATE tournaments SET status='completed' WHERE id=$1", [tournament.id]);
   await assert.rejects(() => roundTables.updateAdmin({ ...request, body: { ...body, expectedUpdatedAt: saved.round.updatedAt } }), error => error.status === 409);
 });
+
+const scoped = async (tournament) => (await live.revision({ client,
+  query: new URLSearchParams({ tournament: String(tournament.id) }) })).revision;
+
+test("a tournament's own revision moves on its committed changes and on nothing else", async () => {
+  const first = await cup(), second = await cup();
+  const group = await club(1);
+  await teams.registerRoster(context(first, group.body));
+  let a = await scoped(first), b = await scoped(second);
+  assert.match(a, /^t\d+:\d+:\d+$/);
+  assert.notEqual(a, b);
+  const step = async (label, change, moves) => {
+    await change();
+    const [nextA, nextB] = [await scoped(first), await scoped(second)];
+    assert.equal(nextA !== a, moves, label);
+    assert.equal(nextB, b, `${label}: the other tournament`);
+    a = nextA;
+  };
+
+  const writer = await pool.connect();
+  try {
+    await writer.query("BEGIN");
+    await writer.query("UPDATE tournaments SET name='Pending name' WHERE id=$1", [first.id]);
+    await writer.query("UPDATE tournaments SET description='Twice in one transaction' WHERE id=$1", [first.id]);
+    await step("a change that is not committed yet", async () => {}, false);
+    await writer.query("COMMIT");
+  } finally { await writer.query("ROLLBACK"); writer.release(); }
+  await step("the commit", async () => {}, true);
+  const rows = async () => (await client.query("SELECT count(*)::int AS n FROM tournament_feed_changes WHERE tournament_id=$1", [first.id])).rows[0].n;
+  const counted = await rows();
+
+  await step("a new account", () => person("Stranger"), false);
+  await step("a challenge game between strangers", async () => {
+    const [x, y] = [await person("Left"), await person("Right")];
+    const game = await games.insert(client, { challengeId: null, playerIds: [x.id, y.id] });
+    await games.saveFinalResult(client, game.id, { result: { winnerId: x.id, scores: {} }, elo: null });
+  }, false);
+  const player = group.people[1];
+  await step("a roster player's new name", () => client.query("UPDATE users SET name='Renamed', name_key='renamed' WHERE id=$1", [player.id]), true);
+  await step("a roster player's rating", () => users.setRatings(client, player.id, { tts: 1010, irl: 1000, combined: 1010 }), true);
+  await step("a roster player's password", () => client.query("UPDATE users SET password_hash='s:other' WHERE id=$1", [player.id]), false);
+  await step("the team's new name", () => client.query("UPDATE player_teams SET name='Renamed club', name_key='renamed club' WHERE id=$1", [group.team.id]), true);
+  await step("the team's rating", () => clubs.setRating(client, group.team.id, "tts", 1100), false);
+  await step("a reset of every team rating", () => client.query("UPDATE player_teams SET rating_tts = 1000, rating_irl = 1000"), false);
+  await step("an update that changes nothing", () => client.query("UPDATE tournament_team_rosters SET paid = paid WHERE tournament_id=$1", [first.id]), false);
+  await step("a roster edit", () => client.query("UPDATE tournament_team_rosters SET paid = NOT paid WHERE tournament_id=$1", [first.id]), true);
+  await step("a judge", () => client.query("INSERT INTO tournament_judges (tournament_id, user_id, granted_by) VALUES ($1,$2,$3)", [first.id, otherAdmin.id, admin.id]), true);
+  assert.equal(await rows(), counted + 5, "one row per transaction that touched the tournament");
+
+  await client.query("UPDATE tournaments SET name='Other cup' WHERE id=$1", [second.id]);
+  assert.equal(await scoped(first), a);
+  assert.notEqual(await scoped(second), b);
+
+  // Without a usable id the caller gets the platform-wide revision, as old clients do.
+  const platform = /^\d+:\d+:\d+:/;
+  assert.match((await live.revision({ client })).revision, platform);
+  for (const value of ["", "abc", "0", "-3", "1.5", "99999999999"]) {
+    assert.match((await live.revision({ client, query: new URLSearchParams({ tournament: value }) })).revision, platform, value);
+  }
+  const mine = await live.revision({ client, user: { id: admin.id, isAdmin: true, managedTournamentIds: [first.id] },
+    query: new URLSearchParams({ tournament: String(first.id) }) });
+  assert.deepEqual([mine.revision, mine.isAdmin, mine.managedTournamentIds], [a, true, [first.id]]);
+});
+
+test("finishing a team match moves the revision of its tournament only", async () => {
+  async function running(offset) {
+    const tournament = await cup();
+    for (let n = 0; n < 4; n++) { const group = await club(offset + n); await teams.registerRoster(context(tournament, group.body)); }
+    await cups.closeRegistration(context(tournament));
+    const data = await cups.generateNextRoundAdmin(context(tournament, { tables: tableSetup }));
+    await cups.startAdmin(context(tournament));
+    return { tournament, match: data.teamMatches[0] };
+  }
+  async function play({ tournament, match }) {
+    await matches.update(client, match.id, { phase: "in_progress" });
+    const score = n => ({ crit: n, tac: n, kill: n, primary: "crit", faction: "Kommandos" });
+    for (let index = 0; index < 3; index++) {
+      const a = match.rosterA.members[index], b = match.rosterB.members[index];
+      const game = await games.insert(client, { sourceType: "team_match_game", sourceSlot: index + 1, sourceId: match.id,
+        venueMode: tournament.venueMode, playerIds: [a.userId, b.userId] });
+      await matches.insertGameLink(client, { teamMatchId: match.id, gameId: game.id, slot: index + 1,
+        rosterAMemberId: a.id, rosterBMemberId: b.id, mission: {} });
+      await teams.handleGameRequest({ client, user: admin, params: { id: String(game.id) },
+        body: { skipPreMatch: true, scores: { [a.userId]: score(6), [b.userId]: score(1) } } }, "admin-save");
+    }
+    return matches.findById(client, match.id);
+  }
+  const earlier = await running(0), later = await running(10);
+  const finished = await play(earlier);
+  assert.equal(finished.phase, "completed");
+  assert.ok(finished.teamElo);
+  const [before, other] = [await scoped(later.tournament), await scoped(earlier.tournament)];
+  const ratings = async () => (await client.query("SELECT id, rating_tts, rating_irl FROM player_teams ORDER BY id")).rows;
+  const wonBefore = await ratings();
+
+  const second = await play(later);
+  assert.equal(second.phase, "completed");
+  assert.notEqual(await scoped(later.tournament), before);
+  // The replay of team ratings leaves the finished match of the other
+  // tournament as it was, so the pages of that tournament have nothing to reload.
+  assert.equal(await scoped(earlier.tournament), other);
+  assert.deepEqual(await matches.findById(client, earlier.match.id), finished);
+  const now = await ratings();
+  assert.deepEqual(now.slice(0, 4), wonBefore.slice(0, 4));
+  assert.equal(now.filter(row => row.rating_tts + row.rating_irl !== 2000).length, 4);
+});
+
+test("every table that carries a tournament reports its changes to that tournament", async () => {
+  const { rows: carrying } = await client.query(`
+    SELECT c.table_name FROM information_schema.columns c
+    JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name AND t.table_type = 'BASE TABLE'
+    WHERE c.table_schema = 'tournaments' AND c.column_name = 'tournament_id' AND c.table_name <> 'tournament_feed_changes'`);
+  const derived = ["tournaments", "games", "game_participants", "game_pre_match", "player_teams", "player_team_memberships",
+    "leagues", "tournament_providers", "tournament_provider_memberships", "users"];
+  const expected = [...carrying.map(row => row.table_name), ...derived].sort();
+  const { rows: marked } = await client.query(`
+    SELECT c.relname AS name, array_agg(t.tgname::text ORDER BY t.tgname) AS triggers FROM pg_trigger t
+    JOIN pg_class c ON c.oid = t.tgrelid WHERE t.tgname LIKE 'tournament_feed_marked%' GROUP BY c.relname ORDER BY c.relname`);
+  assert.deepEqual(marked.map(row => row.name), expected);
+  for (const row of marked) {
+    const writes = ["player_teams", "users", "leagues", "tournament_providers"].includes(row.name)
+      ? ["tournament_feed_marked_update"] : ["tournament_feed_marked_update", "tournament_feed_marked_write"];
+    assert.deepEqual(row.triggers, writes, row.name);
+  }
+});

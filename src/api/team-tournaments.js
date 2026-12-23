@@ -1812,8 +1812,12 @@ async function recomputeTeamMatch(client, matchId) {
   return updated;
 }
 
+// Replays every completed team match and writes only what came out different.
+// Rewriting each match and each team on every replay cost one UPDATE per match
+// in history and reported every team tournament as changed to its open pages.
 async function recalculateTeamRatings(client) {
-  await teamsRepo.resetRatings(client);
+  const { isDeepStrictEqual } = require("node:util");
+  const teamRatings = await teamsRepo.lockRatings(client);
   const rows = await teamMatchesRepo.listCompletedForRatingReplay(client);
   const ratings = { tts: new Map(), irl: new Map() };
   function rating(map, id) {
@@ -1822,7 +1826,7 @@ async function recalculateTeamRatings(client) {
   }
   for (const row of rows) {
     if (row.team_a_id === row.team_b_id || row.has_proxy) {
-      await teamMatchesRepo.update(client, row.id, { teamElo: null });
+      if (row.team_elo != null) await teamMatchesRepo.update(client, row.id, { teamElo: null });
       continue;
     }
     const venue = row.venue_mode === "irl" ? "irl" : "tts";
@@ -1834,13 +1838,16 @@ async function recalculateTeamRatings(client) {
     const { deltaA, deltaB } = calculateElo(beforeA, beforeB, scoreA);
     track.set(row.team_a_id, beforeA + deltaA);
     track.set(row.team_b_id, beforeB + deltaB);
-    await teamsRepo.setRating(client, row.team_a_id, venue, beforeA + deltaA);
-    await teamsRepo.setRating(client, row.team_b_id, venue, beforeB + deltaB);
-    await teamMatchesRepo.update(client, row.id, { teamElo: {
+    const teamElo = {
       k: ELO_K,
       [row.team_a_id]: { before: beforeA, after: beforeA + deltaA, delta: deltaA },
       [row.team_b_id]: { before: beforeB, after: beforeB + deltaB, delta: deltaB }
-    } });
+    };
+    if (!isDeepStrictEqual(row.team_elo ?? null, teamElo)) await teamMatchesRepo.update(client, row.id, { teamElo });
+  }
+  for (const team of teamRatings) {
+    const next = { tts: ratings.tts.get(team.id) ?? 1000, irl: ratings.irl.get(team.id) ?? 1000 };
+    if (next.tts !== team.tts || next.irl !== team.irl) await teamsRepo.setRatings(client, team.id, next);
   }
 }
 

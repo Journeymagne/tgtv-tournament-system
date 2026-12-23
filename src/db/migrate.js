@@ -188,7 +188,8 @@ const MIGRATIONS = [
   require("./migrations/188_turbo_technical_wins_release_notes"),
   require("./migrations/189_player_form_technical_win_release_notes"),
   require("./migrations/190_pairing_undo_organizer_help"),
-  require("./migrations/191_games_player_ids_gin")
+  require("./migrations/191_games_player_ids_gin"),
+  require("./migrations/192_tournament_feed_changes")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `

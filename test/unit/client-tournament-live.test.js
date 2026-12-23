@@ -5,23 +5,24 @@ const path = require("node:path");
 const source = fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf8");
 const extract = name => source.match(new RegExp(`(?:async )?function ${name}\\([^\\n]*\\) \\{[\\s\\S]*?\\r?\\n\\}`))[0];
 
-function harness(admin = false) {
+function harness(admin = false, { known = true } = {}) {
   const { liveHarness } = require("../helpers/live-refresh");
-  const state = { me: admin ? { id: 1, isAdmin: true } : null };
+  const state = { me: admin ? { id: 1, isAdmin: true } : null, publicTournamentDetail: known ? { tournament: { id: 4, slug: "cup" } } : null };
   const feed = { key: "", revision: null }, calls = [];
-  let revision = "one", deferred;
-  const api = async url => { calls.push(url); return url.endsWith("revision") ? { revision, isAdmin: admin } : deferred || { tournament: { id: 4 } }; };
-  const fn = new Function("state", "tournamentFeed", "api", `
+  let revision = "one", deferred, now = 1_000_000;
+  const api = async url => { calls.push(url); return url.includes("/revision") ? { revision, isAdmin: admin } : deferred || { tournament: { id: 4 } }; };
+  const fn = new Function("state", "tournamentFeed", "api", "Date", `
     let tournamentRefreshEpoch = 0;
     const loadAdminUi = async () => true;
     ${extract("fetchLiveRefresh")}
     return { fetch: fetchLiveRefresh, write: () => { tournamentRefreshEpoch++; } };
-  `)(state, feed, api);
+  `)(state, feed, api, { now: () => now });
   const h = liveHarness({ fetch: fn.fetch });
-  h.current = { ...h.current, key: "cup:matches", kind: admin ? "adminTournament" : "tournament", url: admin ? "/api/admin/tournaments/4" : "/api/tournaments/cup" };
+  h.current = { ...h.current, key: "cup:matches", kind: admin ? "adminTournament" : "tournament", id: admin ? (known ? 4 : null) : "cup",
+    url: admin ? "/api/admin/tournaments/4" : "/api/tournaments/cup" };
   return { ...h, poll: () => h.controller.run(), write: () => { fn.write(); h.controller.startWrite(); h.controller.endWrite(); },
     changeTarget: () => { h.current = { ...h.current, key: "other:matches" }; },
-    block: value => { h.blocked = value; }, doc: h.document, feed, calls,
+    block: value => { h.blocked = value; }, doc: h.document, feed, calls, wait: ms => { now += ms; },
     revision: value => { revision = value; }, response: value => { deferred = value; } };
 }
 
@@ -29,11 +30,34 @@ test("live tournament views download full data only after a revision changes", a
   for (const admin of [false, true]) {
     const h = harness(admin);
     await h.poll(); await h.poll();
-    assert.deepEqual(h.calls, ["/api/tournaments/revision", admin ? "/api/admin/tournaments/4" : "/api/tournaments/cup", "/api/tournaments/revision"]);
+    // The page asks for the revision of its own tournament, not of the whole platform.
+    const feed = "/api/tournaments/revision?tournament=4";
+    assert.deepEqual(h.calls, [feed, admin ? "/api/admin/tournaments/4" : "/api/tournaments/cup", feed]);
     assert.equal(h.renders.length, 1);
     h.revision("two"); h.response({ tournament: { id: 4, updated: true } }); await h.poll();
     assert.equal(h.renders.length, 2);
   }
+});
+
+test("a page that does not know its tournament id yet asks for the platform revision", async () => {
+  for (const admin of [false, true]) {
+    const h = harness(admin, { known: false });
+    await h.poll(); await h.poll();
+    assert.deepEqual(h.calls, ["/api/tournaments/revision", admin ? "/api/admin/tournaments/4" : "/api/tournaments/cup", "/api/tournaments/revision"]);
+  }
+});
+
+test("an unchanged tournament revision is trusted for a minute, then the page is downloaded again", async () => {
+  const h = harness();
+  const downloads = () => h.calls.filter(url => !url.includes("/revision")).length;
+  await h.poll(); h.wait(59_000); await h.poll();
+  assert.equal(downloads(), 1);
+  // What belongs to the viewer and not to the tournament does not move its revision.
+  h.wait(1_001); await h.poll();
+  assert.equal(downloads(), 2);
+  assert.equal(h.renders.length, 1, "the same data is not rendered again");
+  h.wait(30_000); await h.poll();
+  assert.equal(downloads(), 2);
 });
 
 test("canonical tournament refresh retains manager controls and switches to public data after access is revoked", async () => {
@@ -42,19 +66,19 @@ test("canonical tournament refresh retains manager controls and switches to publ
   const calls = [];
   const fetch = new Function("state", "api", "tournamentFeed", "loadAdminUi",
     `let tournamentRefreshEpoch = 0; ${extract("fetchLiveRefresh")}; return fetchLiveRefresh;`
-  )(state, async url => { calls.push(url); return url.endsWith("revision") ? permissions : { tournament: { id: 6, slug: "cup" } }; }, {}, async () => true);
+  )(state, async url => { calls.push(url); return url.includes("/revision") ? permissions : { tournament: { id: 6, slug: "cup" } }; }, {}, async () => true);
   const target = { kind: "tournament", id: "cup", key: "cup:matches", url: "/api/admin/tournaments/6" };
   assert.equal((await fetch(target)).management, true);
   permissions = { revision: "two", isAdmin: false, managedTournamentIds: [], capabilities: {} };
   assert.equal((await fetch(target)).management, false);
-  assert.deepEqual(calls, ["/api/tournaments/revision", "/api/admin/tournaments/6", "/api/tournaments/revision", "/api/tournaments/cup"]);
+  assert.deepEqual(calls, ["/api/tournaments/revision?tournament=6", "/api/admin/tournaments/6", "/api/tournaments/revision?tournament=6", "/api/tournaments/cup"]);
 });
 
 test("deferred revision data survives repeated checks and applies once after interaction ends", async () => {
   const h = harness();
   h.block(true); await h.poll(); await h.poll();
   assert.equal(h.renders.length, 0);
-  assert.equal(h.calls.filter(url => !url.endsWith("revision")).length, 1);
+  assert.equal(h.calls.filter(url => !url.includes("/revision")).length, 1);
   h.block(false); h.controller.flush();
   assert.equal(h.renders.length, 1);
   h.doc.visibilityState = "hidden";

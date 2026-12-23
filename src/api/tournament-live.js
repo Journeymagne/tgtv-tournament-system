@@ -3,10 +3,23 @@ const { requirePositiveIntId } = require("./params");
 const { decodeDataUrl, contentVersion } = require("../domain/data-url");
 const { PUBLISHED_STATUSES } = require("../db/repositories/tournaments");
 
-async function revision({ client, user }) {
-  // Sequence increments are visible before commit. The snapshot also changes
-  // when a pending writer commits, so polling cannot miss that writer's data.
-  const { rows: [row] } = await client.query("SELECT last_value::text || ':' || pg_current_snapshot()::text AS revision FROM tournament_feed_revision");
+async function revision({ client, user, query }) {
+  const requested = query?.get("tournament") || "";
+  const tournamentId = /^[1-9]\d{0,9}$/.test(requested) && Number(requested) <= 2147483647 ? Number(requested) : null;
+  let row;
+  if (tournamentId) {
+    // One row per committed transaction that changed what this tournament's
+    // pages show (migration 192). Rows of a pending writer are not visible, so
+    // the value moves exactly when that writer commits.
+    ({ rows: [row] } = await client.query(
+      "SELECT 't' || $1::int || ':' || count(*) || ':' || COALESCE(max(txid), 0) AS revision FROM tournament_feed_changes WHERE tournament_id = $1",
+      [tournamentId]));
+  } else {
+    // The platform-wide revision, for clients that do not name a tournament.
+    // Sequence increments are visible before commit. The snapshot also changes
+    // when a pending writer commits, so polling cannot miss that writer's data.
+    ({ rows: [row] } = await client.query("SELECT last_value::text || ':' || pg_current_snapshot()::text AS revision FROM tournament_feed_revision"));
+  }
   return { revision: row.revision, isAdmin: Boolean(user?.isAdmin),
     isSuperAdmin: Boolean(user?.isSuperAdmin), managedTournamentIds: user?.managedTournamentIds || [],
     providerMemberships: user?.providerMemberships || [],
