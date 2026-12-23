@@ -161,14 +161,14 @@ async function archiveList({client,user,query}) {
   const events=await archiveRows(client,user?.isAdmin);
   if (query?.get("section")==="teams") {
     const all=query.get("scope")==="all";
-    const clubs=await client.query(`SELECT p.id,p.name,p.slug,p.archived_at,p.rating_tts,p.rating_irl,
+    const clubs=await client.query(`SELECT p.id,p.name,p.slug,p.archived_at,p.rating_tts,p.rating_irl,p.rating_combined,
         COUNT(DISTINCT r.tournament_id)::int AS tournaments,
         (SELECT count(*)::int FROM player_team_memberships m WHERE m.team_id=p.id AND m.ended_at IS NULL) AS member_count
       FROM player_teams p LEFT JOIN tournament_team_rosters r ON r.team_id=p.id GROUP BY p.id`);
     const teams=new Map();
     for(const club of clubs.rows) {
       teams.set(club.id,{id:club.id,name:club.name,slug:club.slug,archived:Boolean(club.archived_at),
-        memberCount:club.member_count,tournaments:club.tournaments,ratings:{tts:club.rating_tts,irl:club.rating_irl},events:[]});
+        memberCount:club.member_count,tournaments:club.tournaments,ratings:{tts:club.rating_tts,irl:club.rating_irl,combined:club.rating_combined},events:[]});
     }
     for (const e of events.filter(e=>e.teams && !e.needsDate)) for (const entry of e.entries) {
       const club=teams.get(entry.teamId);
@@ -383,12 +383,13 @@ async function ratings({client,query,user}) {
     ORDER BY m.completed_at,COALESCE(m.history_key,'') COLLATE "C",m.match_id`,[venueMode]);
   for(const row of matches.rows) {
     if(!row.elo) continue;
-    const key=row.venue_mode+"/"+row.id;
+    const track=venueMode==="combined" ? "combined" : row.venue_mode;
+    const key=track+"/"+row.id;
     const seasonId=currentRatingSeason(row.completed_at).id;
-    const base={teamId:row.id,name:row.name,slug:row.slug,logoData:row.logo_data,venueMode:row.venue_mode,
+    const base={teamId:row.id,name:row.name,slug:row.slug,logoData:row.logo_data,venueMode:track,
       games:0,wins:0,losses:0,draws:0,opening:row.elo.before};
     const outcome=row.tp_margin>0 ? "wins" : row.tp_margin<0 ? "losses" : "draws";
-    if(!totals.has(key)) totals.set(key,{...base,...(compare && {before:row[row.venue_mode]??1000})});
+    if(!totals.has(key)) totals.set(key,{...base,...(compare && {before:row[track]??1000})});
     const seasonKey=key+"/"+seasonId;
     if(!teamHistory.has(seasonKey)) teamHistory.set(seasonKey,{...base,seasonId});
     for(const record of [totals.get(key),teamHistory.get(seasonKey)]) {
@@ -396,6 +397,7 @@ async function ratings({client,query,user}) {
       record[outcome]++;
       record.end=row.elo.after;
     }
+    teamHistory.get(seasonKey).careerGames=totals.get(key).games;
   }
   if (board==="teams") return {teamHistory:[...teamHistory.values()],seasons:rankedSeasons};
   return {ratings:players,seasons:rankedSeasons,teams:[...totals.values()],
@@ -408,13 +410,14 @@ async function graph({client,query}) {
   if(!Number.isSafeInteger(id) || id<=0 || id>2147483647 || (team && query.has("userId"))) fail("Выберите профиль");
   let games;
   if(team) {
-    const matches=await client.query(`SELECT m.completed_at, t.venue_mode, m.team_elo->r.team_id::text AS elo
+    const matches=await client.query(`SELECT m.completed_at, t.venue_mode, m.team_elo->r.team_id::text AS elo, m.team_elo->'combined'->r.team_id::text AS combined
       FROM tournament_team_matches m JOIN tournaments t ON t.id=m.tournament_id
       JOIN tournament_team_rosters r ON r.id IN (m.roster_a_id,m.roster_b_id)
       WHERE r.team_id=$1 AND m.phase='completed' AND m.team_elo IS NOT NULL
       ORDER BY m.completed_at, COALESCE(t.history_key,'') COLLATE "C", m.id`,[id]);
     games=matches.rows.filter(r=>r.elo).map(r=>({at:r.completed_at,seasonId:currentRatingSeason(r.completed_at).id,
-      venueMode:r.venue_mode,before:r.elo.before,after:r.elo.after}));
+      venueMode:r.venue_mode,before:r.elo.before,after:r.elo.after,
+      combinedBefore:r.combined?.before,combinedAfter:r.combined?.after}));
   } else {
     const {listRatingEvents}=require("../db/repositories/games");
     const events=await listRatingEvents(client,{userId:id,venueMode:"combined"});

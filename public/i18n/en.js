@@ -1140,6 +1140,7 @@ const TGTV_I18N_EN = {
   "teams.card.elo": "Elo — TTS {tts}, IRL {irl}",
   "teams.status.archived": "Archived",
   "teams.logoAlt": "{name} team logo",
+  "teams.rating.combined": "Club Combined Elo",
   "teams.rating.tts": "Team TTS Elo",
   "teams.rating.irl": "Team IRL Elo",
   "teams.metric.tournaments": "Tournaments",

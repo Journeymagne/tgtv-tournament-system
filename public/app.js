@@ -1545,7 +1545,8 @@ function appRouteFromHash(routeSegments = null) {
       leaderboardTab: ["users", "teams"].includes(subroute) ? subroute : "leaderboard",
       leaderboardVenue: ["tts", "irl"].includes(venue) ? venue : "combined",
       ...(segments.at(-2) === "season" && ratingSeasons.some(s => s.id === segments.at(-1) && s.startsAt &&
-          !isPreviousEdition(s.startsAt) && Date.parse(s.startsAt) < Date.parse(currentRatingSeason().startsAt))
+          !isPreviousEdition(s.startsAt) && (Date.parse(s.startsAt) < Date.parse(currentRatingSeason().startsAt) ||
+            (subroute === "teams" && s.id === currentRatingSeason().id)))
         ? { leaderboardSeason: segments.at(-1) } : {})
     };
   }
@@ -3599,6 +3600,7 @@ function wirePageTabs() {
           state.selectedAchievementId = null;
         } else if (section === "leaderboard") {
           state.leaderboardTab = value;
+          if (value !== "teams" && state.leaderboardSeason === currentRatingSeason().id) state.leaderboardSeason = "";
           if (value === "users") await adminUi().loadAdminUsers();
           else if (!state.leaderboardSeason) {
             if (value === "teams") await loadTeamLeaderboard();
@@ -4408,7 +4410,7 @@ function loadAdminUi() {
   if (adminUiPromise) return adminUiPromise;
   adminUiPromise = new Promise((resolve) => {
     const script = document.createElement("script");
-    script.src = "/admin.js?v=tournaments-1.10.36";
+    script.src = "/admin.js?v=tournaments-1.10.37";
     // Resolves either way: a failed load leaves the placeholder below in
     // charge, so the rest of the page still renders for the administrator.
     script.onload = () => resolve(window.TGTV_ADMIN || null);
@@ -9300,7 +9302,7 @@ function renderTop() {
           <h2>${t(team ? "teams.leaderboard.title" : "leaderboard.title")}</h2>
           <p class="muted">${KTSeasonHistory.hint(team, state.leaderboardVenue)}</p>
         </div>
-        <div class="season-picker">${KTSeasonHistory.picker(state.leaderboardSeason)}</div>
+        <div class="season-picker">${KTSeasonHistory.picker(state.leaderboardSeason, team)}</div>
       </div>
       <div data-season-results>${state.leaderboardSeason ? "" : `
         ${KTSeasonHistory.searchField(t(team ? "teams.field.name" : "leaderboard.users.searchPlaceholderTelegram"),
@@ -9339,14 +9341,14 @@ function teamsTable(teams, { admin = false } = {}) {
   if (!pageData.total) return `<div class="empty">${t("teams.list.empty")}</div>`;
   const heading = label => `<th>${escapeHtml(t(label))}</th>`;
   return `<div><div class="table-wrap"><table class="data-table admin-teams-table">
-    <colgroup><col><col class="table-col-text"><col class="table-col-number"><col span="2" class="table-col-rating"></colgroup>
-    <thead><tr>${heading("teams.field.name")}${heading("teams.role.leader")}${heading("teams.members.count")}${heading("teams.rating.tts")}${heading("teams.rating.irl")}</tr></thead>
+    <colgroup><col><col class="table-col-text"><col class="table-col-number"><col span="3" class="table-col-rating"></colgroup>
+    <thead><tr>${heading("teams.field.name")}${heading("teams.role.leader")}${heading("teams.members.count")}${heading("teams.rating.combined")}${heading("teams.rating.tts")}${heading("teams.rating.irl")}</tr></thead>
     <tbody>${pageData.items.map(team => `<tr>
       <td><a href="/teams/${escapeHtml(team.slug)}" data-app-link class="text-button player-name-button leaderboard-player-button" data-team-open="${escapeHtml(team.slug)}" title="${escapeHtml(team.name)}">
         <span class="leaderboard-avatar">${avatarMarkup({ name: team.name, avatarData: team.logoData })}</span><span>${escapeHtml(team.name)}</span>
       </a>${team.archivedAt ? `<span class="status">${t("teams.status.archived")}</span>` : ""}</td>
       <td>${escapeHtml(team.leaderName || "—")}</td>
-      <td>${team.memberCount ?? 0}</td><td>${team.ratings.tts}</td><td>${team.ratings.irl}</td>
+      <td>${team.memberCount ?? 0}</td><td>${team.ratings.combined ?? 1000}</td><td>${team.ratings.tts}</td><td>${team.ratings.irl}</td>
     </tr>`).join("")}</tbody>
   </table></div>${paginationMarkup("admin-teams", pageData, "teams.pagination.teams")}</div>`;
 }
@@ -12507,7 +12509,7 @@ function renderPlayerTeamProfile(data) {
           <div class="row-actions"><button class="small-button" data-team-back>${t("common.back")}</button>${!state.me ? `<button class="primary-button" data-team-login>${t("auth.tab.signIn")}</button>` : ""}</div>
         </div>
         ${team.description ? `<div class="markdown-content team-description">${markdownToHtml(team.description)}</div>` : ""}
-        <dl class="kt-metric-strip">${metricCard(t("teams.rating.tts"), team.ratings?.tts ?? 1000)}${metricCard(t("teams.rating.irl"), team.ratings?.irl ?? 1000)}${metricCard(t("teams.metric.tournaments"), data.stats?.tournaments ?? 0)}${metricCard(t("teams.metric.rosters"), data.stats?.rosters ?? 0)}${metricCard(t("teams.metric.record"), `${data.stats?.wins ?? 0}-${data.stats?.draws ?? 0}-${Math.max(0, Number(data.stats?.team_matches || 0) - Number(data.stats?.wins || 0) - Number(data.stats?.draws || 0))}`)}</dl>
+        <dl class="kt-metric-strip">${metricCard(t("teams.rating.combined"), team.ratings?.combined ?? 1000)}${metricCard(t("teams.rating.tts"), team.ratings?.tts ?? 1000)}${metricCard(t("teams.rating.irl"), team.ratings?.irl ?? 1000)}${metricCard(t("teams.metric.tournaments"), data.stats?.tournaments ?? 0)}${metricCard(t("teams.metric.rosters"), data.stats?.rosters ?? 0)}${metricCard(t("teams.metric.record"), `${data.stats?.wins ?? 0}-${data.stats?.draws ?? 0}-${Math.max(0, Number(data.stats?.team_matches || 0) - Number(data.stats?.wins || 0) - Number(data.stats?.draws || 0))}`)}</dl>
       </section>
       <div class="tabs page-tabs team-profile-tabs" role="tablist" aria-label="${t("teams.profile.tabsAria")}">
         ${tabs.map((tab) => `<button type="button" class="tab ${activeTab === tab.id ? "active" : ""}" role="tab"

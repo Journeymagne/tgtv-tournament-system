@@ -1155,6 +1155,7 @@ const TGTV_I18N_RU = {
   "teams.card.elo": "Рейтинг Elo — TTS {tts}, офлайн {irl}",
   "teams.status.archived": "В архиве",
   "teams.logoAlt": "Логотип команды {name}",
+  "teams.rating.combined": "\u041e\u0431\u0449\u0438\u0439 Elo \u043a\u043b\u0443\u0431\u0430",
   "teams.rating.tts": "Командный Elo в TTS",
   "teams.rating.irl": "Командный Elo офлайн",
   "teams.metric.tournaments": "Турниры",

@@ -19,7 +19,7 @@ function playerResults(venue, start, end, includeHistory = "") {
 
 function teamResults(venue, start, end) {
   return `SELECT m.id AS match_id, m.completed_at, t.venue_mode, t.history_key, r.team_id,
-      m.team_elo->r.team_id::text AS elo,
+      (CASE WHEN ${venue}='combined' THEN m.team_elo->'combined' ELSE m.team_elo END)->r.team_id::text AS elo,
       CASE WHEN r.id=m.roster_a_id THEN m.team_tournament_points_a - m.team_tournament_points_b
            ELSE m.team_tournament_points_b - m.team_tournament_points_a END AS tp_margin
     FROM tournament_team_matches m JOIN tournaments t ON t.id=m.tournament_id
@@ -30,11 +30,11 @@ function teamResults(venue, start, end) {
 }
 
 // Join before ORDER BY and pagination, preserving ranks and inactive accounts.
-function seasonStats(enabled, team, mode, params) {
+function seasonStats(enabled, team, mode, params, { allTime = false } = {}) {
   if (!enabled) return { columns: "", join: "", sorts: {} };
   const season = currentRatingSeason();
   const bind = value => "$" + params.push(value);
-  const keys = [bind(mode), bind(season.startsAt), bind(season.endsAt)];
+  const keys = [bind(mode), bind(allTime ? null : season.startsAt), bind(allTime ? null : season.endsAt)];
   const results = team
     ? `SELECT team_id AS participant,
          CASE WHEN tp_margin > 0 THEN 'wins' WHEN tp_margin < 0 THEN 'losses' ELSE 'draws' END AS outcome

@@ -47,8 +47,20 @@ test("every team leaderboard and admin column orders all rows before paging with
   await teams.addMembership(client, a.id, alpha, "leader");
   await teams.addMembership(client, z.id, zulu, "leader");
   await teams.addMembership(client, z.id, alpha);
-  await teams.setRating(client, a.id, "tts", 1200);
-  await teams.setRating(client, z.id, "irl", 1100);
+  // The leaderboard excludes provisional teams: create five genuinely rated fixtures.
+  const entries = [{id:"a",name:"Alpha",teamId:a.id,members:[{id:"pa",name:"Alpha",userId:alpha.id}]},
+    {id:"z",name:"Zulu",teamId:z.id,members:[{id:"pz",name:"Zulu",userId:zulu.id}]}];
+  const fixtures=Array.from({length:5},(_,i)=>({key:"match"+i,round:i+1,reportedOutcome:"a",
+    a:{entryId:"a",score:12},b:{entryId:"z",score:8},boards:[{key:"board"+i,reportedOutcome:"a",
+    a:{entryId:"pa",score:12},b:{entryId:"pz",score:8}}]}));
+  await client.query("BEGIN");
+  try {
+    await require("../../src/api/history-ratings").importHistory(client,[{source:"ezl",gid:891337,start:"2026-12-04T12:00:00Z",
+      teams:true,teamSize:3,name:"Ranked sorting cup",entries,matches:fixtures}]);
+    await client.query("COMMIT");
+  } catch(error) { await client.query("ROLLBACK"); throw error; }
+  await teams.setRatings(client, a.id, {tts:1200,irl:1000,combined:1200});
+  await teams.setRatings(client, z.id, {tts:1000,irl:1100,combined:1100});
   for (const mode of ["leaderboard", "admin"]) {
     for (const [sort, direction, expected, rank] of [
       ["rank", "desc", z.id, 2], ["name", "desc", z.id, 2], ["leaderName", "desc", z.id, 2],

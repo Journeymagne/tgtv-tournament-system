@@ -13,7 +13,7 @@ function mapTeam(row) {
     description: row.description || "",
     logoData: row.logo_data || null,
     leaderUserId: row.leader_user_id,
-    ratings: { tts: Number(row.rating_tts ?? 1000), irl: Number(row.rating_irl ?? 1000) },
+    ratings: { tts: Number(row.rating_tts ?? 1000), irl: Number(row.rating_irl ?? 1000), combined: Number(row.rating_combined ?? 1000) },
     archivedAt: toIso(row.archived_at),
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at),
@@ -114,16 +114,17 @@ async function listForUser(client, userId) {
 
 async function listLeaderboard(client, venueMode = "combined") {
   const mode = ["tts", "irl"].includes(venueMode) ? venueMode : "combined";
-  // Count the initial 1000 points once, then add gains/losses from both venues.
-  const rating = mode === "combined" ? "pt.rating_tts + pt.rating_irl - 1000" : `pt.rating_${mode}`;
+  const rating = `pt.rating_${mode}`;
+  const params = [], stats = seasonStats(true, true, mode, params, { allTime: true });
   const { rows } = await client.query(
     `SELECT pt.*, ${rating} AS selected_rating,
             (SELECT COUNT(*)::int FROM player_team_memberships m
-             WHERE m.team_id = pt.id AND m.ended_at IS NULL) AS member_count
-     FROM player_teams pt
-     ORDER BY selected_rating DESC, pt.name_key, pt.id`
+             WHERE m.team_id = pt.id AND m.ended_at IS NULL) AS member_count${stats.columns}
+     FROM player_teams pt ${stats.join}
+     WHERE COALESCE(stats.games,0) >= 5
+     ORDER BY selected_rating DESC, games DESC, pt.name_key, pt.id`, params
   );
-  return rows.map((row) => ({ ...mapTeam(row), rating: Number(row.selected_rating), venueMode: mode }));
+  return rows.map((row) => ({ ...mapTeam(row), ...seasonRecord(row), rating: Number(row.selected_rating), venueMode: mode }));
 }
 
 async function listMemberships(client, teamId) {
@@ -325,12 +326,19 @@ async function remove(client, teamId) {
 
 // Locks every team for a rating replay and returns its ratings.
 async function lockRatings(client) {
-  const { rows } = await client.query("SELECT id, rating_tts, rating_irl FROM player_teams ORDER BY id FOR UPDATE");
-  return rows.map((row) => ({ id: row.id, tts: row.rating_tts, irl: row.rating_irl }));
+  // Migration 198 calls the replay on databases that do not yet have Combined.
+  const { rows: [schema] } = await client.query("SELECT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('player_teams') AND attname='rating_combined' AND NOT attisdropped) AS combined");
+  const column = schema.combined ? "rating_combined" : "NULL::integer AS rating_combined";
+  const { rows } = await client.query(`SELECT id, rating_tts, rating_irl, ${column} FROM player_teams ORDER BY id FOR UPDATE`);
+  return rows.map((row) => ({ id: row.id, tts: row.rating_tts, irl: row.rating_irl, combined: row.rating_combined }));
 }
 
-async function setRatings(client, teamId, { tts, irl }) {
-  await client.query("UPDATE player_teams SET rating_tts = $2, rating_irl = $3, updated_at = NOW() WHERE id = $1", [teamId, tts, irl]);
+async function setRatings(client, teamId, { tts, irl, combined }) {
+  if (combined === undefined) {
+    await client.query("UPDATE player_teams SET rating_tts = $2, rating_irl = $3, updated_at = NOW() WHERE id = $1", [teamId, tts, irl]);
+    return;
+  }
+  await client.query("UPDATE player_teams SET rating_tts = $2, rating_irl = $3, rating_combined = $4, updated_at = NOW() WHERE id = $1", [teamId, tts, irl, combined]);
 }
 
 async function setRating(client, teamId, venue, rating) {
@@ -388,20 +396,21 @@ module.exports = {
 
 async function listPage(client,query=new URLSearchParams(),mode='public') {
   const venue=['tts','irl'].includes(query.get('venue'))?query.get('venue'):'combined';
-  const rating=venue==='combined'?'pt.rating_tts+pt.rating_irl-1000':`pt.rating_${venue}`;
+  const rating=`pt.rating_${venue}`;
   const term=String(query.get('q')||'').trim().toLowerCase().slice(0,200);
   const params = [term];
-  const stats = seasonStats(mode === "leaderboard" && query.get("seasonStats") === "1", true, venue, params);
+  const stats = seasonStats(mode === "leaderboard", true, venue, params, { allTime: true });
   const order = require('../../domain/statistics-sorting').sqlOrder({ ...stats.sorts, rank: 'rank', name: 'name_key',
     leaderName: 'leader_name', memberCount: 'member_count', rating: 'selected_rating',
-    ratingTts: 'rating_tts', ratingIrl: 'rating_irl' }, query.get('sort'), query.get('direction'),
+    ratingTts: 'rating_tts', ratingIrl: 'rating_irl', ratingCombined: 'rating_combined' }, query.get('sort'), query.get('direction'),
     mode === 'leaderboard' ? 'rank' : '(archived_at IS NOT NULL), name_key, id', 'rank');
   const result=await require('../../resources/pages').select(client,`SELECT * FROM (SELECT pt.id,pt.slug,pt.name,pt.name_key,pt.description,pt.leader_user_id,
-    pt.rating_tts,pt.rating_irl,pt.archived_at,pt.created_at,pt.updated_at,${rating} AS selected_rating,
+    pt.rating_tts,pt.rating_irl,pt.rating_combined,pt.archived_at,pt.created_at,pt.updated_at,${rating} AS selected_rating,
     ${teamLogoColumn}, leader.name AS leader_name,
     (SELECT count(*)::int FROM player_team_memberships WHERE team_id=pt.id AND ended_at IS NULL) AS member_count,
-    row_number() OVER (ORDER BY ${rating} DESC, pt.name_key, pt.id) AS rank${stats.columns}
+    row_number() OVER (ORDER BY ${rating} DESC${mode === "leaderboard" ? ", stats.games DESC" : ""}, pt.name_key, pt.id) AS rank${stats.columns}
     FROM player_teams pt LEFT JOIN users leader ON leader.id=pt.leader_user_id ${stats.join}
+    ${mode === "leaderboard" ? "WHERE COALESCE(stats.games,0) >= 5" : ""}
     ) ranked WHERE $1='' OR strpos(lower(name),$1)>0
     ORDER BY ${order}`,params,query);
   return {teams:result.rows.map(row=>({...mapTeam(row),...seasonRecord(row),rank:Number(row.rank),leaderName:row.leader_name||null,rating:Number(row.selected_rating),venueMode:venue})),pagination:result.pagination};

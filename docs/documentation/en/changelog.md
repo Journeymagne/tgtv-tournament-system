@@ -2,6 +2,10 @@
 
 KT Companion release history, newest first.
 
+## 1.10.37 - 24 December 2026
+
+- Clubs now have independent Combined Elo calculated chronologically from all ranked team meetings, alongside IRL and TTS. The all-time leaderboard requires five ranked meetings in the selected track. Profiles and historical rating graphs show the new track.
+
 ## 1.10.36 - 24 December 2026
 
 - Historical lineups explicitly confirmed as belonging to one club can share its profile while preserving individual rosters, results and medals.

@@ -179,25 +179,17 @@ test("seasonal sorts preserve official places and use the unrounded win fraction
   assert.deepEqual(rows.map(r => r.rank), [1, 2]);
 });
 
-test("combined team Elo carries over the inactive venue without counting its older matches", () => {
+test("combined club history uses the stored chronological track and career qualification", () => {
   const { table } = seasonTable();
-  const row = { teamId: 1, name: "A", venueMode: "irl", seasonId: "s4", opening: 1000, end: 1040, games: 4, wins: 2, losses: 1, draws: 1 };
-  const data = { teamHistory: [row, { ...row, venueMode: "tts", end: 1060 },
-    { ...row, seasonId: "s5", opening: 1040, end: 1030, games: 1, wins: 0, draws: 0 },
-    { ...row, venueMode: "tts", seasonId: "s6", opening: 1060, end: 1080 },
-    { ...row, teamId: 2 }] };
+  const row = { teamId: 1, name: "A", venueMode: "combined", seasonId: "s4", opening: 1000, end: 1098, games: 4, wins: 2, losses: 1, draws: 1, careerGames: 4 };
+  const data = { teamHistory: [row, { ...row, venueMode: "irl", end: 1040 },
+    { ...row, seasonId: "s5", opening: 1098, end: 1082, games: 1, wins: 0, losses: 1, draws: 0, careerGames: 5 },
+    { ...row, teamId: 2, seasonId: "s5", careerGames: 4 }] };
   const rows = standings(data, "s5", "combined", true);
-  assert.deepEqual(rows.map(r => [r.opening, r.end, r.games]), [[1100, 1090, 1]]);
-  assert.equal(standings(data, "s5", "irl", true)[0].end, 1030);
-  assert.equal(standings(data, "s5", "tts", true).length, 0);
-  const html = table(rows, true);
-  assert.match(html, /teams\/archive\/1/);
-  assert.doesNotMatch(html, /Старт|Пик|Δ/);
-  assert.match(html, />0%</);
+  assert.deepEqual(rows.map(r => [r.opening, r.end, r.games]), [[1098, 1082, 1]]);
+  assert.deepEqual(standings(data, "s4", "combined", true), []);
+  assert.ok(table(rows, true).includes("teams/archive/1"));
   assert.deepEqual([rows[0].wins, rows[0].losses, rows[0].draws], [0, 1, 0]);
-  data.teamHistory.push({ ...row, seasonId: "s5", venueMode: "tts", opening: 1060, end: 1070 });
-  const [combined] = standings(data, "s5", "combined", true);
-  assert.deepEqual([combined.games, combined.wins, combined.losses, combined.draws, combined.winRate], [5, 2, 2, 1, 40]);
 });
 
 test("team directory searches historical rosters and links to the right seat after a rename", () => {
@@ -231,6 +223,8 @@ test("graphs select one season, track combined Elo independently and sort the ac
   assert.doesNotMatch(combined, /1137|1014/);
   const team = ratingGraph(data, "team", "s4", "tts");
   assert.match(team, /1100 → 1137/);
-  assert.doesNotMatch(team, /combined|1026/);
+  assert.doesNotMatch(team, /1026/);
+  assert.match(team, /value="combined"/);
+  assert.ok(ratingGraph(data, "team", "s5", "combined").includes("1026"));
   assert.doesNotMatch(ratingGraph(data, "team", "s4", "irl"), /<polyline/);
 });

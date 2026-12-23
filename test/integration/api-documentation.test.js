@@ -70,7 +70,8 @@ for (const [version, migrationFile] of [
   ["1.10.33", "200_historical_tournaments_release_notes"],
   ["1.10.34", "201_round_count_release_notes"],
   ["1.10.35", "204_ttgt3_elo_release_notes"],
-  ["1.10.36", "205_shared_archive_club_release_notes"]
+  ["1.10.36", "205_shared_archive_club_release_notes"],
+  ["1.10.37", "207_club_combined_elo_release_notes"]
 ]) test(`${version} release notes preserve editorial history and do not duplicate on replay`, async () => {
   const migration = require(`../../src/db/migrations/${migrationFile}`);
   const history = "# Editorial heading\n\nAn editor's introduction.\n\n## 1.5.17 — previous release\n\nPreserved release copy.\n";

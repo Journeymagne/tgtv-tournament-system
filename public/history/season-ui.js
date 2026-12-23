@@ -18,14 +18,13 @@ const KTSeasonHistory = (() => {
   }
 
   function ratingGraph(data, kind, season, venue) {
-    const team = kind === "team";
     const periods = [...data.seasons].reverse();
     const games = [...data.games].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
     const current = season || games.at(-1)?.seasonId || periods[0]?.id;
     const selected = games.filter(g => g.seasonId === current);
-    const mode = venue || (team ? selected.at(-1)?.venueMode || "irl" : "combined");
+    const mode = venue || "combined";
     const choices = [["irl", "IRL"], ["tts", "TTS"]];
-    if (!team) choices.unshift(["combined", t("Общий", "Combined")]);
+    choices.unshift(["combined", t("Общий", "Combined")]);
     const header = `<div class="editor">
       ${select("graphSeason", t("Сезон Elo", "Elo season"), periods.map(s => [s.id, s.name]), current)}
       ${select("graphVenue", t("Площадка", "Venue"), choices, mode)}</div>`;
@@ -69,8 +68,8 @@ const KTSeasonHistory = (() => {
       target.addEventListener("change", ({ target: field }) => {
         const season = target.querySelector("[name=graphSeason]").value;
         let venue = target.querySelector("[name=graphVenue]").value;
-        if (kind === "team" && field.name === "graphSeason" &&
-            !history.games.some(g => g.seasonId === season && g.venueMode === venue)) venue = undefined;
+        if (kind === "team" && field.name === "graphSeason" && venue !== "combined" &&
+            !history.games.some(g => g.seasonId === season && g.venueMode === venue)) venue = "combined";
         target.innerHTML = ratingGraph(history, kind, season, venue);
         target.querySelector(`[name="${field.name}"]`).focus({ preventScroll: true });
       });
@@ -90,46 +89,24 @@ const KTSeasonHistory = (() => {
   function hint(team, venue) {
     if (!team) return t("В начале каждого сезона Approved Ops рейтинг игроков сбрасывается до 1000 Elo.",
       "Player ratings reset to 1000 Elo at the start of each Approved Ops season.");
-    return t("Команды сохраняют Elo между сезонами.", "Team Elo carries over between seasons.") +
-      (venue === "combined" ? t(" Общий Elo = TTS + IRL − 1000.", " Combined Elo = TTS + IRL − 1000.") : "");
+    return t("\u041a\u043b\u0443\u0431\u043d\u044b\u0439 Elo \u043d\u0435 \u0441\u0431\u0440\u0430\u0441\u044b\u0432\u0430\u0435\u0442\u0441\u044f \u043c\u0435\u0436\u0434\u0443 \u0441\u0435\u0437\u043e\u043d\u0430\u043c\u0438. \u0414\u043b\u044f \u043c\u0435\u0441\u0442\u0430 \u0432 \u0442\u0430\u0431\u043b\u0438\u0446\u0435 \u043d\u0443\u0436\u043d\u043e 5 \u0440\u0435\u0439\u0442\u0438\u043d\u0433\u043e\u0432\u044b\u0445 \u0432\u0441\u0442\u0440\u0435\u0447.",
+      "Club Elo carries over between seasons. Five rated meetings are required to qualify.") +
+      (venue === "combined" ? t(" \u041e\u0431\u0449\u0438\u0439 Elo \u0441\u0447\u0438\u0442\u0430\u0435\u0442\u0441\u044f \u043f\u043e \u0432\u0441\u0435\u043c \u0432\u0441\u0442\u0440\u0435\u0447\u0430\u043c \u043f\u043e \u043f\u043e\u0440\u044f\u0434\u043a\u0443.", " Combined Elo replays every meeting chronologically.") : "");
   }
 
-  function picker(season) {
+  function picker(season, team = false) {
     const current = currentRatingSeason();
     const choices = ratingSeasons.slice(0, ratingSeasons.indexOf(current) + 1)
       .filter(s => s.startsAt && !isPreviousEdition(s.startsAt)).reverse()
-      .map(s => s.id === current.id ? ["", s.name + t(" · текущий", " · current")] : [s.id, s.name]);
+      .map(s => !team && s.id === current.id ? ["", s.name + t(" · текущий", " · current")] : [s.id, s.name]);
+    if (team) choices.unshift(["", t("\u0417\u0430 \u0432\u0441\u0451 \u0432\u0440\u0435\u043c\u044f", "All time")]);
     return select("leaderboardSeason", t("Сезон", "Season"), choices, season || "");
   }
 
-  // Each venue carries its last Elo forward, even when the team played in only one venue this season.
-  function combinedTeams(history, season) {
-    const teams = new Map();
-    for (const row of history) {
-      if (row.seasonId > season) continue;
-      if (!teams.has(row.teamId)) teams.set(row.teamId, {});
-      const venues = teams.get(row.teamId);
-      const previous = venues[row.venueMode];
-      if (!previous || previous.seasonId < row.seasonId) venues[row.venueMode] = row;
-    }
-    const rows = [];
-    for (const venues of teams.values()) {
-      const latest = Object.values(venues);
-      const active = latest.filter(r => r.seasonId === season);
-      if (!active.length) continue;
-      const end = latest.reduce((sum, r) => sum + r.end - 1000, 1000);
-      const opening = active.reduce((sum, r) => sum + r.opening - r.end, end);
-      const total = key => active.reduce((sum, r) => sum + r[key], 0);
-      rows.push({ ...active[0], end, opening, games: total("games"), wins: total("wins"),
-        losses: total("losses"), draws: total("draws") });
-    }
-    return rows;
-  }
-
   function standings(data, season, venue, team) {
-    const rows = team && venue === "combined" ? combinedTeams(data.teamHistory, season)
-      : (team ? data.teamHistory : data.ratings).filter(r => r.seasonId === season && r.venueMode === venue);
-    return rows.sort((a, b) => b.end - a.end || a.name.localeCompare(b.name))
+    const rows = (team ? data.teamHistory : data.ratings).filter(r => r.seasonId === season && r.venueMode === venue &&
+      (!team || r.careerGames >= 5));
+    return rows.sort((a, b) => b.end - a.end || (team ? b.careerGames - a.careerGames : 0) || a.name.localeCompare(b.name))
       .map((row, index) => ({ ...row, rank: index + 1, winRate: row.games ? row.wins / row.games * 100 : 0 }));
   }
 
@@ -149,7 +126,7 @@ const KTSeasonHistory = (() => {
     ];
     const controls = statisticsListControls(id, columns, "rank", "asc");
     const found = remoteId ? rows : rows.filter(r => terms(q, [r.name]));
-    if (!found.length) return controls + `<p class="muted">${q ? t("Ничего не найдено", "No results") : t("В этом сезоне нет рейтинговых игр на выбранной площадке.", "No ranked games at this venue this season.")}</p>`;
+    if (!found.length) return controls + `<p class="muted">${q ? t("Ничего не найдено", "No results") : team ? t("\u041d\u0435\u0442 \u043a\u043b\u0443\u0431\u043e\u0432 \u0441 \u043f\u044f\u0442\u044c\u044e \u0440\u0435\u0439\u0442\u0438\u043d\u0433\u043e\u0432\u044b\u043c\u0438 \u0432\u0441\u0442\u0440\u0435\u0447\u0430\u043c\u0438 \u0432 \u0432\u044b\u0431\u0440\u0430\u043d\u043d\u043e\u043c \u0440\u0435\u0436\u0438\u043c\u0435.", "No clubs qualify with five ranked meetings in this mode.") : t("В этом сезоне нет рейтинговых игр на выбранной площадке.", "No ranked games at this venue this season.")}</p>`;
     const sorted = remoteId ? found : sortStatisticsRows(found, serverSortState(id));
     const headings = columns.map(([key, label, short]) => serverSortHeader(short || label, key, id, {
       className: ["games", "wins", "losses", "draws"].includes(key) ? "season-extra" : "",
@@ -225,7 +202,7 @@ const KTSeasonHistory = (() => {
       return `<a class="past-team" data-app-link data-app-route href="${teamPath(team)}${scope === "archive" ? "?tab=history" : ""}">
         <div><strong>${esc(team.name)}</strong>${tag ? ` <span class="status">${tag}</span>` : ""}</div>
         <span class="muted">${members}${t("Турниров", "Events")} ${team.tournaments}${history}</span>
-        <span>IRL ${team.ratings.irl} · TTS ${team.ratings.tts}</span></a>`;
+        <span>Combined ${team.ratings.combined ?? 1000} · IRL ${team.ratings.irl} · TTS ${team.ratings.tts}</span></a>`;
     }).join("")}</div>`;
   }
 

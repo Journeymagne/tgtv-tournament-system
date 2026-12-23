@@ -1828,10 +1828,19 @@ async function recalculateTeamRatings(client) {
   await require("../db/rating-write-lock").acquireRatingWriteLock(client);
   const teamRatings = await teamsRepo.lockRatings(client);
   const rows = await teamMatchesRepo.listCompletedForRatingReplay(client);
-  const ratings = { tts: new Map(), irl: new Map() };
+  const ratings = { tts: new Map(), irl: new Map(), combined: new Map() };
+  const hasCombined = teamRatings.some(team => team.combined != null);
   function rating(map, id) {
     if (!map.has(id)) map.set(id, 1000);
     return map.get(id);
+  }
+  function updateTrack(track, a, b, score) {
+    const beforeA = rating(track, a), beforeB = rating(track, b);
+    const { deltaA, deltaB } = calculateElo(beforeA, beforeB, score);
+    track.set(a, beforeA + deltaA);
+    track.set(b, beforeB + deltaB);
+    return { k: ELO_K, [a]: { before: beforeA, after: beforeA + deltaA, delta: deltaA },
+      [b]: { before: beforeB, after: beforeB + deltaB, delta: deltaB } };
   }
   for (const row of rows) {
     if (row.phase !== "completed" || row.resolution || row.rating_policy !== "ranked" ||
@@ -1842,24 +1851,16 @@ async function recalculateTeamRatings(client) {
       continue;
     }
     const venue = row.venue_mode === "irl" ? "irl" : "tts";
-    const track = ratings[venue];
-    const beforeA = rating(track, row.team_a_id);
-    const beforeB = rating(track, row.team_b_id);
     const scoreA = row.team_tournament_points_a > row.team_tournament_points_b ? 1
       : row.team_tournament_points_a === row.team_tournament_points_b ? 0.5 : 0;
-    const { deltaA, deltaB } = calculateElo(beforeA, beforeB, scoreA);
-    track.set(row.team_a_id, beforeA + deltaA);
-    track.set(row.team_b_id, beforeB + deltaB);
-    const teamElo = {
-      k: ELO_K,
-      [row.team_a_id]: { before: beforeA, after: beforeA + deltaA, delta: deltaA },
-      [row.team_b_id]: { before: beforeB, after: beforeB + deltaB, delta: deltaB }
-    };
+    const teamElo = updateTrack(ratings[venue], row.team_a_id, row.team_b_id, scoreA);
+    if (hasCombined) teamElo.combined = updateTrack(ratings.combined, row.team_a_id, row.team_b_id, scoreA);
     if (!isDeepStrictEqual(row.team_elo ?? null, teamElo)) await teamMatchesRepo.update(client, row.id, { teamElo });
   }
   for (const team of teamRatings) {
-    const next = { tts: ratings.tts.get(team.id) ?? 1000, irl: ratings.irl.get(team.id) ?? 1000 };
-    if (next.tts !== team.tts || next.irl !== team.irl) await teamsRepo.setRatings(client, team.id, next);
+    const next = { tts: ratings.tts.get(team.id) ?? 1000, irl: ratings.irl.get(team.id) ?? 1000,
+      ...(hasCombined && { combined: ratings.combined.get(team.id) ?? 1000 }) };
+    if (Object.keys(next).some(track => next[track] !== team[track])) await teamsRepo.setRatings(client, team.id, next);
   }
 }
 

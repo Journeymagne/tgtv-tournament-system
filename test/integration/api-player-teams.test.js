@@ -62,31 +62,24 @@ test("team administration requires an administrator; leaderboard is public", asy
   assert.equal(administration.body.teams[0].memberCount, 2);
   const leaderboard = await guest.get("/api/leaderboards/teams");
   assert.equal(leaderboard.status, 200);
-  assert.equal(leaderboard.body.teams[0].rating, 1000);
-  assert.equal(leaderboard.body.teams[0].nameKey, undefined);
+  assert.deepEqual(leaderboard.body.teams, []); // provisional teams remain in the public directory
 });
 
-test("leaderboards sort every team by venue with stable ties and include archived teams", async () => {
-  await getPool().query(`INSERT INTO player_teams (slug, name, name_key, rating_tts, rating_irl)
-    SELECT 'extra-' || n, 'Extra ' || n, 'extra ' || n, 1000, 1000 FROM generate_series(1, 205) n`);
-  await getPool().query("UPDATE player_teams SET rating_tts = 1250, rating_irl = 950 WHERE id = $1", [team.id]);
-  await getPool().query("UPDATE player_teams SET rating_tts = 1100, rating_irl = 1200, archived_at = NOW() WHERE slug = 'extra-1'");
+test("provisional clubs do not enter ranked pagination, but remain in administration", async () => {
+  await getPool().query(`INSERT INTO player_teams (slug, name, name_key, rating_tts, rating_irl, rating_combined)
+    SELECT 'extra-' || n, 'Extra ' || n, 'extra ' || n, 1000, 1000, 1000 FROM generate_series(1, 205) n`);
+  await getPool().query("UPDATE player_teams SET rating_tts = 1100, rating_irl = 1200, rating_combined = 1260, archived_at = NOW() WHERE slug = 'extra-1'");
   const guest = createClient(server.baseUrl);
   for (const venue of ["tts", "irl", "combined", "invalid"]) {
     const response = await guest.get(`/api/leaderboards/teams?venue=${venue}&limit=100`);
-    assert.equal(response.status, 200); assert.equal(response.body.teams.length,100);
-    for(let page=2;page<=response.body.pagination.totalPages;page++)response.body.teams.push(...(await guest.get(`/api/leaderboards/teams?venue=${venue}&limit=100&page=${page}`)).body.teams);
-    assert.equal(response.body.teams.length, 206);
-    assert.equal(response.body.teams[0].slug, venue === "tts" ? team.slug : "extra-1");
-    const amber = response.body.teams.find((row) => row.id === team.id);
-    assert.equal(amber.rating, venue === "tts" ? 1250 : venue === "irl" ? 950 : 1200);
-    const tied = response.body.teams.filter((row) => row.rating === 1000);
-    assert.equal(tied[0].slug, "extra-10");
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.body.teams, []);
   }
   const administration = await admin.http.get("/api/admin/teams?limit=100");
   for(let page=2;page<=administration.body.pagination.totalPages;page++)administration.body.teams.push(...(await admin.http.get(`/api/admin/teams?limit=100&page=${page}`)).body.teams);
   assert.equal(administration.body.teams.length, 206);
   assert.equal(administration.body.teams.at(-1).slug, "extra-1");
+  assert.equal(administration.body.teams.at(-1).ratings.combined,1260);
 });
 
 test("an administrator outside a team edits all profile fields and removes its logo", async () => {

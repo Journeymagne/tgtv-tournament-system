@@ -41,7 +41,8 @@ test("player leaderboard offers team rankings without administrative tabs", () =
     assert.match(ui.content.innerHTML, /name="leaderboardSeason"/);
     assert.match(ui.content.innerHTML, /approved-ops-2025/);
     assert.equal(ui.content.innerHTML.match(/Approved Ops 2026/g).length, 1);
-    assert.match(ui.content.innerHTML, /<option value="" selected>Approved Ops 2026 · текущий<\/option>/);
+    assert.ok(ui.content.innerHTML.includes('<option value="" selected>\u0417\u0430 \u0432\u0441\u0451 \u0432\u0440\u0435\u043c\u044f</option>'));
+    assert.ok(ui.content.innerHTML.includes('<option value="approved-ops-2026">Approved Ops 2026</option>'));
     assert.doesNotMatch(ui.content.innerHTML, /Текущий рейтинг/);
     assert.doesNotMatch(ui.content.innerHTML, /kt21|approved-ops-2023/);
     assert.equal(ui.state.leaderboardTab, "teams");
@@ -85,7 +86,8 @@ test("a bookmarked current season opens the live leaderboard while older release
     `const tournamentSlugFromLocation = () => '', sharedChallengeTokenFromHash = () => ''; ${extract("appRouteFromHash")}; return appRouteFromHash;`
   )(ratingSeasons, isPreviousEdition, () => currentRatingSeason("2026-12-20"));
   for (const route of [["leaderboard"], ["leaderboard", "teams", "irl"], ["leaderboard", "tts"]]) {
-    assert.deepEqual(parse([...route, "season", "approved-ops-2026"]), parse(route));
+    if (route.includes("teams")) assert.equal(parse([...route, "season", "approved-ops-2026"]).leaderboardSeason, "approved-ops-2026");
+    else assert.deepEqual(parse([...route, "season", "approved-ops-2026"]), parse(route));
     assert.equal(parse([...route, "season", "approved-ops-2025"]).leaderboardSeason, "approved-ops-2025");
   }
 });

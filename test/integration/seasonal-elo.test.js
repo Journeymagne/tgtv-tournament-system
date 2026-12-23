@@ -64,22 +64,20 @@ test("native and historical boards reset personal Elo while team Elo crosses rel
     const asOf = t.mock.method(Date, "now", () => Date.parse("2025-10-01"));
     const liveTeam = (await live(true)).find(row => row.id === teams[0].id);
     const livePlayer = (await live(false)).find(row => row.id === userId);
-    assert.match(liveTeam.logoData, /^\/api\/team-logos\//);
-    assert.equal(teamSeason.teamHistory.find(r => r.teamId === liveTeam.id).logoData, liveTeam.logoData);
+    assert.equal(liveTeam, undefined);
+    assert.match(teamSeason.teamHistory.find(r => r.teamId === teams[0].id).logoData, /^\/api\/team-logos\//);
     assert.equal(livePlayer.avatarUrl, `/api/users/${userId}/avatar?v=avatar1`);
     assert.equal(personal.ratings.find(r => r.userId === userId).avatarUrl, livePlayer.avatarUrl);
-    assert.deepEqual(outcomes(liveTeam), [1, 1, 0, 0]);
+    assert.equal((await live(true)).length, 0);
     assert.deepEqual(outcomes(livePlayer), [2, 2, 0, 0]);
     assert.deepEqual(outcomes((await live(false, { venue: "tts" })).find(r => r.id === userId)), [1, 1, 0, 0]);
-    assert.deepEqual(outcomes((await live(true, { venue: "tts" })).find(r => r.id === teams[0].id)), [0, 0, 0, 0]);
-    for (const team of [true, false]) {
-      const [winner, loser] = team ? teams : players;
-      const byLoss = await live(team, { sort: "losses", direction: "desc", limit: 1 });
-      assert.equal(byLoss[0].id, loser.id);
-      const page2 = await live(team, { sort: "winRate", direction: "asc", limit: 1, page: 2 });
-      assert.equal(page2[0].id, winner.id);
-      assert.equal(page2[0].rank, team ? liveTeam.rank : livePlayer.rank);
-    }
+    assert.equal((await live(true, { venue: "tts" })).length, 0);
+    const [winner, loser] = players;
+    const byLoss = await live(false, { sort: "losses", direction: "desc", limit: 1 });
+    assert.equal(byLoss[0].id, loser.id);
+    const page2 = await live(false, { sort: "winRate", direction: "asc", limit: 1, page: 2 });
+    assert.equal(page2[0].id, winner.id);
+    assert.equal(page2[0].rank, livePlayer.rank);
     assert.deepEqual(Object.keys(personal).sort(), ["ratings", "seasons"]);
     assert.equal(personal.ratings.find(p => p.userId === userId && p.seasonId === "approved-ops-2025").end, 1031);
     assert.deepEqual(outcomes(personal.ratings.find(p => p.userId === players[1].id && p.seasonId === "approved-ops-2025")), [2, 0, 2, 0]);
@@ -92,13 +90,13 @@ test("native and historical boards reset personal Elo while team Elo crosses rel
     const drawn = await listSeasonRatings(client, { userId, seasonId: "approved-ops-2025" });
     assert.deepEqual(outcomes(drawn[0]), [2, 1, 0, 1]);
     assert.deepEqual(outcomes((await live(false)).find(r => r.id === userId)), [2, 1, 0, 1]);
-    assert.deepEqual(outcomes((await live(true)).find(r => r.id === teams[0].id)), [1, 0, 0, 1]);
+    assert.equal((await live(true)).length, 0);
     await client.query("ROLLBACK TO SAVEPOINT season_draw");
     asOf.mock.mockImplementation(() => Date.parse("2026-12-19"));
     assert.deepEqual(outcomes((await live(false)).find(r => r.id === userId)), [0, 0, 0, 0]);
-    const carried = (await live(true)).find(r => r.id === teams[0].id);
-    assert.deepEqual(outcomes(carried), [0, 0, 0, 0]);
-    assert.equal(carried.rating, 1031);
+    const carried = await require("../../src/db/repositories/player-teams").findById(client,teams[0].id);
+    assert.equal(carried.ratings.combined, 1031);
+    assert.equal((await live(true)).length, 0);
     asOf.mock.restore();
     const verify = async () => {
       await recalculateCompletedGameRatings(client, { asOf: "2025-10-01" });
