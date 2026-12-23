@@ -181,7 +181,10 @@ test('questions use the signed-in author; only moderators can reply', async () =
   const entryId = seed.entries.find(e => e.category === 'community').id;
   const { id } = await expect(player.http.request('POST', '/api/faq/entries/' + entryId + '/questions', { body: 'What happens in this case?' }), 201);
   await expect(other.http.request('PATCH', '/api/faq/questions/' + id, { reply: 'Use this ruling' }), 403);
-  await expect(moderator.http.request('PATCH', '/api/faq/questions/' + id, { reply: 'Use this ruling' }));
+  // A reply replaces the previous one, so it names the revision it was written against, as every other comment edit does.
+  await expect(moderator.http.request('PATCH', '/api/faq/questions/' + id, { reply: 'Use this ruling' }), 400);
+  await expect(moderator.http.request('PATCH', '/api/faq/questions/' + id, { reply: 'Use this ruling', revision: 1 }));
+  await expect(moderator.http.request('PATCH', '/api/faq/questions/' + id, { reply: 'A reply written against the question as it was', revision: 1 }), 409);
   const { questions } = await expect(client().request('GET', '/api/faq/entries/' + entryId + '/questions'));
   assert.equal(questions[0].author_id, player.id);
   assert.equal(questions[0].reply, 'Use this ruling');

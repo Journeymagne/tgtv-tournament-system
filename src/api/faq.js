@@ -181,8 +181,7 @@ async function question(client,id){
  const {rows:[q]}=await client.query('SELECT * FROM faq_questions WHERE id=$1 AND NOT hidden FOR UPDATE',[id]);
  if(!q)throw new HttpError(404,'Question not found');await publishedEntry(client,q.entry_id,'share');return q;
 }
-function questionRevision(q,value,required=false){
- if(value===undefined&&!required)return;
+function questionRevision(q,value){
  if(!Number.isSafeInteger(value)||value<1)throw new ValidationError('Invalid comment revision');
  if(value!==q.revision)throw new HttpError(409,'Комментарий уже изменён. Обнови обсуждение, чтобы продолжить.');
 }
@@ -191,7 +190,7 @@ async function updateQuestion({client,user,params,body}){
  const q=await question(client,params.questionId);
  if(body.body!==undefined){
   if(q.author_id!==user.id)throw new HttpError(403,'Можно изменять только свои комментарии.');
-  const message=text(body.body,'Comment',3,2000);questionRevision(q,body.revision,true);
+  const message=text(body.body,'Comment',3,2000);questionRevision(q,body.revision);
   await client.query('UPDATE faq_questions SET body=$2,updated_at=NOW(),revision=revision+1 WHERE id=$1',[q.id,message]);
  }else{
   moderator(user);const message=text(body.reply,'Reply',3,5000);questionRevision(q,body.revision);
@@ -205,12 +204,12 @@ async function updateQuestion({client,user,params,body}){
 async function removeQuestion({client,user,params,body}){
  const q=await question(client,params.questionId);
  if(q.author_id!==user.id&&!canModerate(user))throw new HttpError(403,'Можно удалять только свои комментарии.');
- questionRevision(q,body.revision,true);
+ questionRevision(q,body.revision);
  await client.query('UPDATE faq_questions SET hidden=TRUE,updated_at=NOW(),revision=revision+1 WHERE id=$1',[q.id]);
  await require('../notifications/publish').retract(client,'faq','faq_reply:'+q.id);return {ok:true};
 }
 async function removeReply({client,user,params,body}){
- moderator(user);const q=await question(client,params.questionId);questionRevision(q,body.revision,true);
+ moderator(user);const q=await question(client,params.questionId);questionRevision(q,body.revision);
  if(!q.reply)throw new HttpError(404,'Reply not found');
  await client.query(`UPDATE faq_questions SET reply='',replied_by=NULL,replied_at=NULL,
   reply_updated_at=NULL,revision=revision+1 WHERE id=$1`,[q.id]);
