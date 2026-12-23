@@ -102,7 +102,7 @@ async function insert(client, match) {
        CASE WHEN $10 THEN CASE WHEN $11 = 'sword_shield_classic' THEN 9 ELSE 2 END END, CASE WHEN $10 THEN 0 END, CASE WHEN $10 THEN NOW() END, $11, $12, $13, $14, $15) RETURNING *`,
     [match.tournamentId, match.roundId, match.roundNumber, match.bracketPosition, match.rosterAId,
       match.rosterBId, JSON.stringify(match.missions || null), match.tableIds || [], match.pairingVersion || 1, match.rosterBId == null, match.pairingType || "shield_sword",
-      match.captainPairingEnabled !== false, match.lineNumber || null, ["doubles", "wtc_doubles"].includes(match.pairingType) ? 2 : 3, match.scoringVersion || 1]
+      match.captainPairingEnabled !== false, match.lineNumber || null, match.teamSize === 4 ? 4 : ["doubles", "wtc_doubles"].includes(match.pairingType) ? 2 : 3, match.scoringVersion || 1]
   );
   return mapTeamMatch(rows[0]);
 }

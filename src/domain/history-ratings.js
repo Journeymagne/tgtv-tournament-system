@@ -125,7 +125,7 @@ function prepareHistory(input) {
       for (const board of match.boards || []) {
         if (boardKeys.has(board.key) || byKey.has(board.key)) throw new Error("Duplicate historical board " + board.key);
         boardKeys.add(board.key);
-        const overflow = event.teams && boards.length >= 3;
+        const overflow = event.teams && boards.length >= (event.teamSize === 4 ? 4 : 3);
         boards.push(normalize(board, fixture.playedAt, blockBoards || (overflow ? "unsupported-board-slot" : null)));
       }
       matches.push({ ...fixture, series: fixture.series || (!event.teams && boards.length > 0), boards });

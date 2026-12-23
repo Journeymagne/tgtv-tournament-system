@@ -30,14 +30,15 @@ async function addEntries(client, tournamentId, event) {
     if (event.teams) {
       if (!entry.teamId) throw new Error("Resolve the historical team before rating " + event.key);
       const members = entry.members || [];
+      const activeSlots = event.teamSize === 4 ? 4 : 3;
       const roster = await rosters.insert(client, {
         tournamentId, teamId: entry.teamId, name: entry.name, nameKey, seed,
         teamNameSnapshot: entry.name, status: "finished"
-      }, members.slice(0, 3).map((m, i) => ({ userId: m.userId || null, slot: i + 1, isProxy: m.isProxy,
+      }, members.slice(0, activeSlots).map((m, i) => ({ userId: m.userId || null, slot: i + 1, isProxy: m.isProxy,
         displayNameSnapshot: m.name, factionSnapshot: m.faction || "" })));
-      // Native pairings have three active slots. Keep any extra players as
+      // Keep extra players beyond the historical active slots as
       // historical members so their actual boards still point at their seats.
-      for (const m of members.slice(3)) {
+      for (const m of members.slice(activeSlots)) {
         const { rows: [extra] } = await client.query(`INSERT INTO tournament_team_roster_members
           (tournament_id,roster_id,user_id,slot,display_name_snapshot,faction_snapshot,is_proxy,joined_at,ended_at)
           VALUES ($1,$2,$3,1,$4,$5,$6,$7,$7) RETURNING *`,
@@ -131,7 +132,7 @@ function lookup(entries, side, match) {
 async function addTeam(client, context, entries, match, event) {
   const pair = [match.a, match.b].map(side => lookup(entries, side, match));
   const row = await teamMatches.insert(client, { ...context, rosterAId: pair[0].id, rosterBId: pair[1].id,
-    pairingType: event.pairingType, captainPairingEnabled: event.captainPairingEnabled });
+    pairingType: event.pairingType, captainPairingEnabled: event.captainPairingEnabled, teamSize: event.teamSize === 4 ? 4 : undefined });
   // A correction can supersede the source TP. Keep the original TP in the
   // protocol, but the native team replay reads the winner from these columns.
   const a = match.a.points, b = match.b.points;
@@ -177,8 +178,8 @@ async function addEvent(client, event, existingId) {
     rulesSummary: event.format || "", rulesLink: event.url || ""
   };
   const { id } = existingId ? await tournaments.update(client, existingId, details) : await tournaments.insert(client, details);
-  await client.query(`UPDATE tournaments SET history_key=$2,provider_id=$3,team_rating_policy=$4 WHERE id=$1`,
-    [id, event.key, event.providerId ?? null, event.teamRatingPolicy]);
+  await client.query(`UPDATE tournaments SET history_key=$2,provider_id=$3,team_rating_policy=$4,team_size=CASE WHEN $5 THEN 4 ELSE team_size END WHERE id=$1`,
+    [id, event.key, event.providerId ?? null, event.teamRatingPolicy, event.teams && event.teamSize === 4]);
   await client.query(`INSERT INTO history_events(history_key,tournament_id,payload) VALUES($1,$2,$3)
     ON CONFLICT(history_key) DO UPDATE SET payload=excluded.payload`, [event.key, id, event]);
   const { entries, finalResults } = await addEntries(client, id, event);
