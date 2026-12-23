@@ -3285,8 +3285,11 @@ function publicParticipantsList(participants) {
 
 function publicRoundsMarkup(rounds, tournament = {}) {
   if (!rounds.length) return `<div class="empty">${t("tournaments.matches.empty")}</div>`;
+  // One history for the whole render: building it per match is quadratic in the number of matches.
+  const data = { tournament, rounds };
+  data.pairingHistory = tournamentPairingHistory(data);
   return tournamentRoundsTabbedMarkup(rounds, (match) => publicMatchMarkup({ ...match,
-    pairingWarnings: individualPairingWarnings(match, { tournament, rounds }) }, tournament), tournament.id, tournament);
+    pairingWarnings: individualPairingWarnings(match, data) }, tournament), tournament.id, tournament);
 }
 
 function defaultTournamentRoundNumber(rounds = [], tournament = {}) {
@@ -9733,7 +9736,7 @@ async function openRosterProfile(rosterId, { navigate = true } = {}) {
 
 function wireRosterLinks(root = document) {
   root.querySelectorAll("[data-roster-profile-link]").forEach((button) => {
-    button.addEventListener("click", () => openRosterProfile(button.dataset.rosterProfileLink));
+    onLive(button, "click", () => openRosterProfile(button.dataset.rosterProfileLink));
   });
 }
 
@@ -12181,7 +12184,7 @@ function wireTeamTournamentControls(data, options = {}) {
     });
   });
   document.querySelectorAll("[data-team-match-undo]").forEach((button) => {
-    button.addEventListener("click", async () => {
+    onLive(button, "click", async () => {
       const resetsResults = button.dataset.resetsResults === "true";
       if (!await confirmAction({ message: t(resetsResults ? "teams.pairing.undoResultsConfirm" : "teams.pairing.undoConfirm"), confirmLabel: t("teams.pairing.undo") })) return;
       button.disabled = true;

@@ -553,23 +553,26 @@
   });
   window.addEventListener("beforeunload", event => { if (state.dirty) { event.preventDefault(); event.returnValue = ""; } });
   window.addEventListener("pagehide", () => { bootSequence++;  state.sequence++; state.ready = false; linkFlow.dispose(); linking = false; });
-  window.addEventListener("pageshow", event => { if (event.persisted) boot(); });
+  window.addEventListener("pageshow", event => { keepTelegramAppearance(); if (event.persisted) boot(); });
   window.addEventListener("kt:appearance", syncTheme);
   window.addEventListener("offline", () => showError(new Error(tr("Нет интернета. Показаны последние загруженные данные."))));
   window.addEventListener("online", () => { if (state.ready && !state.dirty && !state.busy) loadScreen({ silent: true, refresh: true }); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && state.ready && !state.dirty && !state.busy) loadScreen({ silent: true, refresh: true }); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    keepTelegramAppearance();
+    if (state.ready && !state.dirty && !state.busy) loadScreen({ silent: true, refresh: true });
+  });
   setInterval(() => { if (state.ready && !state.dirty && !state.busy && !document.hidden && !document.activeElement?.matches("input,select")) loadScreen({ silent: true, refresh: true }); }, 45000);
   if (initData) {
     tg.ready(); tg.expand();
     tg.BackButton?.onClick(() => { if (linking) { linkFlow.cancel(); return; } location.hash = "tournament"; });
     // Inside Telegram the app follows Telegram's colours and the bot's language.
     // The shared theme-boot.js restores the website's saved appearance whenever
-    // the window regains focus, so the Telegram one is applied again after it.
+    // the window regains focus, so the Telegram one is applied again after it,
+    // here and in the pageshow and visibilitychange handlers above.
     const followTelegram = () => { telegramTheme = tg.colorScheme === "light" ? "light" : "dark"; keepTelegramAppearance(); };
     tg.onEvent?.("themeChanged", followTelegram);
-    window.addEventListener("pageshow", keepTelegramAppearance);
     window.addEventListener("focus", keepTelegramAppearance);
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) keepTelegramAppearance(); });
     followTelegram();
   }
   const start = tg?.initDataUnsafe?.start_param || launch.get("tgWebAppStartParam") || "";

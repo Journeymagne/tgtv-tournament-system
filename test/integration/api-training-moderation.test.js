@@ -539,3 +539,18 @@ test('a course change pages through profiles and locks only the ones it updates'
     else assert.equal(row.rank_tier, before);
   }
 });
+
+test('reports spend a daily budget; a replayed report stays free and a refused one leaves the question in play', async () => {
+  const user = await actor();
+  await pool.query('INSERT INTO resource_quotas(user_id,limits,reason) VALUES($1,$2,$3)', [user.id, { trainingReportDay: 1 }, 'Small fixture boundary']);
+  const [first, second] = bank.questions, body = report(await current(first.id));
+  assert.equal((await request(`questions/${first.id}/report`, user, body)).status, 200);
+  assert.equal((await request(`questions/${first.id}/report`, user, body)).status, 200);
+  const refused = await fetch(`${origin}/api/training/questions/${second.id}/report`, { method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: user.cookie, 'X-Training-Account': String(user.id), 'X-CSRF-Token': user.csrf },
+    body: JSON.stringify(report(await current(second.id))) });
+  assert.equal(refused.status, 429);
+  assert.ok(Number(refused.headers.get('retry-after')) > 0);
+  assert.equal((await current(second.id)).status, 'active');
+  assert.equal((await current(first.id)).status, 'review');
+});

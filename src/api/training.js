@@ -169,6 +169,9 @@ async function report(ctx) {
     if (question.status === 'deleted') throw new HttpError(409, 'Вопрос уже удалён из пула.');
     if (ctx.body.questionVersion !== question.version || question.status === 'active' && ctx.body.questionRevision !== question.revision) throw new HttpError(409, 'Вопрос уже изменён модератором. Просмотрите актуальную версию.');
     const comment = validation.comment(ctx.body.comment);
+    // A report takes the question out of everyone's pool until a moderator decides,
+    // so one account may only withdraw a bounded number per day. Replays are free.
+    await require('../resources/quotas').spend(ctx.client, ctx.user.id, 'trainingReportDay', 86400);
     if (question.status === 'active') await store.syncAllJourneys(ctx.client, ctx.catalog);
     await catalogStore.event(ctx.client, question.id, ctx.user, 'report', comment, question, ctx.body.requestId);
     await ctx.client.query("UPDATE knowthykt.training_questions SET status='review',revision=revision+1,updated_at=NOW() WHERE id=$1", [question.id]);

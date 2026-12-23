@@ -1269,6 +1269,8 @@ function adminTournamentRoundsPanel(data) {
   if (!rounds.length) {
     return `<section class="admin-subpanel wide-panel"><div class="empty">${t("tournaments.matches.empty")}</div></section>`;
   }
+  // One history for the whole render: building it per match is quadratic in the number of matches.
+  const withHistory = data.pairingHistory ? data : { ...data, pairingHistory: tournamentPairingHistory(data) };
   return `
     <section class="admin-subpanel wide-panel">
       <div class="panel-header">
@@ -1277,7 +1279,7 @@ function adminTournamentRoundsPanel(data) {
           ${data.tournament?.status === "in_progress" ? `<p class="muted">${t("admin.tournament.rounds.hint")}</p>` : ""}
         </div>
       </div>
-      ${tournamentRoundsTabbedMarkup(rounds, match => adminTournamentMatchMarkup(match, data), data.tournament?.id, data.tournament)}
+      ${tournamentRoundsTabbedMarkup(rounds, match => adminTournamentMatchMarkup(match, withHistory), data.tournament?.id, data.tournament)}
     </section>
   `;
 }

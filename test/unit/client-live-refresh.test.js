@@ -185,3 +185,39 @@ test("my games, game status and admin live views poll; editing and static views 
   h.root.querySelector = () => null;
   assert.equal(h.target(), null);
 });
+
+// Live updates patch the DOM in place, so the same node is wired again after
+// every update. A handler added with addEventListener would then run once per
+// update that the page has received.
+function retainedNode(dataset) {
+  const handlers = new Set();
+  return {
+    dataset, isConnected: true, disabled: false,
+    addEventListener: (type, handler) => { if (type === "click") handlers.add(handler); },
+    removeEventListener: (type, handler) => { if (type === "click") handlers.delete(handler); },
+    click: () => Promise.all([...handlers].map(handler => handler()))
+  };
+}
+
+test("roster links wired on every live update open the roster once", async () => {
+  const link = retainedNode({ rosterProfileLink: "7" });
+  const opened = [];
+  const wire = new Function("onLive", "openRosterProfile",
+    `${source.match(/function wireRosterLinks\([^\n]*\) \{[\s\S]*?\n\}/)[0]}; return wireRosterLinks;`)(on, id => opened.push(id));
+  const root = { querySelectorAll: () => [link] };
+  wire(root); wire(root); wire(root);
+  await link.click();
+  assert.deepEqual(opened, ["7"]);
+});
+
+test("the pairing undo button wired on every live update sends one request", async () => {
+  const body = source.match(/document\.querySelectorAll\("\[data-team-match-undo\]"\)\.forEach\(\(button\) => \{[\s\S]*?\n  \}\);/)[0];
+  const button = retainedNode({ teamMatchUndo: "5", revision: "3", resetsResults: "false" });
+  const requests = [];
+  const wire = new Function("document", "onLive", "confirmAction", "t", "submitTeamPairingAction", "setMessage", "data", "options", body);
+  const run = () => wire({ querySelectorAll: () => [button] }, on, async () => true, key => key,
+    async (data, options, url, payload) => { requests.push([url, payload]); }, () => {}, { tournament: { id: 9 } }, {});
+  run(); run(); run();
+  await button.click();
+  assert.deepEqual(requests, [["/api/tournaments/9/team-matches/5/undo", { revision: 3, confirmResultsReset: false }]]);
+});

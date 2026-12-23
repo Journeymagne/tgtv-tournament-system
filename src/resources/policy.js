@@ -30,6 +30,7 @@ const definitions = {
   feedbackOpen: [10, 'Открытые обращения', 'Open feedback'],
   trainingHour: [10, 'Новые тренировки / час', 'New training sessions / hour'],
   trainingDay: [50, 'Новые тренировки / сутки', 'New training sessions / day'],
+  trainingReportDay: [20, 'Жалобы на вопросы тренажёра / сутки', 'Training question reports / day'],
   faqCreateDay: [20, 'Новые карточки FAQ / сутки', 'New FAQ entries / day'],
   achievementCreateDay: [20, 'Новые достижения / сутки', 'New achievements / day'],
   contentEditHour: [60, 'Правки FAQ и достижений / час', 'FAQ and achievement edits / hour']

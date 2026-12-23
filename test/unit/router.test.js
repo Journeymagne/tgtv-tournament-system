@@ -533,3 +533,32 @@ test("Blocker 2: тело запроса читается до получени�
 
   assert.deepEqual(calls, ["transaction"]);
 });
+
+test("JSON-тело, которое не является объектом, отдаёт 400 до обработчика", async () => {
+  let calls = 0;
+  const router = createRouter([
+    { method: "POST", path: "/api/echo", handler: async ({ body }) => { calls += 1; return { got: body.value ?? null }; } },
+    { method: "POST", path: "/api/raw", rawBody: true, handler: async ({ body }) => ({ bytes: body.length }) }
+  ], noDbDeps);
+  const server = http.createServer((req, res) => router(req, res));
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const post = async (path, body) => {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}${path}`, {
+      method: "POST", headers: { "content-type": "application/json" }, body
+    });
+    return { status: res.status, body: await res.json() };
+  };
+  try {
+    for (const body of ["null", "[1,2]", "\"text\"", "5", "true"]) {
+      const res = await post("/api/echo", body);
+      assert.equal(res.status, 400, body);
+      assert.equal(res.body.error, "Invalid request body", body);
+    }
+    assert.equal(calls, 0);
+    assert.deepEqual(await post("/api/echo", "{\"value\":1}"), { status: 200, body: { got: 1 } });
+    assert.deepEqual(await post("/api/echo", ""), { status: 200, body: { got: null } });
+    assert.deepEqual(await post("/api/raw", "null"), { status: 200, body: { bytes: 4 } });
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

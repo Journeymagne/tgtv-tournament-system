@@ -173,6 +173,11 @@ function createRouter(routes, deps) {
     // client, so it now runs first. Side effect: an unauthenticated caller
     // who also sends malformed JSON now sees 400 before 401 (was: reverse).
     const body = METHODS_WITH_BODY.has(route.method) ? await readBody(req, route.maxBodyBytes, route.rawBody) : {};
+    // Handlers read fields off the body. A JSON null, array or scalar would reach
+    // them as a TypeError and a 500 in every service that has no shape check of its own.
+    if (!route.rawBody && (body === null || typeof body !== "object" || Array.isArray(body))) {
+      throw new HttpError(400, "Invalid request body");
+    }
 
     // Persist linking budgets independently of the transaction that may reject a
     // password/proof. Cookie-based bootstrap retains its existing request rules.
