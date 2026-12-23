@@ -2540,7 +2540,7 @@ function preMatchResultBody(client, tournament, match, body, participants, optio
   return require("./pre-match").resultBody(client, game, body, tournament, participants, options);
 }
 
-async function submitResult({ client, user, params, body }) {
+async function submitResult({ client, user, params, body, omitView = false }) {
   const tournament = await requireTournament(client, params.id, { forUpdate: true });
   if (tournament.status !== TOURNAMENT_STATUSES.IN_PROGRESS) {
     throw new HttpError(409, "Tournament is not in progress");
@@ -2580,13 +2580,15 @@ async function submitResult({ client, user, params, body }) {
     after: updated,
     metadata: { confirmationRequired }
   });
+  if (omitView) return null;
   const freshTournament = await tournamentsRepo.findById(client, tournament.id);
   return fullView(client, freshTournament, user);
 }
 
 // Internal callers (the game routes, Mini App and bot) check the game revision
 // themselves. The tournament match routes require the match revision instead.
-async function confirmResult({ client, user, params, expectedMatchRevision }) {
+// They answer with the game, so they pass omitView and skip the tournament view.
+async function confirmResult({ client, user, params, expectedMatchRevision, omitView = false }) {
   const tournament = await requireTournament(client, params.id, { forUpdate: true });
   const manager = canManageTournament(user, tournament);
   if (tournament.status !== TOURNAMENT_STATUSES.IN_PROGRESS) {
@@ -2623,11 +2625,12 @@ async function confirmResult({ client, user, params, expectedMatchRevision }) {
     before: match,
     after: completed
   });
+  if (omitView) return null;
   const freshTournament = await tournamentsRepo.findById(client, tournament.id);
   return fullView(client, freshTournament, user);
 }
 
-async function rejectResult({ client, user, params, expectedMatchRevision }) {
+async function rejectResult({ client, user, params, expectedMatchRevision, omitView = false }) {
   const tournament = await requireTournament(client, params.id, { forUpdate: true });
   const manager = canManageTournament(user, tournament);
   const match = await requireMatch(client, tournament, params.matchId);
@@ -2654,7 +2657,7 @@ async function rejectResult({ client, user, params, expectedMatchRevision }) {
     before: match,
     after: updated
   });
-  return fullView(client, tournament, user);
+  return omitView ? null : fullView(client, tournament, user);
 }
 
 async function saveMatchResultAdmin({ client, user, params, body }) {

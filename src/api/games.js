@@ -66,9 +66,11 @@ async function tournamentRequest(client, game, context, action) {
   const match = await tournamentMatchesRepo.findById(client, game.sourceId);
   if (!match || match.gameId !== game.id) throw new HttpError(409, "Tournament game link is invalid");
   const tournaments = require("./tournaments");
+  // The caller answers with the game; the tournament view would be built and dropped.
   await tournaments[action]({
     ...context,
-    params: { ...context.params, id: match.tournamentId, matchId: match.id }
+    params: { ...context.params, id: match.tournamentId, matchId: match.id },
+    omitView: true
   });
   return viewOf(client, await gamesRepo.findById(client, game.id));
 }
