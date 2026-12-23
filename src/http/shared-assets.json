@@ -1,5 +1,5 @@
 {
-  "version": "shared-6fd4c3aba1ad",
+  "version": "shared-d9a45dfb36af",
   "assets": [
     "miniapp/app.js",
     "training/app.js",
@@ -55,6 +55,8 @@
     "telegram-account.js",
     "account-email.js",
     "training/changelog.js",
+    "miniapp/sorting.js",
+    "miniapp/link-flow.js",
     "companion-sites.js"
   ]
 }

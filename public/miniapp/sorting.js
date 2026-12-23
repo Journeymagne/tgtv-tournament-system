@@ -19,7 +19,12 @@
     }
     const order = tournament.pairingType === 'wtc_doubles' ? ['individual_wins', 'strength_of_schedule', 'total_vp', 'tac_op']
       : tournament.teamTiebreakerOrder ?? (tournament.pairingType === 'doubles' ? ['strength_of_schedule', 'total_vp'] : ['individual_wins', 'total_vp', 'tac_op']);
-    return order.map(key => teamMetricByTiebreaker[key]).filter(Boolean);
+    const metrics = order.map(key => teamMetricByTiebreaker[key]).filter(Boolean);
+    // The classic format scores each player, so its table always carries these four.
+    if (tournament.pairingType === 'sword_shield_classic') {
+      for (const key of ['individualWins', 'vpDiff', 'totalVp', 'tacOpPoints']) if (!metrics.includes(key)) metrics.push(key);
+    }
+    return metrics;
   }
   function sortRows(rows, view, fields, locale) {
     if (!view.key || !Object.hasOwn(fields, view.key)) return rows.slice();

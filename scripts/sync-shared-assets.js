@@ -18,7 +18,10 @@ const assets = [
   // These carried hand-written markers that were not changed with the file, so
   // browsers kept the previous copy for up to a week after a release.
   'miniapp/i18n.js', 'pairing-warnings.js', 'pairing-instructions.js', 'tierlist/tierlist.css', 'training/training.css',
-  'telegram-account.js', 'account-email.js', 'training/changelog.js'
+  'telegram-account.js', 'account-email.js', 'training/changelog.js',
+  // The Mini App page calls into these two: a browser that kept an old copy
+  // beside a new app.js would call a function the old copy does not have.
+  'miniapp/sorting.js', 'miniapp/link-flow.js'
 ];
 const versioned = [...assets, 'companion-sites.js'];
 const escaped = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

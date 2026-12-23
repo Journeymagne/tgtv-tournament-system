@@ -55,7 +55,11 @@ test('a team table shows the tie-breakers its tournament ranks by, in the order 
   const orders = [null, ['total_vp', 'individual_wins'], ['vp_diff', 'total_primary', 'tac_op'], ['strength_of_schedule', 'total_vp']];
   for (const pairingType of [null, 'sword_shield_classic', 'doubles', 'wtc_doubles']) for (const teamTiebreakerOrder of orders) {
     const tournament = { participantMode: 'team', pairingType, teamTiebreakerOrder };
-    assert.deepEqual(sorting.standingsMetrics(tournament), resolveTournamentOrder(tournament).map(key => field[key]), JSON.stringify(tournament));
+    const ranked = resolveTournamentOrder(tournament).map(key => field[key]);
+    // The classic format adds the figures of its player scoring that the order left out, as the website table does.
+    const shown = pairingType === 'sword_shield_classic'
+      ? [...ranked, ...['individualWins', 'vpDiff', 'totalVp', 'tacOpPoints'].filter(key => !ranked.includes(key))] : ranked;
+    assert.deepEqual(sorting.standingsMetrics(tournament), shown, JSON.stringify(tournament));
     for (const key of sorting.standingsMetrics(tournament)) assert.equal(sorting.columns.standings[key], 'number', key);
   }
   // A 3x3 roster has no strength of schedule: the column of zeros is gone.
