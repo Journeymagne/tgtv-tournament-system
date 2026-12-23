@@ -316,3 +316,34 @@ test("аватар неизвестного игрока даёт 404, а не �
     /not found/i
   );
 });
+
+test("изменение Elo в чужом и своём профиле — одно число по общему рейтингу", async () => {
+  const tts = await gamesRepo.insert(client, { challengeId: null, playerIds: [alpha.id, bravo.id] });
+  const irl = await gamesRepo.insert(client, { challengeId: null, playerIds: [alpha.id, bravo.id] });
+  const legacy = await gamesRepo.insert(client, { challengeId: null, playerIds: [alpha.id, bravo.id] });
+  await gamesRepo.insert(client, { challengeId: null, playerIds: [alpha.id, bravo.id] });
+  // The venue track and the combined track move by different amounts once a
+  // player has games on both venues.
+  await gamesRepo.saveFinalResult(client, tts.id, {
+    result: { winnerId: alpha.id, scores: {} },
+    elo: { [alpha.id]: { delta: 16 }, [bravo.id]: { delta: -16 },
+      combined: { [alpha.id]: { delta: 16 }, [bravo.id]: { delta: -16 } } }
+  });
+  await gamesRepo.saveFinalResult(client, irl.id, {
+    result: { winnerId: alpha.id, scores: {} },
+    elo: { [alpha.id]: { delta: 16 }, [bravo.id]: { delta: -16 },
+      combined: { [alpha.id]: { delta: 8 }, [bravo.id]: { delta: -8 } } }
+  });
+  // A game rated before the combined track existed counts its only delta.
+  await gamesRepo.saveFinalResult(client, legacy.id, {
+    result: { winnerId: bravo.id, scores: {} },
+    elo: { [alpha.id]: { delta: -5 }, [bravo.id]: { delta: 5 } }
+  });
+
+  const profile = await api.profile({ client, user: bravo, params: { id: String(alpha.id) } });
+  const own = await require("../../src/api/auth").me({ client, user: alpha });
+  const expected = { matches: 3, wins: 2, draws: 0, losses: 1, eloDelta: 19, winRate: 67 };
+  assert.deepEqual(profile.stats, expected);
+  assert.deepEqual(own.stats, expected);
+  assert.equal(own.games.length, 4, "the open game is listed but not counted");
+});

@@ -203,3 +203,13 @@ test("the first route after boot reuses the account boot has just loaded", async
   await make(false)({ view: "play" });
   assert.equal(refreshes, 2);
 });
+
+test("the own profile shows the Elo change the server counted, not a sum of its own", () => {
+  const state = { me: { id: 7 }, challenges: [], myStats: { matches: 1, eloDelta: 9 },
+    games: [{ status: "completed", result: { winnerId: 7 }, elo: { 7: { delta: 16 }, combined: { 7: { delta: 12 } } } }] };
+  const stats = new Function("state", `${sourceOf("getProfileStats")}; return getProfileStats;`)(state);
+  assert.equal(stats().eloDelta, 9);
+  assert.equal(stats().wins, 1);
+  state.myStats = null;
+  assert.equal(stats().eloDelta, 0);
+});

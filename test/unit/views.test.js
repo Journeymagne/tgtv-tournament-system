@@ -105,3 +105,15 @@ test("challengeProgressView сохраняет прежнюю форму отв�
   assert.equal(view.tracks.classified.user.id, 1);
   assert.equal(view.tracks.allKillTeam.user.id, 1);
 });
+
+test("playerStats counts the combined delta, falls back to the only delta of an old game and skips unrated games", () => {
+  const { playerStats } = require("../../src/api/views");
+  const games = [
+    { result: { winnerId: 7 }, elo: { 7: { delta: 16 }, 9: { delta: -16 }, combined: { 7: { delta: 9 }, 9: { delta: -9 } } } },
+    { result: { winnerId: 9 }, elo: { 7: { delta: -12 }, 9: { delta: 12 } } },
+    { result: { winnerId: null }, elo: null },
+    { result: { winnerId: 7 }, elo: { 7: { delta: 4 }, combined: { 7: { delta: 0 } } } }
+  ];
+  assert.deepEqual(playerStats(games, 7), { matches: 4, wins: 2, draws: 1, losses: 1, eloDelta: -3, winRate: 50 });
+  assert.deepEqual(playerStats([], 7), { matches: 0, wins: 0, draws: 0, losses: 0, eloDelta: 0, winRate: 0 });
+});

@@ -123,6 +123,25 @@ function challengeProgressView(games, user) {
   return { ...classified, tracks: { classified, allKillTeam } };
 }
 
+// The profile strip of a player, for their own profile and for anyone else's.
+// "Elo change" follows the rating printed beside it, the combined one; a game
+// rated before that track existed has a single delta, which counts as is.
+function playerStats(completedGames, userId) {
+  const wins = completedGames.filter((game) => game.result?.winnerId === userId).length;
+  const draws = completedGames.filter((game) => game.result && !game.result.winnerId).length;
+  const losses = completedGames.filter(
+    (game) => game.result?.winnerId && game.result.winnerId !== userId
+  ).length;
+  const eloDelta = completedGames.reduce(
+    (sum, game) => sum + Number(game.elo?.combined?.[userId]?.delta ?? game.elo?.[userId]?.delta ?? 0),
+    0
+  );
+  const winRate = completedGames.length
+    ? Math.round((wins / completedGames.length) * 100)
+    : 0;
+  return { matches: completedGames.length, wins, draws, losses, eloDelta, winRate };
+}
+
 function userSummary({ user, hasAdmin, challenges, games, teamPairings = [], people }) {
   return {
     user: { ...publicUser(user), bcpEmail: user.bcpEmail || "", isSuperAdmin: Boolean(user.isSuperAdmin),
@@ -133,7 +152,8 @@ function userSummary({ user, hasAdmin, challenges, games, teamPairings = [], peo
     hasAdmin,
     challenges: challenges.map((challenge) => challengeView(challenge, people)),
     games: games.map((game) => gameView(game, people)),
-    teamPairings
+    teamPairings,
+    stats: playerStats(games.filter((game) => game.status === "completed"), user.id)
   };
 }
 
@@ -146,22 +166,9 @@ function publicProfileSummary({
   adminPendingGames,
   allGamesForProgress
 }) {
-  const wins = completedGames.filter((game) => game.result?.winnerId === user.id).length;
-  const draws = completedGames.filter((game) => game.result && !game.result.winnerId).length;
-  const losses = completedGames.filter(
-    (game) => game.result?.winnerId && game.result.winnerId !== user.id
-  ).length;
-  const eloDelta = completedGames.reduce(
-    (sum, game) => sum + Number(game.elo?.[user.id]?.delta || 0),
-    0
-  );
-  const winRate = completedGames.length
-    ? Math.round((wins / completedGames.length) * 100)
-    : 0;
-
   return {
     user: publicUser(user),
-    stats: { matches: completedGames.length, wins, draws, losses, eloDelta, winRate },
+    stats: playerStats(completedGames, user.id),
     challengeProgress: challengeProgressView(allGamesForProgress, user),
     activeMatchup: {
       game: activeGame ? gameView(activeGame, people) : null,
@@ -405,6 +412,7 @@ module.exports = {
   feedbackView,
   challengeProgressView,
   userSummary,
+  playerStats,
   publicProfileSummary,
   tournamentSummaryView,
   tournamentDetailView,

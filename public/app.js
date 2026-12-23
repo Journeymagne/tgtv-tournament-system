@@ -35,6 +35,7 @@ const app = document.querySelector("#app");
 
 const state = {
   me: null,
+  myStats: null,
   hasAdmin: false,
   view: "play",
   administrationContext: false,
@@ -254,6 +255,7 @@ function applyLiveRefresh(target, data) {
     renderTeamPairing(true);
   } else if (target.kind === "play") {
     Object.assign(state, target.project(data));
+    if (data.stats) state.myStats = data.stats;
     renderPlay(true);
   } else if (target.kind === "game" && data.game) {
     const index = state.allGames.findIndex((game) => String(game.id) === String(data.game.id));
@@ -1329,6 +1331,7 @@ async function refresh({ awaitNotifications = true } = {}) {
   if (canOpenAdministration()) await loadAdminUi();
   state.challenges = data.challenges || [];
   state.games = data.games || [];
+  state.myStats = data.stats || null;
   state.teamPairings = data.teamPairings || [];
   if (!state.me) resetNotifications();
   else if (awaitNotifications) await loadNotifications();
@@ -4531,6 +4534,7 @@ async function logout() {
   window.KTCompanion?.setUser(null);
   window.KTCompanion?.changed();
   state.me = null;
+  state.myStats = null;
   state.view = "play";
   state.sharedChallengeTokenHandled = "";
   state.adminPasswordReset = null;
@@ -4990,6 +4994,8 @@ function tieBreakerLabel(value) {
   }[value] || t("tournaments.tiebreaker.title");
 }
 
+let profileStatsAskedFor = -1;
+
 function getProfileStats() {
   const completedGames = state.games.filter((game) => game.status === "completed");
   const openGames = state.games.filter((game) => ["open", "pending_confirmation"].includes(game.status));
@@ -4998,10 +5004,8 @@ function getProfileStats() {
   const wins = completedGames.filter((game) => game.result?.winnerId === state.me?.id).length;
   const draws = completedGames.filter((game) => game.result && !game.result.winnerId).length;
   const losses = completedGames.filter((game) => game.result?.winnerId && game.result.winnerId !== state.me?.id).length;
-  const eloDelta = completedGames.reduce(
-    (sum, game) => sum + Number(game.elo?.combined?.[state.me?.id]?.delta ?? game.elo?.[state.me?.id]?.delta ?? 0),
-    0
-  );
+  // Counted by the server, the same figure a visitor of this profile is shown.
+  const eloDelta = Number(state.myStats?.eloDelta ?? 0);
   const winRate = completedGames.length ? Math.round((wins / completedGames.length) * 100) : 0;
   return { completedGames, openGames, pendingIncoming, pendingOutgoing, wins, draws, losses, eloDelta, winRate };
 }
@@ -5478,6 +5482,14 @@ function renderProfile() {
     }).catch(() => {});
   }
   const stats = getProfileStats();
+  // A result confirmed while its game was open is already in the list above; the
+  // figures the server counts arrive with the next account refresh, asked for here.
+  const played = stats.completedGames.length;
+  if (!state.myStats || state.myStats.matches === played) profileStatsAskedFor = -1;
+  else if (profileStatsAskedFor !== played) {
+    profileStatsAskedFor = played;
+    refresh().then(() => { if (state.view === "profile") renderShell(); }).catch(() => {});
+  }
   const recentGames = stats.completedGames.slice(0, 5);
   const latestActiveMatchmaking = latestActiveMatchmakingItem(stats);
   const challengeProgress = ownChallengeProgress();
@@ -5930,6 +5942,7 @@ async function updateProfile(body, successMessage) {
     state.me = data.user;
     state.challenges = data.challenges || [];
     state.games = data.games || [];
+    if (data.stats) state.myStats = data.stats;
     if (Object.hasOwn(body, "name")) {
       state.teamProfile = null;
       state.rosterProfile = null;
