@@ -2860,17 +2860,6 @@ function tournamentFormatLabel(tournament) {
   return `${format} · ${t("tournaments.factions.tag", { count: tournament?.factionCount || 1 })}${tournament?.customAllowed ? " · " + t("tournaments.factions.customAllowedBadge") : ""}`;
 }
 
-function tournamentFormatSummary(tournament) {
-  if (tournament?.participantMode !== "team") return tournamentFormatLabel(tournament);
-  return [
-    t("tournaments.participantMode.team"),
-    t(teamSizeFor(tournament) === 2 ? "doubles.teamSize" : "tournaments.teamVariant.teamsOfThree"),
-    t(tournament.pairingType === "wtc_doubles" ? "wtcDoubles.name" : tournament.pairingType === "doubles" ? "doubles.name" : tournament.pairingType === "sword_shield_classic" ? "classic.name" : "tournaments.pairingType.shieldSword"),
-    t("tournaments.factions.tag", { count: tournament.factionCount || 1 }),
-    ...(tournament.customAllowed ? [t("tournaments.factions.customAllowedBadge")] : [])
-  ].join(" · ");
-}
-
 function tournamentMatchStatusLabel(status, tournament, roundNumber) {
   if (status === "not_ready" && tournament?.status === "registration_closed" && roundNumber === 1) {
     return t("admin.roundSetup.awaitingStart");
@@ -6547,34 +6536,6 @@ function statisticsPlayerKey(player, game) {
   const userId = Number(player.userId === undefined && game.sourceType === "challenge" ? player.id : player.userId);
   if (!player.isProxy && player.hasProfile !== false && Number.isSafeInteger(userId) && userId > 0) return "user:" + userId;
   return JSON.stringify(["guest", game.sourceType, game.tournament?.id ?? "game:" + game.id, player.id, player.name || "Player"]);
-}
-
-function matchStatisticsColumns() {
-  return [["player", t("games.filter.playerLabel") + " / A"], ["opponent", t("stats.column.opponent") + " / B"],
-    ["round", t("stats.sort.round")], ["table", t("stats.sort.table")], ["line", t("stats.sort.line")],
-    ["score", t("stats.sort.score")], ["opponentScore", t("stats.sort.opponentScore")],
-    ["tp", t("stats.sort.tp")], ["opponentTp", t("stats.sort.opponentTp")],
-    ["gp", t("stats.sort.gp")], ["opponentGp", t("stats.sort.opponentGp")],
-    ["completed", t("stats.sort.completed")], ["status", t("stats.sort.status")],
-    ["killzone", t("stats.sort.killzone")], ["critOp", t("stats.sort.critOp")], ["layout", t("stats.sort.layout")]];
-}
-
-function matchStatisticsValues(match) {
-  const a = match.participantA || {}, b = match.participantB || {};
-  const result = match.result || match.pendingResult?.result;
-  const own = result?.scoresByParticipantId?.[a.id] ?? result?.scores?.[a.resultKey ?? a.userId ?? -a.id];
-  const other = result?.scoresByParticipantId?.[b.id] ?? result?.scores?.[b.resultKey ?? b.userId ?? -b.id];
-  const mission = match.mission || result?.killzone || {}, progress = match.progress || {};
-  const teamScore = match.phase === "completed" || progress.completed > 0;
-  return { player: match.rosterA?.name || a.displayName, opponent: match.rosterB?.name || b.displayName,
-    round: match.roundNumber, table: match.table?.tableNumber, line: match.lineNumber,
-    score: own?.total ?? match.scoring?.totalVpA, opponentScore: other?.total ?? match.scoring?.totalVpB,
-    tp: teamScore ? match.teamTournamentPointsA ?? progress.tpA : null,
-    opponentTp: teamScore ? match.teamTournamentPointsB ?? progress.tpB : null,
-    gp: teamScore ? match.teamGamePointsA ?? progress.gpA : null,
-    opponentGp: teamScore ? match.teamGamePointsB ?? progress.gpB : null,
-    completed: progress.completed ?? (match.games ? match.games.filter(link => link.game?.status === "completed").length : null),
-    status: match.status || match.phase, killzone: mission.killzone, critOp: mission.critOp, layout: mission.layout };
 }
 
 function serverSortState(id) {

@@ -10,15 +10,14 @@ function load(name) {
   return new Function(`${body}; return ${name};`)();
 }
 
-test("shared player lookup matches User administration for partial nicknames", () => {
+test("shared player lookup finds partial nicknames in any case and treats punctuation literally", () => {
   const matches = load("userSearchMatches");
-  const adminFilter = load("filterAdminUsers");
   const users = [
     { id: 1, name: "Thunder.Fox" }, { id: 2, name: "Громовой Волк" },
     { id: 3, name: "Night [Owl]" }, { id: 4, name: "Other" }
   ];
-  for (const query of ["", "  THUNDER  ", "воЛК", "[owl]", ".", "not found"]) {
-    assert.deepEqual(users.filter(user => matches(user.name, query)), adminFilter(users, query));
+  for (const [query, ids] of [["", [1, 2, 3, 4]], ["  THUNDER  ", [1]], ["воЛК", [2]], ["[owl]", [3]], [".", [1]], ["not found", []]]) {
+    assert.deepEqual(users.filter(user => matches(user.name, query)).map(user => user.id), ids, query);
   }
 });
 

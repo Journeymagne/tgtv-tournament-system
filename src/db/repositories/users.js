@@ -95,6 +95,9 @@ async function listLeaderboard(client, venueMode = "combined", query = "", pagin
 
 async function listWithGameCounts(client, query = new URLSearchParams()) {
   const term = String(query.get('q') || '').trim().toLowerCase().slice(0,200);
+  // Players type their Telegram contact as a username, "@username" or a t.me
+  // link, and so does the administrator who looks for them: compare the bare username.
+  const username = term.replace(/^(?:https?:\/\/)?(?:t\.me\/)?@?/, '').replace(/\/$/, '');
   const mode = query.get('access') || '';
   if (!['', 'special'].includes(mode)) throw new (require('../../http/io').ValidationError)('Invalid access filter');
   const owner = 'EXISTS (SELECT 1 FROM tournaments t WHERE t.owner_user_id=users.id AND t.provider_id IS NULL)';
@@ -105,8 +108,8 @@ async function listWithGameCounts(client, query = new URLSearchParams()) {
     ${owner} AS has_owned_tournaments,${organizationOwner} AS has_owned_organizations,${judge} AS has_judge_assignments,
     (SELECT count(*)::int FROM games WHERE status='completed' AND player_ids @> ARRAY[users.id]) AS games_played
     FROM users WHERE ($1='' OR strpos(lower(name),$1)>0 OR strpos(lower(COALESCE(register_nickname,'')),$1)>0
-      OR strpos(lower(COALESCE(telegram_contact,'')),$1)>0) AND (NOT $2::boolean OR (${special}))
-    ORDER BY rating_tts DESC,name,id`, [term, mode === 'special'], query);
+      OR ($3<>'' AND strpos(lower(COALESCE(telegram_contact,'')),$3)>0)) AND (NOT $2::boolean OR (${special}))
+    ORDER BY rating_tts DESC,name,id`, [term, mode === 'special', username], query);
   return Object.assign(result.rows.map(row => ({...mapUser(row),gamesPlayed:row.games_played,
     isFAQModerator:Boolean(row.is_faq_moderator),hasOwnedTournaments:Boolean(row.has_owned_tournaments),
     hasOwnedOrganizations:Boolean(row.has_owned_organizations),hasJudgeAssignments:Boolean(row.has_judge_assignments)})), {pagination:result.pagination});

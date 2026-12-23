@@ -16,14 +16,14 @@ function extract(name) {
 
 function harness(state = {}) {
   const content = { innerHTML: "" };
-  const helpers = ["escapeHtml", "pageTabs", "paginate", "remotePage", "paginationMarkup", "teamsTable", "filterAdminTeams", "renderTop", "adminTeamsPanel"];
+  const helpers = ["escapeHtml", "pageTabs", "paginate", "remotePage", "paginationMarkup", "teamsTable", "renderTop", "adminTeamsPanel"];
   const factory = new Function("state", "document", "t", "plural", "avatarMarkup", `
     const LEADERBOARD_PAGE_SIZE = 20;
     const wirePageTabs = () => {}, wireVenueTabs = () => {}, wirePaginationControls = () => {}, wireTeamLinks = () => {}, wireLeaderboardProfiles = () => {}, wireLeaderboardSearch = () => {}, wireAdminUserControls = () => {};
     const venueTabs = () => '', usersTable = () => 'player rows', adminUsersPanel = () => 'user admin';
     ${require("../helpers/statistics-client-source")}
     ${helpers.map(extract).join("\n")}
-    return { pageTabs, renderTop, teamsTable, filterAdminTeams, adminTeamsPanel };
+    return { pageTabs, renderTop, teamsTable, adminTeamsPanel };
   `);
   return { ...factory(state, { querySelector: () => content }, (key) => key, (key) => key, () => "logo"), content, state };
 }
@@ -54,14 +54,6 @@ test("team ranking keeps global ranks across pages and escapes team names", () =
   assert.match(html, /&lt;img/);
   assert.match(html, /data-pagination-target="team-leaderboard"/);
   assert.match(html, /<td>1080<\/td>/);
-});
-
-test("admin team search supports Russian names and archived teams", () => {
-  const teams = [{ name: "Громовая Стража", archivedAt: "2026-09-01" }, { name: "Amber Guard" }];
-  const ui = harness();
-  assert.deepEqual(ui.filterAdminTeams(teams, "  ГРОМ  "), [teams[0]]);
-  assert.deepEqual(ui.filterAdminTeams(teams, "GUARD"), [teams[1]]);
-  assert.equal(ui.filterAdminTeams(teams, ""), teams);
 });
 
 test("team leaderboard venue and administration links round-trip through routing", () => {

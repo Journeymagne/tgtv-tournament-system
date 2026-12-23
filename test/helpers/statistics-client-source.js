@@ -4,7 +4,7 @@ const source = fs.readFileSync(path.join(__dirname, '../../public/app.js'), 'utf
 // Existing client tests evaluate selected classic-script functions. Include their
 // real sorting dependencies, with an isolated state when the fixture has none.
 const names = ['statisticsSortState', 'sortStatisticsRows', 'statisticsListControls', 'gameStatisticsColumns',
-  'gameStatisticsValues', 'matchStatisticsColumns', 'matchStatisticsValues', 'serverSortState',
+  'gameStatisticsValues', 'serverSortState',
   'serverSortHeader', 'statisticsSortQuery', 'compareStatValues', 'statSortNumber', 'statisticsSortScope'];
 module.exports = `
 var FACTION_RANKING_MIN_GAMES = ${require('../../public/game-data').FACTION_RANKING_MIN_GAMES};

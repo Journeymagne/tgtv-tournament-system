@@ -403,3 +403,26 @@ test("concurrent team deletions produce one success and one not found", async ()
   assert.deepEqual(responses.map((response) => response.status).sort(), [200, 404]);
   assert.equal((await getPool().query("SELECT id FROM player_team_audit_events WHERE event_type = 'team_delete'")).rowCount, 1);
 });
+
+test("administration search runs on the server: Russian and archived teams, players by nickname or Telegram username", async () => {
+  await getPool().query(`INSERT INTO player_teams (slug, name, name_key, rating_tts, rating_irl, archived_at)
+    VALUES ('thunder', 'Громовая Стража', 'громовая стража', 1000, 1000, NOW())`);
+  const teams = async q => (await admin.http.get("/api/admin/teams?q=" + encodeURIComponent(q))).body.teams.map(row => row.slug);
+  assert.deepEqual(await teams("  ГРОМ  "), ["thunder"]);
+  assert.deepEqual(await teams("GUARD"), [team.slug]);
+  assert.equal((await teams("")).length, 2);
+
+  await getPool().query("UPDATE users SET telegram_contact = CASE id WHEN $1 THEN 'https://t.me/Thunder_Fox/' WHEN $2 THEN 'night_owl' ELSE telegram_contact END",
+    [member.id, outsider.id]);
+  await getPool().query("UPDATE users SET name = 'Громовой Волк' WHERE id = $1", [leader.id]);
+  const users = async q => (await admin.http.get("/api/admin/users?q=" + encodeURIComponent(q))).body.users.map(row => row.id).sort((a, b) => a - b);
+  assert.deepEqual(await users("волк"), [leader.id]);
+  assert.deepEqual(await users("  OUTSIDER "), [outsider.id]);
+  // A Telegram username is found however the player or the administrator wrote it.
+  for (const query of ["thunder_fox", "@Thunder_Fox", "t.me/thunder_fox", "https://t.me/@thunder_fox/"]) {
+    assert.deepEqual(await users(query), [member.id], query);
+  }
+  assert.deepEqual(await users("@night_owl"), [outsider.id]);
+  assert.deepEqual(await users("@"), []);
+  assert.equal((await users("")).length, 4);
+});

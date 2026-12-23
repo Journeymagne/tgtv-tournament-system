@@ -300,11 +300,6 @@ async function loadAdminTeams() {
   state.adminTeams = data.teams || []; state.adminTeamsPagination = data.pagination;
 }
 
-function filterAdminTeams(teams, query) {
-  const search = String(query || "").trim().toLocaleLowerCase();
-  return search ? teams.filter((team) => team.name.toLocaleLowerCase().includes(search)) : teams;
-}
-
 function adminTeamsPanel() {
   return `<section class="card panel">
     <div class="panel-header"><div><h2>${t("teams.admin.title")}</h2><p class="muted">${t("teams.admin.hint")}</p></div></div>
@@ -1343,18 +1338,6 @@ function adminActiveGamesPanel() {
       </div>
     </section>
   `;
-}
-
-function filterAdminUsers(users, query) {
-  const normalizedQuery = String(query || "").trim().toLocaleLowerCase();
-  if (!normalizedQuery) return users;
-  const telegramUsername = (value) => String(value || "").trim().toLocaleLowerCase()
-    .replace(/^(?:https?:\/\/)?(?:t\.me\/)?@?/, "").replace(/\/$/, "");
-  const telegramQuery = telegramUsername(normalizedQuery);
-  return users.filter((user) =>
-    String(user.name || "").toLocaleLowerCase().includes(normalizedQuery) ||
-    (telegramQuery && telegramUsername(user.telegramContact).includes(telegramQuery))
-  );
 }
 
 function adminTeamRostersContent(data) {

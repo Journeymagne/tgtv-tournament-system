@@ -80,15 +80,6 @@ test('card sorting uses raw names, dates and numeric scores without mutating inp
   assert.deepEqual(games.map(game => game.id), [1, 2]);
 });
 
-test('round card sorting reads side scores and team points while leaving match order intact', () => {
-  const ui = client(['sortStatisticsRows', 'compareStatValues', 'statSortNumber', 'matchStatisticsValues']);
-  const matches = [{ id: 1, phase: 'completed', rosterA: { name: 'Z' }, rosterB: { name: 'A' }, teamTournamentPointsA: 0,
-    teamGamePointsA: 12, teamGamePointsB: 20 }, { id: 2, phase: 'completed', rosterA: { name: 'A' }, rosterB: { name: 'Z' },
-    teamTournamentPointsA: 2, teamGamePointsA: 30, teamGamePointsB: 10 }];
-  assert.deepEqual(ui.sortStatisticsRows(matches, { key: 'tp', dir: 'desc' }, ui.matchStatisticsValues).map(row => row.id), [2, 1]);
-  assert.deepEqual(matches.map(row => row.id), [1, 2]);
-});
-
 test('nested team games sort recorded result keys even when player views are absent', () => {
   const ui = client(['gameStatisticsValues']);
   const values = ui.gameStatisticsValues({ resultPlayerIds: [-11, -22], playerIds: [11, 22],
