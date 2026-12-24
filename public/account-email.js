@@ -23,11 +23,9 @@
       verifyAction: "Подтвердить адрес", verified: "Почта подтверждена. Для восстановления доступа используйте этот адрес.",
       reset: "Новый пароль", resetAction: "Сохранить новый пароль", resetDone: "Пароль изменён. Все прежние сеансы завершены. Войдите с новым паролем.",
       mismatch: "Пароли не совпадают.", expired: "Ссылка недействительна или истекла. Запросите новое письмо.",
-      disabled: "Почтовый сервис ещё не включён. Вход по имени и паролю продолжает работать.",
       cancelled: "Запрос на смену адреса отменён.", error: "Не удалось выполнить запрос. Попробуйте ещё раз.",
-      network: "Не удалось связаться с сервером. Проверьте соединение.", wrongPassword: "Текущий пароль неверен.",
-      invalidEmail: "Введите корректный адрес почты.", tooMany: "Слишком много запросов. Попробуйте через 15 минут.",
-      already: "Этот адрес уже подтверждён.", invalidPassword: "Пароль должен содержать от 6 до 256 символов.",
+      network: "Не удалось связаться с сервером. Проверьте соединение.",
+      tooMany: "Слишком много запросов. Попробуйте через 15 минут.",
       busy: "Подождите…", admin: "Состояние отправки", adminHint: "Очередь и последние ошибки отправки. Данные получателей скрыты."
     },
     en: {
@@ -49,11 +47,9 @@
       verifyAction: "Confirm address", verified: "Email confirmed. You can now use this address to recover access.",
       reset: "New password", resetAction: "Save new password", resetDone: "Password changed. All previous sessions have ended. Sign in with your new password.",
       mismatch: "Passwords do not match.", expired: "This link is invalid or expired. Request a new email.",
-      disabled: "Email is not enabled yet. You can still sign in with your name and password.",
       cancelled: "The email change request was cancelled.", error: "Request failed. Please try again.",
-      network: "Could not reach the server. Check your connection.", wrongPassword: "Current password is incorrect.",
-      invalidEmail: "Enter a valid email address.", tooMany: "Too many requests. Please try again in 15 minutes.",
-      already: "This email address is already confirmed.", invalidPassword: "Password must contain 6 to 256 characters.",
+      network: "Could not reach the server. Check your connection.",
+      tooMany: "Too many requests. Please try again in 15 minutes.",
       busy: "Please wait…", admin: "Delivery status", adminHint: "Queue and recent sending failures. Recipient details are hidden."
     }
   };
@@ -74,13 +70,8 @@
     catch { throw Error(t("network")); }
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const messages = {
-        "Current password is incorrect": "wrongPassword", "Enter a valid email address": "invalidEmail",
-        "This link is invalid or expired. Request a new email": "expired", "Passwords do not match": "mismatch",
-        "This email address is already confirmed": "already", "Password must contain 6 to 256 characters": "invalidPassword",
-        "Email service is not enabled yet": "disabled", "You need to sign in": "needLogin"
-      };
-      throw Error(response.status === 429 ? t("tooMany") : t(messages[data.error] || "error"));
+      // The server answers in the language of the page.
+      throw Error(response.status === 429 ? t("tooMany") : response.status < 500 && data.error || t("error"));
     }
     return data;
   }

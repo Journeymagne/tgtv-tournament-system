@@ -51,8 +51,7 @@ form.addEventListener('submit',async event=>{
   const response=await fetch(mode==='register'?'/api/register':'/api/login',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const result=await response.json().catch(()=>({}));
   if(!response.ok){
-   const messages={'Invalid name or password':'Неверный никнейм, адрес почты или пароль.','This name is already taken':'Это имя пользователя уже занято.','Enter a valid email address':'Введите корректный адрес почты.'};
-   throw Error(messages[result.error]||(response.status===429?'Слишком много попыток. Попробуйте позже.':result.error)||'Не удалось войти. Попробуйте ещё раз.');
+   throw Error((response.status===429?'Слишком много попыток. Попробуйте позже.':result.error)||'Не удалось войти. Попробуйте ещё раз.');
   }
   close(true);
  }catch(reason){error.textContent=reason instanceof TypeError?'Не удалось связаться с сервером. Проверьте соединение и повторите попытку.':reason.message}

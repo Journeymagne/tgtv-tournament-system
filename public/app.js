@@ -4070,7 +4070,7 @@ async function submitAuth(event) {
     }
     render();
   } catch (err) {
-    setMessage(err.message === "Invalid name or password" ? t("message.auth.invalidCredentials") : err.message, true);
+    setMessage(err.message, true);
   }
 }
 
@@ -6258,9 +6258,7 @@ async function updateProfile(body, successMessage) {
     renderShell();
     setProfileMessage(successMessage);
   } catch (err) {
-    const message = Object.hasOwn(body, "bcpEmail") && err.message === "Enter a valid email address"
-      ? t("profile.settings.bcpEmailInvalid") : err.message;
-    setProfileMessage(message, true);
+    setProfileMessage(err.message, true);
   }
 }
 

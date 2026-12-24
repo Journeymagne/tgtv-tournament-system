@@ -822,7 +822,6 @@ const TGTV_I18N_RU = {
   "profile.settings.bcpEmail": "Email BCP",
   "profile.settings.saveBcpEmail": "Сохранить email BCP",
   "profile.settings.bcpEmailUpdated": "Email BCP обновлён.",
-  "profile.settings.bcpEmailInvalid": "Введите корректный email BCP.",
   "profile.settings.bcpEmailHint": "Необязательно. Почта аккаунта BCP для переноса турниров. Видна только вам.",
   "profile.settings.currentPassword": "Текущий пароль",
   "profile.settings.newPassword": "Новый пароль",
@@ -1425,7 +1424,6 @@ const TGTV_I18N_RU = {
 
   // -- message ------------------------------------------------------------------
   "message.auth.passwordMismatch": "Пароли не совпадают",
-  "message.auth.invalidCredentials": "Неверный никнейм, адрес почты или пароль.",
   "message.games.deleted": "Игра удалена.",
   "message.games.forceConfirmed": "Результат принудительно подтверждён.",
   "message.games.resultSubmittedPending": "Результат отправлен и ожидает подтверждения соперника.",

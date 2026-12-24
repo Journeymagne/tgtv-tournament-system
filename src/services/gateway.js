@@ -1,6 +1,7 @@
 const http = require('node:http');
 const https = require('node:https');
 const { sendJson, SECURITY_HEADERS } = require('../http/io');
+const { errorText, pageLocale } = require('../http/error-text');
 const { apiService, pageService, SERVICES, DEFAULT_PORTS } = require('./catalog');
 const { TRUST_PROXY, GATEWAY_ADDRESS_RATE } = require('../config');
 const { clientKey } = require('../http/io');
@@ -38,7 +39,7 @@ function createGateway() {
       }
       release = admission.enter();
     } catch (error) {
-      sendJson(res, error.status || 429, { error: error.message }, { ...error.headers, Connection: 'close' }); req.resume(); return true;
+      sendJson(res, error.status || 429, { error: errorText(error.message, pageLocale(req.headers, pathname)) }, { ...error.headers, Connection: 'close' }); req.resume(); return true;
     }
     res.once('close', release); res.once('finish', release);
     const target = targets[service];
@@ -61,7 +62,7 @@ function createGateway() {
     upstream.on('timeout', () => upstream.destroy(Error('Upstream timeout')));
     upstream.on('error', () => {
       if (res.headersSent) res.destroy();
-      else if (pathname.startsWith('/api/') || pathname.endsWith('/api/health')) sendJson(res, 503, { error: 'Сервис временно недоступен. Остальные разделы продолжают работать.', service }, { 'Cache-Control': 'no-store', 'Retry-After': '5', 'X-KT-Service':service });
+      else if (pathname.startsWith('/api/') || pathname.endsWith('/api/health')) sendJson(res, 503, { error: errorText('Сервис временно недоступен. Остальные разделы продолжают работать.', pageLocale(req.headers, pathname)), service }, { 'Cache-Control': 'no-store', 'Retry-After': '5', 'X-KT-Service':service });
       else {
         res.writeHead(503,{...SECURITY_HEADERS,'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Retry-After':'5','X-KT-Service':service});
         res.end(req.method==='HEAD'?undefined:'<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Сервис временно недоступен</title><body><main><h1>Сервис временно недоступен</h1><p>Остальные разделы KT Companion продолжают работать.</p><p><a href="/">Открыть главное меню</a></p></main></body></html>');

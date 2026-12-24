@@ -813,7 +813,6 @@ const TGTV_I18N_EN = {
   "profile.settings.bcpEmail": "BCP email",
   "profile.settings.saveBcpEmail": "Save BCP email",
   "profile.settings.bcpEmailUpdated": "BCP email updated.",
-  "profile.settings.bcpEmailInvalid": "Enter a valid BCP email address.",
   "profile.settings.bcpEmailHint": "Optional. Your BCP account email for tournament transfers. Only visible to you.",
   "profile.settings.currentPassword": "Current password",
   "profile.settings.newPassword": "New password",
@@ -1410,7 +1409,6 @@ const TGTV_I18N_EN = {
 
   // -- message ------------------------------------------------------------------
   "message.auth.passwordMismatch": "Passwords do not match",
-  "message.auth.invalidCredentials": "Invalid nickname, email, or password.",
   "message.games.deleted": "Game deleted.",
   "message.games.forceConfirmed": "Result force confirmed.",
   "message.games.resultSubmittedPending": "Result submitted successfully. Waiting for opponent confirmation.",

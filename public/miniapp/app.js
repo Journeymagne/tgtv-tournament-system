@@ -142,7 +142,7 @@
   }); }
 
   async function api(path, body, method = "GET") {
-    const headers = {};
+    const headers = { "X-KT-Locale": locale };
     if (state.token) headers.Authorization = `Bearer ${state.token}`;
     if (body !== undefined) {
       headers["Content-Type"] = "application/json";

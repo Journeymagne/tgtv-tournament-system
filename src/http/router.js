@@ -1,4 +1,5 @@
 const { HttpError, readBody, clientKey, sendJson, sendBinary } = require("./io");
+const { errorText, pageLocale } = require("./error-text");
 const { logRequest, logError } = require("./logger");
 const { createRateLimiter } = require("./rate-limit");
 const { LOGIN_RATE_LIMIT, TRUST_PROXY, REQUEST_RATE, WRITE_RATE } = require("../config");
@@ -326,14 +327,14 @@ function createRouter(routes, deps) {
       if (!req.readableEnded && METHODS_WITH_BODY.has(method)) req.resume();
       if (err instanceof HttpError) {
         status = err.status;
-        sendJson(res, err.status, { error: err.message, ...(err.quota ? { quota: err.quota } : {}),
+        sendJson(res, err.status, { error: errorText(err.message, pageLocale(req.headers, pathname)), ...(err.quota ? { quota: err.quota } : {}),
           ...(err.accountChanged ? { accountChanged: true } : {}),
           ...(err.pairingWarningReview ? { pairingWarningReview: err.pairingWarningReview } : {})
         }, { ...(matchLinkingPath(pathname) ? { 'Cache-Control': 'private, no-store' } : {}), ...err.headers });
       } else {
         status = 500;
         logError(`unhandled error on ${method} ${pathname}`, err);
-        sendJson(res, 500, { error: "Server error" }, matchLinkingPath(pathname) ? { 'Cache-Control': 'private, no-store' } : {});
+        sendJson(res, 500, { error: errorText("Server error", pageLocale(req.headers, pathname)) }, matchLinkingPath(pathname) ? { 'Cache-Control': 'private, no-store' } : {});
       }
     } finally {
       logRequest({ method, path: pathname, status, durationMs: Date.now() - startedAt });
