@@ -113,8 +113,18 @@ async function listByGameIds(client, gameIds) {
   return rows.map(mapParticipant);
 }
 
+// Teams known from the registration of finished tournaments only. Saved results
+// stay as they are: a caller uses this where a game has no team of its own.
+async function listRegisteredTeams(client, gameIds) {
+  const { rows } = await client.query(
+    `SELECT game_id AS "gameId", result_key AS "resultKey", faction FROM tournaments.registered_game_teams
+     WHERE game_id = ANY($1::int[])`, [gameIds]);
+  return rows;
+}
+
 module.exports = {
   replaceForGame,
   replaceFromUserIds,
-  listByGameIds
+  listByGameIds,
+  listRegisteredTeams
 };

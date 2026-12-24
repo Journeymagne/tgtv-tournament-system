@@ -3,7 +3,7 @@ const { approvedOpsPacks, opsForGame, ratingSeasons, currentRatingSeason, venueM
 const { editionName } = require("../../public/map-catalog");
 const customTeams = require("../../public/custom-kill-teams");
 const { KILLZONES, requireKillTeam } = require("./kill-teams");
-const { factionKey } = require("./kill-team-statistics");
+const { factionKey, scoreTeam } = require("./kill-team-statistics");
 const { calculateApprovedOps } = require("./scoring");
 const { playerStatistics, playerRows, group, operations, tacOpIdentity } = require("./player-statistics");
 
@@ -24,6 +24,10 @@ const object = value => value && typeof value === "object" && !Array.isArray(val
 const validId = value => typeof value === "string" && UUID.test(value);
 const rounded = value => Math.round(value * 10) / 10;
 
+// Old tournaments may have the team in the registration only.
+const companionTeam = (row, key, faction, registered) => ({ faction: faction || registered || "",
+  teamFromRegistration: Boolean(registered && !faction && !scoreTeam(row.result.scores?.[key] || {})) });
+
 // Both sources become the game view that the profile statistics already read.
 function companionGame(row) {
   return {
@@ -33,9 +37,11 @@ function companionGame(row) {
     tournament: row.tournament_id ? { id: row.tournament_id, slug: row.tournament_slug, name: row.tournament_name,
       round: row.round_number } : null,
     players: [
-      { id: row.own_key, userId: row.user_id, faction: row.own_faction },
+      { id: row.own_key, userId: row.user_id,
+        ...companionTeam(row, row.own_key, row.own_faction, row.own_registered_team) },
       ...(row.opponent_key == null ? [] : [{ id: row.opponent_key, userId: row.opponent_user_id,
-        hasProfile: Boolean(row.opponent_user_id), name: row.opponent_name || "", faction: row.opponent_faction }])
+        hasProfile: Boolean(row.opponent_user_id), name: row.opponent_name || "",
+        ...companionTeam(row, row.opponent_key, row.opponent_faction, row.opponent_registered_team) }])
     ]
   };
 }
@@ -157,6 +163,7 @@ function entry(row, userId) {
     id: game.id, source: sourceOf(game), teamGame: game.sourceType === "team_match_game",
     playedAt: game.submittedAt, venue: game.venueMode, approvedOpsId: opsForGame(game).id, season: seasonOf(game),
     outcome: row.outcome, technical, teamKey: factionKey(team), team: teamName(team), opponentTeam: teamName(opponentTeam),
+    teamFromRegistration: Boolean(own.teamFromRegistration), opponentTeamFromRegistration: Boolean(opponent?.teamFromRegistration),
     opponent: { name: opponent?.name || "", userId: opponent?.hasProfile === false ? null : opponent?.userId || null },
     own: side(score), other: side(opponentScore),
     killzone: editionName(game.result.killzone?.killzone || ""), layout: game.result.killzone?.layout || null,

@@ -1,9 +1,21 @@
 module.exports = {
-  version: 211,
+  version: 213,
   name: "game_log",
   async up(client) {
     await client.query(`
       CREATE SCHEMA IF NOT EXISTS gamelog;
+
+      -- The kill team a player registered with, for finished tournaments. Old
+      -- events often saved it in the registration only, not in each game. A
+      -- registration with several teams does not say which one was played, and
+      -- a substitute may have brought another team, so both are left out.
+      CREATE VIEW tournaments.registered_game_teams AS
+        SELECT player.game_id, player.slot, player.result_key, seat.factions[1] AS faction
+        FROM tournaments.game_participants player
+        JOIN tournaments.tournament_participants seat ON seat.id = player.tournament_participant_id
+          AND player.result_key = COALESCE(seat.user_id, -seat.id)
+        JOIN tournaments.tournaments event ON event.id = seat.tournament_id AND event.status = 'completed'
+        WHERE NOT player.is_proxy AND cardinality(seat.factions) = 1 AND seat.factions[1] <> '';
 
       -- One row per account and completed game that is already public in the
       -- profile. The game log reads the live result, so corrections, replays
@@ -16,17 +28,21 @@ module.exports = {
                COALESCE(NULLIF(own.faction_snapshot, ''), CASE own.slot
                  WHEN 1 THEN CASE WHEN ma.user_id = own.user_id THEN ma.faction_snapshot END
                  ELSE CASE WHEN mb.user_id = own.user_id THEN mb.faction_snapshot END END, '') AS own_faction,
+               COALESCE(own_seat.faction, '') AS own_registered_team,
                opp.result_key AS opponent_key, opp.user_id AS opponent_user_id,
                CASE WHEN g.source_type = 'team_match_game' THEN opp.display_name_snapshot
                     ELSE COALESCE(account.name, opp.display_name_snapshot) END AS opponent_name,
                COALESCE(NULLIF(opp.faction_snapshot, ''), CASE WHEN NOT opp.is_proxy THEN CASE opp.slot
                  WHEN 1 THEN CASE WHEN ma.user_id = opp.user_id THEN ma.faction_snapshot END
                  ELSE CASE WHEN mb.user_id = opp.user_id THEN mb.faction_snapshot END END END, '') AS opponent_faction,
+               COALESCE(opp_seat.faction, '') AS opponent_registered_team,
                event.id AS tournament_id, event.slug AS tournament_slug, event.name AS tournament_name,
                COALESCE(m.round_number, tm.round_number) AS round_number
         FROM tournaments.game_participants own
         JOIN tournaments.games g ON g.id = own.game_id
         LEFT JOIN tournaments.game_participants opp ON opp.game_id = g.id AND opp.slot <> own.slot
+        LEFT JOIN tournaments.registered_game_teams own_seat ON own_seat.game_id = own.game_id AND own_seat.slot = own.slot
+        LEFT JOIN tournaments.registered_game_teams opp_seat ON opp_seat.game_id = opp.game_id AND opp_seat.slot = opp.slot
         LEFT JOIN accounts.users account ON account.id = opp.user_id
         LEFT JOIN tournaments.tournament_matches m ON m.game_id = g.id AND g.source_type = 'tournament_match'
         LEFT JOIN tournaments.tournament_team_match_games link ON link.game_id = g.id AND g.source_type = 'team_match_game'

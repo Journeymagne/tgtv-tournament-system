@@ -43,7 +43,7 @@
 Для обновления существующего развёртывания:
 
 1. Добавить в закрытый `.env` случайный `GAMELOG_DB_PASSWORD` длиной не менее 24 символов.
-2. Выполнить `npm run db:migrate`: миграция `211_game_log` создаёт схему, таблицы
+2. Выполнить `npm run db:migrate`: миграция `213_game_log` создаёт схему, таблицы
    и представление. Существующие таблицы она не меняет.
 3. Выполнить `npm run db:provision-services`.
 4. Запустить `npm run start:services` или отдельно `npm run start:service -- gamelog`.

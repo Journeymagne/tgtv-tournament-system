@@ -2,6 +2,7 @@ const { HttpError } = require("../http/io");
 const usersRepo = require("../db/repositories/users");
 const gamesRepo = require("../db/repositories/games");
 const { ratingSeasons, currentRatingSeason, isPreviousEdition } = require("../../public/game-data");
+const gameParticipantsRepo = require("../db/repositories/game-participants");
 const { playerStatistics } = require("../domain/player-statistics");
 const { attachTournamentGameDetails } = require("./tournament-game-details");
 const { requirePositiveIntId } = require("./params");
@@ -24,7 +25,18 @@ async function get({ client, params, query = new URLSearchParams() }) {
     (!seasonId || currentRatingSeason(game.submittedAt || game.createdAt).id === seasonId));
   const games = await attachTournamentGameDetails(client, played);
   const people = await usersRepo.findByIds(client, [...new Set(games.flatMap(game => game.playerIds))]);
-  return { venue, seasonId, ...playerStatistics(games.map(game => gameView(game, people)), userId) };
+  const views = games.map(game => gameView(game, people));
+  return { venue, seasonId, ...playerStatistics(await withRegisteredTeams(client, views), userId) };
+}
+
+// Old tournaments may have the team in the registration only. A team saved
+// with the result or the game always comes first.
+async function withRegisteredTeams(client, games) {
+  const registered = new Map((await gameParticipantsRepo.listRegisteredTeams(client, games.map(game => game.id)))
+    .map(row => [row.gameId + ":" + row.resultKey, row.faction]));
+  if (!registered.size) return games;
+  return games.map(game => ({ ...game, players: game.players.map(player =>
+    player.faction ? player : { ...player, faction: registered.get(game.id + ":" + player.id) || "" }) }));
 }
 
 module.exports = { get };

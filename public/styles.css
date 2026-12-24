@@ -4842,6 +4842,8 @@ tr:last-child td {
   .profile-statistics .kt-metric-strip > div { flex-basis: 50%; }
   .profile-statistics .kt-metric-strip > div:nth-child(n) { border-inline-start-color: var(--line); }
   .profile-statistics .kt-metric-strip > div:nth-child(odd) { border-inline-start-color: transparent; }
+  /* Five W's or a score like 18.9 : 18.8 stay on one line down to a 320px screen. */
+  .profile-statistics .kt-metric-strip dd { font-size: min(24px, 6.4cqi); }
 }
 
 @container team-detail (max-width: 791px) {
