@@ -1,6 +1,6 @@
 {
   "name": "tgtv-ranking-tournament-system",
-  "version": "1.10.43",
+  "version": "1.10.44",
   "private": true,
   "description": "TGTV ranking, matchmaking, Approved Ops, and Kill Team challenge tracker.",
   "engines": {

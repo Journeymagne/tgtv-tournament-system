@@ -59,6 +59,11 @@ const RUSSIAN = {
   "The platform owner cannot be deleted": "Удалить владельца платформы нельзя.",
   "You cannot delete yourself": "Нельзя удалить самого себя.",
   "You cannot reset your own password here": "Свой пароль здесь сбросить нельзя.",
+  "Transfer your organizations to another organizer before deleting the account": "Перед удалением аккаунта передайте свои организации другому организатору.",
+  "Finish or transfer the tournaments you organize before deleting the account": "Перед удалением аккаунта завершите свои турниры или передайте их другому организатору.",
+  "Transfer or archive the teams you lead before deleting the account": "Перед удалением аккаунта передайте команды, которыми вы руководите, или отправьте их в архив.",
+  "Withdraw from your current tournaments before deleting the account": "Перед удалением аккаунта снимитесь с текущих турниров.",
+  "Finish or cancel your open games before deleting the account": "Перед удалением аккаунта завершите или отмените открытые игры.",
   "Transfer leadership of each organization to another active organizer before deleting this account": "Перед удалением аккаунта передайте руководство каждой организацией другому организатору.",
 
   // Games, results and challenges

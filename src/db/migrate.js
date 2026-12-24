@@ -212,7 +212,9 @@ const MIGRATIONS = [
   require("./migrations/212_profile_archive_release_notes"),
   require("./migrations/213_guest_leaderboard_release_notes"),
   require("./migrations/214_result_confirmation_help"),
-  require("./migrations/215_queue_wakeups")
+  require("./migrations/215_queue_wakeups"),
+  require("./migrations/216_account_deletion_check"),
+  require("./migrations/217_services_menu_release_notes")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `
