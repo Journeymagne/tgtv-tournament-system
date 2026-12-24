@@ -46,6 +46,13 @@ dl.kt-metric-strip {
   .kt-metric-strip > div:nth-child(3n + 1) { border-inline-start-color: transparent; }
   .kt-metric-strip > .kt-metric-wide:last-child { flex-basis: 100%; border-inline-start-color: transparent; }
 }
+/* Words need more room than figures, so text strips drop to two columns earlier. */
+@container metric-strip (max-width: 420px) {
+  .kt-metric-strip--text > div { flex-basis: 50%; }
+  .kt-metric-strip--text > div:nth-child(n) { border-inline-start-color: var(--line); }
+  .kt-metric-strip--text > div:nth-child(odd),
+  .kt-metric-strip--text > .kt-metric-wide:last-child { border-inline-start-color: transparent; }
+}
 @container metric-strip (max-width: 300px) {
   .kt-metric-strip > div { flex-basis: 50%; }
   .kt-metric-strip > div:nth-child(n) { border-inline-start-color: var(--line); }

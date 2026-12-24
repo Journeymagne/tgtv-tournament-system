@@ -1,4 +1,6 @@
 const crypto = require("node:crypto");
+const fs = require("node:fs");
+const path = require("node:path");
 const { canManageTournament } = require("../domain/access");
 
 const tournamentsRepo = require("../db/repositories/tournaments");
@@ -18,6 +20,9 @@ const DEFAULT_DESCRIPTION =
   "Kill Team rankings, tournament standings, matchmaking, match results, and All Kill Team Challenge tracking.";
 const ASSET_VERSION = "tournaments-1.10.42";
 const { version: SHARED_ASSET_VERSION, assets: SHARED_ASSETS } = require("./shared-assets.json");
+// The notification bell and its panel are written once, in the application document.
+const floatingControls = /<div class="floating-controls">[\s\S]*?<\/section>\s*<\/div>\s*<\/div>/
+  .exec(fs.readFileSync(path.join(__dirname, "../../public/index.html"), "utf8"))[0];
 const loadingScript = `<script src="/app-loading.js?v=${ASSET_VERSION}"></script>`;
 
 function requestOrigin(req) {
@@ -231,7 +236,7 @@ function baseHead({ title, description, canonical, imageUrl, robots = "index, fo
 // No locale dictionaries here: theme-boot.js in baseHead() writes a tag for the
 // one the visitor is in, and app.js fetches the other only if they switch.
 function appScript() {
-  return ["maps/catalog-data.js", "map-catalog.js", "map-catalog-ui.js", "approved-ops-2026/manifest.js", "approved-ops-2026/archetypes.js", "approved-ops-2026/match.js", "custom-kill-teams.js", "match-rules.js", "game-data.js", "team-totals.js", "i18n.js", "live-refresh.js", "pairing-warnings.js", "tournament-tables.js", "table-layout.js", "tournament-results.js", "training/journey-ui.js", "resource-quotas.js", "pairing-instructions.js", "history/season-ui.js", "app.js"]
+  return ["maps/catalog-data.js", "map-catalog.js", "map-catalog-ui.js", "approved-ops-2026/manifest.js", "approved-ops-2026/archetypes.js", "approved-ops-2026/match.js", "custom-kill-teams.js", "match-rules.js", "game-data.js", "team-totals.js", "i18n.js", "live-refresh.js", "pairing-warnings.js", "tournament-tables.js", "table-layout.js", "tournament-results.js", "training/journey-ui.js", "telegram-account.js", "resource-quotas.js", "pairing-instructions.js", "history/season-ui.js", "app.js"]
     .map((file) => {
       let version = ASSET_VERSION;
       if (file === 'maps/catalog-data.js') version = 'maps-hivesprawl';
@@ -306,6 +311,7 @@ function tournamentHtml(origin, tournament, locale) {
         </section>
       </main>
     </div>
+    ${floatingControls}
     ${appScript()}
   </body>
 </html>`;
@@ -336,6 +342,7 @@ function notFoundHtml(origin, slug, locale) {
         </section>
       </main>
     </div>
+    ${floatingControls}
     ${appScript()}
   </body>
 </html>`;
@@ -421,7 +428,7 @@ async function handleSeoRequest(req, res, { withClient }) {
       <main class="public-tournament-layout"><section class="card panel">
       <h1>${escapeHtml(page.title)}</h1><p>${escapeHtml(textFromMarkdown(page.description))}</p>
       ${links ? `<ul>${links}</ul>` : ""}
-      </section></main></div>${page.missing ? "" : appScript()}</body></html>`;
+      </section></main></div>${page.missing ? "" : floatingControls + appScript()}</body></html>`;
     sendHtml(res, page.missing ? 404 : 200, html, { ...SECURITY_HEADERS, "Cache-Control": "no-store" });
     return true;
   }

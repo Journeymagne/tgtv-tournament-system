@@ -6702,12 +6702,13 @@ function renderStatistics() {
           <button class="tab ${custom ? "active" : ""}" data-statistics-tab="customTeams">${t("stats.tab.customTeams")}</button>
         </div>
         ${showSeasonSelector ? seasonSelectorMarkup() : ""}
-        <label>${t("games.field.approvedOpsPack")}
-          <select data-statistics-approved-ops>
+        <div class="stats-season-row">
+          <label for="stats-approved-ops">${t("games.field.approvedOpsPack")}</label>
+          <select id="stats-approved-ops" data-statistics-approved-ops>
             <option value="">${t("stats.filter.all")}</option>
             ${approvedOpsOptionsHtml(packId)}
           </select>
-        </label>
+        </div>
       </div>
       ${["killTeamWinrates", "tacOpWinrates"].includes(state.statisticsTab) ? statsFiltersMarkup() : ""}
       ${["killTeamWinrates", "tacOpWinrates"].includes(state.statisticsTab) ? statisticsListControls("global:" + state.statisticsTab,

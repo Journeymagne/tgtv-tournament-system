@@ -159,6 +159,8 @@ input[type="file"]::file-selector-button {
   flex-wrap: wrap;
   margin-bottom: -10px;
 }
+/* Inside a card there is no layout gap to tighten. */
+.card > .page-tabs:not(.profile-tabs, .team-profile-tabs) { margin-bottom: 14px; }
 
 /* ======================================================================
    Form fields
@@ -1581,6 +1583,10 @@ input[type="file"]::file-selector-button {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+@media (max-width: 360px) {
+  .tournament-card-facts { gap: 10px 8px; }
+  .tournament-card-facts dd { font-size: 13px; }
+}
 
 .compact-empty {
   padding: 12px 14px;
@@ -1859,6 +1865,7 @@ input[type="file"]::file-selector-button {
 }
 
 .stats-season-row select {
+  max-width: 100%;
   min-height: 40px;
   padding: 0 12px;
   border: 1px solid var(--line-strong);
@@ -1866,6 +1873,11 @@ input[type="file"]::file-selector-button {
   color: var(--ink);
   background: var(--panel-2);
   font-weight: 900;
+}
+
+@media (max-width: 600px) {
+  .stats-season-row { flex-direction: column; align-items: stretch; gap: 7px; }
+  .statistics-toolbar .stats-season-row { flex-basis: 100%; min-width: 0; }
 }
 
 .stat-rate {
@@ -3686,6 +3698,7 @@ tr:last-child td {
 }
 
 .team-logo {
+  flex-shrink: 0;
   width: 72px;
   height: 72px;
   border: 1px solid var(--line);
@@ -5104,6 +5117,7 @@ tr:last-child td {
   }
   .tournament-settings-menu { position: static; }
   .tournament-settings-menu > summary { width: 100%; height: 100%; }
+  :root .tournament-toolbar :is([data-admin-tournament-copy], .tournament-settings-menu > summary) { padding-inline: 6px; gap: 4px; }
   .tournament-settings-panel { width: 100%; max-width: 100%; }
 }
 .tournament-admin-tab-actions {
