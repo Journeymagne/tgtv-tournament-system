@@ -38,7 +38,7 @@ const replacements = {
 };
 
 module.exports = {
-  version: 213,
+  version: 214,
   name: "result_confirmation_help",
   replacements,
   async up(client) {

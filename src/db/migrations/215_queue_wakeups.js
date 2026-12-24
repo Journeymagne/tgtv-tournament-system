@@ -9,7 +9,7 @@ const QUEUES = [
 ];
 
 module.exports = {
-  version: 214,
+  version: 215,
   name: "queue_wakeups",
   async up(client) {
     await client.query(`CREATE OR REPLACE FUNCTION public.kt_wake_queue() RETURNS trigger LANGUAGE plpgsql AS $$
