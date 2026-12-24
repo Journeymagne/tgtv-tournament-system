@@ -4,11 +4,12 @@ const { SECURITY_HEADERS } = require("./io");
 
 const ROOT_DOCUMENTS = {
   home: "home.html", initiative: "killteam-initiative-calculator.html",
-  tracker: "killteam-activation-tracker.html", tournament: "index.html", studio: "studio/index.html", killzoneStudio: "killzone-studio/index.html", dice: "dice/index.html", faq: "faq/index.html", training: "training/index.html", tierlist: "tierlist/index.html"
+  tracker: "killteam-activation-tracker.html", tournament: "index.html", studio: "studio/index.html", killzoneStudio: "killzone-studio/index.html", dice: "dice/index.html", faq: "faq/index.html", training: "training/index.html", tierlist: "tierlist/index.html", gamelog: "gamelog/index.html"
 };
 const ALIASES = {
   "/killzone-studio": "killzoneStudio", "/killzone-studio/index.html": "killzoneStudio",
   "/tierlist/": "tierlist", "/tierlist/index.html": "tierlist",
+  "/gamelog/": "gamelog", "/gamelog/index.html": "gamelog",
   "/studio": "studio", "/dice": "dice", "/faq": "faq", "/knowthykt": "training",
   "/training": "training", "/knowthykt/": "training",
   "/training/": "training", "/training/index.html": "training", "/know-thy-kill-team": "training", "/know-thy-kill-team/": "training",

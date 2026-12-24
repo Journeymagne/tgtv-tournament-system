@@ -1,11 +1,12 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
-const GROUPS = ['accounts', 'notifications', 'tournaments', 'studio', 'faq', 'knowthykt', 'tierlists'];
+const GROUPS = ['accounts', 'notifications', 'tournaments', 'studio', 'faq', 'knowthykt', 'tierlists', 'gamelog'];
 
 function testGroup(file) {
   const name = path.basename(file);
   if (/tierlist/.test(name)) return 'tierlists';
+  if (/gamelog/.test(name)) return 'gamelog';
   if (/studio/.test(name)) return 'studio';
   if (/training/.test(name)) return 'knowthykt';
   if (/faq/.test(name)) return 'faq';
@@ -35,6 +36,9 @@ function affected(files, { full = false, runtimeChanged = false } = {}) {
     if (/^(public\/tierlist\/|src\/tierlists\/|src\/api\/(?:tierlists|routes-tierlists)|src\/domain\/tierlist|src\/db\/repositories\/tierlist)/.test(file)) {
       groups.add('tierlists'); continue;
     }
+    if (/^(public\/gamelog\/|src\/(?:api|domain|db\/repositories)\/(?:routes-)?gamelog)/.test(file)) {
+      groups.add('gamelog'); continue;
+    }
     if (/^(public\/training\/|src\/training\/|src\/api\/(?:training|routes-knowthykt))/.test(file)) {
       groups.add('knowthykt'); groups.add('notifications'); continue;
     }
@@ -45,7 +49,7 @@ function affected(files, { full = false, runtimeChanged = false } = {}) {
       groups.add('faq'); groups.add('accounts'); groups.add('notifications'); continue;
     }
     if (/^(src\/(?:api|domain|db\/repositories)\/(?:tournament|team-|player-team|challenge|game|achievement|elo|scoring|pairing|solo-|standings)|public\/(?:app\.js|admin\.js|styles\.css|map-catalog|maps\/|tournament-|pairing-|telegram-account))/.test(file)) {
-      groups.add('tournaments'); groups.add('accounts'); groups.add('notifications'); continue;
+      groups.add('tournaments'); groups.add('accounts'); groups.add('notifications'); groups.add('gamelog'); continue;
     }
     // Unknown code and shared auth/database contracts conservatively run all
     // root services. Combat Lab owns its separate dependencies and test suite.

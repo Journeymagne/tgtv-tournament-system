@@ -59,8 +59,8 @@ function tacOpIdentity({ game, score }) {
 // Every game counts towards the record, the streak and the rivals. Teams,
 // operations and average scores follow the site's Kill Team statistics, which
 // leave out technical results, the previous edition and series totals.
-function playerStatistics(games, userId) {
-  const rows = games.flatMap(game => {
+function playerRows(games, userId) {
+  return games.flatMap(game => {
     const player = (game.players || []).find(item => realUserId(item, game) === userId);
     if (!player || !game.result) return [];
     const opponent = game.players.find(item => item !== player) || null;
@@ -76,6 +76,10 @@ function playerStatistics(games, userId) {
       opponentTeam: counted && opponent ? playedTeam(game, opponent) : ""
     }];
   });
+}
+
+function playerStatistics(games, userId) {
+  const rows = playerRows(games, userId);
   const count = outcome => rows.filter(row => row.outcome === outcome).length;
 
   let streak = 0, bestStreak = 0;
@@ -110,4 +114,4 @@ function playerStatistics(games, userId) {
   };
 }
 
-module.exports = { playerStatistics };
+module.exports = { playerStatistics, playerRows, group, operations, teamIdentity, tacOpIdentity };

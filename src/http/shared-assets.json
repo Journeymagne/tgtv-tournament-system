@@ -1,5 +1,5 @@
 {
-  "version": "shared-dfaee45ed96e",
+  "version": "shared-0ee3d0fa2f96",
   "assets": [
     "miniapp/app.js",
     "training/app.js",
@@ -57,6 +57,8 @@
     "training/changelog.js",
     "miniapp/sorting.js",
     "miniapp/link-flow.js",
+    "gamelog/gamelog.js",
+    "gamelog/gamelog.css",
     "companion-sites.js"
   ]
 }

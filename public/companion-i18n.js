@@ -5,6 +5,8 @@
   const pairs = [
     ["Поворот логотипа", "Logo rotation"],
     ["По часовой стрелке на выбранной грани. Повторно загружать картинку не нужно.", "Clockwise on the selected face. No need to upload the image again."],
+    ["Журнал игр", "Game Log"],
+    ["Все ваши игры в одном месте: турниры, челленджи и дружеские партии, с заметками и аналитикой по командам.", "All your games in one place: tournaments, challenges and friendly games, with notes and team analytics."],
     ["Тирлист", "Tier List"],
     ["Распределяйте команды по тирам и сохраняйте личные списки с выбором сезона.", "Rank teams and save personal tier lists by season."],
     ["КТ Калькулятор", "KT Calculator"],

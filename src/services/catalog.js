@@ -1,8 +1,9 @@
-const SERVICES = ['accounts','notifications','tournaments','studio','faq','knowthykt','calculators','tierlists'];
+const SERVICES = ['accounts','notifications','tournaments','studio','faq','knowthykt','calculators','tierlists','gamelog'];
 const DEFAULT_PORTS = Object.fromEntries(SERVICES.map((name, i) => [name, 3021 + i]));
 
 function apiService(path, method = 'GET') {
   if (/^\/api\/tierlists(?:\/|$)/.test(path)) return 'tierlists';
+  if (/^\/api\/gamelog(?:\/|$)/.test(path)) return 'gamelog';
   if (/^\/api\/(?:training|knowthykt)(?:\/|$)/.test(path)) return 'knowthykt';
   if (/^\/api\/faq\/moderators(?:\/|$)/.test(path)) return 'accounts';
   if (/^\/api\/faq(?:\/|$)/.test(path)) return 'faq';
@@ -21,6 +22,7 @@ function pageService(path) {
   if (/^\/history(?:\/|$)/.test(path)) return 'tournaments';
   if (/^\/leagues(?:\/|$)/.test(path) || /^\/tournament-leagues(?:-editor)?\.(?:js|css)$/.test(path)) return 'tournaments';
   if (/^\/tierlist(?:\/|$)/.test(path)) return 'tierlists';
+  if (/^\/gamelog(?:\/|$)/.test(path)) return 'gamelog';
   if (['/companion/css/common.css','/training/journey-shared.css'].includes(path)) return null;
   if (/^\/(?:app\.js|admin\.js|(?:calendar|tournament-providers)\.(?:js|css)|resource-quotas\.js|styles\.css|i18n\/|pairing-warnings\.js|tournament-tables\.js|telegram-account\.js|robots\.txt|sitemap\.xml)/.test(path)) return 'tournaments';
   if (/^\/(?:studio|killzone-studio|dice)(?:\/|$)/.test(path)) return 'studio';

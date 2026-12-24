@@ -21,7 +21,8 @@ const assets = [
   'telegram-account.js', 'account-email.js', 'training/changelog.js',
   // The Mini App page calls into these two: a browser that kept an old copy
   // beside a new app.js would call a function the old copy does not have.
-  'miniapp/sorting.js', 'miniapp/link-flow.js'
+  'miniapp/sorting.js', 'miniapp/link-flow.js',
+  'gamelog/gamelog.js', 'gamelog/gamelog.css'
 ];
 const versioned = [...assets, 'companion-sites.js'];
 const escaped = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

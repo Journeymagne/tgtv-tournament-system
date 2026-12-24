@@ -16,6 +16,8 @@ notifications from tournaments, Studio, FAQ and KnowThyKT use a durable inbox.
 See [service separation, migration and deployment](docs/service-separation.md).
 The separate [tierlist service](docs/tierlist-service.md) saves private, season-tagged
 rankings to the same Companion account.
+The separate [game log service](docs/gamelog-service.md) at `/gamelog` shows every player
+their Companion games with analytics, and keeps private notes and hand-added games.
 The first schema migration requires a backup and a coordinated cutover; `npm start`
 remains the compatible single-process mode.
 

@@ -6,5 +6,6 @@ module.exports = [
   ...require("./routes-accounts"),
   ...require("./routes-studio"),
   ...require("./routes-notifications"),
-  ...require("./routes-tierlists")
+  ...require("./routes-tierlists"),
+  ...require("./routes-gamelog")
 ];

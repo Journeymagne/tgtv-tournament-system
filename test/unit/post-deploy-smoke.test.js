@@ -18,7 +18,7 @@ test('coverage includes all backend services, every menu application, calendar a
   for (const link of home.matchAll(/<a\b[^>]*data-companion-service=["'][^"']+["'][^>]*href=["']([^"']+)["']/g)) {
     assert.ok(checks.some(c => c.kind === 'html' && c.route === link[1]), `Uncovered menu application: ${link[1]}`);
   }
-  for (const route of ['/', '/tournament', '/combat', '/initiative', '/tracker', '/studio', '/dice', '/faq', '/knowthykt', '/tierlist', '/account', '/maps/index.html', '/api/calendar-events', '/api/tierlists/seasons', '/api/heartbeat', '/telemetry/script.js']) {
+  for (const route of ['/', '/tournament', '/combat', '/initiative', '/tracker', '/studio', '/dice', '/faq', '/knowthykt', '/tierlist', '/gamelog', '/account', '/maps/index.html', '/api/calendar-events', '/api/tierlists/seasons', '/api/heartbeat', '/telemetry/script.js']) {
     assert.ok(checks.some(c => c.route === route), route);
   }
 });

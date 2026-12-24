@@ -17,10 +17,10 @@ test('calculator changes are isolated; workflow/runtime changes and unknown root
   assert.deepEqual(affected(['services/combat-lab/src/App.tsx']), { groups: [], combat: true });
   assert.equal(affected(['.github/workflows/ci.yml']).combat, true);
   assert.equal(affected(['package.json'], { runtimeChanged: true }).combat, true);
-  assert.equal(affected(['src/new-module.js']).groups.length, 7);
+  assert.equal(affected(['src/new-module.js']).groups.length, 8);
   assert.deepEqual(affected(['docs/deployment.md']), { groups: [], combat: false });
   assert.deepEqual(affected(['docs/documentation/ru/rules.md']), { groups: ['tournaments'], combat: false });
-  assert.equal(affected([], { full: true }).groups.length, 7);
+  assert.equal(affected([], { full: true }).groups.length, 8);
 });
 
 test('tierlist edits select own service plus common guards without tournament dependency', () => {
@@ -60,7 +60,7 @@ test('shared authorization and provider database changes select every root servi
     'src/db/migrations/117_tournament_providers.js'
   ]) {
     assert.deepEqual(affected([source]), {
-      groups: ['accounts', 'faq', 'knowthykt', 'notifications', 'studio', 'tierlists', 'tournaments'],
+      groups: ['accounts', 'faq', 'gamelog', 'knowthykt', 'notifications', 'studio', 'tierlists', 'tournaments'],
       combat: false
     }, source);
   }

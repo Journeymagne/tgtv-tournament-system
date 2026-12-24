@@ -42,6 +42,7 @@ UPDATE website_event SET tag = CASE
  WHEN url_path IN ('/', '/home.html') THEN 'Главная'
  WHEN url_path ~ '^/miniapp(/|$)' THEN 'Telegram Mini App'
  WHEN url_path ~ '^/tierlist(/|$)' THEN 'Тирлист'
+ WHEN url_path ~ '^/gamelog(/|$)' THEN 'Журнал игр'
  WHEN url_path ~ '^/(tournament|tournaments|teams)(/|$)' OR url_path='/index.html' THEN 'Турниры'
  WHEN url_path ~ '^/studio(/|$)' THEN 'Студия'
  WHEN url_path ~ '^/dice(/|$)' THEN 'Кубики'

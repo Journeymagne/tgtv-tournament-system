@@ -15,6 +15,7 @@
 | knowthykt | Вопросы, сессии и прогресс KnowThyKT | `knowthykt` |
 | calculators | Combat Lab, инициатива, трекер активаций | Без подключения к БД |
 | tierlists | Редактор и приватные тирлисты с выбором сезона | `tierlists` |
+| gamelog | Журнал игр: история и аналитика аккаунта, добавленные вручную игры, заметки | `gamelog` |
 
 `/knowthykt` — канонический путь тренажёра. Старые `/training` и
 `/know-thy-kill-team` перенаправляются; `/api/training/*` остаётся совместимым
@@ -26,6 +27,10 @@
 `tierlists`. Его каталог сезонов и документы хранятся в собственной схеме;
 турнирные API и таблицы при работе не используются. См. [API, сохранение
 и обслуживание тирлистов](tierlist-service.md).
+
+Журнал `/gamelog` и `/api/gamelog/*` обслуживаются процессом `gamelog`. Игры компаньона
+он читает через представление `tournaments.game_log_games` и не хранит их копий:
+[данные, права и запуск журнала игр](gamelog-service.md).
 
 Для турниров с Custom Allowed сервис `tournaments` читает представление
 `studio.approved_kill_teams`. Оно возвращает идентификатор публикации, название
@@ -136,7 +141,7 @@ outbox источников, не получает доступ к их карт
 
 Gateway использует `PORT`; внутренние порты по умолчанию 3021–3028. Можно задать
 `ACCOUNTS_PORT`, `NOTIFICATIONS_PORT`, `TOURNAMENTS_PORT`, `STUDIO_PORT`, `FAQ_PORT`,
-`KNOWTHYKT_PORT`, `CALCULATORS_PORT`, `TIERLISTS_PORT`. Launcher проверяет порты до запуска и
+`KNOWTHYKT_PORT`, `CALCULATORS_PORT`, `TIERLISTS_PORT`, `GAMELOG_PORT`. Launcher проверяет порты до запуска и
 не завершает чужие процессы. Логи находятся в `work/<service>-<port>.*.log`.
 Список запущенных PID — `work/services-pids.json`; Ctrl+C останавливает дочерние
 процессы этого запуска. Встроенного входа без пароля в рабочих сервисах нет;
@@ -145,7 +150,7 @@ Gateway использует `PORT`; внутренние порты по умо
 Один процесс можно запустить командой `npm run start:service -- studio`.
 В контейнерах используется `SERVICE_NAME` и `DATABASE_URL` соответствующей роли.
 Для отдельного gateway задаются `ACCOUNTS_URL`, `NOTIFICATIONS_URL`,
-`TOURNAMENTS_URL`, `STUDIO_URL`, `FAQ_URL`, `KNOWTHYKT_URL`, `CALCULATORS_URL`, `TIERLISTS_URL`.
+`TOURNAMENTS_URL`, `STUDIO_URL`, `FAQ_URL`, `KNOWTHYKT_URL`, `CALCULATORS_URL`, `TIERLISTS_URL`, `GAMELOG_URL`.
 Внешний hostname и пути при этом остаются прежними.
 
 `npm start` сохраняет запуск монолита, совместимого с новыми схемами. Этот режим
@@ -199,7 +204,7 @@ flock -n /app/tgtv-ts.update.lock env TGTV_DEPLOY_LOCKED=/app/tgtv-ts \
 ### Выбор проверок CI
 
 `scripts/ci-plan.js` выбирает тесты accounts, notifications, tournaments, studio,
-faq, knowthykt и tierlists по путям изменений. Общие проверки выполняются с любым выбранным
+faq, knowthykt, tierlists и gamelog по путям изменений. Общие проверки выполняются с любым выбранным
 разделом. Изменения общих контрактов и неизвестных участков выбирают все root-тесты.
 Правки только документации не запускают тесты. Combat Lab проверяется отдельной
 параллельной задачей при изменении его кода, сборки, CI или требований Node.js;

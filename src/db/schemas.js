@@ -7,7 +7,9 @@ const TABLES = {
   faq: ['faq_entries','faq_submissions','faq_questions','faq_history'],
   knowthykt: ['training_profiles','training_sessions'],
   // Created directly in migration 087; no historical public tables to relocate in 058.
-  tierlists: []
+  tierlists: [],
+  // Created directly in migration 211.
+  gamelog: []
 };
 const SCHEMAS = Object.keys(TABLES);
 const SEARCH_PATH = ['public', ...SCHEMAS].join(',');

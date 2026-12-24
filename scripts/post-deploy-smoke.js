@@ -10,6 +10,7 @@ function createChecks(version = '') {
     ['Killzone map library', '/killzone-studio/library.html', 'studio', 'killzoneStudio'],
     ['Dice Generator', '/dice', 'studio', 'dice'], ['FAQ', '/faq', 'faq', 'faq'],
     ['Know Thy Kill Team', '/knowthykt', 'knowthykt', 'training'], ['Tierlists', '/tierlist', 'tierlists', 'tierlist'],
+    ['Game log', '/gamelog', 'gamelog', 'gamelog'],
     ['Account', '/account', 'accounts', 'account'], ['Maps', '/maps/index.html', 'gateway', null]
   ].map(([name, route, service, section]) => ({ name, route, service, section, kind: 'html', ...(name === 'Maps' ? { marker: 'id="maps"' } : {}) }));
   const apis = [
@@ -23,6 +24,7 @@ function createChecks(version = '') {
     ['Combat build', '/combat/api/health', 'calculators', 'combat'],
     ['Private notifications', '/api/notifications', 'notifications', 'unauthorized'],
     ['Private tierlists', '/api/tierlists', 'tierlists', 'unauthorized'],
+    ['Private game log', '/api/gamelog', 'gamelog', 'unauthorized'],
     ['Private administrator list', '/api/admin/users?access=special', 'tournaments', 'unauthorized'],
     ['Private tournament roles', '/api/admin/users/1/tournament-roles', 'tournaments', 'unauthorized']
   ].map(([name, route, service, contract]) => ({ name, route, service, contract, kind: 'json', status: contract === 'unauthorized' ? 401 : 200 }));

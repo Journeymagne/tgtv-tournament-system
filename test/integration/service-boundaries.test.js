@@ -220,7 +220,7 @@ test('scoped services share sessions, save prepared rounds and survive a tournam
     await ok(organizer.patch('/api/me', { registerNickname: 'Service organizer two' }));
     assert.notEqual((await ok(organizer.get(feed))).revision, before);
   });
-  for (const service of ['studio', 'knowthykt', 'tournaments', 'tierlists']) {
+  for (const service of ['studio', 'knowthykt', 'tournaments', 'tierlists', 'gamelog']) {
     const env = environments(base, 'ci-services')[service];
     const db = new Client({ connectionString: env.DATABASE_URL });
     await db.connect();
@@ -230,6 +230,15 @@ test('scoped services share sessions, save prepared rounds and survive a tournam
       if (service === 'tournaments') {
         await db.query('SELECT id, name, archetypes FROM studio.approved_kill_teams');
         await assert.rejects(db.query('SELECT project FROM studio.studio_projects'), { code: '42501' });
+      }
+      if (service === 'gamelog') {
+        // The log reads published games through its view and nothing else.
+        await db.query('SELECT game_id FROM tournaments.game_log_games');
+        await db.query('SELECT id FROM gamelog.manual_games');
+        for (const table of ['tournaments.games', 'tournaments.tournaments', 'studio.studio_projects', 'tierlists.tierlists']) {
+          await assert.rejects(db.query('SELECT * FROM ' + table), { code: '42501' });
+        }
+        await assert.rejects(db.query('DELETE FROM tournaments.game_log_games'), error => ['42501', '55000'].includes(error.code));
       }
       if (service === 'tierlists') {
         for (const table of ['tournaments.games', 'studio.studio_projects', 'knowthykt.training_sessions']) {
@@ -268,11 +277,12 @@ test('scoped services share sessions, save prepared rounds and survive a tournam
   await ok(admin.get('/api/me'), 503);
   // Optional public statistics can fail while the independent editor remains usable.
   await ok(admin.get('/api/statistics/kill-team?team=Kommandos'), 503);
-  for (const route of ['/api/session', '/api/studio/drafts', '/api/faq', '/api/knowthykt/progress', '/api/tierlists']) await ok(admin.get(route));
+  for (const route of ['/api/session', '/api/studio/drafts', '/api/faq', '/api/knowthykt/progress', '/api/tierlists', '/api/gamelog']) await ok(admin.get(route));
   await stop('accounts');
   // Session validation uses the restricted DB contract, not the accounts HTTP process.
   await ok(admin.get('/api/studio/drafts'));
   await ok(admin.get('/api/knowthykt/progress'));
   await ok(admin.get('/api/tierlists'));
   await ok(admin.get('/api/tierlists/catalog'));
+  await ok(admin.get('/api/gamelog'));
 });

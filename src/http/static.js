@@ -49,6 +49,7 @@ function resolveStaticPath(pathname) {
   if (requested.includes("\0")) return null;
   if (requested === '/history' || requested === '/history/') requested = '/index.html';
   if (requested === '/tierlist' || requested === '/tierlist/') requested = '/tierlist/index.html';
+  if (requested === '/gamelog' || requested === '/gamelog/') requested = '/gamelog/index.html';
   if (requested === '/account' || requested === '/account/') requested = '/account/index.html';
   if (requested === '/knowthykt' || requested === '/knowthykt/') requested = '/training/index.html';
   if (requested === "/initiative" || requested === "/initiative/") requested = "/killteam-initiative-calculator.html";

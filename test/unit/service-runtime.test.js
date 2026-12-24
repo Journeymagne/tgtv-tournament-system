@@ -46,7 +46,7 @@ test('incompatible schema changes never automatically restart old writers', asyn
 function oldServicesRelease(t) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'kt-runtime-release-'));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
-  const services = SERVICES.filter(name => name !== 'tierlists');
+  const services = SERVICES.filter(name => !['tierlists', 'gamelog'].includes(name));
   const catalogDirectory = path.join(directory, 'src', 'services');
   fs.mkdirSync(catalogDirectory, { recursive: true });
   fs.writeFileSync(path.join(catalogDirectory, 'catalog.js'), 'module.exports=' + JSON.stringify({
@@ -58,11 +58,13 @@ function oldServicesRelease(t) {
 test('rollback starts the target release service set and ports without requiring a new service password', t => {
   const previous = oldServicesRelease(t), legacyBase = { ...base };
   delete legacyBase.TIERLISTS_DB_PASSWORD;
+  delete legacyBase.GAMELOG_DB_PASSWORD;
   const envs = releaseEnvironments(legacyBase, previous);
   assert.deepEqual(Object.keys(envs), [...previous.services, 'gateway']);
   assert.equal(envs.accounts.PORT, '4101');
   assert.equal(envs.gateway.ACCOUNTS_URL, 'http://127.0.0.1:4101');
   assert.equal(envs.tierlists, undefined);
+  assert.equal(envs.gamelog, undefined);
   assert.equal(envs.accounts.TGTV_RELEASE_ID, previous.id);
   assert.equal(Object.keys(releaseEnvironments(base, previous).accounts).some(key => key.endsWith('_DB_PASSWORD')), false);
 });
@@ -90,5 +92,5 @@ test('rollback readiness probes only services present in the previous release', 
   t.after(() => new Promise(resolve => server.close(resolve)));
   await verifyGateway({ PORT: server.address().port, TGTV_RELEASE_ID: previous.id }, previous.services);
   assert.ok(requested.includes('/api/session'));
-  assert.equal(requested.some(route => route.includes('tierlist')), false);
+  assert.equal(requested.some(route => route.includes('tierlist') || route.includes('gamelog')), false);
 });

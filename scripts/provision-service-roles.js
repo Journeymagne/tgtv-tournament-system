@@ -44,6 +44,8 @@ async function provision() {
       GRANT SELECT ON accounts.user_email_accounts TO kt_tournaments;
       GRANT USAGE ON SCHEMA knowthykt,studio TO kt_tournaments;
       GRANT SELECT ON studio.approved_kill_teams TO kt_tournaments;
+      GRANT USAGE ON SCHEMA tournaments TO kt_gamelog;
+      GRANT SELECT ON tournaments.game_log_games TO kt_gamelog;
       GRANT SELECT ON knowthykt.public_progress TO kt_tournaments;
       GRANT SELECT ON knowthykt.public_questions TO kt_tournaments;
       GRANT SELECT ON knowthykt.public_ranks TO kt_tournaments;
@@ -52,7 +54,7 @@ async function provision() {
       GRANT SELECT ON knowthykt.public_course_cohorts TO kt_tournaments;
     `);
     await client.query('COMMIT');
-    console.log('Provisioned seven service roles; application processes do not own schemas.');
+    console.log('Provisioned ' + SCHEMAS.length + ' service roles; application processes do not own schemas.');
   } catch (error) { await client.query('ROLLBACK'); throw error; }
   finally { client.release(); }
 }
