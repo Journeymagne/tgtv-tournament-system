@@ -2,6 +2,10 @@
 
 KT Companion release history, newest first.
 
+## 1.10.41 - 24 December 2026
+
+- On phones, the average score and the last five games in profile statistics fit on one line.
+
 ## 1.10.40 - 24 December 2026
 
 - The Russian version now uses W, D and L for wins, draws and losses in profile statistics, tournament standings, ratings and team pages, like the English one.

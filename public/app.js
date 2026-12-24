@@ -4368,7 +4368,7 @@ async function loadTournamentArchive() {
   state.tournamentArchive = null;
   try {
     tournamentArchiveUiPromise ??= loadTournamentAssets(
-      ["history/history.css", "history/history.js"], "tournaments-1.10.40",
+      ["history/history.css", "history/history.js"], "tournaments-1.10.41",
       "KTArchive", adminLabel("Не удалось загрузить архив", "Could not load the archive")
     ).catch(error => { tournamentArchiveUiPromise = null; throw error; });
     archive.ui = await tournamentArchiveUiPromise;
@@ -4465,7 +4465,7 @@ function loadAdminUi() {
   if (adminUiPromise) return adminUiPromise;
   adminUiPromise = new Promise((resolve) => {
     const script = document.createElement("script");
-    script.src = "/admin.js?v=tournaments-1.10.40";
+    script.src = "/admin.js?v=tournaments-1.10.41";
     // Resolves either way: a failed load leaves the placeholder below in
     // charge, so the rest of the page still renders for the administrator.
     script.onload = () => resolve(window.TGTV_ADMIN || null);

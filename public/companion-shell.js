@@ -275,7 +275,7 @@
   });
   window.KTCompanion = { ready, session, setUser, changed, loginUrl, accountReturnUrl, returnAfterLogin, serviceUrl, setTournamentHeader, brandLogoUrl };
   if (active !== 'tournament' && mounts[0]) {
-    const script = document.createElement('script'); script.src='/companion-notifications.js?v=shared-dfaee45ed96e'; document.head.append(script);
+    const script = document.createElement('script'); script.src='/companion-notifications.js?v=shared-bba5f911306b'; document.head.append(script);
   }
   const exports = document.querySelector(".studio-export-menu");
   if (exports) {
