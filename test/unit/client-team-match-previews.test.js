@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+require("../helpers/shared-rules-global");
 const path = require("node:path");
 
 const source = fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf8");

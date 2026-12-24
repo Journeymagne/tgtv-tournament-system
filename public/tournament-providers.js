@@ -67,15 +67,7 @@
     let profile, dashboard, dialog, request = 0, stateKey = '', notice = '', noticeError = false;
     let filters = { q: '', city: '', mine: false, page: 1 };
 
-    function pagination(p, action) {
-      if (!p || p.totalPages < 2) return '';
-      const { page, totalPages } = p;
-      return `<nav class="provider-pagination" aria-label="${esc(tr('pagination'))}">
-        <button type="button" class="small-button" data-provider-action="${action}" data-page="${page - 1}"${page <= 1 ? ' disabled' : ''}>${esc(tr('previous'))}</button>
-        <span>${esc(tr('page', { page, totalPages }))}</span>
-        <button type="button" class="small-button" data-provider-action="${action}" data-page="${page + 1}"${page >= totalPages ? ' disabled' : ''}>${esc(tr('next'))}</button>
-      </nav>`;
-    }
+    const pagination = (p, action) => window.KTUI.pager(p, { extra: `data-provider-action="${action}"` });
 
     function logo(provider) {
       const letters = String(provider.name || '').trim().split(/\s+/).slice(0, 2).map(part => Array.from(part)[0]).join('').toLocaleUpperCase();

@@ -1,6 +1,7 @@
 const { approvedOpsPacks, DEFAULT_APPROVED_OPS, LEGACY_APPROVED_OPS } = require("../../public/game-data");
 const { validLayout, editionName } = require("../../public/map-catalog");
 const customTeams = require("../../public/custom-kill-teams");
+const matchRules = require("../../public/match-rules");
 const { ValidationError } = require("../http/io");
 const { KILLZONES, CRIT_OPS, optionalKillTeam } = require("./kill-teams");
 const {
@@ -24,7 +25,6 @@ function calculateApprovedOps(player = {}, registeredFactions = []) {
     tac: scoreInput(player.tac)
   };
   const primary = primaryInput(player.primary);
-  const primaryBonus = Math.ceil(ops[primary] / 2);
 
   return {
     crit: ops.crit,
@@ -34,9 +34,7 @@ function calculateApprovedOps(player = {}, registeredFactions = []) {
       ? player.faction : optionalKillTeam(player.faction),
     tacOp: optionalTextInput(player.tacOp, "Tac Op"),
     primary,
-    primaryScore: ops[primary],
-    primaryBonus,
-    total: ops.crit + ops.kill + ops.tac + primaryBonus
+    ...matchRules.operationsScore({ ...ops, primary })
   };
 }
 
@@ -58,36 +56,13 @@ function parseKillzone(input, critOps = CRIT_OPS) {
 }
 
 function calculateTieBreakers(input, playerAId, playerBId, scoreA, scoreB) {
-  const primary = { [playerAId]: scoreA.primaryBonus, [playerBId]: scoreB.primaryBonus };
-  const critTac = {
-    [playerAId]: scoreA.crit + scoreA.tac,
-    [playerBId]: scoreB.crit + scoreB.tac
-  };
   const apl = {
     [playerAId]: aplInput(input.apl?.[playerAId]),
     [playerBId]: aplInput(input.apl?.[playerBId])
   };
   const rollOffWinnerId = input.rollOffWinnerId ? Number(input.rollOffWinnerId) : null;
-
-  let winnerId = null;
-  let decidedBy = null;
-
-  if (primary[playerAId] !== primary[playerBId]) {
-    winnerId = primary[playerAId] > primary[playerBId] ? playerAId : playerBId;
-    decidedBy = "primary";
-  } else if (critTac[playerAId] !== critTac[playerBId]) {
-    winnerId = critTac[playerAId] > critTac[playerBId] ? playerAId : playerBId;
-    decidedBy = "critTac";
-  } else if (apl[playerAId] !== apl[playerBId]) {
-    winnerId = apl[playerAId] > apl[playerBId] ? playerAId : playerBId;
-    decidedBy = "apl";
-  } else {
-    if (![playerAId, playerBId].includes(rollOffWinnerId)) {
-      throw new ValidationError("Choose the roll-off winner for this tied match");
-    }
-    winnerId = rollOffWinnerId;
-    decidedBy = "rollOff";
-  }
+  const { winnerId, decidedBy, primary, critTac } = matchRules.tieBreakers(playerAId, playerBId, scoreA, scoreB, apl, rollOffWinnerId);
+  if (!decidedBy) throw new ValidationError("Choose the roll-off winner for this tied match");
 
   return {
     enabled: true,

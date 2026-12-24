@@ -22,6 +22,7 @@ function renderDetail({ game = gameFixture(), me = { id: 11, isAdmin: true }, lo
   const context = vm.createContext({
     state: { me, administrationContext, selectedGameId: game.id },
     getKnownGame: () => game,
+    KTMatchRules: require("../../public/match-rules"),
     opsForGame: require("../../public/game-data").opsForGame,
     t: (key, values = {}) => (dictionary[key] || key).replace(/\{(\w+)\}/g, (_, name) => values[name] ?? ""),
     fmtDate: () => "09/18, 15:16",

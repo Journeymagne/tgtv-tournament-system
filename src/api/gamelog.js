@@ -13,7 +13,7 @@ function csrfToken(req) {
 function authorize(ctx, write = false) {
   if (!ctx.user) throw new HttpError(401, "Войдите в KT Companion.");
   if (!write) return;
-  guards.assertAccount(ctx.req, ctx.user, "x-gamelog-account", 401, "Аккаунт изменился. Обновите страницу журнала.");
+  guards.assertAccount(ctx.req, ctx.user, "x-gamelog-account", 401, "Аккаунт изменился. Обновите страницу.");
   guards.assertCsrf(ctx.req, csrfToken(ctx.req), "Сессия входа изменилась. Обновите страницу.");
   guards.assertSameOrigin(ctx.req, "Недопустимый источник запроса.");
 }
@@ -28,7 +28,7 @@ function manualId(ctx) {
 // to "actions" expect that their caller has already checked the account.
 async function conflict(ctx, id) {
   if (!await store.exists(ctx.client, ctx.user.id, id)) throw new HttpError(404, "Игра не найдена.");
-  throw new HttpError(409, "Игра изменена в другом окне. Обновите журнал.");
+  throw new HttpError(409, "Игра изменена в другом окне. Обновите страницу.");
 }
 
 function catalog() { return { body: domain.catalog(), headers: { "Cache-Control": "no-cache" } }; }
@@ -44,7 +44,7 @@ async function saveNote(ctx) {
   const value = domain.note(ctx.body);
   const [row] = gameId > 2147483647 ? [] : await store.companionGames(ctx.client, ctx.user.id, gameId);
   if (!row) throw new HttpError(404, "Игра не найдена.");
-  if (value.team && !domain.companionGame(row).teamEditable) throw new HttpError(409, "Киллтим этой игры уже записан в турнире. Обновите журнал.");
+  if (value.team && !domain.companionGame(row).teamEditable) throw new HttpError(409, "Киллтим этой игры уже записан в турнире. Обновите страницу.");
   const saved = { note: value.note, team: value.team ?? row.entered_team ?? "" };
   await store.saveNote(ctx.client, ctx.user.id, gameId, saved);
   return saved;

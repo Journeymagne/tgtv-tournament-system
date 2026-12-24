@@ -45,7 +45,9 @@ const state = {
   authMode: "login",
   users: [],
   allGames: [],
-  statisticsGames: [],
+  // Null until the first answer, so an empty table never stands in for a loading one.
+  statisticsGames: null,
+  statisticsError: "",
   gamesPageItems: [],
   gamesPage: 1,
   gamesPagination: null,
@@ -110,6 +112,8 @@ const state = {
   adminUsersQuery: "",
   adminSpecialUsers: [], adminSpecialUsersPage: 1, adminSpecialUsersQuery: "",
   gamesTab: "history",
+  gameLog: null,
+  gameLogAdd: false,
   tournamentsTab: "public",
   leagueSlug: "",
   leagueTrack: null,
@@ -464,14 +468,15 @@ async function api(path, options = {}) {
   try {
     const res = await fetch(path, {
       credentials: "same-origin",
-      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+      headers: { "Content-Type": "application/json",
+        ...(writing && state.me?.id ? { "X-KT-Account": String(state.me.id) } : {}), ...(options.headers || {}) },
       ...options,
       body: options.body ? JSON.stringify(options.body) : undefined
     });
     const data = await res.json().catch(() => ({}));
     if (res.status === 413) throw new Error(t("common.requestTooLarge"));
     if (!res.ok) {
-      const error = new Error(data.message || data.error || t("common.requestFailed"));
+      const error = new Error(data.accountChanged ? t("common.accountChanged") : data.message || data.error || t("common.requestFailed"));
       error.status = res.status;
       error.requestPath = path.split("?")[0];
       if (Array.isArray(data.issues)) error.issues = data.issues;
@@ -785,21 +790,11 @@ function wireMarkdownEditors(root = document) {
 
 function fmtDate(value) {
   if (!value) return "";
-  return i18n.formatDate(new Date(value), {
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit"
-  });
+  return window.KTUI.date(value, { time: true });
 }
 
 function approvedTotal(score) {
-  const crit = Number(score?.crit || 0);
-  const kill = Number(score?.kill || 0);
-  const tac = Number(score?.tac || 0);
-  const primary = ["crit", "kill", "tac"].includes(score?.primary) ? score.primary : "";
-  const primaryBonus = primary ? Math.ceil(Number(score?.[primary] || 0) / 2) : 0;
-  return crit + kill + tac + primaryBonus;
+  return KTMatchRules.operationsScore(score).total;
 }
 
 function setMessage(text, isError = false) {
@@ -1250,7 +1245,7 @@ async function openNotificationItem(item) {
   if (!game || !["open", "pending_confirmation", "completed"].includes(game.status)) {
     state.view = "games";
     state.gamesTab = "history";
-    await loadGames();
+    await loadGamesSection();
     syncAppHash();
     renderShell();
     setMessage(t("notifications.unavailable"), true);
@@ -1281,7 +1276,9 @@ function wireNotificationControl() {
     if (state.notificationsOpen) await loadNotifications();
   });
   document.querySelector("[data-notification-backdrop]")?.addEventListener("click", () => closeNotifications());
-  document.querySelector("[data-notification-panel]")?.addEventListener("click", async (event) => {
+  const panel = document.querySelector("[data-notification-panel]");
+  if (panel) window.KTCompanion?.swipeToClose?.(panel, () => closeNotifications({ restoreFocus: true }));
+  panel?.addEventListener("click", async (event) => {
     if (event.target.closest("[data-notification-close]")) {
       closeNotifications({ restoreFocus: true });
       return;
@@ -1379,6 +1376,7 @@ async function boot() {
 function publicAppRoute(route) {
   if (!route || route.administrationContext) return false;
   if (route.view === "gameDetail") return !route.gameDetailMode;
+  if (route.view === "games") return route.gamesTab !== "analytics" && !route.gameLogAdd;
   if (route.view === "challenge") return Number(route.selectedChallengeUserId) > 0;
   return ["top", "player", "games", "tournaments", "calendar", "teams", "statistics", "achievements", "documentation", "roster", "teamPairing"].includes(route.view);
 }
@@ -1574,7 +1572,8 @@ function appRouteFromHash(routeSegments = null) {
         selectedGameId: Number.isSafeInteger(matchId) && matchId > 0 ? `tournament-match-${matchId}` : null
       };
     }
-    return { view: "games", gamesTab: subroute === "sessions" ? "sessions" : "history", ...(subroute === "sessions" ? { administrationContext: true } : {}) };
+    return { view: "games", gamesTab: ["sessions", "analytics", "all"].includes(subroute) ? subroute : "history",
+      ...(subroute === "add" ? { gameLogAdd: true } : {}), ...(subroute === "sessions" ? { administrationContext: true } : {}) };
   }
   if (section === "tournaments") {
     if (subroute === "leagues") {
@@ -1696,9 +1695,10 @@ async function applyAppRoute(route) {
     else if (state.leaderboardTab === "teams") await loadTeamLeaderboard();
     else await loadTop();
   } else if (route.view === "games") {
-    state.gamesTab = state.me?.isAdmin ? route.gamesTab || "history" : "history";
-    if (state.gamesTab === "sessions") await adminUi().loadAdminGames();
-    else await loadGames();
+    state.gamesTab = route.gamesTab === "sessions" && !state.me?.isAdmin ? "history" : route.gamesTab || "history";
+    state.gameLogAdd = Boolean(route.gameLogAdd);
+    await loadGamesSection();
+    if (state.gameLogAdd) syncAppHash({ replace: true });
   } else if (route.view === "gameDetail") {
     state.selectedGameId = normalizedGameDetailId(route.selectedGameId);
     if (state.selectedGameId && !getKnownGame(state.selectedGameId)) {
@@ -1780,7 +1780,7 @@ function appHashForState() {
       const period = state.leaderboardSeason ? "/season/" + state.leaderboardSeason : "";
       return "#/leaderboard" + tab + venue + period;
     }
-    if (state.view === "games") return state.gamesTab === "sessions" ? "#/games/sessions" : "#/games";
+    if (state.view === "games") return state.gamesTab === "history" || !state.me && state.gamesTab !== "sessions" ? "#/games" : `#/games/${state.gamesTab}`;
     if (state.view === "gameDetail" && state.selectedGameId) {
       const tournamentMatchId = tournamentMatchIdFromGameId(state.selectedGameId);
       return tournamentMatchId
@@ -1854,7 +1854,7 @@ function currentNavigationEntry() {
 function navigationContextKeys() {
   return ["tournamentInfoTab", "tournamentSetupTab", "tournamentTableViews", "tournamentMatchViews", "teamTournamentStandingsTabs", "teamProfileTab", "teamProfileTabTeamId", "profileTab", "profileTabUserId", "profileStatistics", "statisticsTab",
     "teamsScope", "teamsQuery", "selectedStatisticsTeam", "selectedSeasonId", "statisticsApprovedOpsId", "statisticsTeamQuery", "statisticsFilters", "statisticsSort", "statisticsSorts", "statisticsTableViews",
-    "gameFilters", "leaderboardPage", "teamLeaderboardPage", "adminUsersPage",
+    "gameFilters", "gameLog", "leaderboardPage", "teamLeaderboardPage", "adminUsersPage",
     "adminUsersQuery", "adminTeamsPage", "adminTeamsQuery", "teamsQuery", "challengeTab"];
 }
 
@@ -3600,7 +3600,9 @@ function wireVenueTabs() {
         state.selectedStatisticsTeam = null;
       }
       syncAppHash();
-      renderShell();
+      // The header and the menu stay as they are, so the switch does not look like a page reload.
+      renderContent();
+      document.querySelector(`[data-venue-tab="${button.dataset.venueTab}"][data-venue="${venue}"]`)?.focus({ preventScroll: true });
     });
   });
 }
@@ -3631,8 +3633,7 @@ function wirePageTabs() {
           else if (state.teamsTab === "mine") await loadTeamsDashboard();
         } else if (section === "games") {
           state.gamesTab = value;
-          if (value === "sessions") await adminUi().loadAdminGames();
-          else await loadGames();
+          await loadGamesSection();
         } else if (section === "tournaments") {
           state.tournamentsTab = value;
           if (value === "admin") {
@@ -4068,7 +4069,7 @@ async function submitAuth(event) {
     }
     render();
   } catch (err) {
-    setMessage(err.message === "Invalid name or password" ? t("message.auth.invalidCredentials") : err.message, true);
+    setMessage(err.message, true);
   }
 }
 
@@ -4120,7 +4121,7 @@ function renderShell() {
         ${navButton("documentation", t("nav.documentation"))}
         ${state.me ? navButton("feedback", t("nav.feedback")) : ""}
         ${canOpenAdministration() ? navButton("administration", adminLabel("Администрирование", "Administration")) : ""}
-        ${state.me ? `<button class="nav-button sidebar-logout" data-logout>${t("nav.signOut")}</button>` : `<a class="nav-button" href="${escapeHtml(window.KTCompanion.loginUrl())}">${t("auth.tab.signIn")}</a>`}
+        ${state.me ? `<button class="nav-button sidebar-logout" data-logout>${t("nav.signOut")}</button>` : `<a class="nav-button sidebar-login" href="${escapeHtml(window.KTCompanion.loginUrl())}">${t("auth.tab.signIn")}</a>`}
       </aside>
       <div class="content">
         ${state.administrationContext && !["administration", "tournaments"].includes(state.view) ? `<nav class="administration-breadcrumb"><a href="/tournament#/administration/overview" data-app-link data-app-route class="text-link-button">← ${adminLabel("Администрирование", "Administration")}</a></nav>` : ""}
@@ -4191,10 +4192,11 @@ function renderShell() {
       }
       syncAppHash();
       renderShell();
+      window.scrollTo(0, 0);
       try {
         if (targetView === "administration") { await loadAdminUi(); await adminUi().loadAdministration(); }
         if (targetView === "play") await refresh();
-        if (targetView === "games") await loadGames();
+        if (targetView === "games") await loadGamesSection();
         if (targetView === "tournaments") await loadTournaments();
         if (targetView === "teams") await loadTeamsDashboard();
         if (targetView === "statistics") await loadStatisticsGames();
@@ -4207,6 +4209,11 @@ function renderShell() {
     });
   });
 
+  renderContent();
+}
+
+// The open section without the header and the menu around it.
+function renderContent() {
   if (state.view === "administration") adminUi().renderAdministration();
   else if (state.view === "profile") renderProfile();
   else if (state.view === "achievements") renderAchievements();
@@ -4376,7 +4383,7 @@ async function loadTournamentArchive() {
   state.tournamentArchive = null;
   try {
     tournamentArchiveUiPromise ??= loadTournamentAssets(
-      ["history/history.css", "history/history.js"], "tournaments-1.10.43",
+      ["history/history.css", "history/history.js"], "tournaments-1.10.45",
       "KTArchive", adminLabel("Не удалось загрузить архив", "Could not load the archive")
     ).catch(error => { tournamentArchiveUiPromise = null; throw error; });
     archive.ui = await tournamentArchiveUiPromise;
@@ -4473,7 +4480,7 @@ function loadAdminUi() {
   if (adminUiPromise) return adminUiPromise;
   adminUiPromise = new Promise((resolve) => {
     const script = document.createElement("script");
-    script.src = "/admin.js?v=tournaments-1.10.43";
+    script.src = "/admin.js?v=tournaments-1.10.45";
     // Resolves either way: a failed load leaves the placeholder below in
     // charge, so the rest of the page still renders for the administrator.
     script.onload = () => resolve(window.TGTV_ADMIN || null);
@@ -4592,7 +4599,7 @@ if (!window.__tgtvSidebarEscapeBound) {
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") setSidebarOpen(false);
     if (event.key === 'Tab' && document.body.classList.contains('sidebar-open')) {
-      const items = [...document.querySelectorAll('.sidebar button:not(:disabled), .sidebar a[href]')].filter(element => element.getClientRects().length);
+      const items = [...document.querySelectorAll('.companion-rail a[href], .sidebar button:not(:disabled), .sidebar a[href]')].filter(element => element.getClientRects().length);
       const first = items[0], last = items[items.length - 1];
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
@@ -4785,25 +4792,12 @@ async function copyText(text) {
 
 function teamGameResultPermissions(game) {
   if (game.resultPermissions && (state.administrationContext || !canManageGameUi(game))) return game.resultPermissions;
-  const userId = state.me?.id;
-  const rosters = [game.teamMatch?.rosterA, game.teamMatch?.rosterB];
-  const captain = userId && rosters.find((roster) => roster?.captainUserId === userId);
-  const playerIds = game.playerUserIds || (game.players?.length ? game.players.map((player) => "userId" in player ? player.userId : player.id) : game.playerIds || []);
-  const participant = playerIds.includes(userId);
-  const ownRoster = rosters[playerIds.indexOf(userId)] || captain;
-  const pending = game.pendingResult;
-  const submitterCaptain = pending?.submittedBy && rosters.find((roster) => roster?.captainUserId === pending.submittedBy);
-  const submittedRosterId = rosters[playerIds.indexOf(pending?.submittedBy)]?.id || pending?.submittedRosterId || submitterCaptain?.id;
-  const ownSubmission = pending?.submittedBy === userId;
-  const sameSide = Boolean(ownRoster && ownRoster.id === submittedRosterId);
-  const pendingCaptain = !playerIds.includes(pending?.submittedBy) && Boolean(pending?.submittedAs === "captain" || submitterCaptain);
+  const manager = canManageGameUi(game);
+  const permissions = KTMatchRules.teamGamePermissions(game, game.teamMatch?.rosterA, game.teamMatch?.rosterB, state.me?.id,
+    Boolean(state.administrationContext && manager));
   return {
-    canFinalizeAsCaptain: game.resultPermissions?.canFinalizeAsCaptain ?? Boolean(captain && canManageGameUi(game)),
-    captainRosterId: captain?.id || null,
-    submitsAsCaptain: Boolean(captain && !participant),
-    requiresCaptainReview: pendingCaptain,
-    canSubmit: Boolean((state.administrationContext && canManageGameUi(game)) || captain || participant) && (game.status === "open" || (game.status === "pending_confirmation" && ownSubmission)),
-    canReview: game.status === "pending_confirmation" && Boolean((state.administrationContext && canManageGameUi(game)) || (!ownSubmission && !sameSide && (captain || (!pendingCaptain && participant))))
+    ...permissions,
+    canFinalizeAsCaptain: game.resultPermissions?.canFinalizeAsCaptain ?? Boolean(permissions.captainRosterId && manager)
   };
 }
 
@@ -5148,9 +5142,14 @@ function achievementPicture(achievement) {
     : `<span class="achievement-emoji" aria-hidden="true">${escapeHtml(achievement.emoji)}</span>`;
 }
 
-function achievementCards(achievements, { compact = false, trainingTeams = [], wilsonAchievements = [], rankBadge = "", limit = Infinity, hasMore = false } = {}) {
+function achievementCards(achievements, { compact = false, trainingTeams = [], wilsonAchievements = [], winRateAchievement = null, rankBadge = "", limit = Infinity, hasMore = false } = {}) {
   const en = i18n.getLocale() === 'en';
   const cards = [
+    ...(winRateAchievement ? [winRateAchievement] : []).map(award => ({
+      name: en ? award.nameEn : award.name, emoji: award.emoji, kind: 'player',
+      description: t('achievements.winRate.description', { percent: award.percent, min: award.minGames, wins: award.wins, games: award.games }),
+      href: `/tournament#/players/${award.userId}`
+    })),
     ...wilsonAchievements.map(award => ({
       name: `${en ? award.nameEn : award.name}: ${award.team}`,
       emoji: award.emoji, kind: 'player',
@@ -5182,11 +5181,11 @@ function profileAchievementMarkup(data, compact, { limit = 5 } = {}) {
   if (compact) {
     return achievementCards(data.achievements, { compact, rankBadge: training, limit,
       hasMore: Number.isFinite(limit) && Number(data.pagination?.total || 0) > data.achievements.length,
-      trainingTeams: data.trainingTeamAchievements || [], wilsonAchievements: data.wilsonAchievements || [] });
+      trainingTeams: data.trainingTeamAchievements || [], wilsonAchievements: data.wilsonAchievements || [], winRateAchievement: data.winRateAchievement });
   }
   return training
-    + (data.achievements.length || data.wilsonAchievements?.length || data.trainingTeamAchievements?.some(course => course.earned) || !data.trainingAchievement
-      ? achievementCards(data.achievements, { compact, trainingTeams: data.trainingTeamAchievements || [], wilsonAchievements: data.wilsonAchievements || [] }) : '');
+    + (data.achievements.length || data.wilsonAchievements?.length || data.winRateAchievement || data.trainingTeamAchievements?.some(course => course.earned) || !data.trainingAchievement
+      ? achievementCards(data.achievements, { compact, trainingTeams: data.trainingTeamAchievements || [], wilsonAchievements: data.wilsonAchievements || [], winRateAchievement: data.winRateAchievement }) : '');
 }
 
 async function loadAllProfileAchievements(data, field, id, isCurrent = () => true) {
@@ -5390,7 +5389,7 @@ async function renderAchievements() {
           { id: "title", label: t("achievements.hallOfFame") }
         ], category, { publicTabs: true })}
         ${window.KTTrainingJourneyUI.achievement(data.trainingAchievement, { locale: i18n.getLocale() })}
-        ${achievementCards(data.achievements, { trainingTeams: data.trainingTeamAchievements || [], wilsonAchievements: data.wilsonAchievements || [] })}
+        ${achievementCards(data.achievements, { trainingTeams: data.trainingTeamAchievements || [], wilsonAchievements: data.wilsonAchievements || [], winRateAchievement: data.winRateAchievement })}
         ${data.pagination ? paginationMarkup("achievements",data.pagination,"achievements.pagination.items") : ""}
         ${(state.administrationContext && state.me?.isAdmin) ? `<dialog class="tiebreaker-help-dialog achievement-create" aria-labelledby="achievement-create-title" data-achievement-dialog>
           <form data-achievement-create class="tiebreaker-help-content">
@@ -5529,6 +5528,11 @@ function profileSettingsMarkup() {
           </div>
           <button class="primary-button" type="submit">${t("profile.settings.changePassword")}</button>
         </form>
+        <section class="settings-block profile-dashboard-card">
+          <h3>${t("profile.delete.title")}</h3>
+          <p class="muted">${t("profile.delete.hint")}</p>
+          <div class="row-actions"><button class="danger-button" type="button" data-profile-delete>${t("profile.delete.action")}</button></div>
+        </section>
   </div>`;
 }
 
@@ -5704,6 +5708,8 @@ function profileStatisticsMarkup(data, history, view) {
         ? t("profile.statistics.operationsHint", { counted: data.operations.games, total: data.games }) : "")}
     ${section("Tac Ops", table("tacOps", "Tac Op", data.tacOps, [
       { key: "wins", label: t("stats.column.wins"), value: row => row.wins }, { ...average, label: t("stats.column.avgVp") }]))}
+    ${section(t("profile.statistics.killzones"), table("killzones", t("games.result.killzoneLabel"), data.killzones || [], [record, average]),
+      t("profile.statistics.killzonesHint"))}
     ${section(t("profile.statistics.rivals"), table("rivals", t("games.filter.playerLabel"), data.rivals, [record, average],
       row => `<a href="/tournament#/players/${row.userId}" data-app-link data-app-route class="text-link-button inline-profile-link">${escapeHtml(row.name)}</a>`), t("profile.statistics.rivalsHint"))}`;
 }
@@ -6082,6 +6088,8 @@ function wireProfileSettings() {
     await updateProfile({ avatarData: null }, t("profile.settings.avatarRemoved"));
   });
 
+  document.querySelector("[data-profile-delete]")?.addEventListener("click", deleteOwnAccount);
+
   nameForm?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = new FormData(nameForm);
@@ -6111,6 +6119,55 @@ function wireProfileSettings() {
       newPassword: form.get("newPassword")
     }, t("profile.settings.passwordChanged"));
   });
+}
+
+// Two separate steps guard against a stray tap: a warning, then the password.
+async function deleteOwnAccount() {
+  if (!await confirmAction({ title: t("profile.delete.title"), message: t("profile.delete.warning"),
+    note: t("profile.delete.kept"), confirmLabel: t("profile.delete.continue") })) return;
+  const dialog = document.createElement("dialog");
+  dialog.className = "tiebreaker-help-dialog confirm-dialog";
+  dialog.setAttribute("aria-labelledby", "profile-delete-title");
+  dialog.innerHTML = `<form class="tiebreaker-help-content" data-profile-delete-form>
+    <div class="tiebreaker-help-header">
+      <div><h3 id="profile-delete-title">${t("profile.delete.passwordTitle")}</h3></div>
+      <button class="dialog-close-button" type="button" data-profile-delete-cancel aria-label="${t("common.close")}">&times;</button>
+    </div>
+    <p class="confirm-dialog-message">${escapeHtml(t("profile.delete.passwordHint", { name: state.me.name }))}</p>
+    <div class="field">
+      <label for="profile-delete-password">${t("profile.settings.currentPassword")}</label>
+      <input id="profile-delete-password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+    </div>
+    <p class="message" role="alert" data-profile-delete-error></p>
+    <div class="row-actions confirm-dialog-actions">
+      <button class="small-button" type="button" data-profile-delete-cancel>${t("common.cancel")}</button>
+      <button class="danger-button" type="submit" disabled>${t("profile.delete.final")}</button>
+    </div>
+  </form>`;
+  document.body.appendChild(dialog);
+  const form = dialog.querySelector("form"), submit = form.querySelector('[type="submit"]');
+  let busy = false;
+  const close = () => { if (!busy) { dialog.close(); dialog.remove(); } };
+  dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
+  for (const button of dialog.querySelectorAll("[data-profile-delete-cancel]")) button.addEventListener("click", close);
+  form.elements.password.addEventListener("input", () => { submit.disabled = busy || !form.elements.password.value; });
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (busy) return;
+    busy = submit.disabled = true;
+    try {
+      await api("/api/account/delete", { method: "POST", body: { password: form.elements.password.value } });
+      window.KTCompanion?.changed();
+      location.assign("/");
+    } catch (error) {
+      busy = submit.disabled = false;
+      const message = form.querySelector("[data-profile-delete-error]");
+      message.textContent = error.message;
+      message.classList.add("error");
+    }
+  });
+  dialog.showModal();
+  form.elements.password.focus();
 }
 
 async function compressAvatar(file) {
@@ -6200,9 +6257,7 @@ async function updateProfile(body, successMessage) {
     renderShell();
     setProfileMessage(successMessage);
   } catch (err) {
-    const message = Object.hasOwn(body, "bcpEmail") && err.message === "Enter a valid email address"
-      ? t("profile.settings.bcpEmailInvalid") : err.message;
-    setProfileMessage(message, true);
+    setProfileMessage(err.message, true);
   }
 }
 
@@ -6303,6 +6358,59 @@ function wireChallengeProgressButtons() {
   });
 }
 
+// The section opens the player's own game log. Guests have no log, so they keep
+// the public list of every player's games.
+function showsGameLog() {
+  return Boolean(state.me) && !state.administrationContext && ["history", "analytics"].includes(state.gamesTab);
+}
+
+async function loadGamesSection() {
+  if (state.gamesTab === "sessions" && state.me?.isAdmin) return adminUi().loadAdminGames();
+  return showsGameLog() ? loadGameLog() : loadGames();
+}
+
+let gameLogUiPromise;
+let gameLogError = "";
+// Loaded before the render, like the tournament archive, so Back returns to the same place in the list.
+async function loadGameLog() {
+  gameLogError = "";
+  try {
+    gameLogUiPromise ??= loadTournamentAssets(
+      ["tournament-game-log.css", "tournament-game-log.js"], "tournaments-1.10.45",
+      "KTGameLog", t("games.log.loadError")
+    ).catch(error => { gameLogUiPromise = null; throw error; });
+    const ui = await gameLogUiPromise;
+    if (state.me) await ui.load(gameLogContext(ui));
+  } catch (error) { gameLogError = error.message; }
+}
+
+function gameLogContext(ui) {
+  state.gameLog ||= ui.emptyView();
+  return { userId: state.me.id, tab: state.gamesTab, view: state.gameLog, locale: i18n.getLocale(),
+    add: state.gameLogAdd, confirm: confirmAction, remember: rememberNavigationContext };
+}
+
+function mountGameLog(container) {
+  const ui = window.KTGameLog;
+  if (gameLogError) {
+    container.innerHTML = `<section class="card panel"><p role="alert">${escapeHtml(gameLogError)}</p><button type="button" class="small-button">${t("providers.retry")}</button></section>`;
+    container.querySelector("button").onclick = handleHashNavigation;
+  } else if (!ui) {
+    container.innerHTML = `<section class="card panel" role="status">${t("common.loading")}</section>`;
+  } else {
+    ui.mount(container, gameLogContext(ui));
+    if (ui.ready(state.me.id)) state.gameLogAdd = false;
+  }
+}
+
+function gamesTabs(active) {
+  return `<nav class="tabs page-tabs" aria-label="${t("nav.games")}">
+    ${[["history", "#/games", t("games.tabs.history")], ["analytics", "#/games/analytics", t("games.tabs.analytics")], ["all", "#/games/all", t("games.tabs.all")]].map(([id, hash, label]) =>
+      `<a href="/tournament${hash}" data-app-link data-app-route class="tab${active === id ? " active" : ""}"${active === id ? ' aria-current="page"' : ""}>${label}</a>`
+    ).join("")}
+  </nav>`;
+}
+
 async function loadGames() {
   window.clearTimeout(gamesFilterDebounce);
   const requestId = ++gamesRequestId;
@@ -6333,8 +6441,25 @@ async function loadGames() {
 }
 
 async function loadStatisticsGames() {
-  const data = await api("/api/games");
-  state.statisticsGames = (data.games || []).filter(countsForTeamStatistics);
+  try {
+    const data = await api("/api/statistics/games");
+    state.statisticsGames = data.games || [];
+    state.statisticsError = "";
+  } catch (err) {
+    state.statisticsError = err.message;
+  }
+}
+
+// Every filter, tab and sort click redraws the screen; the totals behind it change
+// only with the loaded games or the selection named in the key.
+function rememberedStatistics(key, calculate) {
+  if (rememberedStatistics.games !== state.statisticsGames) {
+    rememberedStatistics.games = state.statisticsGames;
+    rememberedStatistics.values = new Map();
+  }
+  const id = JSON.stringify(key), values = rememberedStatistics.values;
+  if (!values.has(id)) values.set(id, calculate());
+  return values.get(id);
 }
 
 async function loadGame(gameId) {
@@ -6405,15 +6530,22 @@ async function openGameDetail(gameId) {
 
 function renderGames(live = false) {
   const content = document.querySelector("[data-content]");
-  const activeTab = state.administrationContext && state.me?.isAdmin ? state.gamesTab : "history";
-  if (state.gamesTab !== activeTab) state.gamesTab = activeTab;
+  if (state.gamesTab === "sessions" && !(state.administrationContext && state.me?.isAdmin)) state.gamesTab = "history";
+  const activeTab = state.gamesTab;
+  if (showsGameLog()) {
+    content.innerHTML = gamesTabs(activeTab) + "<div data-game-log></div>";
+    mountGameLog(content.querySelector("[data-game-log]"));
+    liveRefresh.schedule();
+    return;
+  }
   setLiveContent(content, `
-
+    ${state.me ? state.administrationContext ? "" : gamesTabs("all") : `<section class="card panel games-guest"><div class="panel-header"><p class="muted">${t("games.log.guest")}</p>
+      <a class="primary-button" href="${escapeHtml(window.KTCompanion.loginUrl())}">${t("auth.tab.signIn")}</a></div></section>`}
     ${activeTab === "sessions" ? adminUi().adminActiveGamesPanel() : `
       <section class="card panel" data-statistics-table="games">
       <div class="panel-header">
         <div>
-          <h2>${t("games.title")}</h2>
+          <h2>${t("games.allTitle")}</h2>
           <p class="muted">${t("games.hint")}</p>
         </div>
       </div>
@@ -6594,22 +6726,26 @@ function chooseGamePlayerSuggestion(button) {
 
 function renderStatistics() {
   const content = document.querySelector("[data-content]");
-  const venueGames = state.statisticsVenue === "combined"
-    ? (state.statisticsGames || [])
-    : (state.statisticsGames || []).filter((game) => game.venueMode === state.statisticsVenue);
   const season = activeSeason();
   const packId = state.statisticsApprovedOpsId || season?.approvedOpsId;
-  const games = packId ? venueGames.filter(game => opsForGame(game).id === packId) : venueGames;
-  const seasonGames = filterGamesBySeason(games, season);
+  const selection = [state.statisticsVenue, packId || "", season?.id || ""];
+  const { games, seasonGames } = rememberedStatistics(["games", ...selection], () => {
+    const chosen = (state.statisticsGames || []).filter(game =>
+      (state.statisticsVenue === "combined" || game.venueMode === state.statisticsVenue) &&
+      (!packId || opsForGame(game).id === packId));
+    return { games: chosen, seasonGames: filterGamesBySeason(chosen, season) };
+  });
   const showSeasonSelector = ["killTeamWinrates", "tacOpWinrates", "teams", "customTeams"].includes(state.statisticsTab);
   const custom = state.statisticsTab === "customTeams";
-  const killTeamSummary = killTeamWinrateSummary(seasonGames, custom);
+  const killTeamSummary = rememberedStatistics(["teams", custom, ...selection], () => killTeamWinrateSummary(seasonGames, custom));
   const statisticsContent = custom || state.statisticsTab === "teams"
     ? state.selectedStatisticsTeam
-      ? renderTeamDetail(teamDetailSummary(state.selectedStatisticsTeam, seasonGames, games), season)
+      ? renderTeamDetail(rememberedStatistics(["team", state.selectedStatisticsTeam, ...selection],
+        () => teamDetailSummary(state.selectedStatisticsTeam, seasonGames, games)), season)
       : renderTeamCards(killTeamSummary)
     : state.statisticsTab === "tacOpWinrates"
-      ? renderTacOpWinrates(tacOpWinrateSummary(seasonGames, { ...state.statisticsFilters, officialOnly: true }))
+      ? renderTacOpWinrates(rememberedStatistics(["tacOps", state.statisticsFilters, ...selection],
+        () => tacOpWinrateSummary(seasonGames, { ...state.statisticsFilters, officialOnly: true })))
       : renderKillTeamWinrates(killTeamSummary);
   content.innerHTML = `
     ${venueTabs("statistics", state.statisticsVenue)}
@@ -6630,19 +6766,22 @@ function renderStatistics() {
           <button class="tab ${custom ? "active" : ""}" data-statistics-tab="customTeams">${t("stats.tab.customTeams")}</button>
         </div>
         ${showSeasonSelector ? seasonSelectorMarkup() : ""}
-        <label>${t("games.field.approvedOpsPack")}
-          <select data-statistics-approved-ops>
+        <div class="stats-season-row">
+          <label for="stats-approved-ops">${t("games.field.approvedOpsPack")}</label>
+          <select id="stats-approved-ops" data-statistics-approved-ops>
             <option value="">${t("stats.filter.all")}</option>
             ${approvedOpsOptionsHtml(packId)}
           </select>
-        </label>
+        </div>
       </div>
       ${["killTeamWinrates", "tacOpWinrates"].includes(state.statisticsTab) ? statsFiltersMarkup() : ""}
       ${["killTeamWinrates", "tacOpWinrates"].includes(state.statisticsTab) ? statisticsListControls("global:" + state.statisticsTab,
         state.statisticsTab === "killTeamWinrates" ? [["team", t("games.filter.teamLabel")], ["games", t("stats.column.games")], ["wins", t("stats.column.wins")], ["losses", t("stats.column.losses")], ["draws", t("stats.column.draws")], ["winRate", t("stats.column.winrate")]] : [["tacOp", t("op.tac")], ["games", t("stats.column.games")], ["wins", t("stats.column.wins")], ["winRate", t("stats.column.winrate")], ["avgPoints", t("stats.column.avgVp")], ["avgPrimaryPoints", t("stats.column.avgVpAsPrimary")]], "winRate", "desc") : ""}
-      ${state.gamesError
-        ? `<div class="empty">${t("stats.error.loadFailed", { error: escapeHtml(state.gamesError) })}</div>`
-        : statisticsContent}
+      ${state.statisticsGames
+        ? statisticsContent
+        : `<div class="empty" role="status">${state.statisticsError
+          ? t("stats.error.loadFailed", { error: escapeHtml(state.statisticsError) })
+          : t("common.loading")}</div>`}
     </section>
   `;
   wireVenueTabs();
@@ -6789,12 +6928,6 @@ function gameStatisticsValues(game, userId = null) {
     vpDiff: score.total == null || other.total == null ? null : Number(score.total) - Number(other.total),
     elo: game.elo?.[own.id]?.delta ?? null, opponentScore: other.total ?? null, tournament: game.tournament?.name,
     round: game.tournamentMatch?.roundNumber ?? game.teamMatch?.roundNumber ?? game.roundNumber, status: game.status };
-}
-
-function statisticsPlayerKey(player, game) {
-  const userId = Number(player.userId === undefined && game.sourceType === "challenge" ? player.id : player.userId);
-  if (!player.isProxy && player.hasProfile !== false && Number.isSafeInteger(userId) && userId > 0) return "user:" + userId;
-  return JSON.stringify(["guest", game.sourceType, game.tournament?.id ?? "game:" + game.id, player.id, player.name || "Player"]);
 }
 
 function serverSortState(id) {
@@ -7185,17 +7318,14 @@ function killTeamClassification(team) {
 
 function killTeamWinrateSummary(games, custom = false) {
   const stats = new Map();
-  // Kill teams did not play a technical win.
-  const completedGames = games.filter((item) => item.status === "completed" && item.result && !item.result.technical);
   let totalGames = 0;
   let countedGames = 0;
   let mirrorGames = 0;
   let skippedGames = 0;
 
-  for (const game of completedGames) {
+  for (const game of games.filter(KTTeamTotals.counted)) {
     const entries = gameScoreEntries(game).slice(0, 2);
     if (entries.some(entry => entry.custom) !== custom) continue;
-    const picks = custom ? entries.filter(entry => entry.custom) : entries;
     totalGames += 1;
     if (entries.length !== 2) {
       skippedGames += 1;
@@ -7204,86 +7334,46 @@ function killTeamWinrateSummary(games, custom = false) {
     const mirror = entries[0].key === entries[1].key;
     if (mirror) mirrorGames += 1;
     else countedGames += 1;
-    for (const entry of picks) {
+    for (const entry of custom ? entries.filter(entry => entry.custom) : entries) {
       if (!stats.has(entry.key) && (custom || !mirror)) {
-        stats.set(entry.key, { team: entry.custom?.name || entry.team, value: entry.team, games: 0, wins: 0, losses: 0, draws: 0 });
+        stats.set(entry.key, KTTeamTotals.record({ team: entry.custom?.name || entry.team, value: entry.team }));
       }
-      if (!mirror) addKillTeamStat(stats.get(entry.key), Number(game.result.winnerId), entry.player.id);
+      if (!mirror) KTTeamTotals.add(stats.get(entry.key), KTTeamTotals.outcome(game, entry.player));
     }
   }
 
-  const rows = Array.from(stats.values()).map((row) => ({
-    ...row,
-    winRate: row.games ? Math.round((row.wins / row.games) * 100) : 0
-  })).sort((a, b) =>
-    b.winRate - a.winRate ||
-    b.wins - a.wins ||
-    b.games - a.games ||
-    a.team.localeCompare(b.team)
-  );
-
-  return { rows, custom, totalGames, countedGames, mirrorGames, skippedGames };
+  return { rows: [...stats.values()].map(withWinRate).sort(statRowSort), custom, totalGames, countedGames, mirrorGames, skippedGames };
 }
 
 function tacOpWinrateSummary(games, filters = { classification: "all", team: "" }, excludeMirrors = true) {
   const stats = new Map();
-  const completedGames = games.filter((item) => item.status === "completed" && item.result && !item.result.technical);
   let totalPicks = 0;
   let totalGames = 0;
 
-  for (const game of completedGames) {
-    const winnerId = game.result.winnerId ? Number(game.result.winnerId) : null;
+  for (const game of games.filter(KTTeamTotals.counted)) {
     const entries = gameScoreEntries(game);
     if (filters.officialOnly && entries.some(entry => entry.custom)) continue;
     totalGames += 1;
     if (excludeMirrors && entries.length === 2 && entries[0].key === entries[1].key) continue;
     for (const entry of entries) {
-      const { player, score, team } = entry;
-      if (!statsTeamFilterMatchesWithFilters(team, filters)) continue;
-      const tacOp = canonicalTacOpName(score.tacOp, game);
-      if (!tacOp) continue;
-
+      if (!statsTeamFilterMatchesWithFilters(entry.team, filters) || !String(entry.score.tacOp || "").trim()) continue;
       totalPicks += 1;
-      if (!stats.has(tacOp)) {
-        stats.set(tacOp, { tacOp, games: 0, wins: 0, points: 0, primaryGames: 0, primaryPoints: 0 });
-      }
-      const row = stats.get(tacOp);
-      const tacVp = statNumber(score.tac);
-      row.games += 1;
-      row.points += tacVp;
-      if (winnerId === Number(player.id)) row.wins += 1;
-      if (score.primary === "tac") {
-        const primaryBonus = score.primaryBonus !== undefined ? statNumber(score.primaryBonus) : Math.ceil(tacVp / 2);
-        row.primaryGames += 1;
-        row.primaryPoints += tacVp + primaryBonus;
-      }
+      KTTeamTotals.addTacOp(stats, game, entry, KTTeamTotals.outcome(game, entry.player));
     }
   }
 
-  const rows = Array.from(stats.values()).map((row) => ({
-    ...row,
-    winRate: row.games ? Math.round((row.wins / row.games) * 100) : 0,
-    avgPoints: formatAverage(row.games ? row.points / row.games : 0),
-    avgPrimaryPoints: row.primaryGames ? formatAverage(row.primaryPoints / row.primaryGames) : "-"
-  })).sort((a, b) =>
-    b.winRate - a.winRate ||
-    b.wins - a.wins ||
-    b.games - a.games ||
-    Number.parseFloat(b.avgPoints) - Number.parseFloat(a.avgPoints) ||
-    a.tacOp.localeCompare(b.tacOp)
-  );
-
+  const rows = KTTeamTotals.tacOpRows(stats).map(({ name, ...row }) => ({ ...row, tacOp: name,
+    avgPoints: formatAverage(row.avgPoints), avgPrimaryPoints: row.primaryGames ? formatAverage(row.avgPrimaryPoints) : "-" }));
   return { rows, totalGames, totalPicks };
 }
 
+function killTeamOfScore(score, player) {
+  const raw = score.faction || score.killTeam || score.team || player.faction;
+  return KTCustomKillTeams.parse(raw) ? raw : canonicalKillTeamName(raw);
+}
+
 function gameScoreEntries(game) {
-  return (game.players || []).map((player) => {
-    const score = game.result?.scores?.[player.id] || game.pendingResult?.result?.scores?.[player.id] || {};
-    const raw = score.faction || score.killTeam || score.team || player.faction;
-    const custom = KTCustomKillTeams.parse(raw);
-    const team = custom ? raw : canonicalKillTeamName(raw);
-    return { player, score, team, custom, key: custom ? "studio:" + custom.id : team };
-  }).filter((entry) => entry.team);
+  return KTTeamTotals.entries(game, killTeamOfScore);
 }
 
 function statsTeamFilterMatchesWithFilters(team, filters) {
@@ -7297,86 +7387,30 @@ function statsTeamFilterMatchesWithFilters(team, filters) {
 }
 
 function teamDetailSummary(team, games, allTimeGames = games) {
-  const custom = KTCustomKillTeams.parse(team);
-  const targetTeam = custom ? team : canonicalKillTeamName(team);
-  const targetKey = custom ? "studio:" + custom.id : targetTeam;
-  const playerStats = new Map();
-  const matchupStats = new Map();
-  const recentGames = [];
-  const totals = { games: 0, wins: 0, losses: 0, draws: 0, mirrorGames: 0 };
-
-  for (const game of games.filter((item) => item.status === "completed" && item.result && !item.result.technical)) {
-    const sides = gameScoreEntries(game).slice(0, 2);
-    if (sides.length !== 2 || (!custom && sides.some(entry => entry.custom))) continue;
-    if (sides.every(side => side.key === targetKey)) { totals.mirrorGames += 1; continue; }
-    for (const [index, entry] of sides.entries()) {
-      if (entry.key !== targetKey) continue;
-      const opponent = sides[1 - index];
-      const result = teamEntryResult(game, entry.player.id);
-      totals.games += 1;
-      totals.wins += result === "win" ? 1 : 0;
-      totals.losses += result === "loss" ? 1 : 0;
-      totals.draws += result === "draw" ? 1 : 0;
-
-      const playerKey = statisticsPlayerKey(entry.player, game);
-      if (!playerStats.has(playerKey)) {
-        playerStats.set(playerKey, { id: entry.player.id, name: entry.player.name, games: 0, wins: 0, losses: 0, draws: 0 });
-      }
-      addRecord(playerStats.get(playerKey), result);
-
-      const opponentName = opponent.custom?.name || opponent.team;
-      if (!matchupStats.has(opponent.key)) {
-        matchupStats.set(opponent.key, { team: opponentName, games: 0, wins: 0, losses: 0, draws: 0 });
-      }
-      addRecord(matchupStats.get(opponent.key), result);
-
-      recentGames.push({
-        game,
-        player: entry.player,
-        opponent: opponent.player,
-        score: entry.score,
-        opponentScore: opponent.score,
-        opponentTeam: opponentName,
-        result
-      });
-    }
-  }
-
-  const withWinRate = (row) => ({
-    ...row,
-    winRate: row.games ? Math.round((row.wins / row.games) * 100) : 0
-  });
-
-  let playerRank = 0;
-  const allTimePlayers = allTimeGames !== games ? teamDetailSummary(team, allTimeGames).players : Array.from(playerStats.values())
-    .map(row => ({ ...withWinRate(row), wilsonScore: wilsonScore(row.wins, row.games) }))
-    .sort((a, b) => b.wilsonScore - a.wilsonScore || statRowSort(a, b))
-    .map(row => ({ ...row, provisional: row.games < FACTION_RANKING_MIN_GAMES,
-      rank: row.games >= FACTION_RANKING_MIN_GAMES ? ++playerRank : null }));
-
+  const targetTeam = KTCustomKillTeams.parse(team) ? team : canonicalKillTeamName(team);
+  const { totals, players, matchups, played } = KTTeamTotals.teamTotals(targetTeam, games, killTeamOfScore);
   return {
     team: targetTeam,
     ...withWinRate(totals),
-    recentGames: recentGames.sort((a, b) =>
+    recentGames: played.sort((a, b) =>
       String(b.game.submittedAt || b.game.result?.confirmedAt || b.game.createdAt || "").localeCompare(String(a.game.submittedAt || a.game.result?.confirmedAt || a.game.createdAt || "")) ||
       Number(b.game.id) - Number(a.game.id)
-    ).slice(0, 5),
-    players: allTimePlayers,
-    matchups: Array.from(matchupStats.values()).map(withWinRate).sort(statRowSort)
+    ).slice(0, 5).map(({ game, entry, opponent, result }) => ({
+      game,
+      player: entry.player,
+      opponent: opponent.player,
+      score: entry.score,
+      opponentScore: opponent.score,
+      opponentTeam: opponent.custom?.name || opponent.team,
+      result
+    })),
+    players: allTimeGames === games ? players : KTTeamTotals.teamTotals(targetTeam, allTimeGames, killTeamOfScore).players,
+    matchups: matchups.map(withWinRate).sort(statRowSort)
   };
 }
 
-function teamEntryResult(game, playerId) {
-  const winnerId = game.result?.winnerId ? Number(game.result.winnerId) : null;
-  if (!winnerId) return "draw";
-  return winnerId === Number(playerId) ? "win" : "loss";
-}
-
-function addRecord(row, result) {
-  row.games += 1;
-  if (result === "win") row.wins += 1;
-  else if (result === "loss") row.losses += 1;
-  else row.draws += 1;
+function withWinRate(row) {
+  return { ...row, winRate: KTTeamTotals.winRate(row) || 0 };
 }
 
 function statRowSort(a, b) {
@@ -7389,8 +7423,8 @@ function statRowSort(a, b) {
 function teamRecentGameCard(item) {
   const score = approvedTotal(item.score);
   const opponentScore = approvedTotal(item.opponentScore);
-  const resultLabel = item.result === "win" ? t("stats.result.won") : item.result === "loss" ? t("stats.result.lost") : t("stats.result.draw");
-  const resultStatus = item.result === "win" ? t("stats.result.status.win") : item.result === "loss" ? t("stats.result.status.loss") : t("stats.result.status.draw");
+  const resultLabel = item.result === "wins" ? t("stats.result.won") : item.result === "losses" ? t("stats.result.lost") : t("stats.result.draw");
+  const resultStatus = item.result === "wins" ? t("stats.result.status.win") : item.result === "losses" ? t("stats.result.status.loss") : t("stats.result.status.draw");
   return `
     <div class="row-card">
       <div class="row-main">
@@ -7398,7 +7432,7 @@ function teamRecentGameCard(item) {
         <div class="row-meta">${resultLabel}, ${score}-${opponentScore} · vs ${escapeHtml(item.opponentTeam)} · ${fmtDate(item.game.submittedAt || item.game.createdAt)}</div>
       </div>
       <div class="row-actions">
-        <span class="status ${item.result === "win" ? "completed" : item.result === "loss" ? "pending" : "open"}">${resultStatus}</span>
+        <span class="status ${item.result === "wins" ? "completed" : item.result === "losses" ? "pending" : "open"}">${resultStatus}</span>
         <a href="/tournament#/games/game/${item.game.id}" data-app-link class="small-button" data-game-open="${item.game.id}">${t("play.action.details")}</a>
       </div>
     </div>
@@ -7438,22 +7472,6 @@ function wireTeamStatistics() {
     renderStatistics();
   });
   wireGameButtons();
-}
-
-function addKillTeamStat(row, winnerId, playerId) {
-  row.games += 1;
-  if (!winnerId) {
-    row.draws += 1;
-  } else if (winnerId === Number(playerId)) {
-    row.wins += 1;
-  } else {
-    row.losses += 1;
-  }
-}
-
-function statNumber(value) {
-  const number = Number(value);
-  return Number.isFinite(number) ? number : 0;
 }
 
 function formatAverage(value) {
@@ -7508,7 +7526,6 @@ function optionsByStatKey(options) {
   return byKey;
 }
 let killTeamOptionByKey = null;
-const tacOpByKey = new WeakMap();
 
 function canonicalKillTeamName(value) {
   const raw = String(value || "").trim();
@@ -7532,15 +7549,6 @@ function comboOptionMatchesQuery(option, query) {
 
 function comboOptionStartsWithQuery(option, query) {
   return searchTextStartsWith(comboOptionSearchText(option), query);
-}
-
-function canonicalTacOpName(value, game) {
-  const raw = String(value || "").trim();
-  if (!raw) return "";
-  const key = statKey(raw);
-  const options = opsForGame(game).tacOpOptions;
-  if (!tacOpByKey.has(options)) tacOpByKey.set(options, optionsByStatKey(options));
-  return tacOpByKey.get(options).get(key) || raw;
 }
 
 function renderChallenge() {
@@ -8061,6 +8069,7 @@ function renderResultForm(gameId, options = {}) {
           <button class="ghost-button" type="button" data-back>${t("games.result.back")}</button>
         </div>
       </div>
+      ${technicalWin ? technicalWinPanel(game.players) : ""}
       <form class="result-form" data-result-form>
         <div class="score-grid">
           ${game.players.map((player) => scoreCard(player, existingResult?.scores?.[player.id], pack, manualTournamentResult)).join("")}
@@ -8130,7 +8139,6 @@ function renderResultForm(gameId, options = {}) {
         ${debugRandomResultButtonMarkup()}
         <button class="primary-button" type="submit">${adminEdit ? t("games.result.saveAction") : t("games.result.submitAction")}</button>
       </form>
-      ${technicalWin ? technicalWinPanel(game.players) : ""}
       <div class="message" data-message></div>
     </section>
   `;
@@ -8308,16 +8316,17 @@ function tournamentScoreForPlayer(existingResult, player) {
   };
 }
 
-// Rendered outside the result form, which stays hidden while players make their
+// Rendered above the result form and outside it: the form is long on a phone and stays hidden while players make their
 // pre-match choices: a no-show must be recordable at that point.
 function technicalWinPanel(players) {
   return `
-    <section class="killzone-panel technical-win-panel" data-technical-win-panel>
-      <h3>${t("games.result.technical.title")}</h3>
+    <details class="killzone-panel technical-win-panel" data-technical-win-panel>
+      <summary>${t("games.result.technical.noShow")}</summary>
+      <p class="muted">${t("games.result.technical.hint")}</p>
       <div class="row-actions">
         ${players.map((player) => `<button class="small-button" type="button" data-technical-win="${player.id}">${escapeHtml(t("games.result.technical.action", { name: player.name }))}</button>`).join("")}
       </div>
-    </section>
+    </details>
   `;
 }
 
@@ -8343,13 +8352,15 @@ function renderTournamentResultForm(data, match, options = {}) {
   const { admin = false, publicRoute = false, returnTo = "" } = options;
   const tournament = data.tournament || {};
   const game = { ...tournamentGameLike(match), tournament };
-  if ((tournament.factionCount || 1) === 1 && !tournament.swapLimit) {
+  const technicalWin = admin || canManageTournamentUi(tournament);
+  // A player reports the kill team declared for the event, as in the bot and the
+  // Mini App. Whoever runs the event can still correct it here.
+  if (technicalWin && (tournament.factionCount || 1) === 1 && !tournament.swapLimit) {
     for (const player of game.players) {
       if (!tournament.customAllowed || !player.factions.some(KTCustomKillTeams.parse)) delete player.factions;
     }
   }
   if (game.players.length !== 2) return;
-  const technicalWin = admin || canManageTournamentUi(tournament);
   const existingResult = match.result || match.pendingResult?.result || null;
   const pack = opsForGame(tournament);
   const missionDefaults = existingResult?.killzone || match.mission || {};
@@ -8362,6 +8373,7 @@ function renderTournamentResultForm(data, match, options = {}) {
         </div>
         <button class="ghost-button" type="button" data-tournament-result-back>${t("games.result.back")}</button>
       </div>
+      ${technicalWin ? technicalWinPanel(game.players) : ""}
       <form class="result-form" data-tournament-result-form>
         ${admin ? "" : `<p class="muted">${gameResultFormHint({ ...game, sourceType: "tournament_match" })}</p>`}
         <div class="score-grid">
@@ -8431,7 +8443,6 @@ function renderTournamentResultForm(data, match, options = {}) {
         ${debugRandomResultButtonMarkup()}
         <button class="primary-button" type="submit">${admin ? t("tournaments.result.completeMatch") : t("games.result.submitAction")}</button>
       </form>
-      ${technicalWin ? technicalWinPanel(game.players) : ""}
       <div class="message" data-message></div>
     </section>
   `;
@@ -8659,9 +8670,10 @@ function tieBreakerReviewSummary(game, result) {
   let winnerId = null;
   let decidedBy = null;
   if (a && b) {
-    const winnerByPrimary = higherValueWinner(a, b, primary);
-    const winnerByCritTac = higherValueWinner(a, b, critTac);
-    const winnerByApl = higherValueWinner(a, b, apl);
+    const ahead = (values) => values[a.id] === values[b.id] ? null : values[a.id] > values[b.id] ? a : b;
+    const winnerByPrimary = ahead(primary);
+    const winnerByCritTac = ahead(critTac);
+    const winnerByApl = ahead(apl);
     if (winnerByPrimary) {
       winnerId = winnerByPrimary.id;
       decidedBy = "primary";
@@ -8682,10 +8694,10 @@ function tieBreakerReviewSummary(game, result) {
 
 function primaryBonusForReview(score = {}, fallbackValue = 0) {
   if (score.primaryBonus !== undefined) return Number(score.primaryBonus || 0);
-  if (score.primaryScore !== undefined) return Math.ceil(Number(score.primaryScore || 0) / 2);
-  if (score.primary) return Math.ceil(Number(score[score.primary] || 0) / 2);
+  if (score.primaryScore !== undefined) return KTMatchRules.primaryBonus(Number(score.primaryScore || 0));
+  if (score.primary) return KTMatchRules.operationsScore(score).primaryBonus;
   const fallback = Number(fallbackValue || 0);
-  return fallback > 3 ? Math.ceil(fallback / 2) : fallback;
+  return fallback > 3 ? KTMatchRules.primaryBonus(fallback) : fallback;
 }
 
 function tieValueLine(game, values = {}) {
@@ -9233,45 +9245,27 @@ function calculateResultPreview(game) {
     };
   }
 
-  const steps = [];
-  const primary = { [a.id]: scoreA.primaryBonus, [b.id]: scoreB.primaryBonus };
-  const critTac = { [a.id]: scoreA.crit + scoreA.tac, [b.id]: scoreB.crit + scoreB.tac };
   const apl = Object.fromEntries(players.map((player) => [
     player.id,
     Number(document.querySelector(`[name="apl-${player.id}"]`)?.value || 0)
   ]));
   const rollOffWinnerId = Number(document.querySelector(`[name="rollOffWinnerId"]`)?.value || 0) || null;
-
-  const winnerByPrimary = higherValueWinner(a, b, primary);
-  steps.push(previewStep(t("games.result.tiebreaker.primary"), primary, a, b, winnerByPrimary));
-  if (winnerByPrimary) {
-    appendSkippedSteps(steps, [t("games.result.tiebreaker.tacCrit"), t("games.result.tiebreaker.apl"), t("games.result.tiebreaker.rollOff")]);
-    return previewFromWinner(winnerByPrimary, scoreText, steps, "primary");
+  const outcome = KTMatchRules.tieBreakers(a.id, b.id, scoreA, scoreB, apl, rollOffWinnerId);
+  const winner = players.find((player) => player.id === outcome.winnerId) || null;
+  const labels = { primary: t("games.result.tiebreaker.primary"), critTac: t("games.result.tiebreaker.tacCrit"),
+    apl: t("games.result.tiebreaker.apl"), rollOff: t("games.result.tiebreaker.rollOff") };
+  const steps = [];
+  for (const [step, label] of Object.entries(labels)) {
+    if (steps.at(-1)?.state === "winner" || steps.at(-1)?.state === "skipped") {
+      steps.push({ label, text: t("games.result.preview.notReached"), state: "skipped" });
+    } else if (step === "rollOff") {
+      steps.push({ label, text: winner ? t("games.result.preview.winsName", { name: winner.name }) : t("games.result.preview.selectRollOffWinner"),
+        state: winner ? "winner" : "pending" });
+    } else steps.push(previewStep(label, outcome[step], a, b, outcome.decidedBy === step ? winner : null));
   }
 
-  const winnerByCritTac = higherValueWinner(a, b, critTac);
-  steps.push(previewStep(t("games.result.tiebreaker.tacCrit"), critTac, a, b, winnerByCritTac));
-  if (winnerByCritTac) {
-    appendSkippedSteps(steps, [t("games.result.tiebreaker.apl"), t("games.result.tiebreaker.rollOff")]);
-    return previewFromWinner(winnerByCritTac, scoreText, steps, "critTac");
-  }
-
-  const winnerByApl = higherValueWinner(a, b, apl);
-  steps.push(previewStep(t("games.result.tiebreaker.apl"), apl, a, b, winnerByApl));
-  if (winnerByApl) {
-    appendSkippedSteps(steps, [t("games.result.tiebreaker.rollOff")]);
-    return previewFromWinner(winnerByApl, scoreText, steps, "apl");
-  }
-
-  const rollOffWinner = players.find((player) => player.id === rollOffWinnerId) || null;
-  steps.push({
-    label: t("games.result.tiebreaker.rollOff"),
-    text: rollOffWinner ? t("games.result.preview.winsName", { name: rollOffWinner.name }) : t("games.result.preview.selectRollOffWinner"),
-    state: rollOffWinner ? "winner" : "pending"
-  });
-
-  return rollOffWinner
-    ? previewFromWinner(rollOffWinner, scoreText, steps, "rollOff")
+  return winner
+    ? previewFromWinner(winner, scoreText, steps, outcome.decidedBy)
     : { winnerId: null, headline: `${t("games.result.draw", { score: scoreText })}. ${t("games.result.preview.selectRollOffWinner")}.`, steps };
 }
 
@@ -9280,16 +9274,7 @@ function scoreFromForm(playerId) {
   const kill = Number(document.querySelector(`[name="kill-${playerId}"]`)?.value || 0);
   const tac = Number(document.querySelector(`[name="tac-${playerId}"]`)?.value || 0);
   const primary = document.querySelector(`[name="primary-${playerId}"]:checked`)?.value || "";
-  const primaryScore = { crit, kill, tac }[primary] || 0;
-  return {
-    crit,
-    kill,
-    tac,
-    primary,
-    primaryScore,
-    primaryBonus: Math.ceil(primaryScore / 2),
-    total: crit + kill + tac + Math.ceil(primaryScore / 2)
-  };
+  return { crit, kill, tac, primary, ...KTMatchRules.operationsScore({ crit, kill, tac, primary }) };
 }
 
 function approvedOpsPayloadFromForm(players = []) {
@@ -9326,11 +9311,6 @@ function approvedOpsPayloadFromForm(players = []) {
   };
 }
 
-function higherValueWinner(a, b, values) {
-  if (values[a.id] === values[b.id]) return null;
-  return values[a.id] > values[b.id] ? a : b;
-}
-
 function previewStep(label, values, a, b, winner) {
   const compareLine = t("games.result.preview.compareLine", { aName: a.name, aValue: values[a.id], bName: b.name, bValue: values[b.id] });
   const suffix = winner ? ` - ${t("games.result.preview.winsName", { name: winner.name })}` : ` - ${t("games.result.preview.tied")}`;
@@ -9339,12 +9319,6 @@ function previewStep(label, values, a, b, winner) {
     text: `${compareLine}${suffix}`,
     state: winner ? "winner" : "tie"
   };
-}
-
-function appendSkippedSteps(steps, labels) {
-  labels.forEach((label) => {
-    steps.push({ label, text: t("games.result.preview.notReached"), state: "skipped" });
-  });
 }
 
 function previewFromWinner(winner, scoreText, steps, decidedBy = null) {

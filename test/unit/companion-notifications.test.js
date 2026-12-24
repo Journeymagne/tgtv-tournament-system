@@ -15,6 +15,7 @@ class Element {
   get textContent() { return this._text + this.children.map(child => child.textContent).join(''); }
   append(...children) { for (const child of children) { child.parentElement = this; this.children.push(child); } }
   prepend(...children) { for (const child of children.reverse()) { child.parentElement = this; this.children.unshift(child); } }
+  after(element) { this.parentElement.append(element); }
   replaceChildren(...children) { this._text = ''; this.children = []; this.append(...children); }
   setAttribute(key, value) { this.attributes[key] = value; }
   getAttribute(key) { return this.attributes[key]; }
@@ -50,7 +51,7 @@ async function boot(initialUser) {
   const events = new Element('window'), requests = [], sessionReplies = [initialUser], intervals = [];
   const location = new URL('https://companion.test/initiative'); location.reload = () => { throw Error('calculator must not reload on a session change'); };
   const root = { document, location, URL, URLSearchParams, console,
-    localStorage: { setItem() {} }, ResizeObserver: class { observe() {} },
+    KTUI: { date: String }, matchMedia: () => ({ matches: false, addEventListener() {} }), localStorage: { setItem() {} }, ResizeObserver: class { observe() {} },
     CustomEvent: class { constructor(type, options = {}) { this.type = type; this.detail = options.detail; } },
     addEventListener: events.addEventListener.bind(events), dispatchEvent: events.dispatchEvent.bind(events),
     setInterval: fn => { intervals.push(fn); return intervals.length; }, clearInterval() {},

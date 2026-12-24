@@ -205,7 +205,7 @@
       const headers=await identity(),data=await request('/api/studio/tts/exports?project='+projectId,{headers});if(sequence!==historyRequest)return;host.replaceChildren();
       for(const item of data.exports){
         const row=document.createElement('div');row.className='history-item';const info=document.createElement('div'),name=document.createElement('strong');name.dataset.uiSkip='';name.textContent=item.name;
-        const date=document.createElement('time');date.dateTime=item.createdAt;date.textContent=new Date(item.createdAt).toLocaleString();info.append(name,date);
+        const date=document.createElement('time');date.dateTime=item.createdAt;date.textContent=window.KTUI.date(item.createdAt,{time:true});info.append(name,date);
         const actions=document.createElement('div');actions.className='button-row';
         const copyButton=document.createElement('button');copyButton.type='button';copyButton.textContent='Открыть экспорт';copyButton.addEventListener('click',()=>{showExport(item.url);$('#export-result').scrollIntoView({block:'center',behavior:'smooth'});status('#export-status','Открыт сохранённый набор: '+item.name);});
         const remove=document.createElement('button');remove.type='button';remove.className='delete-export';remove.textContent='Удалить';remove.addEventListener('click',async()=>{

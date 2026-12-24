@@ -2,6 +2,21 @@
 
 KT Companion release history, newest first.
 
+## 1.10.45 - 25 December 2026
+
+- One menu with all services now sits on the left of every page. On phones, the menu button opens it. Before, moving between services meant going through the home page.
+- On phones, the header takes one row. Tap your avatar to open your profile, language, theme and sign-out.
+- The Statistics section opens faster, and switching between TTS and In person updates only the tables.
+- Profile statistics now show results by killzone. Yearly versions of the same killzone are counted together.
+- New "67%" achievement: a player earns it when their profile shows a win rate of exactly 67% after a match. At least 10 games are required.
+- You can delete your own account in profile settings. The site first explains what will be lost, then asks for your password.
+- The "Opponent did not show up" button is at the top of the result form. If a player registered one kill team for a tournament, the site selects it automatically.
+- The notification bell now appears on tournament, team and archive pages opened by a direct link. A sideways swipe closes the notification panel.
+- If someone signs in to another account in a different tab, the site asks you to reload the page and does not record your action under the other name.
+- Error messages follow the language of the page. Dates and page switches look the same in every section.
+- On phones, broken words, small captions, cramped buttons and long names running off the screen are fixed.
+- Combat Lab is now called KT Calculator everywhere. Killzone Studio is temporarily closed; saved maps are kept.
+
 ## 1.10.43 - 24 December 2026
 
 - The leaderboard loads again for guests who open the tournament section without signing in.

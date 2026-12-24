@@ -66,10 +66,12 @@ test('worker keeps serving interactive work during slow expansion and shutdown d
   t.mock.method(transport, 'call', async method => { assert.equal(method, 'getMe'); return { id: 12, username: 'ExampleBot' }; });
   const client = { query: async sql => {
     if(sql.includes('WITH candidate')) claims++;
+    if(sql.includes('AS due')) return { rows: [{ due: true }] };
     return { rows: sql.includes("WHERE key='bot-id'") ? [{ value: '12' }] : [], rowCount: 0 };
   } };
   t.mock.method(pool, 'withTransaction', fn => fn(client));
   t.mock.method(pool, 'withClient', fn => fn(client));
+  t.mock.method(require('../../src/db/wakeups'), 'subscribe', () => async () => {});
   t.mock.method(data, 'expandEvents', async () => { expansions++; await held; });
   t.mock.timers.enable({ apis: ['setTimeout'] });
   delete require.cache[require.resolve('../../src/telegram/worker')];

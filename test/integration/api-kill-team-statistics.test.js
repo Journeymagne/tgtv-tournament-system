@@ -142,6 +142,10 @@ test("global complete and paginated game lists use the summary's published-tourn
   assert.equal(page.games.length, 2);
   assert.equal(page.totalCompleted, 2);
   assert.ok(!all.games.some(game => game.tournament?.id === hidden));
+  const { body: light } = await require("../../src/api/statistics-games").createHandler()({ client });
+  assert.deepEqual(light.games.map(game => game.id), all.games.map(game => game.id));
+  assert.deepEqual(light.games.map(game => game.result.winnerId), all.games.map(game => game.result.winnerId));
+  assert.doesNotMatch(JSON.stringify(light), /telegram|email|registerNickname|avatar|description/i);
 });
 test("the public statistics route lives only in tournaments, without loading the account", () => {
   const routes = require("../../src/api/routes-tournaments");
@@ -160,15 +164,15 @@ test('all-time faction qualifications are revoked by corrected results and resto
       losses.push(game.id);
     }
   }
-  const earned = await forUser(client, alpha.id);
+  const { wilsonAchievements: earned } = await forUser(client, alpha.id);
   assert.deepEqual(earned.map(a => a.threshold), [50]);
   assert.equal(earned[0].games, 11);
   assert.ok(Math.abs(earned[0].wilsonScore - 52.3014) < 0.001);
   const extraLoss = await completedChallenge('2026-11-10T00:00:00Z');
   await client.query(`UPDATE games SET result=jsonb_set(result,'{winnerId}',to_jsonb($2::int)) WHERE id=$1`, [extraLoss.id, beta.id]);
-  assert.deepEqual(await forUser(client, alpha.id), []);
+  assert.deepEqual((await forUser(client, alpha.id)).wilsonAchievements, []);
   await client.query('DELETE FROM games WHERE id=$1', [extraLoss.id]);
-  assert.deepEqual((await forUser(client, alpha.id)).map(a => a.threshold), [50]);
+  assert.deepEqual((await forUser(client, alpha.id)).wilsonAchievements.map(a => a.threshold), [50]);
   const current = await request(createHandler());
   assert.equal(current.body.games, 0);
   assert.equal(current.body.topPlayers.find(p => p.userId === alpha.id).games, 11);
@@ -177,11 +181,11 @@ test('all-time faction qualifications are revoked by corrected results and resto
 test('unpublishing a tournament revokes a qualification supported by its result', async () => {
   const { forUser } = require('../../src/api/wilson-achievements');
   for (let i = 0; i < 9; i++) await completedChallenge();
-  assert.deepEqual(await forUser(client, alpha.id), []);
+  assert.deepEqual((await forUser(client, alpha.id)).wilsonAchievements, []);
   const eventId = await completedTournament('Wilson qualification');
-  assert.deepEqual((await forUser(client, alpha.id)).map(a => a.threshold), [50, 60, 70]);
+  assert.deepEqual((await forUser(client, alpha.id)).wilsonAchievements.map(a => a.threshold), [50, 60, 70]);
   await client.query("UPDATE tournaments SET status='draft' WHERE id=$1", [eventId]);
-  assert.deepEqual(await forUser(client, alpha.id), []);
+  assert.deepEqual((await forUser(client, alpha.id)).wilsonAchievements, []);
 });
 
 test('Q4 includes new results from a Q3 tournament and excludes them from Q3 totals', async () => {

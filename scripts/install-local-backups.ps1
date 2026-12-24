@@ -1,4 +1,4 @@
-param([string]$BackupRoot = 'C:\Backups\KTCompanion')
+param([string]$BackupRoot = 'Y:\Backups\KTCompanion')
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
 $legacyTask = Get-ScheduledTask -TaskName 'KTCompanion-BackupSync' -ErrorAction SilentlyContinue
@@ -8,7 +8,7 @@ if ($legacyTask) {
     Unregister-ScheduledTask -TaskName 'KTCompanion-BackupSync' -Confirm:$false
 }
 $root = [IO.Path]::GetFullPath($BackupRoot).TrimEnd('\')
-if ($root -notmatch '^C:\\[^\r\n"]+$') { throw 'Use a dedicated folder on drive C' }
+if ($root -notmatch '^Y:\\[^\r\n"]+$') { throw 'Use a dedicated folder on drive Y' }
 $source = Join-Path $PSScriptRoot 'sync-local-backups.ps1'
 if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw 'Synchronization script is missing' }
 $null = New-Item -ItemType Directory -Path $root -Force

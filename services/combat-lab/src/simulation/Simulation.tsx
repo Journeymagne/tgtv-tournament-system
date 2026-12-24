@@ -126,7 +126,7 @@ function Simulation(){
  const {result,stamp,busy,error}=calc;
  const [example,setExample]=React.useState('');
  const [saved,setSaved]=React.useState<{name:string;state:State}[]>(()=>{try{const data=JSON.parse(localStorage.getItem('companion-combat-scenarios')||'[]');return Array.isArray(data)?data.filter(x=>x&&typeof x.name==='string'&&x.state).slice(0,20).map(x=>({name:x.name.slice(0,100),state:cleanState(x.state)})):[];}catch{return [];}});
- React.useEffect(()=>{document.title='Симуляция | Companion Combat Lab';},[]);
+ React.useEffect(()=>{document.title='Симуляция | КТ Калькулятор';},[]);
  React.useEffect(()=>{localStorage.setItem('companion-combat-last',JSON.stringify(state));},[state]);
  const clear=calc.clear;
  React.useEffect(()=>{const pop=()=>{setState(loadState());clear();};window.addEventListener('popstate',pop);return ()=>window.removeEventListener('popstate',pop);},[clear]);

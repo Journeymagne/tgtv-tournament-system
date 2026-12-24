@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { rateKey } = require('../../src/resources/quotas');
 const http = require("node:http");
 const { Pool } = require("pg");
 const { TEST_DATABASE_URL } = require("../helpers/db");
@@ -119,7 +120,7 @@ test('Studio project quotas count private Killzone maps and release the slot on 
   assert.equal((await request(base, owner, { method: 'POST', body: { document } })).body.quota.key, 'studioProjects');
 });
 async function ageReviewWrites(user) {
-  await pool.query("UPDATE studio_review_audit SET created_at=NOW()-INTERVAL '20 seconds' WHERE actor_id=$1", [user.id]);
+  await pool.query("UPDATE resource_budgets SET expires_at=NOW() WHERE key=$1", [rateKey("studioReviewPause", user.id)]);
 }
 
 test("superadmin publication deletion verifies identity and revision, cleans dependencies and records the actor", async () => {

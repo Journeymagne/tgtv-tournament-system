@@ -40,7 +40,7 @@
       const rest = games.length - view.shown;
       html += games.slice(0, view.shown).map(game => `<a class="match-link" href="#log/${esc(game.id)}"><span><strong>${esc(teamName(game.team))} — ${esc(teamName(game.opponentTeam))}</strong><small>${esc([game.opponent.name, game.tournament?.name || sourceName(game), day(game)].filter(Boolean).join(" · "))}</small></span><span class="score log-score" data-outcome="${game.outcome}"><small>${LETTERS[game.outcome]}</small>${score(game)}</span></a>`).join("");
       if (rest > 0) html += `<button type="button" class="secondary wide" data-log-more>${tr("Показать ещё {count}", { count: Math.min(PAGE, rest) })}</button>`;
-      return html + `<div class="actions log-actions">${websiteButton("/gamelog?tab=analytics", tr("Аналитика на сайте"))}</div>`;
+      return html + `<div class="actions log-actions">${websiteButton("/tournament#/games/analytics", tr("Аналитика на сайте"))}</div>`;
     }
 
     const missing = () => heading(tr("Журнал игр")) + empty(tr("Игра не найдена"), tr("Возможно, её удалили или результат отменён."), `<a class="secondary" href="#log">${tr("К журналу")}</a>`, "log");

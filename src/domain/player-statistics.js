@@ -1,6 +1,8 @@
 const customTeams = require("../../public/custom-kill-teams");
-const { opsForGame, countsForTeamStatistics } = require("../../public/game-data");
-const { teamKey } = require("./kill-teams");
+const { countsForTeamStatistics } = require("../../public/game-data");
+const { terrainName } = require("../../public/map-catalog");
+const { operationsScore } = require("../../public/match-rules");
+const { tacOpName, average, winRate } = require("../../public/team-totals");
 const { realUserId, factionKey, playedTeam } = require("./kill-team-statistics");
 
 const RECENT_GAMES = 5;
@@ -15,14 +17,14 @@ const total = score => Number.isFinite(score.total) ? score.total : null;
 function operations(score) {
   if (!OPERATIONS.every(key => Number.isFinite(score[key]))) return null;
   const { crit, tac, kill } = score;
-  const primary = score.primaryBonus ?? Math.ceil(({ crit, tac, kill }[score.primary] || 0) / 2);
+  const primary = score.primaryBonus ?? operationsScore(score).primaryBonus;
   return { crit, tac, kill, primary };
 }
 
 function averages(rows) {
   const sums = { crit: 0, tac: 0, kill: 0, primary: 0 };
   for (const row of rows) for (const key of Object.keys(sums)) sums[key] += row[key];
-  return Object.fromEntries(Object.entries(sums).map(([key, sum]) => [key, rows.length ? rounded(sum / rows.length) : null]));
+  return Object.fromEntries(Object.entries(sums).map(([key, sum]) => [key, average(sum, rows.length)]));
 }
 
 function group(rows, identify) {
@@ -39,8 +41,8 @@ function group(rows, identify) {
   }
   return [...groups.values()].map(({ points, scored, ...entry }) => ({
     ...entry,
-    winRate: Math.round(entry.wins / entry.games * 100),
-    avgPoints: scored ? rounded(points / scored) : null
+    winRate: winRate(entry),
+    avgPoints: average(points, scored)
   })).sort((a, b) => b.games - a.games || b.wins - a.wins || a.name.localeCompare(b.name));
 }
 
@@ -49,10 +51,13 @@ function teamIdentity(team) {
 }
 
 function tacOpIdentity({ game, score }) {
-  const raw = String(score.tacOp || "").trim();
-  if (!raw) return null;
-  const name = opsForGame(game).tacOpOptions.find(option => teamKey(option) === teamKey(raw)) || raw;
-  return { key: name, name };
+  const name = tacOpName(score.tacOp, game);
+  return name ? { key: name, name } : null;
+}
+
+function killzoneIdentity({ game }) {
+  const name = terrainName(game.result.killzone?.killzone);
+  return name && { key: name, name };
 }
 
 // Input holds publicly visible completed games as game views, newest first.
@@ -110,6 +115,7 @@ function playerStatistics(games, userId) {
     operations: { games: detailed.length, own: averages(detailed.map(row => row.own)),
       opponent: averages(detailed.map(row => row.opponent)) },
     tacOps: group(counted.map(row => ({ ...row, points: Number.isFinite(row.score.tac) ? row.score.tac : null })), tacOpIdentity),
+    killzones: group(counted, killzoneIdentity),
     rivals: rivals.filter(row => row.games >= RIVAL_MIN_GAMES)
   };
 }

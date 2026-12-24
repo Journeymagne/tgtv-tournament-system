@@ -1,9 +1,10 @@
 const crypto=require('node:crypto');
 const MarkdownIt=require('markdown-it');
-const {HttpError,ValidationError,rateLimited}=require('../http/io');
+const {HttpError,ValidationError}=require('../http/io');
 const guards=require('../http/request-guards');
 const seed=require('../faq-data/seed.json');
 const access=require('../db/repositories/access');
+const quotas=require('../resources/quotas');
 const {KILL_TEAMS}=require('../domain/kill-teams');
 const {avatarUrl}=require('../domain/avatars');
 const fs=require('node:fs'),path=require('node:path');
@@ -12,7 +13,6 @@ const logos=fs.readdirSync(path.join(PUBLIC_DIR,'kill-team-logos')).filter(s=>s.
 const markdown=new MarkdownIt({html:false,linkify:false,breaks:true});
 const categories=['community','official','conduct','info'];
 // Seconds until the oldest row of the last hour leaves it and frees one place of an hourly limit.
-const HOUR_RETRY="EXTRACT(EPOCH FROM min(created_at)+INTERVAL '1 hour'-NOW())::float8 retry";
 const types=['RAW','Правка','Спор','Произвол','GW','Этикет'];
 function canModerate(user){return Boolean(user&&(user.isAdmin||user.isSuperAdmin||user.isFAQModerator));}
 function moderator(user){if(!canModerate(user))throw new HttpError(403,'FAQ Moderator rights required');}
@@ -95,7 +95,7 @@ async function save({client,user,params,body}){
   payload={...before.content,...payload};
   if(require('../resources/audit').unchanged(before.content,payload))return {entry:view(before)};
   await client.query('UPDATE faq_entries SET content=$2,revision=revision+1,updated_by=$3,updated_at=NOW() WHERE id=$1',[id,JSON.stringify(payload),user.id]);
- }else { await require('../resources/quotas').spend(client,user.id,'faqCreateDay',86400); await client.query('INSERT INTO faq_entries(id,content,created_by,updated_by) VALUES($1,$2,$3,$3)',[id,JSON.stringify(payload),user.id]); }
+ }else { await quotas.spend(client,user.id,'faqCreateDay',86400); await client.query('INSERT INTO faq_entries(id,content,created_by,updated_by) VALUES($1,$2,$3,$3)',[id,JSON.stringify(payload),user.id]); }
  await history(client,user,id,before?'edited':'created',{before:before?.content,after:payload});return {entry:view(await entry(client,id))};
 }
 async function removeEntry({client,user,params,body}){
@@ -129,9 +129,8 @@ async function submissionDetail({client,user,params}) {
 async function submit({client,user,body}){
  const data=content(body,{submission:true}),id=crypto.randomUUID();let entryId=null;
  if(body.entryId){const row=await publishedEntry(client,String(body.entryId),'share');entryId=row.id;}
- await require('../resources/quotas').lock(client,user.id);
- const {rows:[limit]}=await client.query("SELECT count(*) n,"+HOUR_RETRY+" FROM faq_submissions WHERE author_id=$1 AND created_at>NOW()-INTERVAL '1 hour'",[user.id]);
- if(Number(limit.n)>=10)throw rateLimited('Можно отправить до 10 заявок в час.',limit.retry);
+ await quotas.lock(client,user.id);
+ await quotas.spendRate(client,'faqSubmission',user.id,'Можно отправить до 10 заявок в час.');
  await client.query('INSERT INTO faq_submissions(id,author_id,entry_id,content) VALUES($1,$2,$3,$4)',[id,user.id,entryId,JSON.stringify(data)]);return {status:201,body:{id}};
 }
 async function decide({client,user,params,body}){
@@ -143,10 +142,10 @@ async function decide({client,user,params,body}){
   const payload=content(body.entry);if(payload.category==='official')throw new ValidationError('Community submissions cannot publish as official GW answers');
   const original=s.entry_id?await entry(client,s.entry_id,true):null;
   if(original&&original.status!=='published')throw new HttpError(409,'Исходная карточка удалена. Отклоните заявку или верните её автору.');
-  if(original&&original.content.category!=='official'){await require('../resources/quotas').spend(client,user.id,'contentEditHour',3600);const before=original;if(body.entry.revision!==before.revision)throw new HttpError(409,'Карточка изменилась. Откройте заявку заново.');
+  if(original&&original.content.category!=='official'){await quotas.spend(client,user.id,'contentEditHour',3600);const before=original;if(body.entry.revision!==before.revision)throw new HttpError(409,'Карточка изменилась. Откройте заявку заново.');
    resultId=s.entry_id;await client.query('UPDATE faq_entries SET content=$2,revision=revision+1,updated_by=$3,updated_at=NOW() WHERE id=$1',[resultId,JSON.stringify({...before.content,...payload}),user.id]);
    await history(client,user,resultId,'submission_accepted',{before:before.content,after:payload,submissionId:s.id});
-  }else{await require('../resources/quotas').spend(client,user.id,'faqCreateDay',86400);resultId=crypto.randomUUID();await client.query('INSERT INTO faq_entries(id,content,created_by,updated_by) VALUES($1,$2,$3,$3)',[resultId,JSON.stringify(payload),user.id]);await history(client,user,resultId,'submission_accepted',{after:payload,submissionId:s.id});}
+  }else{await quotas.spend(client,user.id,'faqCreateDay',86400);resultId=crypto.randomUUID();await client.query('INSERT INTO faq_entries(id,content,created_by,updated_by) VALUES($1,$2,$3,$3)',[resultId,JSON.stringify(payload),user.id]);await history(client,user,resultId,'submission_accepted',{after:payload,submissionId:s.id});}
  }
  await client.query('UPDATE faq_submissions SET status=$2,resolution=$3,result_entry_id=$4,decided_by=$5,decided_at=NOW() WHERE id=$1',[s.id,body.status,note,resultId,user.id]);
  // A returned submission can receive several decisions. The committed message
@@ -175,8 +174,8 @@ async function questions({client,user,params,query=new URLSearchParams()}){
 async function ask({client,user,params,body}){
  const e=await publishedEntry(client,params.id,'share');
  const id=crypto.randomUUID(),s=text(body.body,'Question',3,2000);
- await require('../resources/quotas').lock(client,user.id);
- const {rows:[limit]}=await client.query("SELECT count(*) n,"+HOUR_RETRY+" FROM faq_questions WHERE author_id=$1 AND created_at>NOW()-INTERVAL '1 hour'",[user.id]);if(Number(limit.n)>=20)throw rateLimited('Можно оставить до 20 вопросов в час.',limit.retry);
+ await quotas.lock(client,user.id);
+ await quotas.spendRate(client,'faqQuestion',user.id,'Можно оставить до 20 вопросов в час.');
  await client.query('INSERT INTO faq_questions(id,entry_id,author_id,body) VALUES($1,$2,$3,$4)',[id,params.id,user.id,s]);return {status:201,body:{id}};
 }
 async function question(client,id){

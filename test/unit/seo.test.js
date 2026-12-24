@@ -33,7 +33,7 @@ test("direct public tournament pages load data and translations before the app",
   assert.ok(breadcrumb.itemListElement[2].item.endsWith('/tournaments/team-cup'));
   assert.match(html, /"@type":"SportsEvent"/);
   const scripts = [...html.matchAll(/<script src="\/([^?]+)\?[^\"]+" defer><\/script>/g)].map((match) => match[1]);
-  assert.deepEqual(scripts, ["team-picker.js", "companion-sites.js", "companion-i18n.js", "companion-shell.js", "maps/catalog-data.js", "map-catalog.js", "map-catalog-ui.js", "approved-ops-2026/manifest.js", "approved-ops-2026/archetypes.js", "approved-ops-2026/match.js", "custom-kill-teams.js", "game-data.js", "i18n.js", "live-refresh.js", "pairing-warnings.js", "tournament-tables.js", "table-layout.js", "tournament-results.js", "training/journey-ui.js", "resource-quotas.js", "pairing-instructions.js", "history/season-ui.js", "app.js"]);
+  assert.deepEqual(scripts, ["team-picker.js", "companion-sites.js", "companion-i18n.js", "companion-shell.js", "maps/catalog-data.js", "map-catalog.js", "map-catalog-ui.js", "approved-ops-2026/manifest.js", "approved-ops-2026/archetypes.js", "approved-ops-2026/match.js", "custom-kill-teams.js", "match-rules.js", "game-data.js", "team-totals.js", "i18n.js", "live-refresh.js", "pairing-warnings.js", "tournament-tables.js", "table-layout.js", "tournament-results.js", "training/journey-ui.js", "telegram-account.js", "resource-quotas.js", "pairing-instructions.js", "history/season-ui.js", "app.js"]);
   assert.match(html, /href="\/tournament-results\.css\?v=[^"]+"/);
   assert.ok(html.indexOf('tournament-results.js') < html.indexOf('/app.js'));
   assert.match(html, /<link rel="stylesheet" href="\/training\/journey-shared\.css\?v=[^"]+">/);
@@ -49,6 +49,13 @@ test("direct public tournament pages load data and translations before the app",
   const home = fs.readFileSync(path.join(__dirname, "../../public/index.html"), "utf8");
   const gameData = html.match(/\/game-data\.js\?v=[^"]+/)[0];
   assert.ok(home.includes(gameData), "all tournament pages share the same season definitions");
+
+  // Visitors enter through tournament and team links as often as through the
+  // application document, so the bell and the profile scripts belong here too.
+  const controls = source => source.match(/<div class="floating-controls">[\s\S]*?data-notification-panel hidden><\/section>\s*<\/div>\s*<\/div>/g);
+  assert.deepEqual(controls(html), controls(home));
+  const bodyScripts = source => [...source.slice(source.indexOf("<body")).matchAll(/<script src="\/([^?]+)\?[^"]+" defer>/g)].map(match => match[1]);
+  assert.deepEqual(bodyScripts(html), bodyScripts(home).filter(file => file !== "exodite-runner.js"), "only the easter egg stays out");
 });
 
 test("first paint respects the tournament locale and labels the start time in UTC", async () => {
@@ -208,8 +215,8 @@ test("the on-demand bundles are not linked from any first-paint shell", () => {
 test("sitemap lists all Companion sections once using canonical paths", () => {
   const xml = sitemapXml("https://ktcompanion.ru", []);
   const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
-  assert.deepEqual(urls, ["/", "/tournament", "/initiative", "/tracker", "/studio", "/killzone-studio/", "/dice", "/faq", "/combat", "/knowthykt", "/tierlist", "/gamelog",
-    "/faq/info", "/faq/conduct", "/killzone-studio/atlas.html", "/killzone-studio/library.html", "/leagues", "/tournaments"].map(path => "https://ktcompanion.ru" + path));
+  assert.deepEqual(urls, ["/", "/tournament", "/initiative", "/tracker", "/studio", "/dice", "/faq", "/combat", "/knowthykt", "/tierlist",
+    "/faq/info", "/faq/conduct", "/leagues", "/tournaments"].map(path => "https://ktcompanion.ru" + path));
   assert.equal(new Set(urls).size, urls.length);
 });
 

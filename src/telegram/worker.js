@@ -8,6 +8,9 @@ const data = require("./data");
 const messages = require("./messages");
 const access = require('./access');
 const interactive = require('./interactive-delivery');
+const { startLoop } = require('../notifications/loop');
+
+const IDLE_MS = 30000;
 
 async function claim(client,lane='interactive') {
   await client.query("SELECT pg_advisory_xact_lock(91827058)");
@@ -84,6 +87,16 @@ async function tick(lane='interactive',{signal}={}) {
     });
   }
 }
+// Messages also wait for the per-chat pace, a retry or an expired claim, which
+// no database event announces. Keep the pace while any is due before the next
+// idle check.
+async function hasDue(lane) {
+  return withClient(async client=>{
+    const {rows:[queue]}=await client.query(`SELECT EXISTS(SELECT 1 FROM telegram_outbox WHERE state IN ('pending','processing')
+      AND ${lane==='notification'?'notification IS NOT NULL':'notification IS NULL'} AND next_attempt_at<=NOW()+$1*INTERVAL '1 millisecond') AS due`,[IDLE_MS]);
+    return queue.due;
+  });
+}
 async function advanceOffset(client,update) {
   if(!Number.isSafeInteger(update?.update_id) || update.update_id<0) return;
   await client.query("INSERT INTO telegram_state(key,value) VALUES('poll-offset',$1) ON CONFLICT(key) DO UPDATE SET value=GREATEST(telegram_state.value::bigint,EXCLUDED.value::bigint)::text",[String(update.update_id+1)]);
@@ -135,7 +148,7 @@ async function cleanup() {
 function startWorker() {
   const config=configuration();
   if(!config.enabled || !config.workerEnabled) return async()=>{};
-  let stopped=false, timer, backgroundTimer, notificationTimer, active=Promise.resolve(), background=Promise.resolve(), notifications=Promise.resolve(), lastCleanup=0, verified=config.mode==="local", nextVerification=0;
+  let stopped=false, lastCleanup=0, verified=config.mode==="local", nextVerification=0;
   const controller=new AbortController();
   const pause=ms=>new Promise(resolve=>{
     if(controller.signal.aborted) return resolve();
@@ -143,46 +156,35 @@ function startWorker() {
     const delay=setTimeout(finish,ms);controller.signal.addEventListener("abort",finish,{once:true});
   });
   const log=(message)=>console.error(JSON.stringify({level:"error",msg:message}));
-  const run=()=>{
-    active=(async()=>{
-      try {
-        if(!verified && Date.now()>=nextVerification) {
-          nextVerification=Date.now()+30000;
-          const me=await call("getMe");
-          if(me.username.toLowerCase()!==config.username.toLowerCase()) throw Error("Bot identity mismatch");
-          await withTransaction(async client=>{
-            await client.query("INSERT INTO telegram_state(key,value) VALUES('bot-id',$1) ON CONFLICT DO NOTHING",[String(me.id)]);
-            const {rows:[identity]}=await client.query("SELECT value FROM telegram_state WHERE key='bot-id'");
-            if(identity.value!==String(me.id)) throw Error("Bot identity mismatch");
-          });
-          verified=true;
-        }
-        if(!verified) return;
-        await tick('interactive',{signal:controller.signal});
-      } catch {log("telegram delivery worker failed; check database and bot identity/configuration");}
-      finally {if(!stopped) {timer=setTimeout(run,250);timer.unref();}}
-    })();
+  const verify=async()=>{
+    if(verified || Date.now()<nextVerification) return;
+    nextVerification=Date.now()+30000;
+    const me=await call("getMe");
+    if(me.username.toLowerCase()!==config.username.toLowerCase()) throw Error("Bot identity mismatch");
+    await withTransaction(async client=>{
+      await client.query("INSERT INTO telegram_state(key,value) VALUES('bot-id',$1) ON CONFLICT DO NOTHING",[String(me.id)]);
+      const {rows:[identity]}=await client.query("SELECT value FROM telegram_state WHERE key='bot-id'");
+      if(identity.value!==String(me.id)) throw Error("Bot identity mismatch");
+    });
+    verified=true;
   };
-  run();
-  const expand=()=>{
-    background=(async()=>{
-      try {
-        if(!verified) return;
-        if(Date.now()-lastCleanup>3600000) {await cleanup();lastCleanup=Date.now();}
-        await withTransaction(data.expandEvents);
-      } catch {if(!stopped) log('telegram notification worker failed');}
-      finally {if(!stopped) {backgroundTimer=setTimeout(expand,1000);backgroundTimer.unref();}}
-    })();
+  const deliver=lane=>async()=>{
+    if(lane==='interactive') await verify();
+    if(!verified) return true;
+    await tick(lane,{signal:controller.signal});
+    return hasDue(lane);
   };
-  expand();
-  const notify=()=>{
-    notifications=(async()=>{
-      try {if(verified && !stopped) await tick('notification',{signal:controller.signal});}
-      catch {if(!stopped) log('telegram notification delivery failed');}
-      finally {if(!stopped) {notificationTimer=setTimeout(notify,1000);notificationTimer.unref();}}
-    })();
-  };
-  notify();
+  const loops=[
+    startLoop("telegram delivery",deliver('interactive'),{channel:'kt_telegram_outbox',interval:250,idle:IDLE_MS,
+      onError:()=>log("telegram delivery worker failed; check database and bot identity/configuration")}),
+    startLoop("telegram events",async()=>{
+      if(!verified) return true;
+      if(Date.now()-lastCleanup>3600000) {await cleanup();lastCleanup=Date.now();}
+      return withTransaction(data.expandEvents);
+    },{channel:'kt_telegram_events',idle:IDLE_MS,onError:()=>log('telegram notification worker failed')}),
+    startLoop("telegram notifications",deliver('notification'),{channel:'kt_telegram_outbox',idle:IDLE_MS,
+      onError:()=>log('telegram notification delivery failed')})
+  ];
   let poll=Promise.resolve();
   if(config.mode==="polling") poll=(async()=>{
     while(!stopped) {
@@ -216,6 +218,6 @@ function startWorker() {
       if(!stopped) await pause(5000);
     }
   })();
-  return async()=>{stopped=true;clearTimeout(timer);clearTimeout(backgroundTimer);clearTimeout(notificationTimer);controller.abort();await Promise.allSettled([active,background,notifications,poll]);};
+  return async()=>{stopped=true;controller.abort();await Promise.allSettled([...loops.map(stop=>stop()),poll]);};
 }
 module.exports={startWorker,tick,claim,payloadFor,processUpdate};

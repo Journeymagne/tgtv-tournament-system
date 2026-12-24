@@ -12,7 +12,6 @@
     if (/^\/(?:home\.html)?$/.test(path)) return 'Главная';
     if (/^\/miniapp(?:\/|$)/.test(path)) return 'Telegram Mini App';
     if (/^\/tierlist(?:\/|$)/.test(path)) return 'Тирлист';
-    if (/^\/gamelog(?:\/|$)/.test(path)) return 'Журнал игр';
     if (/^\/(?:tournament|tournaments|teams)(?:\/|$)/.test(path) || path === '/index.html') return 'Турниры';
     if (/^\/studio(?:\/|$)/.test(path)) return 'Студия';
     if (/^\/dice(?:\/|$)/.test(path)) return 'Кубики';

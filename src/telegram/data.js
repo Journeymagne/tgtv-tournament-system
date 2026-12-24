@@ -100,7 +100,7 @@ async function expandEvents(client) {
   const { rows: events } = position?
     await client.query('SELECT * FROM telegram_events WHERE id=ANY($1::bigint[]) AND processed_at IS NULL ORDER BY id FOR UPDATE',[position.eventIds]):
     await client.query("SELECT * FROM telegram_events WHERE processed_at IS NULL ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 25");
-  if (!events.length) { if(cursor) await client.query("DELETE FROM telegram_state WHERE key='event-expansion'"); return; }
+  if (!events.length) { if(cursor) await client.query("DELETE FROM telegram_state WHERE key='event-expansion'"); return false; }
   const { rows: links } = await client.query(`SELECT l.* FROM telegram_links l JOIN users u ON u.id=l.user_id
     WHERE l.id>$1 AND l.enabled AND NOT l.blocked AND (u.suspended_until IS NULL OR u.suspended_until<=NOW())
     ORDER BY l.id LIMIT 11`,[position?.afterLinkId || 0]);
@@ -120,5 +120,6 @@ async function expandEvents(client) {
     await client.query("UPDATE telegram_events SET processed_at=NOW() WHERE id=ANY($1::bigint[])",[events.map(event=>event.id)]);
     await client.query("DELETE FROM telegram_state WHERE key='event-expansion'");
   }
+  return true;
 }
 module.exports = { linkFor, activeGames, activeItems, forEvent, fingerprint, queueReply, queueScreen, expandEvents, users, DEFAULTS };

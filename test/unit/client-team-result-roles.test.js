@@ -8,7 +8,7 @@ const { teamGamePermissions } = require("../../src/domain/team-game-permissions"
 const source = fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf8");
 function clientRules(me, locale = "en", administrationContext = true) {
   const dictionary = require(`../../public/i18n/${locale}.js`);
-  const context = vm.createContext({ state: { me, administrationContext }, t: key => dictionary[key] || key });
+  const context = vm.createContext({ state: { me, administrationContext }, KTMatchRules: require("../../public/match-rules"), t: key => dictionary[key] || key });
   for (const name of ["teamGameResultPermissions", "teamGamePendingMessage", "gameResultFormHint", "gameResultSubmissionMessage"]) {
     const body = source.match(new RegExp(`function ${name}\\([^\\n]*\\) \\{[\\s\\S]*?\\r?\\n\\}`))?.[0];
     assert.ok(body, name);

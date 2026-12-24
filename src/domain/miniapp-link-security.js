@@ -1,5 +1,6 @@
 const crypto = require('node:crypto');
-const { HttpError, rateLimited, clientKey } = require('../http/io');
+const { HttpError, clientKey } = require('../http/io');
+const { spendRate } = require('../resources/quotas');
 const { TRUST_PROXY } = require('../config');
 const { assertSameOrigin } = require('../http/request-guards');
 const { normalizeName } = require('./validation');
@@ -25,11 +26,9 @@ function validateRequest(req, body, kind) {
   if (kind === 'confirm' && body.locale !== undefined && !['ru', 'en'].includes(body.locale)) throw new HttpError(400, 'Invalid request body');
 }
 
-async function spend(client, policy, value) {
-  const { rows: [row] } = await client.query('SELECT accounts.miniapp_link_budget($1,$2) AS allowed', [policy, hash(value)]);
-  if (!row.allowed) {
-    throw rateLimited(LIMITED, 900, { 'Cache-Control': 'private, no-store' });
-  }
+const RATE_OF = { ip: 'miniappLinkAddress', telegram: 'miniappLinkTelegram', challenge: 'miniappLinkChallenge', identifier: 'miniappLinkIdentifier' };
+function spend(client, policy, value) {
+  return spendRate(client, RATE_OF[policy], String(value), LIMITED, { 'Cache-Control': 'private, no-store' });
 }
 // Called on an autocommit client before the route's business transaction. Spend
 // each budget even if an earlier one fails, and never undo a failed-password hit.

@@ -75,6 +75,40 @@ jobs:
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 644 ~/.ssh/known_hosts
 
+      # The production server has too little memory for the calculator's build, so
+      # the runner builds it with the server's Node.js version. The build carries a
+      # fingerprint of its sources and Node.js version, which the server checks.
+      - uses: actions/checkout@v4
+      - name: Read the production Node.js version
+        id: production
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          set -euo pipefail
+          VERSION="$(ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes "${DEPLOY_USER}@${DEPLOY_HOST}" 'node -v')"
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Unexpected Node.js version" >&2; exit 1; }
+          echo "node=${VERSION#v}" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ steps.production.outputs.node }}
+          cache: npm
+          cache-dependency-path: services/combat-lab/package-lock.json
+      - name: Build Combat Lab
+        run: |
+          set -euo pipefail
+          npm ci --prefix services/combat-lab --include=dev --ignore-scripts --no-audit --no-fund
+          npm run build:combat
+      - name: Send the Combat Lab build to the server
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          set -euo pipefail
+          tar -C services/combat-lab -czf - build-companion | ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes \
+            "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            'set -e; cd /app/tgtv-ts-cache; rm -rf build-companion.new; mkdir build-companion.new; tar -xzf - -C build-companion.new --strip-components=1; rm -rf build-companion; mv build-companion.new build-companion'
+
       - name: Deploy via SSH
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}

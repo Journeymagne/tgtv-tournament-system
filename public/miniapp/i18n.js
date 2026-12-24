@@ -57,7 +57,7 @@
     "Игра записана": "Game added",
     "Игра удалена": "Game deleted",
     "Игра не найдена.": "Game not found.",
-    "Игра изменена в другом окне. Обновите журнал.": "This game was changed in another window. Refresh the log.",
+    "Игра изменена в другом окне. Обновите страницу.": "This game was changed in another window. Reload the page.",
     "Дата игры не может быть в будущем.": "The date cannot be in the future.",
     "Укажите дату игры.": "Enter the date of the game.",
     "Разрешены кастомные команды": "Custom Allowed",

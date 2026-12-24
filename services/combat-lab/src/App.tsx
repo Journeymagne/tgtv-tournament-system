@@ -79,7 +79,7 @@ const AppContent = () => {
 
   return (
     <main className="lab-shell">
-      <Seo title={viewSeo.title.replace('| ktcalc','| Companion Combat Lab')} description={viewSeo.description} path={canonicalPath} />
+      <Seo title={viewSeo.title.replace('| ktcalc','| KT Calculator')} description={viewSeo.description} path={canonicalPath} />
       <PageHeading eyebrow="KILL TEAM 2024 / КАЛЬКУЛЯТОР" title="Рассчитайте шансы" description="Настройте профили. Добавьте правила. Сравните результаты." actions={<CalculatorActions/>}/>
       <div className="lab-toolbar"><ModeSwitch mode={currentView===CalculatorViewChoice.KtFight?'fight':'shoot'} onChange={mode=>navigate(calculatorViewLocation(mode==='fight'?CalculatorViewChoice.KtFight:CalculatorViewChoice.KtShoot,urlParams.toString()))}/><span className="lab-toolbar-hint">Ручная настройка профилей · ядро ktcalc</span></div>
       {sectionDiv(CalculatorViewChoice.KtShoot, <ShootSection isActive={currentView === CalculatorViewChoice.KtShoot} />)}

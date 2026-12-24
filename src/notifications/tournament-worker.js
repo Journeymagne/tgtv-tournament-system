@@ -13,7 +13,8 @@ async function tick() {
       await client.query('DELETE FROM tournaments.notification_recipients WHERE user_id=$1',[row.user_id]);
       return true;
     });
-    if (!found) break;
+    if (!found) return false;
   }
+  return true;
 }
-module.exports = { tick, startWorker: () => startLoop('tournament notifications failed', tick) };
+module.exports = { tick, startWorker: () => startLoop('tournament notifications failed', tick, { channel: 'kt_notification_recipients' }) };

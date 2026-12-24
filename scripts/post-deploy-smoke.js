@@ -6,11 +6,8 @@ function createChecks(version = '') {
     ['Home', '/', 'gateway', 'home'], ['Tournaments and calendar', '/tournament', 'tournaments', 'tournament'],
     ['Combat Lab', '/combat', 'calculators', 'combat'], ['Initiative', '/initiative', 'calculators', 'initiative'],
     ['Activation tracker', '/tracker', 'calculators', 'tracker'], ['Studio', '/studio', 'studio', 'studio'],
-    ['Killzone Studio', '/killzone-studio/', 'studio', 'killzoneStudio'], ['Killzone atlas', '/killzone-studio/atlas.html', 'studio', 'killzoneStudio'],
-    ['Killzone map library', '/killzone-studio/library.html', 'studio', 'killzoneStudio'],
     ['Dice Generator', '/dice', 'studio', 'dice'], ['FAQ', '/faq', 'faq', 'faq'],
     ['Know Thy Kill Team', '/knowthykt', 'knowthykt', 'training'], ['Tierlists', '/tierlist', 'tierlists', 'tierlist'],
-    ['Game log', '/gamelog', 'gamelog', 'gamelog'],
     ['Account', '/account', 'accounts', 'account'], ['Maps', '/maps/index.html', 'gateway', null]
   ].map(([name, route, service, section]) => ({ name, route, service, section, kind: 'html', ...(name === 'Maps' ? { marker: 'id="maps"' } : {}) }));
   const apis = [

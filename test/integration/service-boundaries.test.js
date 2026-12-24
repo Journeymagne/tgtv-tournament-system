@@ -99,6 +99,18 @@ test('scoped services share sessions, save prepared rounds and survive a tournam
     assert.equal((await ok(players[0].post(submit, draft), 201)).feedback.id, ticket.id);
     assert.equal((await ok(admin.get('/api/admin/feedback'))).feedback.filter(item => item.id === ticket.id).length, 1);
   });
+  await t.test('a player deletes the account through the gateway with the accounts database role', async () => {
+    const leaver = createClient(origin), remove = '/api/account/delete';
+    const { id } = (await ok(leaver.post('/api/register', registration('ServiceLeaver')), 201)).user;
+    await ok(leaver.post(remove, { password: 'wrong' }), 403);
+    const { rows: [team] } = await getPool().query("INSERT INTO tournaments.player_teams(slug,name,name_key,leader_user_id) VALUES ('leaver','Leaver','leaver',$1) RETURNING id", [id]);
+    const refused = await ok(leaver.post(remove, { password: 'password123' }), 409);
+    assert.ok(refused.error);
+    await getPool().query('UPDATE tournaments.player_teams SET archived_at=NOW() WHERE id=$1', [team.id]);
+    await ok(leaver.post(remove, { password: 'password123' }));
+    assert.equal((await getPool().query('SELECT 1 FROM accounts.users WHERE id=$1', [id])).rowCount, 0);
+    await ok(leaver.post('/api/login', { name: 'ServiceLeaver', password: 'password123' }), 401);
+  });
   const weapons = '/api/account/weapon-profiles/shoot';
   await ok(createClient(origin).get(weapons), 401);
   await ok(admin.put(weapons, { name: 'Rifle', model: { numDice: 4, diceStat: 3, normDmg: 3, critDmg: 4, abilities: [] } }));

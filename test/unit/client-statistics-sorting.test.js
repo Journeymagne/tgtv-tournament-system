@@ -1,9 +1,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+require("../helpers/shared-rules-global");
 const source = fs.readFileSync(require('node:path').join(__dirname, '../../public/app.js'), 'utf8');
 function client(names, state = {}) {
-  const functions = [...new Set([...names, 'gameScoreEntries'])].map(name => {
+  const functions = [...new Set([...names, 'killTeamOfScore', 'gameScoreEntries'])].map(name => {
     const text = source.match(new RegExp(`function ${name}\\([^]*?\\r?\\n\\}`))?.[0];
     assert.ok(text, name);
     return text;
@@ -39,7 +40,7 @@ test('tournament faction statistics attribute VP and wins to played faction', ()
 });
 
 test('faction detail retains all players, separates proxy replacements and excludes mirrors', () => {
-  const ui = client(['teamDetailSummary', 'statisticsPlayerKey', 'teamEntryResult', 'addRecord', 'statRowSort']);
+  const ui = client(['teamDetailSummary', 'withWinRate', 'statRowSort']);
   const game = (id, name, faction = 'Other') => ({ id, sourceType: 'tournament_match', tournament: { id: 1 }, status: 'completed',
     players: [{ id: -1, name, isProxy: true }, { id: 100 + id, name: 'Opponent' }],
     result: { winnerId: -1, scores: { '-1': { faction: 'Kommandos' }, [100 + id]: { faction } } } });
@@ -56,7 +57,7 @@ test('faction detail retains all players, separates proxy replacements and exclu
 });
 
 test('faction player Wilson records span all time independently of seasonal games and use real account identities', () => {
-  const ui = client(['teamDetailSummary', 'statisticsPlayerKey', 'teamEntryResult', 'addRecord', 'statRowSort']);
+  const ui = client(['teamDetailSummary', 'withWinRate', 'statRowSort']);
   const historical = Array.from({ length: 11 }, (_, index) => ({ id: index, sourceType: 'challenge', status: 'completed',
     submittedAt: '2026-08-01', players: [{ id: 1, userId: 1, name: 'Journey' }, { id: 2, userId: 2, name: 'Opponent' }],
     result: { winnerId: index < 9 ? 1 : 2, scores: { 1: { faction: 'Kommandos' }, 2: { faction: 'Kasrkin' } } } }));
@@ -66,7 +67,7 @@ test('faction player Wilson records span all time independently of seasonal game
   assert.equal(summary.players[0].provisional, false);
   assert.equal(summary.players[0].rank, 1);
   assert.ok(Math.abs(summary.players[0].wilsonScore - 52.3014) < 0.001);
-  assert.notEqual(ui.statisticsPlayerKey({ id: 1, userId: null, name: 'Guest' }, { sourceType: 'tournament_match', tournament: { id: 1 } }), 'user:1');
+  assert.notEqual(KTTeamTotals.playerKey({ id: 1, userId: null, name: 'Guest' }, { sourceType: 'tournament_match', tournament: { id: 1 } }), 'user:1');
 });
 
 test('card sorting uses raw names, dates and numeric scores without mutating input', () => {
@@ -90,7 +91,7 @@ test('nested team games sort recorded result keys even when player views are abs
 });
 
 test('legacy faction snapshots count consistently in global and detailed summaries', () => {
-  const ui = client(['killTeamWinrateSummary', 'addKillTeamStat', 'teamDetailSummary', 'statisticsPlayerKey', 'teamEntryResult', 'addRecord', 'statRowSort']);
+  const ui = client(['killTeamWinrateSummary', 'teamDetailSummary', 'withWinRate', 'statRowSort']);
   const game = { id: 1, status: 'completed', players: [{ id: 1, name: 'A', faction: 'Kommandos' }, { id: 2, name: 'B', faction: 'Kasrkin' }],
     result: { winnerId: 1, scores: { 1: { total: 10 }, 2: { total: 5 } } } };
   assert.equal(ui.killTeamWinrateSummary([game]).rows.find(row => row.team === 'Kommandos')?.wins, 1);
@@ -128,9 +129,9 @@ test('sorting keeps existing form nodes and their unsaved values', () => {
 });
 
 test('global Tac Op balance excludes mirrors while event totals can include them', () => {
-  const names = ['tacOpWinrateSummary', 'gameScoreEntries', 'statsTeamFilterMatchesWithFilters', 'statNumber', 'formatAverage'];
+  const names = ['tacOpWinrateSummary', 'killTeamOfScore', 'gameScoreEntries', 'statsTeamFilterMatchesWithFilters', 'formatAverage'];
   const code = names.map(name => source.match(new RegExp(`function ${name}\\([^]*?\\r?\\n\\}`))?.[0]).join('\n');
-  const summarize = new Function('KTCustomKillTeams', 'canonicalKillTeamName', 'canonicalTacOpName', code + ';return tacOpWinrateSummary;')(require('../../public/custom-kill-teams'), String, String);
+  const summarize = new Function('KTCustomKillTeams', 'canonicalKillTeamName', code + ';return tacOpWinrateSummary;')(require('../../public/custom-kill-teams'), String);
   const mirror = { status: 'completed', players: [{ id: 1, faction: 'Kommandos' }, { id: 2, faction: 'Kommandos' }],
     result: { winnerId: 1, scores: { 1: { tacOp: 'Plant Banner', tac: 4 }, 2: { tacOp: 'Retrieval', tac: 2 } } } };
   assert.equal(summarize([mirror]).rows.length, 0);
@@ -171,8 +172,7 @@ test('custom statistics separate publications and official sides even when names
   const game = (id, a, b) => ({ id, status: 'completed', players: [{ id: 1, name: 'A' }, { id: 2, name: 'B' }],
     result: { winnerId: 1, scores: { 1: { faction: a }, 2: { faction: b } } } });
   const games = [game(1, first, 'Kasrkin'), game(2, renamed, second), game(3, first, renamed), game(4, 'Kasrkin', 'Kommandos')];
-  const ui = client(['killTeamWinrateSummary', 'addKillTeamStat', 'teamDetailSummary', 'statisticsPlayerKey',
-    'teamEntryResult', 'addRecord', 'statRowSort']);
+  const ui = client(['killTeamWinrateSummary', 'teamDetailSummary', 'withWinRate', 'statRowSort']);
   assert.deepEqual(ui.killTeamWinrateSummary(games).rows.map(row => [row.team, row.games, row.wins]),
     [['Kasrkin', 1, 1], ['Kommandos', 1, 0]]);
   assert.deepEqual(ui.teamDetailSummary('Kasrkin', games).recentGames.map(item => item.game.id), [4]);

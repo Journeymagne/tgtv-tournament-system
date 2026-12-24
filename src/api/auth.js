@@ -174,10 +174,11 @@ async function updateMe({ client, user, body, req }) {
   }
   if (Object.prototype.hasOwnProperty.call(body, "bcpEmail")) {
     if (body.bcpEmail !== null && typeof body.bcpEmail !== "string") {
-      throw new ValidationError("Enter a valid email address");
+      throw new ValidationError("Enter a valid BCP email address");
     }
     const email = (body.bcpEmail || "").trim();
-    patch.bcpEmail = email ? emailSecurity.normalizeEmail(email) : null;
+    try { patch.bcpEmail = email ? emailSecurity.normalizeEmail(email) : null; }
+    catch { throw new ValidationError("Enter a valid BCP email address"); }
   }
 
   // Validate the password change (if any) before any write happens below,
@@ -216,10 +217,10 @@ async function applyProfilePatch(client, id, patch) {
 // Must not open its own transaction: callers below are tx: true routes already inside one.
 async function register({ client, body, req }) {
   if (req) {
-    const key = require('node:crypto').createHash('sha256').update(require('../http/io').clientKey(req, require('../config').TRUST_PROXY) || 'unknown').digest('hex');
-    const budgets = require('../resources/quotas');
-    await budgets.spendKey(client, 'register-hour:' + key, 10, 3600, 'Регистрации с одного IP за час');
-    await budgets.spendKey(client, 'register-day:' + key, 50, 86400, 'Регистрации с одного IP за сутки');
+    const { spendRate } = require('../resources/quotas');
+    const address = require('../http/io').clientKey(req, require('../config').TRUST_PROXY) || 'unknown';
+    await spendRate(client, 'registrationHour', address, 'Слишком много регистраций с одного IP. Повторите позже.');
+    await spendRate(client, 'registrationDay', address, 'Слишком много регистраций с одного IP. Повторите позже.');
   }
   const credentials = readCredentials(body, 6, "Password must be at least 6 characters");
   return createAccount(client, credentials, false, req);
@@ -287,7 +288,37 @@ async function logout({ client, req }) {
   };
 }
 
+// What would be left without its owner. The player settles it first: nobody else
+// can hand over a team or an event, or free a place in a running tournament.
+const DELETION_OBSTACLES = {
+  organization: "Transfer your organizations to another organizer before deleting the account",
+  organizer: "Finish or transfer the tournaments you organize before deleting the account",
+  leader: "Transfer or archive the teams you lead before deleting the account",
+  tournament: "Withdraw from your current tournaments before deleting the account",
+  game: "Finish or cancel your open games before deleting the account"
+};
+
+// Completed games stay in the opponents' history with the rating of that moment, as
+// when the platform owner removes an account. Tournaments keep the player's name.
+async function deleteMe({ client, user, body, req }) {
+  assertOwnPage(req);
+  const [current] = await users.lockByIds(client, [user.id]);
+  if (!current) throw new HttpError(401, "You need to sign in");
+  if (!(await verifyPassword(String(body.password || ""), current.passwordHash))) {
+    throw new HttpError(403, "Current password is incorrect");
+  }
+  if (await access.ownerId(client) === current.id) throw new HttpError(409, "The platform owner cannot be deleted");
+  // The accounts service cannot read tournament tables, so the database answers.
+  const { rows: [{ obstacle }] } = await client.query("SELECT accounts.account_deletion_obstacle($1) AS obstacle", [current.id]);
+  if (obstacle) throw new HttpError(409, DELETION_OBSTACLES[obstacle]);
+  await access.audit(client, current, "user_deleted", "user", current.id, { name: current.name }, null, "Deleted by the player");
+  await users.remove(client, current.id);
+  require("../resources/admission").validatedSessions.forget("sid:" + sessionToken(req));
+  return { status: 200, body: { ok: true }, headers: { "Set-Cookie": clearedSessionCookie(COOKIE_SECURE) } };
+}
+
 module.exports = {
+  deleteMe: require("../db/rating-write-lock").withRatingWriteLock(deleteMe),
   loadUserFromRequest,
   buildUserSummary,
   me,

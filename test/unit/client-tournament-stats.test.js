@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+require("../helpers/shared-rules-global");
 const path = require("node:path");
 const { createI18n } = require("../../public/i18n.js");
 
@@ -8,7 +9,7 @@ const source = fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf
 const i18n = createI18n({ en: require("../../public/i18n/en.js"), ru: require("../../public/i18n/ru.js") });
 const names = ["tournamentRegisteredFactions", "tournamentStatsContent", "tournamentFactionPicks", "tournamentKillTeamStatsTable",
   "tournamentKillTeamStats", "addTournamentStatLine", "tournamentTacOpStats", "tournamentTacOpStatsTable",
-  "tacOpWinrateSummary", "gameScoreEntries", "statsTeamFilterMatchesWithFilters", "statNumber", "formatAverage"];
+  "tacOpWinrateSummary", "killTeamOfScore", "gameScoreEntries", "statsTeamFilterMatchesWithFilters", "formatAverage"];
 const functions = names.map(name => {
   const body = source.match(new RegExp(`function ${name}\\([^]*?\\r?\\n\\}`))?.[0];
   assert.ok(body, name);
@@ -17,9 +18,9 @@ const functions = names.map(name => {
 const escapeHtml = value => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 const { tournamentStatsContent: render, tournamentFactionPicks: picks, tournamentKillTeamStats: results,
   tournamentTacOpStats: tacOps } = new Function("KTCustomKillTeams", "t", "escapeHtml", "metricCard", "seasonLabel", "signed",
-  "canonicalKillTeamName", "canonicalTacOpName", "isPreviousEdition", "countsForTeamStatistics", "adminLabel",
+  "canonicalKillTeamName", "isPreviousEdition", "countsForTeamStatistics", "adminLabel",
   `${functions}; return { ${names.join(", ")} };`)(
-  require("../../public/custom-kill-teams"), i18n.t, escapeHtml, (label, value) => `<div>${label}: ${value}</div>`, String, String, String, String,
+  require("../../public/custom-kill-teams"), i18n.t, escapeHtml, (label, value) => `<div>${label}: ${value}</div>`, String, String, String,
   require("../../public/game-data").isPreviousEdition, require("../../public/game-data").countsForTeamStatistics, ru=>ru);
 
 test("KT21 tournaments keep their protocol without showing faction tables",()=>{

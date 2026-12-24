@@ -29,6 +29,7 @@ module.exports = [
   ...require('./routes-tournament-providers'),
   ...require('./leagues').routes,
   { method: "GET", path: "/api/statistics/kill-team", handler: killTeamStatistics.get, auth: "none" },
+  { method: "GET", path: "/api/statistics/games", handler: require("./statistics-games").list, auth: "none" },
   {method:'GET',path:'/api/admin/tournaments/:id/audit',handler:tournaments.auditPage,auth:'user',permission:'tournament.manage'},
   { method: "GET", path: "/api/admin/tournaments/:id/registration-answers/:kind/:entryId", handler: tournamentRegistration.getAnswers, auth: "user", permission: "tournament.manage" },
   { method: "GET", path: "/api/tournaments/:id/my-registration", handler: myRegistration.get, auth: "user", permission: "tournament.participate" },

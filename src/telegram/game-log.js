@@ -34,8 +34,8 @@ function render(log, locale) {
       "No games yet. Tournament games and challenges will appear here on their own. You can add the rest."));
   }
   return { text: lines.join("\n"), parse_mode: "HTML", link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: [
-    [msg.appButton(t("Записать игру", "Add a game"), "/gamelog?add=1")],
-    [msg.appButton(t("Открыть журнал", "Open the game log"), "/gamelog")]
+    [msg.appButton(t("Записать игру", "Add a game"), "#/games/add")],
+    [msg.appButton(t("Открыть журнал", "Open the game log"), "#/games")]
   ] } };
 }
 

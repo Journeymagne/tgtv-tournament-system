@@ -255,5 +255,4 @@ withdrawn questions. A revision query avoids re-downloading unchanged content.
 The split tournament service reads the public question projection for the evolving
 achievement; migration 062 and service-role provisioning grant this read-only
 access without exposing report comments. No production database is used for local
-preview checks. Automated coverage is in api-training-moderation.test.js and runs
-in GitHub Actions; AGENTS.md prohibits local automated test runs.
+preview checks. Automated coverage is in `test/integration/api-training-moderation.test.js`.

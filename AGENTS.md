@@ -42,10 +42,11 @@ when its sources, build tooling, CI workflow or Node.js runtime requirements cha
 The manual workflow dispatch runs the full suite. Integration checks use a dedicated
 PostgreSQL test database, including real isolated service roles and processes.
 
-Do not run automated tests locally, including before merging into `main`, unless
-the user explicitly requests a local run. Check the CI result for the relevant
-commit and diagnose failures from the failed job's logs. Do not treat an older
-successful run as validation of newer changes.
+Run relevant automated tests locally as needed. Use a dedicated local test
+database for integration checks. See [local development](docs/local-development.md).
+
+Check the CI result for the relevant commit and diagnose failures from the
+failed job's logs. Do not treat an older successful run as validation of newer changes.
 
 Visual inspection and local page/API availability checks remain part of the
 preview workflow.
@@ -54,7 +55,8 @@ preview workflow.
 
 - Перед созданием релизного тега сверь состав коммитов, версию в `package.json` и `package-lock.json`, запись в `CHANGELOG.md` и обе публичные записи ниже.
 - Тег `vMAJOR.MINOR.PATCH` запускает [деплой](.github/workflows/deploy.yml). Проверь CI для SHA тега, затем результат деплоя, проверок приложений и серверной резервной копии для того же SHA.
-- После успешной серверной копии один раз запусти `C:\Backups\KTCompanion\Sync-Backups.ps1 -BackupRoot C:\Backups\KTCompanion` на рабочем Windows-ПК. Проверь успешный код выхода, полный SHA релиза в `last-sync.json` и наличие не более двух полных локальных снимков. При ошибке сохрани имеющиеся копии. Если ПК недоступен, отметь локальную копию как ожидающую. Периодические задания, опрос и запуск при входе для этой операции отключены по договорённости с пользователем.
+- Все локальные резервные копии KT Companion и временные файлы загрузки храни только на диске `Y:` в `Y:\Backups\KTCompanion`. Если диск недоступен, отложи копирование до восстановления доступа.
+- После успешной серверной копии один раз запусти `Y:\Backups\KTCompanion\Sync-Backups.ps1 -BackupRoot Y:\Backups\KTCompanion` на рабочем Windows-ПК. Проверь успешный код выхода, полный SHA релиза в `last-sync.json` и наличие не более двух полных локальных снимков. При ошибке сохрани имеющиеся копии. Если ПК недоступен, отметь локальную копию как ожидающую. Периодические задания, опрос и запуск при входе для этой операции отключены по договорённости с пользователем.
 
 ### Public changelog after production deploys
 

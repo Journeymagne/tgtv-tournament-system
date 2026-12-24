@@ -255,10 +255,10 @@ body {
 :root .companion-utility :is(button,.companion-login,.shared-notifications>summary):not(:where(.notification-panel *)):not(:disabled):hover { border-color:var(--accent); color:var(--accent-text); }
 :root .companion-utility .companion-login:hover { background:var(--accent-hover); color:var(--on-accent); }
 .companion-theme-switch { display:flex; gap:4px; }
-:root .companion-utility :is(.companion-theme-button,.notification-toggle,.shared-notifications>summary,.menu-toggle) { width:var(--button-height); padding:0; }
+:root .companion-utility :is(.companion-theme-button,.notification-toggle,.shared-notifications>summary,.menu-toggle,.companion-panel-toggle,[data-locale-choice]) { width:var(--button-height); padding:0; }
 :root .companion-utility .menu-toggle { flex-direction:column; gap:5px; padding:9px; }
 :root .companion-utility .menu-toggle span { margin:0; }
-:root .companion-utility :is(.companion-theme-button[aria-pressed="true"],.notification-toggle[aria-expanded="true"],details[open]>summary) { background:rgb(var(--accent-rgb)/.14); border-color:var(--accent); color:var(--accent-text); }
+:root .companion-utility :is(.companion-theme-button[aria-pressed="true"],[data-locale-choice][aria-pressed="true"],.notification-toggle[aria-expanded="true"],details[open]>summary) { background:rgb(var(--accent-rgb)/.14); border-color:var(--accent); color:var(--accent-text); }
 :root .companion-utility button:disabled { opacity:.45; cursor:not-allowed; }
 :root .companion-utility :is(.companion-theme-button,.notification-toggle,.shared-notifications>summary) svg { display:block; flex:none; width:22px; height:22px; pointer-events:none; }
 .companion-notifications { position:relative; display:flex; }
@@ -466,10 +466,6 @@ body[data-companion-section="studio"] .workspace {
     padding: max(8px, env(safe-area-inset-top, 0px)) 12px 8px;
   }
 
-  .companion-service-brand {
-    flex: 1 1 100%;
-  }
-
   .companion-service-name {
     font-size: 13px;
   }
@@ -479,7 +475,6 @@ body[data-companion-section="studio"] .workspace {
     width: 44px;
     height: 42px;
   }
-
 
   .companion-notifications .notification-panel {
     top: 12px;
@@ -638,6 +633,38 @@ body[data-companion-section="studio"] .workspace {
   }
 }
 
+/* On phones and small tablets everything but the bell and the avatar lives in this panel. */
+@media (min-width:901px) { .companion-panel-toggle, .companion-panel { display:none !important; } }
+@media (max-width:900px) {
+  .companion-utility { flex-wrap:nowrap; gap:8px; }
+  .companion-service-brand { flex:1 1 auto; }
+  .companion-account-bar { flex:none; flex-wrap:nowrap; gap:8px; }
+  .companion-tools { flex-wrap:nowrap; gap:8px; }
+  .companion-account-status { position:absolute; top:100%; right:12px; padding:4px 8px; background:var(--surface); }
+  .companion-account-status:empty { display:none; }
+  .companion-service-link { min-height:44px; }
+  .companion-service-link > * { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .companion-service-tool { letter-spacing:.06em; }
+  .companion-tools > :is([data-lang-toggle],.companion-theme-switch) { display:none !important; }
+  .companion-tools:not(:has(> .companion-account > *, > .companion-notifications, > .shared-notifications:not([hidden]))) { display:none; }
+  .companion-panel-toggle:has(.companion-avatar) { border:0 !important; border-radius:50% !important; background:none !important; }
+  .companion-panel-toggle .companion-avatar { display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box; width:100%; height:100%; overflow:hidden; border:2px solid var(--accent); border-radius:50%; background:var(--surface-medallion); color:#ffb14a; font:800 14px/1 var(--font-ui); }
+  .companion-panel-toggle .companion-avatar img { display:block; width:100%; height:100%; object-fit:cover; }
+  .companion-panel-toggle[aria-expanded="true"] .companion-avatar { box-shadow:0 0 0 3px rgb(var(--accent-rgb)/.35); }
+  .companion-panel:not([hidden]) {
+    position:absolute; z-index:50; top:calc(100% + 6px); right:max(12px, env(safe-area-inset-right, 0px)); display:grid; gap:12px;
+    box-sizing:border-box; width:min(288px, calc(100vw - 24px)); padding:14px;
+    background:var(--surface); border:1px solid var(--line-strong); border-radius:12px; box-shadow:var(--shadow);
+  }
+  .companion-panel .companion-profile { justify-content:space-between; min-height:0; }
+  :root .companion-panel .companion-profile :is(.companion-avatar,.avatar-button) { display:none; }
+  :root .companion-panel .companion-profile :is(.companion-profile-name,.tournament-header-name) { max-width:none; }
+  .companion-panel-row { display:flex; align-items:center; justify-content:space-between; gap:12px; color:var(--muted); }
+  .companion-language-switch, .companion-panel .companion-theme-switch { display:flex; gap:8px; }
+  .companion-panel .companion-account { display:grid; }
+  :root .companion-utility :is(.companion-panel-profile,.companion-panel .companion-account button) { width:100%; }
+}
+
 /* The profile slots have the same layout for session and tournament data. */
 .companion-profile-slot { min-width:0; max-width:100%; }
 :root .companion-utility .companion-profile { display:flex; align-items:center; gap:10px; min-width:0; max-width:100%; min-height:var(--button-height); padding:0; border-radius:var(--button-radius); color:var(--accent-text); text-decoration:none; }
@@ -647,9 +674,6 @@ body[data-companion-section="studio"] .workspace {
 :root .companion-profile :is(.companion-avatar,.avatar-button) img { display:block; width:100%; height:100%; object-fit:cover; }
 :root .companion-profile :is(.companion-rating,.rating-pill) { display:inline-flex; align-items:center; flex:none; min-height:28px; padding:0 9px; border:0; border-radius:var(--button-radius); background:var(--accent); color:var(--on-accent); font:800 13px/1 var(--font-ui); white-space:nowrap; }
 @media(max-width:600px) {
-  .companion-account-bar { width:100%; justify-content:flex-start; gap:12px; }
-  .companion-profile-slot { flex:1 1 100%; }
-  .companion-tools { justify-content:flex-start; }
   .companion-notifications .notification-panel {
     top: max(12px, env(safe-area-inset-top, 0px));
     max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
@@ -675,7 +699,7 @@ body[data-companion-section="studio"] .workspace {
   .dice-controls button:not(.team-choice):not(.face-tab), .dice-preview .panel-title button, .export-panel button,
   .mini-shell .primary, .mini-shell .secondary, .mini-shell .danger,
   body[data-companion-section="faq"] button.primary, body[data-companion-section="faq"] button.secondary,
-  body[data-companion-section="faq"] button[id="new-entry"], body[data-companion-section="faq"] button[id="load-more"]
+  body[data-companion-section="faq"] button[id="new-entry"]
 ) {
   box-sizing:border-box; min-height:var(--button-height); height:auto; padding:var(--button-padding);
   border-radius:var(--button-radius); font:var(--button-font-weight) var(--button-font-size)/var(--button-line-height) var(--font-ui);
@@ -687,3 +711,158 @@ body[data-companion-section="studio"] .workspace {
 :root body[data-companion-section="initiative"] .page-shell button:not(.secondary) { border:1px solid var(--accent); }
 :root body[data-companion-section="initiative"] .page-shell button.secondary { background:var(--panel-2); border-color:var(--line-strong); }
 :root body :is(.lab-shell .lab-button-secondary,.mini-shell .secondary) { border-color:var(--line-strong); }
+.kt-pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;margin-block-start:14px;font-size:13px}
+
+/* Services: a rail beside the page on a computer, a drawer on a phone.
+   The room for the rail is reserved in CSS, so the page does not jump when the script adds it. */
+.companion-rail { display: none; }
+
+.companion-services {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: var(--font-ui);
+}
+
+:root body .companion-services a {
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  align-items: center;
+  border-radius: var(--button-radius);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.companion-services svg { flex: none; }
+:root body .companion-services a[aria-current="page"] { background: var(--accent); color: var(--on-accent); }
+.companion-services a:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+:root body .companion-services a[aria-current="page"]:focus-visible { outline-color: var(--on-accent); }
+
+@media (hover: hover) {
+  :root body .companion-services a:not([aria-current="page"]):hover { background: var(--panel-2); color: var(--accent-text); }
+}
+
+:root body .companion-rail .companion-services {
+  margin: 0;
+  padding: 8px 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+:root body .companion-rail a {
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-height: 52px;
+  font: 600 12px/1.1 var(--font-ui);
+  text-align: center;
+}
+
+@media (min-width: 901px) {
+  body:has(> [data-companion-nav]) {
+    --companion-rail-width: 92px;
+    position: relative;
+    padding-left: calc(var(--companion-rail-width) + env(safe-area-inset-left, 0px));
+  }
+
+  .companion-utility { margin-left: calc(-1 * var(--companion-rail-width, 0px)); }
+
+  .companion-rail {
+    box-sizing: border-box;
+    position: absolute;
+    z-index: 19;
+    top: var(--companion-bar-height, 64px);
+    bottom: 0;
+    left: env(safe-area-inset-left, 0px);
+    display: block;
+    width: var(--companion-rail-width);
+    background: var(--surface);
+    border-right: 1px solid var(--line);
+  }
+
+  .companion-rail .companion-services {
+    position: sticky;
+    top: var(--companion-bar-height, 64px);
+    max-height: calc(100dvh - var(--companion-bar-height, 64px));
+  }
+
+  :root .companion-utility .companion-service-brand .companion-menu-button { display: none; }
+}
+
+/* Between a tablet and a laptop the tables need the room that the rail takes. */
+@media (min-width: 901px) and (max-width: 1020px) {
+  body:has(> [data-companion-nav]) { --companion-rail-width: 80px; }
+  :root body .companion-rail a { font-size: 11px; }
+  body[data-companion-section="tournament"] .layout { grid-template-columns: 184px minmax(0, 1fr); gap: 10px; width: calc(100% - 20px); }
+  body[data-companion-section="tournament"] .sidebar { padding-inline: 10px; }
+}
+
+/* The header scrolls away on a low screen, so the rail takes its place. */
+@media (min-width: 901px) and (max-width: 1000px) and (max-height: 500px) {
+  .companion-rail .companion-services { top: 0; max-height: 100dvh; }
+}
+
+@media (max-width: 900px) {
+  :root .companion-utility .companion-service-brand .companion-menu-button { width: var(--button-height); padding: 0; }
+  /* The tournament app brings its own button, which opens the services and the sections together. */
+  :root .companion-utility .companion-service-brand:has(.companion-tournament-menu .menu-toggle) .companion-menu-button { display: none; }
+
+  body[data-companion-section="tournament"] .companion-rail {
+    box-sizing: border-box;
+    position: fixed;
+    z-index: 26;
+    inset: 0 auto 0 0;
+    display: block;
+    width: calc(88px + env(safe-area-inset-left, 0px));
+    padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    background: var(--surface);
+    border-right: 1px solid var(--line);
+    transform: translateX(-105%);
+    visibility: hidden;
+    transition: transform 180ms ease;
+  }
+
+  body[data-companion-section="tournament"].sidebar-open .companion-rail { transform: none; visibility: visible; }
+  body[data-companion-section="tournament"] .companion-rail .companion-services { height: 100%; }
+
+  body[data-companion-section="tournament"] .sidebar {
+    left: calc(88px + env(safe-area-inset-left, 0px));
+    width: min(252px, calc(100vw - 88px - 36px - env(safe-area-inset-left, 0px)));
+    padding-inline: 10px;
+  }
+}
+
+:root body .companion-services-dialog {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: min(320px, 86vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: max(8px, env(safe-area-inset-top, 0px)) 10px max(16px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+  border: 0;
+  border-right: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.companion-services-dialog:focus { outline: none; }
+.companion-services-dialog::backdrop { background: var(--overlay); }
+.companion-services-head { display: flex; align-items: center; justify-content: space-between; min-height: 48px; margin-bottom: 4px; padding-left: 12px; font: 700 16px/1.2 var(--font-ui); }
+:root body .companion-services-head button { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: var(--button-radius); background: var(--panel-2); color: var(--ink); cursor: pointer; }
+:root body .companion-services-dialog a { gap: 12px; min-height: 48px; padding: 0 12px; font: 600 15px/1.2 var(--font-ui); }
+
+@media (prefers-reduced-motion: reduce) {
+  .companion-rail { transition: none !important; }
+}
+
+@media print {
+  body:has(> [data-companion-nav]) { padding-left: 0; }
+  .companion-rail { display: none !important; }
+}

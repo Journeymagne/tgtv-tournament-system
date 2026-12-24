@@ -5,8 +5,6 @@
   const pairs = [
     ["Поворот логотипа", "Logo rotation"],
     ["По часовой стрелке на выбранной грани. Повторно загружать картинку не нужно.", "Clockwise on the selected face. No need to upload the image again."],
-    ["Журнал игр", "Game Log"],
-    ["Все ваши игры в одном месте: турниры, челленджи и дружеские партии, с заметками и аналитикой по командам.", "All your games in one place: tournaments, challenges and friendly games, with notes and team analytics."],
     ["Тирлист", "Tier List"],
     ["Распределяйте команды по тирам и сохраняйте личные списки с выбором сезона.", "Rank teams and save personal tier lists by season."],
     ["КТ Калькулятор", "KT Calculator"],
@@ -403,7 +401,28 @@
     for (let node; (node = walker.nextNode());) translateText(node);
     for (const element of root.querySelectorAll(labelled)) translateLabels(element);
   }
-  window.KTUI = { text, translate, locale, register };
+  // One look for every date of the site: "24 дек. 2026" and, with the time,
+  // "24 дек., 19:30". The year is left out only next to a time of this year.
+  function date(value, { time = false } = {}) {
+    const at = new Date(value ?? NaN);
+    if (!Number.isFinite(at.getTime())) return "";
+    const year = !time || at.getFullYear() !== new Date().getFullYear();
+    return new Intl.DateTimeFormat(locale() === "en" ? "en-GB" : "ru-RU", {
+      day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}),
+      ...(time ? { hour: "2-digit", minute: "2-digit" } : {})
+    }).format(at).replace(/\s*г\.(?=,|$)/, "");
+  }
+  // The page switch under a long list. Threads of comments use "Показать ещё"
+  // instead: there people read on, here they look something up.
+  function pager(pagination, { attribute = "data-page", button = "small-button", extra = "" } = {}) {
+    const total = pagination?.totalPages || 0, page = pagination?.currentPage ?? pagination?.page ?? 1;
+    if (total <= 1) return "";
+    const english = locale() === "en";
+    const control = (target, label) => `<button type="button" class="${button}" ${extra} ${attribute}="${target}"${target < 1 || target > total ? " disabled" : ""}>${label}</button>`;
+    return `<nav class="kt-pager" data-ui-skip aria-label="${english ? "Pages" : "Страницы"}">${control(page - 1, english ? "Previous" : "Назад")}<span>${english
+      ? `Page ${page} of ${total}` : `Страница ${page} из ${total}`}</span>${control(page + 1, english ? "Next" : "Далее")}</nav>`;
+  }
+  window.KTUI = { text, translate, locale, register, date, pager };
   // A full pass visits every text node of the page, so a DOM change is answered by
   // translating only the nodes it touched. Whatever changes how every node should
   // read (the language, the section, a new dictionary) still runs the full pass.

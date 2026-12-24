@@ -152,15 +152,6 @@
   margin-block-end: 12px;
 }
 
-.provider-pagination {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-block-start: 12px;
-}
-
 .provider-panel :is(button, a):focus-visible,
 .provider-event-group summary:focus-visible,
 .provider-dialog :is(button, input, select, textarea):focus-visible,

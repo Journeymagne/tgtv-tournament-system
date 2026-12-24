@@ -2,11 +2,14 @@ const { withTransaction } = require('../db/pool');
 const { SOURCES } = require('./publish');
 const { startLoop } = require('./loop');
 const { lockRecipient } = require('./recipient-lock');
+const BATCH = 100;
 async function tick() {
+  let more = false;
   for (const [index, source] of SOURCES.entries()) await withTransaction(async client => {
     const { rows: [lock] } = await client.query('SELECT pg_try_advisory_xact_lock($1) AS locked', [91828000 + index]);
     if (!lock.locked) return;
-    const { rows } = await client.query(`SELECT * FROM ${source}.notification_outbox ORDER BY id LIMIT 100 FOR UPDATE`);
+    const { rows } = await client.query(`SELECT * FROM ${source}.notification_outbox ORDER BY id LIMIT ${BATCH} FOR UPDATE`);
+    if (rows.length === BATCH) more = true;
     // All source workers acquire the entire batch's recipient locks in the same
     // order before delivery. Event order can differ across independent sources.
     const recipients = [...new Set(rows.map(event => event.user_id))].sort((a, b) => a - b);
@@ -26,5 +29,6 @@ async function tick() {
       await client.query(`DELETE FROM ${source}.notification_outbox WHERE id=$1`, [event.id]);
     }
   });
+  return more;
 }
-module.exports = { tick, startWorker: () => startLoop('notification delivery failed', tick) };
+module.exports = { tick, startWorker: () => startLoop('notification delivery failed', tick, { channel: 'kt_notifications' }) };

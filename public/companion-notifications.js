@@ -1,7 +1,7 @@
 (function(){
   'use strict';
   const host=document.querySelector('.companion-tools');if(!host)return;
-  const styles=document.createElement('link');styles.rel='stylesheet';styles.href='/companion-notifications.css?v=shared-dac80787cb72';document.head.append(styles);
+  const styles=document.createElement('link');styles.rel='stylesheet';styles.href='/companion-notifications.css?v=shared-15a3e265b441';document.head.append(styles);
   const panel=document.createElement('details');panel.className='shared-notifications';panel.hidden=true;
   const toggle=document.createElement('summary');toggle.setAttribute('aria-label','Уведомления');
   toggle.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z"/><path d="M10 21h4"/></svg>';
@@ -30,7 +30,7 @@
       const link=document.createElement('a');link.href=destination(item);link.className=item.unread?'unread':'';link.dataset.uiSkip='';
       const name=document.createElement('strong');name.textContent=title(item);const info=document.createElement('span');
       info.textContent=[item.provider?.name||item.teamName||item.tournament?.name||item.team?.name,item.authorName||item.actor?.name,item.excerpt].filter(Boolean).join(' · ');
-      const time=document.createElement('small');time.textContent=new Date(item.createdAt).toLocaleString(english()?'en':'ru');link.append(name,info,time);
+      const time=document.createElement('small');time.textContent=window.KTUI.date(item.createdAt,{time:true});link.append(name,info,time);
       link.addEventListener('click',async event=>{if(event.button||event.ctrlKey||event.metaKey||event.shiftKey)return;event.preventDefault();if(version!==generation)return;try{if(item.unread)await api('/read',{id:item.id,expectedAccountId:userId});if(version===generation)location.assign(link.href);}catch(error){showError(error,version);}});
       list.append(link);
     }
@@ -64,6 +64,7 @@
   });
   close.addEventListener('click',()=>{panel.open=false;toggle.focus();});
   backdrop.addEventListener('click',()=>{panel.open=false;});
+  KTCompanion.swipeToClose(popup,()=>{panel.open=false;toggle.focus();});
   panel.addEventListener('toggle',()=>{if(panel.open)void refresh();});
   document.addEventListener('click',event=>{if(!panel.contains(event.target))panel.open=false;});
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&panel.open){panel.open=false;toggle.focus();}});

@@ -36,7 +36,7 @@ function affected(files, { full = false, runtimeChanged = false } = {}) {
     if (/^(public\/tierlist\/|src\/tierlists\/|src\/api\/(?:tierlists|routes-tierlists)|src\/domain\/tierlist|src\/db\/repositories\/tierlist)/.test(file)) {
       groups.add('tierlists'); continue;
     }
-    if (/^(public\/gamelog\/|src\/(?:api|domain|db\/repositories)\/(?:routes-)?gamelog)/.test(file)) {
+    if (/^(src\/(?:api|domain|db\/repositories)\/(?:routes-)?gamelog)/.test(file)) {
       groups.add('gamelog'); continue;
     }
     if (/^(public\/training\/|src\/training\/|src\/api\/(?:training|routes-knowthykt))/.test(file)) {

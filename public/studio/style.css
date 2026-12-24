@@ -893,13 +893,6 @@ input[type=color] {
   white-space: nowrap;
 }
 
-.studio-map-link {
-  color: var(--ink);
-  font-size: 14px;
-  padding: 8px 0;
-  text-underline-offset: 3px;
-}
-
 .cloud-indicator {
   display: flex;
   align-items: center;
@@ -950,6 +943,10 @@ input[type=color] {
 }
 .library-controls[hidden] { display: none; }
 #library-search-label { flex: 1 1 240px; max-width: 460px; }
+@media (max-width: 760px) {
+  #library-search { min-height: 44px; font-size: 16px; }
+  .library-controls .checkbox { min-height: 44px; }
+}
 .team-tile-top { flex-wrap: wrap; }
 #publish-options label { color: var(--ink); }
 #publish-options input { accent-color: var(--accent); }

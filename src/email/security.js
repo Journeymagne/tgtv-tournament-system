@@ -1,5 +1,6 @@
 const crypto = require("node:crypto");
-const { ValidationError, HttpError, rateLimited, clientKey } = require("../http/io");
+const { ValidationError, HttpError, clientKey } = require("../http/io");
+const { spendRate } = require("../resources/quotas");
 const { TRUST_PROXY } = require("../config");
 const { configuration } = require("./config");
 const { assertSameOrigin } = require("../http/request-guards");
@@ -27,24 +28,13 @@ function decrypt(value) {
   decipher.setAuthTag(tag);
   return JSON.parse(Buffer.concat([decipher.update(data), decipher.final()]).toString("utf8"));
 }
-// An atomic shared budget. IP checks run outside the business transaction:
-// rejecting a bad password or token must not roll back the rate limit.
-async function spend(client, key, max, seconds) {
-  const { rows } = await client.query(
-    "INSERT INTO email_rate_limits(key,hits,expires_at) VALUES($1,1,NOW()+$2*INTERVAL '1 second') " +
-    "ON CONFLICT(key) DO UPDATE SET " +
-    "hits=CASE WHEN email_rate_limits.expires_at<=NOW() THEN 1 ELSE email_rate_limits.hits+1 END, " +
-    "expires_at=CASE WHEN email_rate_limits.expires_at<=NOW() THEN EXCLUDED.expires_at ELSE email_rate_limits.expires_at END RETURNING hits",
-    [hash(key), seconds]);
-  return rows[0].hits <= max;
-}
 async function checkRequest(client, req) {
   const config = configuration();
   if (!config.enabled) throw new HttpError(503, "Email service is not enabled yet");
   assertSameOrigin(req, "Invalid request origin", { siteUrl: config.site });
-  if (!(await spend(client, "ip:" + clientKey(req, TRUST_PROXY), 90, 900))) {
-    throw rateLimited("Too many requests. Please try again later", 900);
-  }
+  // Runs outside the business transaction: rejecting a bad password or token
+  // must not give the attempt back.
+  await spendRate(client, "emailAddress", clientKey(req, TRUST_PROXY) || "unknown", "Too many requests. Please try again later");
 }
 function password(value) {
   const text = String(value || "");
@@ -70,4 +60,4 @@ function verifyWebhook(raw, headers) {
   if (!valid) throw new HttpError(401, "Invalid webhook signature");
   return id;
 }
-module.exports = { hash, normalizeEmail, encrypt, decrypt, spend, checkRequest, password, verifyWebhook };
+module.exports = { hash, normalizeEmail, encrypt, decrypt, checkRequest, password, verifyWebhook };

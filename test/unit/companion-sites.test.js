@@ -76,6 +76,7 @@ test("uncached page configuration uses clean paths even without environment sett
     assert.equal(headers["Cache-Control"], "no-store");
     const root = { window: {} }; vm.runInNewContext(body, root);
     assert.equal(root.window.KT_SITES.subdomains, false);
+    assert.deepEqual([...root.window.KT_SITES.hidden], ["killzoneStudio"]);
     assert.equal(root.window.KT_SITES.urls.studio, configured ? "https://ktcompanion.ru/studio" : "/studio");
   }
 });
@@ -165,4 +166,19 @@ test("canonical page redirects are permanent and preserve query strings", () => 
     assert.equal(headers.Location, target);
     assert.equal(pageDestination(request("ktcompanion.ru", target), sites), null);
   }
+});
+
+test("the withdrawn Killzone Studio leads home without being remembered; its files and data stay", () => {
+  const visit = (url, method) => {
+    let response = null;
+    const handled = handleSiteRequest(request("ktcompanion.ru", url, method), { writeHead(status, headers) { response = { status, ...headers }; }, end() {} }, sites);
+    return handled && [response.status, response.Location, response["Cache-Control"]];
+  };
+  for (const url of ["/killzone-studio", "/killzone-studio/", "/killzone-studio/index.html", "/killzone-studio/atlas.html?zone=Volkus", "/killzone-studio/%61tlas.html"]) {
+    assert.deepEqual(visit(url), [302, "/", "no-store"], url);
+  }
+  assert.equal(visit("/api/studio/killzone-maps"), false);
+  assert.equal(visit("/studio"), false);
+  const home = fs.readFileSync(path.join(__dirname, "../../public/home.html"), "utf8");
+  assert.doesNotMatch(home, /killzone-studio|killzoneStudio/i);
 });

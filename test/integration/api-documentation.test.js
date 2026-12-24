@@ -77,7 +77,8 @@ for (const [version, migrationFile] of [
   ["1.10.40", "210_result_letters_release_notes"],
   ["1.10.41", "211_phone_statistics_release_notes"],
   ["1.10.42", "212_profile_archive_release_notes"],
-  ["1.10.43", "213_guest_leaderboard_release_notes"]
+  ["1.10.43", "213_guest_leaderboard_release_notes"],
+  ["1.10.45", "217_services_menu_release_notes"]
 ]) test(`${version} release notes preserve editorial history and do not duplicate on replay`, async () => {
   const migration = require(`../../src/db/migrations/${migrationFile}`);
   const history = "# Editorial heading\n\nAn editor's introduction.\n\n## 1.5.17 — previous release\n\nPreserved release copy.\n";
@@ -363,6 +364,33 @@ test("the captain undo rule reaches an existing pairing guide without touching e
     await connection.query("UPDATE documentation_pages SET markdown='Own text', version=3 WHERE page_id='pairing-instructions'");
     await migration.up(connection);
     assert.deepEqual((await read()).map(page => [page.markdown, page.version]), [["Own text", 3], ["Own text", 3]]);
+  } finally { await connection.query("ROLLBACK"); connection.release(); }
+});
+
+test("the result confirmation rule reaches existing guides and leaves rewritten ones alone", async () => {
+  const migration = require("../../src/db/migrations/214_result_confirmation_help");
+  const connection = await pool.connect();
+  const read = async () => (await connection.query(`SELECT page_id, locale, markdown, version FROM documentation_pages
+    WHERE page_id = ANY($1) ORDER BY page_id, locale`, [Object.keys(migration.replacements)])).rows;
+  try {
+    await connection.query("BEGIN");
+    for (const [page, locales] of Object.entries(migration.replacements)) for (const [locale, pairs] of Object.entries(locales)) {
+      await connection.query("UPDATE documentation_pages SET markdown=$3, version=7 WHERE page_id=$1 AND locale=$2",
+        [page, locale, pairs.map(([before]) => before).join("\n\n") + "\n\nEditorial paragraph."]);
+    }
+    await migration.up(connection);
+    const updated = await read();
+    assert.equal(updated.length, 4);
+    for (const { page_id: page, locale, markdown, version } of updated) {
+      assert.equal(version, 8);
+      for (const [, after] of migration.replacements[page][locale]) assert.ok(markdown.includes(after));
+      assert.ok(markdown.endsWith("Editorial paragraph."));
+    }
+    await connection.query("UPDATE documentation_pages SET markdown='Own text', version=3 WHERE page_id='mmr'");
+    await migration.up(connection);
+    const last = await read();
+    assert.deepEqual(last.filter(page => page.page_id === "mmr").map(page => [page.markdown, page.version]), [["Own text", 3], ["Own text", 3]]);
+    assert.deepEqual(last.filter(page => page.page_id !== "mmr"), updated.filter(page => page.page_id !== "mmr"));
   } finally { await connection.query("ROLLBACK"); connection.release(); }
 });
 

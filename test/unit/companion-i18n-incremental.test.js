@@ -73,3 +73,25 @@ test('nodes removed before the pass and a text restored to its source are handle
   p.events['kt:locale']();
   assert.equal(kept.data, 'Команд: 2', 'the original text returns with the original language');
 });
+
+test('dates look the same on every page and drop the year only next to a time of this year', () => {
+  const ru = page('ru').window.KTUI, en = page('en').window.KTUI;
+  assert.equal(ru.date('2024-12-24T12:30:00'), '24 дек. 2024');
+  assert.equal(ru.date('2024-12-24T12:30:00', { time: true }), '24 дек. 2024, 12:30');
+  assert.equal(en.date('2024-12-24T12:30:00', { time: true }), '24 Dec 2024, 12:30');
+  const now = new Date(); now.setHours(9, 5);
+  assert.doesNotMatch(ru.date(now, { time: true }), new RegExp(String(now.getFullYear())));
+  assert.match(ru.date(now, { time: true }), /, 09:05$/);
+  for (const value of [null, undefined, '', 'nonsense']) assert.equal(ru.date(value), '');
+});
+
+test('one page switch serves both shapes of page data', () => {
+  const ru = page('ru').window.KTUI;
+  assert.equal(ru.pager({ currentPage: 1, totalPages: 1 }), '');
+  assert.equal(ru.pager(null), '');
+  const first = ru.pager({ currentPage: 1, totalPages: 3 });
+  assert.match(first, /data-page="0" disabled/);
+  assert.match(first, /Страница 1 из 3/);
+  assert.match(first, /data-page="2">Далее/);
+  assert.match(page('en').window.KTUI.pager({ page: 3, totalPages: 3 }, { extra: 'data-provider-action="go"' }), /data-provider-action="go" data-page="4" disabled>Next/);
+});

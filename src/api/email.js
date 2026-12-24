@@ -1,7 +1,8 @@
-const { HttpError, rateLimited, ValidationError, sessionToken, clearedSessionCookie } = require("../http/io");
+const { HttpError, ValidationError, sessionToken, clearedSessionCookie } = require("../http/io");
 const { COOKIE_SECURE } = require("../config");
 const { configuration } = require("../email/config");
-const { normalizeEmail, hash, spend, password, verifyWebhook } = require("../email/security");
+const { normalizeEmail, hash, password, verifyWebhook } = require("../email/security");
+const { spendRate, tryRate } = require("../resources/quotas");
 const mail = require("../email/service");
 const users = require("../db/repositories/users");
 const access = require("../db/repositories/access");
@@ -33,7 +34,7 @@ async function change({ client, user, body, req }) {
   if (!(await verifyPassword(String(body.currentPassword || ""), user.passwordHash))) throw new HttpError(401, "Current password is incorrect");
   const data = await mail.account(client, user.id);
   if (data?.email === email) throw new ValidationError("This email address is already confirmed");
-  if (!(await spend(client, "change:" + user.id, 5, 3600))) throw rateLimited("Too many requests. Please try again later", 3600);
+  await spendRate(client, "emailChange", user.id, "Too many requests. Please try again later");
   const locale = body.locale === "en" ? "en" : "ru";
   await mail.invalidate(client, user.id, "verify");
   await client.query(
@@ -59,7 +60,7 @@ async function forgot({ client, body, req }) {
   const email = normalizeEmail(body.email);
   // Spend the same budget for missing and existing accounts, and return the
   // same status/body. Only verified email addresses enable recovery.
-  if (!(await spend(client, "forgot:" + email, 5, 3600))) return generic();
+  if (await tryRate(client, "emailForgot", email)) return generic();
   const { rows } = await client.query("SELECT user_id FROM user_email_accounts WHERE email=$1 AND verified_at IS NOT NULL", [email]);
   if (!rows[0]) return generic();
   let user;

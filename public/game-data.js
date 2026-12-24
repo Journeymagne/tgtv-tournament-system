@@ -237,4 +237,6 @@ if (typeof module !== "undefined") {
     wilsonScore,
     venueModeOptions
   };
+} else {
+  globalThis.KTGameData = { opsForGame, wilsonScore, FACTION_RANKING_MIN_GAMES };
 }

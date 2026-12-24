@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { TEST_DATABASE_URL } = require('../helpers/db');
 process.env.DATABASE_URL = TEST_DATABASE_URL;
 const { getPool, closePool, withClient, withTransaction } = require('../../src/db/pool');
+const { rateKey } = require('../../src/resources/quotas');
 const { migrate } = require('../../src/db/migrate');
 const { createRouter } = require('../../src/http/router');
 const { createRateLimiter } = require('../../src/http/rate-limit');
@@ -308,10 +309,10 @@ test('card discussions page past the first hundred questions', async () => {
   assert.equal(card.questionCount, 120);
 });
 
-test('the hourly question limit says when the oldest question of the hour frees a place', async () => {
+test('the hourly question limit says when the hour ends', async () => {
   const entryId = seed.entries.find(e => e.category === 'community').id;
-  await getPool().query(`INSERT INTO faq_questions(id,entry_id,author_id,body,created_at)
-    SELECT gen_random_uuid(),$1,$2,'Earlier question '||n,NOW()-INTERVAL '50 minutes'+n*INTERVAL '1 minute' FROM generate_series(0,19) n`, [entryId, player.id]);
+  await getPool().query("INSERT INTO resource_budgets(key,user_id,hits,expires_at) VALUES($1,$2,20,NOW()+INTERVAL '10 minutes')",
+    [rateKey('faqQuestion', player.id), player.id]);
   const refused = await player.http.request('POST', '/api/faq/entries/' + entryId + '/questions', { body: 'One question too many' });
   assert.equal(refused.status, 429);
   assert.ok(Number(refused.retryAfter) > 9 * 60 && Number(refused.retryAfter) <= 10 * 60, refused.retryAfter);

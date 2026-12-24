@@ -351,7 +351,7 @@ test('the log command shows the record and latest games under the restricted rol
   await log(); const english = (await latest()).payload;
   assert.match(english.text, /Games: 1 · W-D-L: 1-0-0 · Win rate: 100%/); assert.match(english.text, /<b>W 18:4<\/b> · Kasrkin — Legionaries/);
   assert.match(english.text, /&lt;b&gt;Bravo/); assert.doesNotMatch(english.text, /[А-Яа-яЁё]/);
-  assert.deepEqual(buttons(english).map(button => button.url), ['https://example.com/gamelog?add=1', 'https://example.com/gamelog']);
+  assert.deepEqual(buttons(english).map(button => button.url), ['https://example.com/tournament#/games/add', 'https://example.com/tournament#/games']);
   await pool.query("UPDATE telegram_links SET locale='ru' WHERE id=$1", [link.id]);
   await log(); assert.match((await latest()).payload.text, /Журнал игр[^]*Побед: 100%/);
 });

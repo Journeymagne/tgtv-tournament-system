@@ -31,7 +31,7 @@ function setup(existing){
  const document={addEventListener:(name,fn)=>{if(!listeners.has(name))listeners.set(name,[]);listeners.get(name).push(fn)},createElement:()=>({dataset:{}})};
  const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[ch]));
  let sequence=0;
- const root={KTUI:{locale:()=> 'en'},KTCompanion:{session:async()=>({user:{id:7}}),serviceUrl:()=>'/tournament'},addEventListener(){}};
+ const root={KTUI:{locale:()=> 'en',date:String},KTCompanion:{session:async()=>({user:{id:7}}),serviceUrl:()=>'/tournament'},addEventListener(){}};
  const fetch=async(url,options={})=>{
   calls.push({url,...options,body:options.body?JSON.parse(options.body):undefined});
   if(options.method==='PATCH'||options.method==='POST'){started.resolve();return response.promise}

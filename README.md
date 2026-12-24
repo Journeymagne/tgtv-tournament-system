@@ -16,8 +16,9 @@ notifications from tournaments, Studio, FAQ and KnowThyKT use a durable inbox.
 See [service separation, migration and deployment](docs/service-separation.md).
 The separate [tierlist service](docs/tierlist-service.md) saves private, season-tagged
 rankings to the same Companion account.
-The separate [game log service](docs/gamelog-service.md) at `/gamelog` shows every player
-their Companion games with analytics, and keeps private notes and hand-added games.
+The "Games" section of the tournament application shows every player their Companion games
+with analytics, private notes and hand-added games. Its data comes from the separate
+[game log service](docs/gamelog-service.md).
 The first schema migration requires a backup and a coordinated cutover; `npm start`
 remains the compatible single-process mode.
 
@@ -937,16 +938,17 @@ without support for Excel's in-cell checkboxes show editable FALSE/TRUE values.
 
 ## Tests
 
-The full automated test suite runs in
-[GitHub Actions CI](https://github.com/Journeymagne/tgtv-tournament-system/actions/workflows/ci.yml)
-on pushes and pull requests to `main`. The workflow runs `npm test` on Node.js 22
-with a dedicated PostgreSQL 16 test database. Both `TEST_DATABASE_URL` and
-`DATABASE_URL` point to that test database.
+Run `npm run test:unit` locally for unit tests. For integration tests or the
+full suite (`npm test`), use a [dedicated local test database](docs/local-development.md).
+Integration tests clear their tables.
 
-Use the CI result for the commit being reviewed; diagnose failures from the
-failed job's logs. Do not repeat automated tests locally, including before a
-merge, unless the user explicitly requests it. Visual inspection and local
-page/API availability checks remain part of preparing a local preview.
+[GitHub Actions CI](https://github.com/Journeymagne/tgtv-tournament-system/actions/workflows/ci.yml)
+selects affected checks on pushes to `main` and `release/**` and on pull requests
+to `main`. A manual workflow run selects the full suite. Check the result for
+the commit being reviewed and diagnose failures from the failed job's logs.
+
+Visual inspection and local page/API availability checks remain part of preparing
+a local preview.
 
 ## Migrating from JSON storage
 

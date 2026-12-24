@@ -53,8 +53,7 @@ function wireRemoteUserPickers(root) {
 function inlinePages(container,pagination,load) {
   const previous=container.querySelector('[data-inline-pages]'); previous?.remove();
   if(!pagination||pagination.totalPages<=1)return;
-  const controls=document.createElement('div'); controls.dataset.inlinePages='true';controls.className='pagination-row';
-  controls.innerHTML=`<button class="small-button" data-page="${pagination.currentPage-1}" ${pagination.currentPage===1?'disabled':''}>${t('leaderboard.pagination.previous')}</button><span>${pagination.currentPage} / ${pagination.totalPages}</span><button class="small-button" data-page="${pagination.currentPage+1}" ${pagination.currentPage===pagination.totalPages?'disabled':''}>${t('leaderboard.pagination.next')}</button>`;
+  const controls=document.createElement('div'); controls.dataset.inlinePages='true';controls.innerHTML=window.KTUI.pager(pagination);
   container.append(controls);
   controls.querySelectorAll('button').forEach(button=>button.onclick=async()=>{button.disabled=true;try{
     const next=await load(Number(button.dataset.page));inlinePages(container,next,load);

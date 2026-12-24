@@ -1,5 +1,5 @@
 {
-  "version": "shared-dac80787cb72",
+  "version": "shared-15a3e265b441",
   "assets": [
     "miniapp/app.js",
     "training/app.js",
@@ -23,6 +23,8 @@
     "dice/dice.css",
     "miniapp/app.css",
     "score-stepper.js",
+    "match-rules.js",
+    "team-totals.js",
     "score-stepper.css",
     "custom-kill-teams.js",
     "team-picker.js",
@@ -58,8 +60,6 @@
     "miniapp/sorting.js",
     "miniapp/link-flow.js",
     "miniapp/gamelog.js",
-    "gamelog/gamelog.js",
-    "gamelog/gamelog.css",
     "companion-sites.js"
   ]
 }

@@ -39,6 +39,7 @@ module.exports = [
   { method: "PATCH", path: "/api/admin/users/:id/suspension", handler: accessManagement.suspendUser, auth: "admin", tx: true },
   { method: "GET", path: "/api/session", handler: account.session, auth: "none", loadUser: true },
   { method: "PATCH", path: "/api/me", handler: auth.updateMe, auth: "user", tx: true, rateLimit: "auth" },
+  { method: "POST", path: "/api/account/delete", handler: auth.deleteMe, auth: "user", tx: true, rateLimit: "auth", maxBodyBytes: 4096 },
   { method: "POST", path: "/api/register", handler: auth.register, auth: "none", tx: true, rateLimit: "auth", emailLimit: "when-enabled", maxBodyBytes:8192 },
   { method: "POST", path: "/api/setup-admin", handler: auth.setupAdmin, auth: "none", tx: true, rateLimit: "auth" },
   { method: "POST", path: "/api/login", handler: auth.login, auth: "none", tx: true, rateLimit: "auth" },
@@ -53,6 +54,6 @@ module.exports = [
     rateLimit: "auth"
   },
   { method: "PATCH", path: "/api/admin/users/:id", handler: admin.updateUser, auth: "admin", tx: true, ratingMutation: true }
-  // Accounts are not deleted through the API or any interface. The platform owner
-  // removes one on request with admin.deleteUser, run directly against the database.
+  // Administrators do not delete accounts through the API. The platform owner removes
+  // one on request with admin.deleteUser, run directly against the database.
 ];

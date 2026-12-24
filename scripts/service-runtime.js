@@ -83,7 +83,7 @@ async function verifyGateway(env, services = SERVICES) {
     ['/api/me', 'tournaments', 200], ['/api/notifications', 'notifications', 401],
     ['/api/studio/library', 'studio', 200], ['/api/faq', 'faq', 200],
     ['/tierlist', 'tierlists', 200], ['/api/tierlists/catalog', 'tierlists', 200],
-    ['/api/tierlists', 'tierlists', 401], ['/gamelog', 'gamelog', 200], ['/api/gamelog', 'gamelog', 401], ['/knowthykt', 'knowthykt', 200], ['/combat/api/health', 'calculators', 200]]) {
+    ['/api/tierlists', 'tierlists', 401], ['/api/gamelog', 'gamelog', 401], ['/knowthykt', 'knowthykt', 200], ['/combat/api/health', 'calculators', 200]]) {
     if (service !== 'gateway' && !services.includes(service)) continue;
     const response = await request(origin, route, headers);
     if (response.status !== status || response.headers['x-kt-service'] !== service || response.headers['x-kt-release'] !== env.TGTV_RELEASE_ID) throw Error('Gateway route failed: ' + route);

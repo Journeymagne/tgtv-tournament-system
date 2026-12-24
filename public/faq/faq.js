@@ -2,7 +2,7 @@
  'use strict';
  const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const initialView=Object.keys(window.KTFaqPages).find(view=>window.KTFaqPages[view].path===location.pathname);
- const state={entries:[],teams:[],user:null,view:initialView||'library',source:'community',selected:new Set(),types:new Set(),topic:'',search:'',sort:'default',limit:16,saved:new Set(),savedOnly:false,submissions:[],canModerate:false,canManageRoles:false,conductEditing:false};
+ const state={entries:[],teams:[],user:null,view:initialView||'library',source:'community',selected:new Set(),types:new Set(),topic:'',search:'',sort:'default',saved:new Set(),savedOnly:false,submissions:[],canModerate:false,canManageRoles:false,conductEditing:false};
  const conductUrl='/faq/conduct',infoUrl='/faq/info';
  const isFaqEntry=e=>e.category==='community'||e.category==='official';
  const savedFaqCount=()=>state.saved.size;
@@ -16,7 +16,7 @@
  let questionRows=[],questionPagination=null,questionPage=1,editingQuestionId=null,editingReplyId=null,pendingQuestionDelete=null,questionLoadSequence=0;
  let pendingEntryDelete=null;
  const ui=s=>window.KTUI.text(s);
- const date=s=>s?new Date(s).toLocaleDateString(window.KTUI.locale()==='en'?'en-GB':'ru-RU',{day:'numeric',month:'short',year:'numeric'}):'';
+ const date=s=>window.KTUI.date(s);
  const stamp=s=>s?`<time data-faq-date data-ui-skip datetime="${esc(s)}">${esc(date(s))}</time>`:'';
  function updateLocale(){
   const pages=window.KTFaqPages;
@@ -50,7 +50,7 @@
   $('team-options').innerHTML=candidates.map(t=>`<button data-team="${esc(t)}" class="${state.selected.has(t)?'active':''}" aria-pressed="${state.selected.has(t)}">${state.logos?.includes(t)?`<img src="/kill-team-logos/${encodeURIComponent(t)}.webp" alt="" width="22" height="22">`:'<span class="team-icon" aria-hidden="true">◇</span>'}${esc(t)}<span>${teamCount(t)}</span></button>`).join('')||'<p class="filter-hint">Команда не найдена</p>';
   $('selected-teams').innerHTML=[...state.selected].map(t=>`<button data-team="${esc(t)}">${esc(t)} ×</button>`).join('');
  }
- function setTeam(t){if(t==='Все команды'){state.selected.clear();}else{state.selected.has(t)?state.selected.delete(t):state.selected.add(t);}state.limit=16;renderTeams();render();}
+ function setTeam(t){if(t==='Все команды'){state.selected.clear();}else{state.selected.has(t)?state.selected.delete(t):state.selected.add(t);}renderTeams();render();}
  function filtered({source=state.source,selected=state.selected,sort=true}={}){
   let rows=state.entries.filter(e=>(!state.listedIds||state.listedIds.has(e.id))&&isFaqEntry(e)&&(source==='all'||e.category===source));
   if(selected.size)rows=rows.filter(e=>!e.teams.includes('Все команды')&&e.teams.some(t=>selected.has(t)));
@@ -63,7 +63,7 @@
   if(sort&&state.sort==='updated')rows.sort((a,b)=>new Date(b.updatedAt)-new Date(a.updatedAt));
   return rows;
  }
- function reset(){state.selected.clear();state.types.clear();state.topic='';state.search='';state.savedOnly=false;state.limit=16;$('faq-search').value='';$('team-search').value='';$('topic-filter').value='';$('saved-filter').setAttribute('aria-pressed','false');renderTeams();render();}
+ function reset(){state.selected.clear();state.types.clear();state.topic='';state.search='';state.savedOnly=false;$('faq-search').value='';$('team-search').value='';$('topic-filter').value='';$('saved-filter').setAttribute('aria-pressed','false');renderTeams();render();}
  function render(){
   schedulePage();
   const conduct=state.view==='conduct',info=state.view==='info';$('conduct-document').hidden=!conduct;$('info-document').hidden=!info;$('faq-workspace').hidden=conduct||info;
@@ -77,11 +77,11 @@
   $('source-filters').querySelectorAll('button').forEach(b=>{b.classList.toggle('active',b.dataset.source===state.source);b.querySelector('span').textContent=b.dataset.source==='all' ? (state.counts?.community||0)+(state.counts?.official||0) : state.counts?.[b.dataset.source]||0;});
   $('type-filters').innerHTML=typeNames.map(t=>`<button data-type="${esc(t)}" class="${state.types.has(t)?'active':''}" aria-pressed="${state.types.has(t)}">${esc(t)}</button>`).join('');
   $('saved-count').textContent=savedFaqCount();
-  $('section-intro').hidden=true;$('load-more-wrap').hidden=true;
+  $('section-intro').hidden=true;
   if(queue){renderQueue();pageControls($('queue-list'),true);return;}
   const rows=filtered();$('result-count').textContent=countText(state.pagination?.total || 0,['карточка','карточки','карточек']);$('results-heading').textContent=state.source==='all'?'Все разъяснения':state.source==='official'?'Official FAQ · Games Workshop':'Community FAQ';
-  $('cards').innerHTML=rows.length?rows.slice(0,state.limit).map(e=>cardHtml(e)).join(''):'<div class="empty-state"><strong>Ничего не найдено</strong>Попробуй другую команду, формулировку или сбрось фильтры.<button class="secondary" data-action="reset">Сбросить фильтры</button></div>';
-  $('load-more-wrap').hidden=true;pageControls($('cards'));
+  $('cards').innerHTML=rows.length?rows.map(e=>cardHtml(e)).join(''):'<div class="empty-state"><strong>Ничего не найдено</strong>Попробуй другую команду, формулировку или сбрось фильтры.<button class="secondary" data-action="reset">Сбросить фильтры</button></div>';
+  pageControls($('cards'));
  }
  function renderInfo(){
   const rows=state.entries.filter(e=>e.category==='info');
@@ -100,7 +100,7 @@
   $('edit-conduct').hidden=!state.canModerate;$('edit-conduct').textContent=editing?'✓ Завершить редактирование':'✎ Изменить кодекс';$('edit-conduct').setAttribute('aria-pressed',String(editing));$('new-conduct-section').hidden=!editing;
  }
  function setView(view,{navigate=true}={}){
-  state.view=view;state.limit=16;if(view!=='conduct')state.conductEditing=false;
+  state.view=view;if(view!=='conduct')state.conductEditing=false;
   if(navigate){const url=view==='conduct'?conductUrl:view==='info'?infoUrl:view==='library'?'/faq':'/faq#view='+encodeURIComponent(view);if(location.pathname+location.hash!==url)history.pushState(null,'',url);window.scrollTo({top:0});}
   render();
  }
@@ -151,8 +151,7 @@
  }
  function pageControls(element,queue=false){
   const old=element.parentElement.querySelector('[data-faq-pages]');old?.remove();const p=queue?state.queuePagination:state.pagination;if(!p||p.totalPages<=1)return;
-  const controls=document.createElement('div');controls.dataset.faqPages='true';controls.className='row-actions';
-  controls.innerHTML=`<button class="secondary" data-page="${p.currentPage-1}" ${p.currentPage===1?'disabled':''}>← ${ui('Назад')}</button><span>${p.currentPage} / ${p.totalPages}</span><button class="secondary" data-page="${p.currentPage+1}" ${p.currentPage===p.totalPages?'disabled':''}>${ui('Далее')} →</button>`;
+  const controls=document.createElement('div');controls.dataset.faqPages='true';controls.innerHTML=window.KTUI.pager(p,{button:'secondary'});
   controls.querySelectorAll('button').forEach(button=>button.onclick=async()=>{button.disabled=true;state.serverPage=Number(button.dataset.page);try{await loadPage();element.scrollIntoView({block:'start'});}catch(error){button.disabled=false;toast(error.message);}});element.after(controls);
  }
  function submissionCounts(counts){$('mine-count').textContent=counts?.mine||0;$('queue-count').textContent=counts?.pending||0;}
@@ -181,10 +180,7 @@
    return `<article class="question-item" data-question="${esc(q.id)}"><header>${questionAuthor(q.author||'Удалённый аккаунт',q.authorAvatarUrl)}<span class="comment-date">${stamp(q.created_at)}${q.updated_at?' · изменён':''}</span></header>${editing?`<form class="question-edit-form" data-question-id="${esc(q.id)}" data-revision="${q.revision}"><label for="question-edit-${esc(q.id)}">Изменить комментарий</label><textarea id="question-edit-${esc(q.id)}" rows="3" maxlength="2000" minlength="3" required>${esc(q.body)}</textarea><div class="comment-form-actions"><button class="primary" type="submit">Сохранить</button><button class="secondary" type="button" data-cancel-question="${esc(q.id)}">Отмена</button></div></form>`:`<div class="question-text" data-ui-skip>${esc(q.body)}</div>`}${!editing&&(q.canEdit||q.canDelete)?`<div class="comment-actions">${q.canEdit?`<button type="button" data-edit-question="${esc(q.id)}">Изменить</button>`:''}${q.canDelete?`<button type="button" class="comment-delete" data-delete-question="${esc(q.id)}">Удалить</button>`:''}</div>`:''}${q.reply?`<div class="moderator-reply question-reply"><header>${questionAuthor(q.moderator||'FAQ Moderator',q.moderatorAvatarUrl)}<span class="comment-date">FAQ Moderator · ${stamp(q.replied_at)}${q.reply_updated_at?' · изменён':''}</span></header><div class="question-text" data-ui-skip>${esc(q.reply)}</div>${q.canEditReply||q.canDeleteReply?`<div class="comment-actions">${q.canEditReply&&!replyEditing?`<button type="button" data-edit-reply="${esc(q.id)}">Изменить ответ</button>`:''}${q.canDeleteReply?`<button type="button" class="comment-delete" data-delete-reply="${esc(q.id)}">Удалить ответ</button>`:''}</div>`:''}</div>`:''}${q.canReply&&(!q.reply||replyEditing)?`<form class="reply-form" data-question-id="${esc(q.id)}" data-revision="${q.revision}"><label for="reply-${esc(q.id)}">${q.reply?'Изменить ответ модератора':'Ответ модератора'}</label><textarea id="reply-${esc(q.id)}" rows="3" maxlength="5000" minlength="3" required placeholder="Ответ модератора">${esc(q.reply)}</textarea><div class="comment-form-actions"><button class="secondary" type="submit">${q.reply?'Сохранить ответ':'Ответить'}</button>${q.reply?`<button class="secondary" type="button" data-cancel-reply="${esc(q.id)}">Отмена</button>`:''}</div></form>`:''}</article>`;
   }).join('')+questionPageControls():'<p class="filter-hint">Пока нет вопросов. Здесь можно уточнить применение этого рулинга.</p>';
  }
- function questionPageControls(){
-  const p=questionPagination;if(!p||p.totalPages<=1)return '';
-  return `<div class="row-actions question-pages" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:center;margin-top:12px"><button type="button" class="secondary" data-question-page="${p.currentPage-1}" ${p.currentPage===1?'disabled':''}>← Назад</button><span>${p.currentPage} / ${p.totalPages}</span><button type="button" class="secondary" data-question-page="${p.currentPage+1}" ${p.currentPage===p.totalPages?'disabled':''}>Далее →</button></div>`;
- }
+ function questionPageControls(){return window.KTUI.pager(questionPagination,{attribute:'data-question-page',button:'secondary'});}
  async function loadQuestions(page=questionPage){const id=detailId,sequence=++questionLoadSequence;if(!id)return;try{
   const r=await api('/api/faq/entries/'+encodeURIComponent(id)+'/questions?limit=50&page='+page);if(detailId!==id||sequence!==questionLoadSequence||!$('question-list'))return;
   questionRows=r.questions;questionPagination=r.pagination||null;questionPage=questionPagination?.currentPage||1;renderQuestions();
@@ -268,9 +264,9 @@ if(!requireUser())return;if(['create','edit','review'].includes(mode)&&!state.ca
    if(b.classList.contains('close-dialog')){b.closest('dialog').close();return;}
    if(b.dataset.action==='retry'){location.reload();return;}
    if(b.dataset.view){if(b.tagName==='A'&&(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey))return;event.preventDefault();setView(b.dataset.view);return;}
-   if(b.dataset.source){state.source=b.dataset.source;state.limit=16;render();return;}
+   if(b.dataset.source){state.source=b.dataset.source;render();return;}
    if(b.dataset.team){setTeam(b.dataset.team);return;}
-   if(b.dataset.type){state.types.has(b.dataset.type)?state.types.delete(b.dataset.type):state.types.add(b.dataset.type);state.limit=16;render();return;}
+   if(b.dataset.type){state.types.has(b.dataset.type)?state.types.delete(b.dataset.type):state.types.add(b.dataset.type);render();return;}
    if(b.dataset.questionPage){b.disabled=true;try{await loadQuestions(Number(b.dataset.questionPage));$('discussion-section')?.scrollIntoView({block:'start'});}finally{b.disabled=false;}return;}
    if(b.dataset.bookmark){toggleBookmark(b.dataset.bookmark);if($('detail-dialog').open)await loadQuestions();return;}
    if(b.dataset.open){await openDetail(b.dataset.open);return;}
@@ -322,11 +318,11 @@ if(!requireUser())return;if(['create','edit','review'].includes(mode)&&!state.ca
   }catch(e){if($('entry-delete-dialog').open)$('entry-delete-error').textContent=e.message;else toast(e.message);}finally{button.disabled=false;}
  };
  document.addEventListener('error',event=>{if(event.target.matches?.('.comment-avatar img'))event.target.remove();},true);
- $('faq-search').oninput=()=>{state.search=$('faq-search').value;state.limit=16;render();};$('team-search').oninput=renderTeams;
- $('topic-filter').innerHTML='<option value="">Все темы</option>'+topics.map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('');$('topic-filter').onchange=()=>{state.topic=$('topic-filter').value;state.limit=16;render();};
+ $('faq-search').oninput=()=>{state.search=$('faq-search').value;render();};$('team-search').oninput=renderTeams;
+ $('topic-filter').innerHTML='<option value="">Все темы</option>'+topics.map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('');$('topic-filter').onchange=()=>{state.topic=$('topic-filter').value;render();};
  $('sort').onchange=()=>{state.sort=$('sort').value;render();};$('reset-filters').onclick=reset;
  $('saved-filter').onclick=()=>{state.savedOnly=!state.savedOnly;$('saved-filter').setAttribute('aria-pressed',String(state.savedOnly));render();};
- $('load-more').onclick=()=>{state.limit+=16;render();};
+
  const mobileFilters=$('mobile-filters');
  mobileFilters.setAttribute('aria-controls','filters');mobileFilters.setAttribute('aria-expanded','false');
  mobileFilters.onclick=()=>mobileFilters.setAttribute('aria-expanded',String($('filters').classList.toggle('mobile-open')));

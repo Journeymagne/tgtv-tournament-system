@@ -24,7 +24,7 @@ const row = (name, games, wins, extra = {}) => ({ name, games, wins, draws: 0, l
 const data = (extra = {}) => ({ games: 12, wins: 7, draws: 1, losses: 4, score: { games: 10, own: 13.9, opponent: 11 }, bestStreak: 4,
   recent: ["losses", "wins", "draws", "wins", "wins"], opponents: 6, teams: [row("Kasrkin", 8, 6), row("<b>Custom</b>", 4, 1)], matchups: [],
   operations: { games: 9, own: { crit: 4, tac: 3.5, kill: 4, primary: 2 }, opponent: { crit: 3, tac: 3, kill: 3.2, primary: 1.5 } },
-  tacOps: [row("Plant Banner", 3, 2)], rivals: [row("Beta", 3, 1, { userId: 9 })], ...extra });
+  tacOps: [row("Plant Banner", 3, 2)], killzones: [row("Volkus", 6, 4)], rivals: [row("Beta", 3, 1, { userId: 9 })], ...extra });
 const history = { data: { seasons: [{ id: "s1", name: "Season one" }, { id: "s2", name: "Season two" }], games: [
   { at: "2025-10-01T00:00:00Z", seasonId: "s1", venueMode: "tts", before: 1000, after: 1016, combinedBefore: 1000, combinedAfter: 1016 },
   { at: "2026-12-10T00:00:00Z", seasonId: "s2", venueMode: "irl", before: 1000, after: 990, combinedBefore: 1000, combinedAfter: 991 }] } };

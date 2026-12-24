@@ -18,6 +18,12 @@
     'Tomb World Any': ['Tomb World 2025', 'Tomb World 2026']
   };
   function editionName(set) { return set === 'Tomb World' ? 'Tomb World 2025' : set; }
+  // One name for every yearly edition of the same terrain. A game without a
+  // particular set has no terrain to report.
+  function terrainName(set) {
+    const name = String(set || '').trim().replace(/ (?:20\d\d|Any)$/, '');
+    return /^non-specific\b/i.test(name) ? '' : name;
+  }
   function mapsFor(set) {
     if (Object.hasOwn(pools, set)) {
       return pools[set].flatMap(edition => mapsFor(edition)).map((map, index) => ({
@@ -35,5 +41,5 @@
     const number = Number(value), maps = mapsFor(set);
     return Number.isInteger(number) && (maps.length ? maps.some(map => map.slot === number) : number >= 1 && number <= 6);
   }
-  return { ...data, retiredSets, savedSetOption, editionName, mapsFor, layoutChoices, find, validLayout, isPool: set => Object.hasOwn(pools, set) };
+  return { ...data, retiredSets, savedSetOption, editionName, terrainName, mapsFor, layoutChoices, find, validLayout, isPool: set => Object.hasOwn(pools, set) };
 });

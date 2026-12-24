@@ -23,8 +23,8 @@ async function list({ client, query, user }) {
     ? await training.publicJourney(client, userId || user?.id) : null;
   const achievements = await repo.list(client, { kind, category, userId, teamId }, query);
   const trainingTeamAchievements = showTraining ? await training.publicTeamAchievements(client, userId || user?.id) : [];
-  const wilsonAchievements = showTraining ? await require('./wilson-achievements').forUser(client, userId || user?.id) : [];
-  return { achievements, pagination:achievements.pagination, trainingAchievement, trainingTeamAchievements, wilsonAchievements };
+  const earned = await require('./wilson-achievements').forUser(client, showTraining ? userId || user?.id : null);
+  return { achievements, pagination:achievements.pagination, trainingAchievement, trainingTeamAchievements, ...earned };
 }
 async function get({ client, params }) {
   const achievement = await requireAchievement(client, params.id);
