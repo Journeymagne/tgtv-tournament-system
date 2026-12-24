@@ -50,7 +50,7 @@ async function boot(initialUser) {
   const events = new Element('window'), requests = [], sessionReplies = [initialUser], intervals = [];
   const location = new URL('https://companion.test/initiative'); location.reload = () => { throw Error('calculator must not reload on a session change'); };
   const root = { document, location, URL, URLSearchParams, console,
-    localStorage: { setItem() {} }, ResizeObserver: class { observe() {} },
+    KTUI: { date: String }, localStorage: { setItem() {} }, ResizeObserver: class { observe() {} },
     CustomEvent: class { constructor(type, options = {}) { this.type = type; this.detail = options.detail; } },
     addEventListener: events.addEventListener.bind(events), dispatchEvent: events.dispatchEvent.bind(events),
     setInterval: fn => { intervals.push(fn); return intervals.length; }, clearInterval() {},

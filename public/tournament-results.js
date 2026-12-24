@@ -69,7 +69,7 @@
   }
   function formatDate(value, locale) {
     if (!value || !Number.isFinite(Date.parse(value))) return '';
-    return new Intl.DateTimeFormat(locale || 'ru', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(value));
+    return new Intl.DateTimeFormat(locale || 'ru', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value)).replace(/\s*г\.$/, '');
   }
   function metadata(model, locale) {
     return [formatDate(model.startsAt, locale), model.venue === 'irl' ? 'IRL' : model.venue === 'tts' ? 'Tabletop Simulator' : '', model.season].filter(Boolean).join(' · ');

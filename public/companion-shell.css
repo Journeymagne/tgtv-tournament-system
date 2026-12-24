@@ -669,3 +669,4 @@ body[data-companion-section="studio"] .workspace {
 :root body[data-companion-section="initiative"] .page-shell button:not(.secondary) { border:1px solid var(--accent); }
 :root body[data-companion-section="initiative"] .page-shell button.secondary { background:var(--panel-2); border-color:var(--line-strong); }
 :root body :is(.lab-shell .lab-button-secondary,.mini-shell .secondary) { border-color:var(--line-strong); }
+.kt-pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;margin-block-start:14px;font-size:13px}

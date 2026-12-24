@@ -4,7 +4,7 @@ const esc=value=>KTCards.esc(String(value??''));
 const english=()=>root.KTUI?.locale()==='en';
 const t=(ru,en)=>english()?en:ru;
 const number=value=>value==null?'—':Number(value).toLocaleString(english()?'en-US':'ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1});
-const date=value=>new Date(value).toLocaleString(english()?'en-GB':'ru-RU');
+const date=value=>root.KTUI.date(value,{time:true});
 let host,team,onSummary,data,user,csrf,sequence=0,working=false,editing=null,draft=null,initial='',adminMode=false,reportMode=false,targetId=null,versionConfirmation=false;
 const path=()=>'/api/studio/library/'+encodeURIComponent(team.id)+'/reviews';
 const adminPath=()=>'/api/studio/admin/library/'+encodeURIComponent(team.id);

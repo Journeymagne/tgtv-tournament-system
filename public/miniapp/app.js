@@ -128,7 +128,7 @@
   function heading(title) { return `<div class="page-heading"><h1>${esc(title)}</h1></div>`; }
   function empty(title, text, actions = "", type = "tournament") { return `<section class="card empty">${icon(type)}<h2>${esc(title)}</h2><p>${esc(text)}</p>${actions ? `<div class="actions">${actions}</div>` : ""}</section>`; }
   function stat(value, label, accent = false) { return `<div><dt>${esc(label)}</dt><dd${accent ? ' class="accent"' : ""}>${esc(value ?? "—")}</dd></div>`; }
-  function date(value) { if (!value || !Number.isFinite(Date.parse(value))) return tr("Дата уточняется"); return new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(value)); }
+  function date(value) { if (!value || !Number.isFinite(Date.parse(value))) return tr("Дата уточняется"); return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(value)); }
   function avatar(player) { const image = urlImage(player.avatarUrl); return `<span class="avatar">${image ? `<img src="${esc(image)}" alt="" loading="lazy">` : esc((player.name || "?").slice(0, 1).toUpperCase())}</span>`; }
   function playerIsMe(player) { return !player.isProxy && (player.userId ?? player.id) === state.user.id; }
   function scores(game) { return game.pendingResult?.result?.scores || game.result?.scores || null; }

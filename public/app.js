@@ -788,12 +788,7 @@ function wireMarkdownEditors(root = document) {
 
 function fmtDate(value) {
   if (!value) return "";
-  return i18n.formatDate(new Date(value), {
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit"
-  });
+  return window.KTUI.date(value, { time: true });
 }
 
 function approvedTotal(score) {

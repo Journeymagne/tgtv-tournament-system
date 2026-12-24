@@ -27,7 +27,7 @@ async function list(version=generation){
  if(!root.KTAccount.id){$('#tts-share-list').textContent='Войдите в аккаунт, чтобы создавать ссылки.';return}
  const result=await api('exports?project='+encodeURIComponent(snapshot.team.id));
  if(version!==generation)return;
- $('#tts-share-list').innerHTML=result.exports.length?result.exports.map(item=>'<div class="tts-shared-item"><div><b data-ui-skip>'+esc(item.name)+'</b><p data-ui-skip>'+esc(new Date(item.createdAt).toLocaleString())+' · '+item.cards+' cards · '+item.tokens+' tokens · '+(item.dice||0)+' dice · '+(item.byteSize/1048576).toFixed(1)+' MB</p></div><div class="row-actions"><button data-tts-copy="'+esc(item.url)+'">Копировать ссылку</button><button data-tts-remove="'+esc(item.id)+'" class="danger">Удалить ссылку</button></div></div>').join(''):'<p class="hint">Для этой команды пока нет ссылок.</p>';
+ $('#tts-share-list').innerHTML=result.exports.length?result.exports.map(item=>'<div class="tts-shared-item"><div><b data-ui-skip>'+esc(item.name)+'</b><p data-ui-skip>'+esc(window.KTUI.date(item.createdAt,{time:true}))+' · '+item.cards+' cards · '+item.tokens+' tokens · '+(item.dice||0)+' dice · '+(item.byteSize/1048576).toFixed(1)+' MB</p></div><div class="row-actions"><button data-tts-copy="'+esc(item.url)+'">Копировать ссылку</button><button data-tts-remove="'+esc(item.id)+'" class="danger">Удалить ссылку</button></div></div>').join(''):'<p class="hint">Для этой команды пока нет ссылок.</p>';
 }
 function open(project){
  snapshot=structuredClone(project);const version=++generation;

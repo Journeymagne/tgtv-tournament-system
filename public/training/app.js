@@ -93,7 +93,7 @@
   const esc = text => String(text ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const byId = id => questionMap.get(id);
   const itemQuestion = item => displayQuestion(item.question || byId(item.questionId)?.original || byId(item.questionId));
-  const formatDate = iso => new Intl.DateTimeFormat(t('ru-RU', 'en-GB'), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+  const formatDate = iso => window.KTUI.date(iso, { time: true });
   const modeName = mode => mode === 'mixed' ? t('Все сложности', 'All difficulties') : t(levelNames[mode], { 1: 'Recruit', 2: 'Trooper', 3: 'Veteran', 4: 'Expert' }[mode]);
   const courseName = team => {
     const course = teams.teams.find(value => value.id === team);

@@ -2,7 +2,7 @@
 'use strict';
 const esc=value=>KTCards.esc(String(value??''));
 const en=()=>root.KTUI?.locale()==='en',t=(ru,english)=>en()?english:ru;
-const date=value=>new Date(value).toLocaleString(en()?'en-GB':'ru-RU');
+const date=value=>root.KTUI.date(value,{time:true});
 const api=(url,options)=>root.KTReviews.transport.request(url,options);
 let host,team,user,data,notify,editor,sequence=0,working=false,admin=false,sort='newest',reportMode=false,reportItems=[],reportCursor=null;
 const base=()=>'/api/studio/library/'+team.id+'/comments';
