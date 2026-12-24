@@ -200,7 +200,7 @@ test("sendStatic не сжимает, когда клиент не присла�
 });
 
 test("sendStatic не сжимает уже сжатые форматы вроде .png", async () => {
-  const res = await runSendStaticWith("/logo.png", { "accept-encoding": "gzip, br" });
+  const res = await runSendStaticWith("/game-challenge-logo.png", { "accept-encoding": "gzip, br" });
   assert.equal(res.statusCode, 200);
   assert.equal(res.headers["Content-Encoding"], undefined);
   // Without negotiation there is nothing for a cache to vary on.

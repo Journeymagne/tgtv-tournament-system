@@ -11,7 +11,7 @@ function project(count = 14) {
 }
 
 test('all card types share one face/back sheet with no changes to the source project', () => {
- const data = Model.validate(Model.migrate(require('../../public/studio/examples/kasrkin.json')));
+ const data = Model.validate(Model.migrate(require('../../public/studio/team.json')));
  const original = structuredClone(data), result = TTS.plan(data);
  assert.deepEqual(data, original);
  assert.equal(result.sheets.length, 1);
