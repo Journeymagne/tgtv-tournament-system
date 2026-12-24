@@ -156,17 +156,10 @@ test("old deep links open the corresponding leaderboard or team", () => {
   assert.equal(destination({ player: "player-a" }), "");
 });
 
-test("the tournament app links to the original protocol and excludes aggregates from faction tables", async () => {
+test("the tournament app links to the original protocol", () => {
   const code = name => app.match(new RegExp(`(?:async )?function ${name}\\([^]*?\\r?\\n\\}`))[0];
-  const state = {};
-  const games = [{ id: 1, result: {} }, { id: 2, result: { historicalSeries: true } }, { id: 3, result: { historicalNoStats: true } }];
-  games.push({ id: 4, submittedAt:"2024-09-30T00:00:00Z", result:{} },
-    { id: 5, result:{scores:{1:{total:0},2:{total:0}}} });
-  const { loadStatisticsGames, historyTournamentLink } = new Function("state", "api", "adminLabel", "countsForTeamStatistics",
-    `${code("loadStatisticsGames")}\n${code("historyTournamentLink")}\nreturn { loadStatisticsGames, historyTournamentLink };`)(
-    state, async () => ({ games }), ru => ru, require("../../public/game-data").countsForTeamStatistics);
-  await loadStatisticsGames();
-  assert.deepEqual(state.statisticsGames, [games[0]]);
+  const historyTournamentLink = new Function("adminLabel",
+    `${code("historyTournamentLink")}\nreturn historyTournamentLink;`)(ru => ru);
   assert.match(historyTournamentLink({ historyKey: "tg-cup" }), /href="\/history\/\?event=tg-cup"/);
 });
 

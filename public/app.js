@@ -45,7 +45,9 @@ const state = {
   authMode: "login",
   users: [],
   allGames: [],
-  statisticsGames: [],
+  // Null until the first answer, so an empty table never stands in for a loading one.
+  statisticsGames: null,
+  statisticsError: "",
   gamesPageItems: [],
   gamesPage: 1,
   gamesPagination: null,
@@ -3600,7 +3602,9 @@ function wireVenueTabs() {
         state.selectedStatisticsTeam = null;
       }
       syncAppHash();
-      renderShell();
+      // The header and the menu stay as they are, so the switch does not look like a page reload.
+      renderContent();
+      document.querySelector(`[data-venue-tab="${button.dataset.venueTab}"][data-venue="${venue}"]`)?.focus({ preventScroll: true });
     });
   });
 }
@@ -4191,6 +4195,7 @@ function renderShell() {
       }
       syncAppHash();
       renderShell();
+      window.scrollTo(0, 0);
       try {
         if (targetView === "administration") { await loadAdminUi(); await adminUi().loadAdministration(); }
         if (targetView === "play") await refresh();
@@ -4207,6 +4212,11 @@ function renderShell() {
     });
   });
 
+  renderContent();
+}
+
+// The open section without the header and the menu around it.
+function renderContent() {
   if (state.view === "administration") adminUi().renderAdministration();
   else if (state.view === "profile") renderProfile();
   else if (state.view === "achievements") renderAchievements();
@@ -6333,8 +6343,25 @@ async function loadGames() {
 }
 
 async function loadStatisticsGames() {
-  const data = await api("/api/games");
-  state.statisticsGames = (data.games || []).filter(countsForTeamStatistics);
+  try {
+    const data = await api("/api/statistics/games");
+    state.statisticsGames = data.games || [];
+    state.statisticsError = "";
+  } catch (err) {
+    state.statisticsError = err.message;
+  }
+}
+
+// Every filter, tab and sort click redraws the screen; the totals behind it change
+// only with the loaded games or the selection named in the key.
+function rememberedStatistics(key, calculate) {
+  if (rememberedStatistics.games !== state.statisticsGames) {
+    rememberedStatistics.games = state.statisticsGames;
+    rememberedStatistics.values = new Map();
+  }
+  const id = JSON.stringify(key), values = rememberedStatistics.values;
+  if (!values.has(id)) values.set(id, calculate());
+  return values.get(id);
 }
 
 async function loadGame(gameId) {
@@ -6594,22 +6621,26 @@ function chooseGamePlayerSuggestion(button) {
 
 function renderStatistics() {
   const content = document.querySelector("[data-content]");
-  const venueGames = state.statisticsVenue === "combined"
-    ? (state.statisticsGames || [])
-    : (state.statisticsGames || []).filter((game) => game.venueMode === state.statisticsVenue);
   const season = activeSeason();
   const packId = state.statisticsApprovedOpsId || season?.approvedOpsId;
-  const games = packId ? venueGames.filter(game => opsForGame(game).id === packId) : venueGames;
-  const seasonGames = filterGamesBySeason(games, season);
+  const selection = [state.statisticsVenue, packId || "", season?.id || ""];
+  const { games, seasonGames } = rememberedStatistics(["games", ...selection], () => {
+    const chosen = (state.statisticsGames || []).filter(game =>
+      (state.statisticsVenue === "combined" || game.venueMode === state.statisticsVenue) &&
+      (!packId || opsForGame(game).id === packId));
+    return { games: chosen, seasonGames: filterGamesBySeason(chosen, season) };
+  });
   const showSeasonSelector = ["killTeamWinrates", "tacOpWinrates", "teams", "customTeams"].includes(state.statisticsTab);
   const custom = state.statisticsTab === "customTeams";
-  const killTeamSummary = killTeamWinrateSummary(seasonGames, custom);
+  const killTeamSummary = rememberedStatistics(["teams", custom, ...selection], () => killTeamWinrateSummary(seasonGames, custom));
   const statisticsContent = custom || state.statisticsTab === "teams"
     ? state.selectedStatisticsTeam
-      ? renderTeamDetail(teamDetailSummary(state.selectedStatisticsTeam, seasonGames, games), season)
+      ? renderTeamDetail(rememberedStatistics(["team", state.selectedStatisticsTeam, ...selection],
+        () => teamDetailSummary(state.selectedStatisticsTeam, seasonGames, games)), season)
       : renderTeamCards(killTeamSummary)
     : state.statisticsTab === "tacOpWinrates"
-      ? renderTacOpWinrates(tacOpWinrateSummary(seasonGames, { ...state.statisticsFilters, officialOnly: true }))
+      ? renderTacOpWinrates(rememberedStatistics(["tacOps", state.statisticsFilters, ...selection],
+        () => tacOpWinrateSummary(seasonGames, { ...state.statisticsFilters, officialOnly: true })))
       : renderKillTeamWinrates(killTeamSummary);
   content.innerHTML = `
     ${venueTabs("statistics", state.statisticsVenue)}
@@ -6640,9 +6671,11 @@ function renderStatistics() {
       ${["killTeamWinrates", "tacOpWinrates"].includes(state.statisticsTab) ? statsFiltersMarkup() : ""}
       ${["killTeamWinrates", "tacOpWinrates"].includes(state.statisticsTab) ? statisticsListControls("global:" + state.statisticsTab,
         state.statisticsTab === "killTeamWinrates" ? [["team", t("games.filter.teamLabel")], ["games", t("stats.column.games")], ["wins", t("stats.column.wins")], ["losses", t("stats.column.losses")], ["draws", t("stats.column.draws")], ["winRate", t("stats.column.winrate")]] : [["tacOp", t("op.tac")], ["games", t("stats.column.games")], ["wins", t("stats.column.wins")], ["winRate", t("stats.column.winrate")], ["avgPoints", t("stats.column.avgVp")], ["avgPrimaryPoints", t("stats.column.avgVpAsPrimary")]], "winRate", "desc") : ""}
-      ${state.gamesError
-        ? `<div class="empty">${t("stats.error.loadFailed", { error: escapeHtml(state.gamesError) })}</div>`
-        : statisticsContent}
+      ${state.statisticsGames
+        ? statisticsContent
+        : `<div class="empty" role="status">${state.statisticsError
+          ? t("stats.error.loadFailed", { error: escapeHtml(state.statisticsError) })
+          : t("common.loading")}</div>`}
     </section>
   `;
   wireVenueTabs();

@@ -44,6 +44,7 @@ flowchart LR
 | HTTP: JSON, файлы, ошибки, заголовки, сжатие | `src/http/io.js`, `static.js`, `compression.js`, `seo.js` |
 | Регистрация, вход, профиль, сессии | `src/api/auth.js`, `src/domain/passwords.js`, `src/db/repositories/sessions.js` |
 | Вызовы и игры | `src/api/challenges.js`, `src/api/games.js`, `src/api/tournament-game-details.js` |
+| Экран «Статистика» | `src/api/statistics-games.js`: облегчённый список игр, общий на минуту; подсчёт в `public/app.js` |
 | Очки и рейтинг | `src/domain/scoring.js`, `src/domain/elo.js`, `src/api/rating-replay.js` |
 | Индивидуальные турниры | `src/api/tournaments.js`, `src/domain/tournaments/*` |
 | Команды и составы | `src/api/player-teams.js`, `src/db/repositories/player-teams.js`, `team-rosters.js` |

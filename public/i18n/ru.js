@@ -697,7 +697,7 @@ const TGTV_I18N_RU = {
   "stats.tab.teams": "Киллтимы",
   "stats.tab.customTeams": "Кастом",
   "stats.season.alltime": "За все время",
-  "stats.error.loadFailed": "Не удалось загрузить статистику: {error}. Перезапустите локальный сервер и обновите страницу.",
+  "stats.error.loadFailed": "Не удалось загрузить статистику: {error}. Обновите страницу, чтобы попробовать снова.",
   "stats.filter.classificationLabel": "Классификация",
   "stats.filter.all": "Все",
   "tournaments.table.search": "Поиск",
