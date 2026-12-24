@@ -1,9 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { rateKey } = require('../../src/resources/quotas');
 const { TEST_DATABASE_URL } = require('../helpers/db');
 process.env.DATABASE_URL = TEST_DATABASE_URL;
 const { getPool, closePool, withClient, withTransaction } = require('../../src/db/pool');
+const { rateKey } = require('../../src/resources/quotas');
 const { migrate } = require('../../src/db/migrate');
 const { createRouter } = require('../../src/http/router');
 const { createRateLimiter } = require('../../src/http/rate-limit');

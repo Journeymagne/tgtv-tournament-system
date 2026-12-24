@@ -1,6 +1,5 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { rateKey } = require('../../src/resources/quotas');
 const crypto = require('node:crypto');
 const { TEST_DATABASE_URL } = require('../helpers/db');
 
@@ -12,6 +11,7 @@ Object.assign(process.env, {
   TELEGRAM_SITE_URL: '', TELEGRAM_MINI_APP_URL: '', TELEGRAM_TUNNEL_PORT: ''
 });
 const { getPool, closePool, withClient, withTransaction } = require('../../src/db/pool');
+const { rateKey } = require('../../src/resources/quotas');
 const { migrate } = require('../../src/db/migrate');
 const { createRouter } = require('../../src/http/router');
 const { createRateLimiter } = require('../../src/http/rate-limit');

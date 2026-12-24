@@ -1,6 +1,5 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { rateKey } = require('../../src/resources/quotas');
 const crypto = require("node:crypto");
 const http = require("node:http");
 const { TEST_DATABASE_URL } = require("../helpers/db");
@@ -13,6 +12,7 @@ Object.assign(process.env, {
   RESEND_WEBHOOK_SECRET: "whsec_" + crypto.randomBytes(32).toString("base64")
 });
 const { getPool, closePool } = require("../../src/db/pool");
+const { rateKey } = require('../../src/resources/quotas');
 const { migrate } = require("../../src/db/migrate");
 const { decrypt, hash } = require("../../src/email/security");
 const { tick } = require("../../src/email/worker");
