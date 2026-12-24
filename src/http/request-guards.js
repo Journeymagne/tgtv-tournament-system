@@ -25,6 +25,16 @@ function assertAccount(req, user, header, status, message) {
   if (req.headers[header] !== String(user.id)) throw new HttpError(status, message);
 }
 
+// Any other write of the site: the page says which account it shows. Clients
+// that send no header, such as the Mini App and the bot, are served as before.
+function assertPageAccount(req, user) {
+  const expected = req.headers["x-kt-account"];
+  if (!user || expected === undefined || expected === String(user.id)) return;
+  const error = new HttpError(409, "Another account is signed in now. Reload the page to continue");
+  error.accountChanged = true;
+  throw error;
+}
+
 // The same promise for routes whose clients have no header of their own: the
 // body may name the account the page was loaded for. Clients that predate the
 // field leave it out and are served as before.
@@ -42,4 +52,4 @@ function assertCsrf(req, expected, message) {
   if (!tokensEqual(req.headers["x-csrf-token"], expected)) throw new HttpError(403, message);
 }
 
-module.exports = { sameOrigin, assertSameOrigin, assertAccount, expectsOtherAccount, assertCsrf, tokensEqual };
+module.exports = { sameOrigin, assertSameOrigin, assertAccount, assertPageAccount, expectsOtherAccount, assertCsrf, tokensEqual };

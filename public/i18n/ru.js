@@ -267,6 +267,7 @@ const TGTV_I18N_RU = {
   "tournaments.logo.typeError": "Выберите логотип в формате PNG, JPG, WebP или GIF.",
   "tournaments.logo.sizeError": "Логотип турнира должен быть не больше 1 МБ.",
   "tournaments.participant.factionHidden": "Скрыто до старта первого раунда",
+  "common.accountChanged": "В другой вкладке открыт другой аккаунт. Обновите страницу, чтобы продолжить.",
   "common.requestTooLarge": "Сервер отклонил загрузку из-за размера. Попробуйте файл поменьше или укажите ссылку вместо файла.",
 
   // -- notifications --------------------------------------------------------

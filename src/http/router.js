@@ -245,6 +245,8 @@ function createRouter(routes, deps) {
           user = await identify(client, req);
         }
 
+        if (!["GET", "HEAD"].includes(route.method)) require("./request-guards").assertPageAccount(req, user);
+
         if (route.permission) user = await require("../api/authorization").authorize({ client, user, params, route, body });
         const context = { params, query: url.searchParams, body, user, client, req };
         await enforceResources(route, context);
@@ -325,6 +327,7 @@ function createRouter(routes, deps) {
       if (err instanceof HttpError) {
         status = err.status;
         sendJson(res, err.status, { error: err.message, ...(err.quota ? { quota: err.quota } : {}),
+          ...(err.accountChanged ? { accountChanged: true } : {}),
           ...(err.pairingWarningReview ? { pairingWarningReview: err.pairingWarningReview } : {})
         }, { ...(matchLinkingPath(pathname) ? { 'Cache-Control': 'private, no-store' } : {}), ...err.headers });
       } else {

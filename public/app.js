@@ -464,14 +464,15 @@ async function api(path, options = {}) {
   try {
     const res = await fetch(path, {
       credentials: "same-origin",
-      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+      headers: { "Content-Type": "application/json",
+        ...(writing && state.me?.id ? { "X-KT-Account": String(state.me.id) } : {}), ...(options.headers || {}) },
       ...options,
       body: options.body ? JSON.stringify(options.body) : undefined
     });
     const data = await res.json().catch(() => ({}));
     if (res.status === 413) throw new Error(t("common.requestTooLarge"));
     if (!res.ok) {
-      const error = new Error(data.message || data.error || t("common.requestFailed"));
+      const error = new Error(data.accountChanged ? t("common.accountChanged") : data.message || data.error || t("common.requestFailed"));
       error.status = res.status;
       error.requestPath = path.split("?")[0];
       if (Array.isArray(data.issues)) error.issues = data.issues;

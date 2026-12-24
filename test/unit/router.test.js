@@ -562,3 +562,28 @@ test("JSON-тело, которое не является объектом, от
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test("a write from a page opened under another account is refused; clients without the header are served", async () => {
+  let calls = 0;
+  const handler = async () => { calls += 1; return { ok: true }; };
+  const router = createRouter([
+    { method: "POST", path: "/api/write", auth: "user", handler }, { method: "GET", path: "/api/read", auth: "user", handler }
+  ], { ...noDbDeps, loadUser: async () => ({ id: 7 }) });
+  const server = http.createServer((req, res) => router(req, res));
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const send = async (method, path, account) => {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}${path}`, { method,
+      headers: account === undefined ? {} : { "X-KT-Account": account } });
+    return [res.status, (await res.json()).accountChanged];
+  };
+  try {
+    assert.deepEqual(await send("POST", "/api/write", "7"), [200, undefined]);
+    assert.deepEqual(await send("POST", "/api/write"), [200, undefined]);
+    assert.equal(calls, 2);
+    assert.deepEqual(await send("POST", "/api/write", "8"), [409, true]);
+    assert.equal(calls, 2);
+    assert.deepEqual(await send("GET", "/api/read", "8"), [200, undefined]);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

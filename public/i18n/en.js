@@ -267,6 +267,7 @@ const TGTV_I18N_EN = {
   "tournaments.logo.typeError": "Choose a PNG, JPG, WebP or GIF logo.",
   "tournaments.logo.sizeError": "The tournament logo must be 1 MB or smaller.",
   "tournaments.participant.factionHidden": "Hidden until the first round starts",
+  "common.accountChanged": "Another account is signed in in another tab. Reload the page to continue.",
   "common.requestTooLarge": "The server rejected the upload because it is too large. Try a smaller file or use a link instead.",
 
   // -- notifications --------------------------------------------------------
