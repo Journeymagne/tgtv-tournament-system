@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+require("../helpers/match-rules-global");
 const path = require("node:path");
 const { createI18n } = require("../../public/i18n.js");
 

@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+require("../helpers/match-rules-global");
 const source = fs.readFileSync(require('node:path').join(__dirname, '../../public/app.js'), 'utf8');
 function client(names, state = {}) {
   const functions = [...new Set([...names, 'gameScoreEntries'])].map(name => {

@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+require("../helpers/match-rules-global");
 const gameData = require("../../public/game-data");
 const { createHandler, statisticsGame } = require("../../src/api/statistics-games");
 

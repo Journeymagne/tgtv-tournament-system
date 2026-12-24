@@ -380,7 +380,7 @@
     for (const player of state.game.players) {
       const primary = data.get(player.id + ":primary");
       const values = ["crit", "kill", "tac"].map(key => data.get(player.id + ":" + key));
-      const total = primary && values.every(v => v !== "" && Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 6) ? values.reduce((sum, v) => sum + Number(v), 0) + Math.ceil(Number(data.get(player.id + ":" + primary)) / 2) : "—";
+      const total = primary && values.every(v => v !== "" && Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 6) ? KTMatchRules.operationsScore({ crit: values[0], kill: values[1], tac: values[2], primary }).total : "—";
       form.querySelector(`[data-total="${player.id}"]`).textContent = total;
     }
   }

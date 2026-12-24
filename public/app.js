@@ -797,12 +797,7 @@ function fmtDate(value) {
 }
 
 function approvedTotal(score) {
-  const crit = Number(score?.crit || 0);
-  const kill = Number(score?.kill || 0);
-  const tac = Number(score?.tac || 0);
-  const primary = ["crit", "kill", "tac"].includes(score?.primary) ? score.primary : "";
-  const primaryBonus = primary ? Math.ceil(Number(score?.[primary] || 0) / 2) : 0;
-  return crit + kill + tac + primaryBonus;
+  return KTMatchRules.operationsScore(score).total;
 }
 
 function setMessage(text, isError = false) {
@@ -4798,25 +4793,12 @@ async function copyText(text) {
 
 function teamGameResultPermissions(game) {
   if (game.resultPermissions && (state.administrationContext || !canManageGameUi(game))) return game.resultPermissions;
-  const userId = state.me?.id;
-  const rosters = [game.teamMatch?.rosterA, game.teamMatch?.rosterB];
-  const captain = userId && rosters.find((roster) => roster?.captainUserId === userId);
-  const playerIds = game.playerUserIds || (game.players?.length ? game.players.map((player) => "userId" in player ? player.userId : player.id) : game.playerIds || []);
-  const participant = playerIds.includes(userId);
-  const ownRoster = rosters[playerIds.indexOf(userId)] || captain;
-  const pending = game.pendingResult;
-  const submitterCaptain = pending?.submittedBy && rosters.find((roster) => roster?.captainUserId === pending.submittedBy);
-  const submittedRosterId = rosters[playerIds.indexOf(pending?.submittedBy)]?.id || pending?.submittedRosterId || submitterCaptain?.id;
-  const ownSubmission = pending?.submittedBy === userId;
-  const sameSide = Boolean(ownRoster && ownRoster.id === submittedRosterId);
-  const pendingCaptain = !playerIds.includes(pending?.submittedBy) && Boolean(pending?.submittedAs === "captain" || submitterCaptain);
+  const manager = canManageGameUi(game);
+  const permissions = KTMatchRules.teamGamePermissions(game, game.teamMatch?.rosterA, game.teamMatch?.rosterB, state.me?.id,
+    Boolean(state.administrationContext && manager));
   return {
-    canFinalizeAsCaptain: game.resultPermissions?.canFinalizeAsCaptain ?? Boolean(captain && canManageGameUi(game)),
-    captainRosterId: captain?.id || null,
-    submitsAsCaptain: Boolean(captain && !participant),
-    requiresCaptainReview: pendingCaptain,
-    canSubmit: Boolean((state.administrationContext && canManageGameUi(game)) || captain || participant) && (game.status === "open" || (game.status === "pending_confirmation" && ownSubmission)),
-    canReview: game.status === "pending_confirmation" && Boolean((state.administrationContext && canManageGameUi(game)) || (!ownSubmission && !sameSide && (captain || (!pendingCaptain && participant))))
+    ...permissions,
+    canFinalizeAsCaptain: game.resultPermissions?.canFinalizeAsCaptain ?? Boolean(permissions.captainRosterId && manager)
   };
 }
 
@@ -7352,7 +7334,7 @@ function tacOpWinrateSummary(games, filters = { classification: "all", team: "" 
       row.points += tacVp;
       if (winnerId === Number(player.id)) row.wins += 1;
       if (score.primary === "tac") {
-        const primaryBonus = score.primaryBonus !== undefined ? statNumber(score.primaryBonus) : Math.ceil(tacVp / 2);
+        const primaryBonus = score.primaryBonus !== undefined ? statNumber(score.primaryBonus) : KTMatchRules.primaryBonus(tacVp);
         row.primaryGames += 1;
         row.primaryPoints += tacVp + primaryBonus;
       }
@@ -8784,10 +8766,10 @@ function tieBreakerReviewSummary(game, result) {
 
 function primaryBonusForReview(score = {}, fallbackValue = 0) {
   if (score.primaryBonus !== undefined) return Number(score.primaryBonus || 0);
-  if (score.primaryScore !== undefined) return Math.ceil(Number(score.primaryScore || 0) / 2);
-  if (score.primary) return Math.ceil(Number(score[score.primary] || 0) / 2);
+  if (score.primaryScore !== undefined) return KTMatchRules.primaryBonus(Number(score.primaryScore || 0));
+  if (score.primary) return KTMatchRules.operationsScore(score).primaryBonus;
   const fallback = Number(fallbackValue || 0);
-  return fallback > 3 ? Math.ceil(fallback / 2) : fallback;
+  return fallback > 3 ? KTMatchRules.primaryBonus(fallback) : fallback;
 }
 
 function tieValueLine(game, values = {}) {
@@ -9335,45 +9317,27 @@ function calculateResultPreview(game) {
     };
   }
 
-  const steps = [];
-  const primary = { [a.id]: scoreA.primaryBonus, [b.id]: scoreB.primaryBonus };
-  const critTac = { [a.id]: scoreA.crit + scoreA.tac, [b.id]: scoreB.crit + scoreB.tac };
   const apl = Object.fromEntries(players.map((player) => [
     player.id,
     Number(document.querySelector(`[name="apl-${player.id}"]`)?.value || 0)
   ]));
   const rollOffWinnerId = Number(document.querySelector(`[name="rollOffWinnerId"]`)?.value || 0) || null;
-
-  const winnerByPrimary = higherValueWinner(a, b, primary);
-  steps.push(previewStep(t("games.result.tiebreaker.primary"), primary, a, b, winnerByPrimary));
-  if (winnerByPrimary) {
-    appendSkippedSteps(steps, [t("games.result.tiebreaker.tacCrit"), t("games.result.tiebreaker.apl"), t("games.result.tiebreaker.rollOff")]);
-    return previewFromWinner(winnerByPrimary, scoreText, steps, "primary");
+  const outcome = KTMatchRules.tieBreakers(a.id, b.id, scoreA, scoreB, apl, rollOffWinnerId);
+  const winner = players.find((player) => player.id === outcome.winnerId) || null;
+  const labels = { primary: t("games.result.tiebreaker.primary"), critTac: t("games.result.tiebreaker.tacCrit"),
+    apl: t("games.result.tiebreaker.apl"), rollOff: t("games.result.tiebreaker.rollOff") };
+  const steps = [];
+  for (const [step, label] of Object.entries(labels)) {
+    if (steps.at(-1)?.state === "winner" || steps.at(-1)?.state === "skipped") {
+      steps.push({ label, text: t("games.result.preview.notReached"), state: "skipped" });
+    } else if (step === "rollOff") {
+      steps.push({ label, text: winner ? t("games.result.preview.winsName", { name: winner.name }) : t("games.result.preview.selectRollOffWinner"),
+        state: winner ? "winner" : "pending" });
+    } else steps.push(previewStep(label, outcome[step], a, b, outcome.decidedBy === step ? winner : null));
   }
 
-  const winnerByCritTac = higherValueWinner(a, b, critTac);
-  steps.push(previewStep(t("games.result.tiebreaker.tacCrit"), critTac, a, b, winnerByCritTac));
-  if (winnerByCritTac) {
-    appendSkippedSteps(steps, [t("games.result.tiebreaker.apl"), t("games.result.tiebreaker.rollOff")]);
-    return previewFromWinner(winnerByCritTac, scoreText, steps, "critTac");
-  }
-
-  const winnerByApl = higherValueWinner(a, b, apl);
-  steps.push(previewStep(t("games.result.tiebreaker.apl"), apl, a, b, winnerByApl));
-  if (winnerByApl) {
-    appendSkippedSteps(steps, [t("games.result.tiebreaker.rollOff")]);
-    return previewFromWinner(winnerByApl, scoreText, steps, "apl");
-  }
-
-  const rollOffWinner = players.find((player) => player.id === rollOffWinnerId) || null;
-  steps.push({
-    label: t("games.result.tiebreaker.rollOff"),
-    text: rollOffWinner ? t("games.result.preview.winsName", { name: rollOffWinner.name }) : t("games.result.preview.selectRollOffWinner"),
-    state: rollOffWinner ? "winner" : "pending"
-  });
-
-  return rollOffWinner
-    ? previewFromWinner(rollOffWinner, scoreText, steps, "rollOff")
+  return winner
+    ? previewFromWinner(winner, scoreText, steps, outcome.decidedBy)
     : { winnerId: null, headline: `${t("games.result.draw", { score: scoreText })}. ${t("games.result.preview.selectRollOffWinner")}.`, steps };
 }
 
@@ -9382,16 +9346,7 @@ function scoreFromForm(playerId) {
   const kill = Number(document.querySelector(`[name="kill-${playerId}"]`)?.value || 0);
   const tac = Number(document.querySelector(`[name="tac-${playerId}"]`)?.value || 0);
   const primary = document.querySelector(`[name="primary-${playerId}"]:checked`)?.value || "";
-  const primaryScore = { crit, kill, tac }[primary] || 0;
-  return {
-    crit,
-    kill,
-    tac,
-    primary,
-    primaryScore,
-    primaryBonus: Math.ceil(primaryScore / 2),
-    total: crit + kill + tac + Math.ceil(primaryScore / 2)
-  };
+  return { crit, kill, tac, primary, ...KTMatchRules.operationsScore({ crit, kill, tac, primary }) };
 }
 
 function approvedOpsPayloadFromForm(players = []) {
@@ -9428,11 +9383,6 @@ function approvedOpsPayloadFromForm(players = []) {
   };
 }
 
-function higherValueWinner(a, b, values) {
-  if (values[a.id] === values[b.id]) return null;
-  return values[a.id] > values[b.id] ? a : b;
-}
-
 function previewStep(label, values, a, b, winner) {
   const compareLine = t("games.result.preview.compareLine", { aName: a.name, aValue: values[a.id], bName: b.name, bValue: values[b.id] });
   const suffix = winner ? ` - ${t("games.result.preview.winsName", { name: winner.name })}` : ` - ${t("games.result.preview.tied")}`;
@@ -9441,12 +9391,6 @@ function previewStep(label, values, a, b, winner) {
     text: `${compareLine}${suffix}`,
     state: winner ? "winner" : "tie"
   };
-}
-
-function appendSkippedSteps(steps, labels) {
-  labels.forEach((label) => {
-    steps.push({ label, text: t("games.result.preview.notReached"), state: "skipped" });
-  });
 }
 
 function previewFromWinner(winner, scoreText, steps, decidedBy = null) {

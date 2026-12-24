@@ -1,6 +1,7 @@
 const customTeams = require("../../public/custom-kill-teams");
 const { opsForGame, countsForTeamStatistics } = require("../../public/game-data");
 const { terrainName } = require("../../public/map-catalog");
+const { operationsScore } = require("../../public/match-rules");
 const { teamKey } = require("./kill-teams");
 const { realUserId, factionKey, playedTeam } = require("./kill-team-statistics");
 
@@ -16,7 +17,7 @@ const total = score => Number.isFinite(score.total) ? score.total : null;
 function operations(score) {
   if (!OPERATIONS.every(key => Number.isFinite(score[key]))) return null;
   const { crit, tac, kill } = score;
-  const primary = score.primaryBonus ?? Math.ceil(({ crit, tac, kill }[score.primary] || 0) / 2);
+  const primary = score.primaryBonus ?? operationsScore(score).primaryBonus;
   return { crit, tac, kill, primary };
 }
 
