@@ -438,3 +438,30 @@ test("MEDIUM 1: гонка при записи имени (23505) отображ
     clientB.release();
   }
 });
+
+test("a player deletes the account with the password, once nothing depends on it", async () => {
+  const games = require("../../src/db/repositories/games");
+  const players = [];
+  for (const name of ["Owner", "Leaver", "Rival"]) players.push((await withTx(client, () => auth.register({ client, body: body(name) }))).body.user);
+  const [owner, leaver, rival] = players;
+  await client.query("INSERT INTO platform_ownership(owner_user_id) VALUES ($1)", [owner.id]);
+  const remove = (user, password = "password123") => withTx(client, () => auth.deleteMe({ client, user, body: { password }, req: requestWithCookie("x") }));
+
+  await assert.rejects(remove(leaver, "wrong"), { status: 403 });
+  await assert.rejects(remove(leaver, ""), { status: 403 });
+  await assert.rejects(remove(owner), { status: 409 });
+
+  const game = await games.insert(client, { approvedOpsId: "approved-ops-2025", challengeId: null, playerIds: [leaver.id, rival.id], venueMode: "tts" });
+  await assert.rejects(remove(leaver), { status: 409, message: /open games/ });
+  await games.saveFinalResult(client, game.id, { result: { winnerId: leaver.id, scores: {} } });
+
+  const { rows: [team] } = await client.query("INSERT INTO player_teams(slug,name,name_key,leader_user_id) VALUES ('t','T','t',$1) RETURNING id", [leaver.id]);
+  await assert.rejects(remove(leaver), { status: 409, message: /teams you lead/ });
+  await client.query("UPDATE player_teams SET archived_at=NOW() WHERE id=$1", [team.id]);
+
+  const result = await remove(leaver);
+  assert.match(result.headers["Set-Cookie"], /sid=;/);
+  assert.equal(await users.findById(client, leaver.id), null);
+  const { rows } = await client.query("SELECT display_name_snapshot AS name FROM game_participants WHERE game_id=$1 ORDER BY slot", [game.id]);
+  assert.deepEqual(rows.map(row => row.name), ["Deleted player", "Rival"], "the opponent keeps the match");
+});

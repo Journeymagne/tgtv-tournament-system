@@ -31,11 +31,11 @@ function buildReady() {
   } catch { return false; }
 }
 function combatSearchHead(source) {
-  const title = "Kill Team 2024 Shooting Calculator — Ranged Odds | Companion Combat Lab";
+  const title = "Kill Team 2024 Shooting Calculator — Ranged Odds | KT Calculator";
   const description = "Calculate Kill Team 2024 shooting odds. Enter BS, attacks, and weapon rules to get the chance of hits, crits, damage, and kills against any defensive profile.";
   const url = "https://ktcompanion.ru/combat";
   // Keep the initial response useful to crawlers before the React SEO effect runs.
-  return source.replace(/https:\/\/ktcalc\.com\//g, "https://ktcompanion.ru/combat/").replace(/"alternateName":\s*"ktcalc"/g, '"alternateName": "Companion Combat Lab"')
+  return source.replace(/https:\/\/ktcalc\.com\//g, "https://ktcompanion.ru/combat/").replace(/"alternateName":\s*"ktcalc"/g, '"alternateName": "KT Calculator"')
     .replace(/<title>[^<]*<\/title>/i, `<title>${title}</title>`)
     .replace(/<meta\b[^>]*(?:name=["'](?:description|twitter:title|twitter:description|twitter:image)["']|property=["']og:(?:title|description|url|site_name|image(?::(?:width|height|alt))?)["'])[^>]*>/gi, "")
     .replace(/<link\b(?=[^>]*rel=["']canonical["'])[^>]*>/gi, "")

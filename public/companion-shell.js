@@ -58,7 +58,7 @@
     const name = document.createElement("span"); name.className = "companion-service-name";
     name.textContent = "KT COMPANION";
     title.append(name);
-    const label = ({ account: "Почта и доступ", tournament: "Турнирная система", initiative: "Калькулятор инициативы", tracker: "Трекер активаций", studio: "КТ Студия", killzoneStudio: "Killzone Studio", dice: "Dice Generator", faq: "TTS Community FAQ", combat: "Combat Lab", training: "Know Thy Kill Team", tierlist: "Тирлист" })[active];
+    const label = ({ account: "Почта и доступ", tournament: "Турнирная система", initiative: "Калькулятор инициативы", tracker: "Трекер активаций", studio: "КТ Студия", killzoneStudio: "Killzone Studio", dice: "Dice Generator", faq: "TTS Community FAQ", combat: "КТ Калькулятор", training: "Know Thy Kill Team", tierlist: "Тирлист" })[active];
     if (label) {
       const tool = document.createElement("small"); tool.className = "companion-service-tool";
       tool.textContent = label; title.append(tool);
@@ -275,7 +275,7 @@
   });
   window.KTCompanion = { ready, session, setUser, changed, loginUrl, accountReturnUrl, returnAfterLogin, serviceUrl, setTournamentHeader, brandLogoUrl };
   if (active !== 'tournament' && mounts[0]) {
-    const script = document.createElement('script'); script.src='/companion-notifications.js?v=shared-b747ef3a7938'; document.head.append(script);
+    const script = document.createElement('script'); script.src='/companion-notifications.js?v=shared-3385d47effcb'; document.head.append(script);
   }
   const exports = document.querySelector(".studio-export-menu");
   if (exports) {

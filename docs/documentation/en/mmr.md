@@ -33,7 +33,7 @@ Combined MMR is neither the average nor the sum of TTS/IRL. It is a separate Elo
 
 ## When individual MMR changes
 
-Only completed results count. TTS needs opponent confirmation or an administrator's save; a pending result does not change rating. Regular matchmaking games are ranked. Tournament individual MMR changes under Ranked; Unranked disables it without disabling tournament points or standings.
+Only completed results count. Your opponent confirms the result of a regular game. In a tournament, confirmation is needed only if the organizer turned it on in the settings. A result awaiting confirmation does not change rating. Regular matchmaking games are ranked. Tournament individual MMR changes under Ranked; Unranked disables it without disabling tournament points or standings.
 
 At equal VP, a win decided by enabled game tiebreakers counts as an Elo win. Team WTC has no individual tiebreakers: equal VP gives S = 0.5.
 

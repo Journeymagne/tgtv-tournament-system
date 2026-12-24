@@ -53,6 +53,14 @@ test("archived games with a final score only count towards the score, not toward
   assert.deepEqual(stats.tacOps.map(({ name, games, wins, avgPoints }) => [name, games, wins, avgPoints]), [["Plant Banner", 1, 1, 5]]);
 });
 
+test("yearly editions of one killzone are counted together", () => {
+  const on = (killzone, extra = {}) => game({ own: { total: 14 }, other: { total: 10 }, ...extra, result: { killzone: { killzone }, ...extra.result } });
+  const stats = count([on("Volkus"), on("Volkus 2025", { winnerId: 2 }), on("Volkus 2026"), on("Volkus Any"), on("Octarius 2025"),
+    on("Non-specific"), on("Non-Specific Killzone"), on(""), game(), on("Octarius", { result: { technical: true } })]);
+  assert.deepEqual(stats.killzones.map(({ name, games, wins, losses, avgPoints }) => [name, games, wins, losses, avgPoints]),
+    [["Volkus", 4, 3, 1, 14], ["Octarius", 1, 1, 0, 14]]);
+});
+
 test("a proxy seat, an unknown player and an empty history produce no numbers", () => {
   const proxy = game();
   proxy.players[0].isProxy = true;
@@ -60,5 +68,5 @@ test("a proxy seat, an unknown player and an empty history produce no numbers", 
   assert.equal(stats.games, 0);
   assert.deepEqual(stats.score, { games: 0, own: null, opponent: null });
   assert.equal(stats.operations.own.crit, null);
-  assert.deepEqual([stats.recent, stats.teams, stats.matchups, stats.tacOps, stats.rivals], [[], [], [], [], []]);
+  assert.deepEqual([stats.recent, stats.teams, stats.matchups, stats.tacOps, stats.killzones, stats.rivals], [[], [], [], [], [], []]);
 });

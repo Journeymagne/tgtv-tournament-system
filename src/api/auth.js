@@ -287,7 +287,48 @@ async function logout({ client, req }) {
   };
 }
 
+// What would be left without its owner. The player settles it first: nobody else
+// can hand over a team or an event, or free a place in a running tournament.
+async function deletionObstacle(client, userId) {
+  const { rows: [busy] } = await client.query(`SELECT
+    EXISTS (SELECT 1 FROM tournament_providers WHERE owner_user_id=$1) AS organization,
+    EXISTS (SELECT 1 FROM tournaments WHERE owner_user_id=$1 AND history_key IS NULL
+      AND status NOT IN ('completed','cancelled')) AS organizer,
+    EXISTS (SELECT 1 FROM player_teams WHERE leader_user_id=$1 AND archived_at IS NULL) AS leader,
+    EXISTS (SELECT 1 FROM tournament_participants p JOIN tournaments t ON t.id=p.tournament_id
+      WHERE p.user_id=$1 AND p.status NOT IN ('withdrawn','removed','finished','eliminated') AND t.status NOT IN ('completed','cancelled'))
+    OR EXISTS (SELECT 1 FROM tournament_team_roster_members m JOIN tournaments t ON t.id=m.tournament_id
+      WHERE m.user_id=$1 AND m.ended_at IS NULL AND t.status NOT IN ('completed','cancelled')) AS tournament,
+    EXISTS (SELECT 1 FROM games g JOIN game_participants gp ON gp.game_id=g.id
+      WHERE gp.user_id=$1 AND g.status IN ('open','pending_confirmation')) AS game`, [userId]);
+  if (busy.organization) return "Transfer your organizations to another organizer before deleting the account";
+  if (busy.organizer) return "Finish or transfer the tournaments you organize before deleting the account";
+  if (busy.leader) return "Transfer or archive the teams you lead before deleting the account";
+  if (busy.tournament) return "Withdraw from your current tournaments before deleting the account";
+  if (busy.game) return "Finish or cancel your open games before deleting the account";
+  return null;
+}
+
+// Completed games stay in the opponents' history with the rating of that moment, as
+// when the platform owner removes an account. Tournaments keep the player's name.
+async function deleteMe({ client, user, body, req }) {
+  assertOwnPage(req);
+  const [current] = await users.lockByIds(client, [user.id]);
+  if (!current) throw new HttpError(401, "You need to sign in");
+  if (!(await verifyPassword(String(body.password || ""), current.passwordHash))) {
+    throw new HttpError(403, "Current password is incorrect");
+  }
+  if (await access.ownerId(client) === current.id) throw new HttpError(409, "The platform owner cannot be deleted");
+  const obstacle = await deletionObstacle(client, current.id);
+  if (obstacle) throw new HttpError(409, obstacle);
+  await access.audit(client, current, "user_deleted", "user", current.id, { name: current.name }, null, "Deleted by the player");
+  await users.remove(client, current.id);
+  require("../resources/admission").validatedSessions.forget("sid:" + sessionToken(req));
+  return { status: 200, body: { ok: true }, headers: { "Set-Cookie": clearedSessionCookie(COOKIE_SECURE) } };
+}
+
 module.exports = {
+  deleteMe: require("../db/rating-write-lock").withRatingWriteLock(deleteMe),
   loadUserFromRequest,
   buildUserSummary,
   me,

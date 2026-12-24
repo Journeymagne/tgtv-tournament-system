@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { seasons, currentSeason, gameInSeason, wilsonScore } = require('../../public/game-data');
-const { playerAchievements } = require('../../src/domain/wilson-achievements');
+const { playerAchievements, winRateAchievement } = require('../../src/domain/wilson-achievements');
 const { aggregateTeam, orderSummary } = require('../../src/domain/kill-team-statistics');
 function game(id, { userId = 1, faction = 'Tempestus Aquilons', winnerId = 1, ...extra } = {}) {
   return { id, sourceType: 'challenge', status: 'completed', submittedAt: '2026-11-10T12:00:00Z',
@@ -86,4 +86,15 @@ test('technical wins do not count towards kill team mastery', () => {
   const technical = record(50, 50).map(item => ({ ...item, result: { ...item.result, technical: true } }));
   assert.ok(playerAchievements(record(50, 50), 1).length > 0);
   assert.deepEqual(playerAchievements(technical, 1), []);
+});
+test('the 67% badge needs ten games, a win rate that reads exactly 67%, and stays afterwards', () => {
+  // Chronological outcomes; the API passes games newest first.
+  const history = outcomes => [...outcomes].map((outcome, i) => game(i + 1, { winnerId: outcome === 'W' ? 1 : 2 })).reverse();
+  assert.equal(winRateAchievement(history('WWL'), 1), null, 'two of three is too few games');
+  assert.equal(winRateAchievement(history('WWWWWWWWWW'), 1), null, 'a higher rate is not 67%');
+  assert.equal(winRateAchievement(history('WWWWWWLLLL'), 1), null);
+  const earned = winRateAchievement(history('WWWWWWWWLLLL'), 1);
+  assert.deepEqual([earned.wins, earned.games], [8, 12]);
+  assert.deepEqual(winRateAchievement(history('WWWWWWWWLLLLLLLLWW'), 1), earned, 'later games keep the badge');
+  assert.equal(winRateAchievement(history('WWWWWWWWLLLL'), 99), null);
 });

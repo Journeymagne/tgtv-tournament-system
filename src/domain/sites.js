@@ -1,5 +1,9 @@
 const SERVICE_PATHS = { home: "/", tournament: "/tournament", initiative: "/initiative", tracker: "/tracker", studio: "/studio", killzoneStudio: "/killzone-studio/", dice: "/dice", faq: "/faq", combat: "/combat", training: "/knowthykt", tierlist: "/tierlist" };
 
+// Services withdrawn from the public site for now. Their pages lead home; the
+// files, the API and saved work stay, so removing a name brings the service back.
+const HIDDEN_SERVICES = ["killzoneStudio"];
+
 function parseOrigin(value) {
   let origin;
   try { origin = new URL(String(value).trim()); } catch { throw new Error("COMPANION_ORIGIN must be a complete HTTP(S) origin"); }
@@ -23,4 +27,4 @@ function buildSites(value, aliases = "") {
   return { origin, origins, urls: Object.fromEntries(Object.entries(SERVICE_PATHS).map(([name, pathname]) => [name, new URL(pathname, origin).href])) };
 }
 
-module.exports = { buildSites, SERVICE_PATHS };
+module.exports = { buildSites, SERVICE_PATHS, HIDDEN_SERVICES };

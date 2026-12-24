@@ -6,7 +6,7 @@ const searchPages = require("../db/repositories/search-pages");
 const { catalogPage, publicPage } = require("./public-pages");
 const { SECURITY_HEADERS } = require("./io");
 const { siteOrigin } = require("./sites");
-const { SERVICE_PATHS } = require("../domain/sites");
+const { SERVICE_PATHS, HIDDEN_SERVICES } = require("../domain/sites");
 
 const dictionaries = {
   en: require("../../public/i18n/en"),
@@ -363,8 +363,8 @@ function sitemapXml(origin, tournaments, { teams = [], leagues = [] } = {}) {
   const published = tournaments.filter(t => tournamentsRepo.PUBLISHED_STATUSES.includes(t.status));
   const pageSize = require("../resources/pages").options().limit;
   const paths = [
-    ...Object.values(SERVICE_PATHS), "/faq/info", "/faq/conduct",
-    "/killzone-studio/atlas.html", "/killzone-studio/library.html", "/leagues",
+    ...Object.keys(SERVICE_PATHS).filter(name => !HIDDEN_SERVICES.includes(name)).map(name => SERVICE_PATHS[name]),
+    "/faq/info", "/faq/conduct", "/leagues",
     ...Array.from({ length: Math.max(1, Math.ceil(published.length / pageSize)) }, (_, i) => catalogPage(i + 1)),
     ...teams.map(team => "/teams/" + encodeURIComponent(team.slug)),
     ...leagues.map(league => "/leagues/" + encodeURIComponent(league.slug))

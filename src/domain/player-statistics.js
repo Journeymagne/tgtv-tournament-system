@@ -1,5 +1,6 @@
 const customTeams = require("../../public/custom-kill-teams");
 const { opsForGame, countsForTeamStatistics } = require("../../public/game-data");
+const { terrainName } = require("../../public/map-catalog");
 const { teamKey } = require("./kill-teams");
 const { realUserId, factionKey, playedTeam } = require("./kill-team-statistics");
 
@@ -55,6 +56,11 @@ function tacOpIdentity({ game, score }) {
   return { key: name, name };
 }
 
+function killzoneIdentity({ game }) {
+  const name = terrainName(game.result.killzone?.killzone);
+  return name && { key: name, name };
+}
+
 // Input holds publicly visible completed games as game views, newest first.
 // Every game counts towards the record, the streak and the rivals. Teams,
 // operations and average scores follow the site's Kill Team statistics, which
@@ -106,6 +112,7 @@ function playerStatistics(games, userId) {
     operations: { games: detailed.length, own: averages(detailed.map(row => row.own)),
       opponent: averages(detailed.map(row => row.opponent)) },
     tacOps: group(counted.map(row => ({ ...row, points: Number.isFinite(row.score.tac) ? row.score.tac : null })), tacOpIdentity),
+    killzones: group(counted, killzoneIdentity),
     rivals: rivals.filter(row => row.games >= RIVAL_MIN_GAMES)
   };
 }

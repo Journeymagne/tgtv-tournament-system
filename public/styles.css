@@ -831,11 +831,17 @@ input[type="file"]::file-selector-button {
   margin-top: 8px;
 }
 
-.sidebar-logout {
+.nav-button:is(.sidebar-logout, .sidebar-login) {
   margin-top: 16px;
   color: var(--muted);
   background: var(--panel-2);
   border: 1px solid var(--line-strong);
+}
+
+.nav-button.sidebar-login {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
 }
 
 .content {
@@ -2825,7 +2831,9 @@ tr:last-child td {
   outline-offset: 3px;
 }
 
-.technical-win-panel { margin-top: 14px; }
+.technical-win-panel { margin-bottom: 14px; }
+.technical-win-panel > summary { min-height: var(--button-height); align-content: center; font-weight: 700; cursor: pointer; }
+.technical-win-panel > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 .killzone-panel h3 {
   margin: 0 0 12px;
@@ -3739,7 +3747,7 @@ tr:last-child td {
 
   .sidebar .sidebar-close { display: flex; margin-bottom: 8px; }
 
-  .sidebar-logout {
+  .nav-button:is(.sidebar-logout, .sidebar-login) {
     margin-top: auto;
   }
 

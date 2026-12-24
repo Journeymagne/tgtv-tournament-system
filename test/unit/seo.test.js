@@ -208,8 +208,8 @@ test("the on-demand bundles are not linked from any first-paint shell", () => {
 test("sitemap lists all Companion sections once using canonical paths", () => {
   const xml = sitemapXml("https://ktcompanion.ru", []);
   const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
-  assert.deepEqual(urls, ["/", "/tournament", "/initiative", "/tracker", "/studio", "/killzone-studio/", "/dice", "/faq", "/combat", "/knowthykt", "/tierlist",
-    "/faq/info", "/faq/conduct", "/killzone-studio/atlas.html", "/killzone-studio/library.html", "/leagues", "/tournaments"].map(path => "https://ktcompanion.ru" + path));
+  assert.deepEqual(urls, ["/", "/tournament", "/initiative", "/tracker", "/studio", "/dice", "/faq", "/combat", "/knowthykt", "/tierlist",
+    "/faq/info", "/faq/conduct", "/leagues", "/tournaments"].map(path => "https://ktcompanion.ru" + path));
   assert.equal(new Set(urls).size, urls.length);
 });
 

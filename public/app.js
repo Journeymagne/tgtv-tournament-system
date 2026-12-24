@@ -4120,7 +4120,7 @@ function renderShell() {
         ${navButton("documentation", t("nav.documentation"))}
         ${state.me ? navButton("feedback", t("nav.feedback")) : ""}
         ${canOpenAdministration() ? navButton("administration", adminLabel("Администрирование", "Administration")) : ""}
-        ${state.me ? `<button class="nav-button sidebar-logout" data-logout>${t("nav.signOut")}</button>` : `<a class="nav-button" href="${escapeHtml(window.KTCompanion.loginUrl())}">${t("auth.tab.signIn")}</a>`}
+        ${state.me ? `<button class="nav-button sidebar-logout" data-logout>${t("nav.signOut")}</button>` : `<a class="nav-button sidebar-login" href="${escapeHtml(window.KTCompanion.loginUrl())}">${t("auth.tab.signIn")}</a>`}
       </aside>
       <div class="content">
         ${state.administrationContext && !["administration", "tournaments"].includes(state.view) ? `<nav class="administration-breadcrumb"><a href="/tournament#/administration/overview" data-app-link data-app-route class="text-link-button">← ${adminLabel("Администрирование", "Administration")}</a></nav>` : ""}
@@ -5148,9 +5148,14 @@ function achievementPicture(achievement) {
     : `<span class="achievement-emoji" aria-hidden="true">${escapeHtml(achievement.emoji)}</span>`;
 }
 
-function achievementCards(achievements, { compact = false, trainingTeams = [], wilsonAchievements = [], rankBadge = "", limit = Infinity, hasMore = false } = {}) {
+function achievementCards(achievements, { compact = false, trainingTeams = [], wilsonAchievements = [], winRateAchievement = null, rankBadge = "", limit = Infinity, hasMore = false } = {}) {
   const en = i18n.getLocale() === 'en';
   const cards = [
+    ...(winRateAchievement ? [winRateAchievement] : []).map(award => ({
+      name: en ? award.nameEn : award.name, emoji: award.emoji, kind: 'player',
+      description: t('achievements.winRate.description', { percent: award.percent, min: award.minGames, wins: award.wins, games: award.games }),
+      href: `/tournament#/players/${award.userId}`
+    })),
     ...wilsonAchievements.map(award => ({
       name: `${en ? award.nameEn : award.name}: ${award.team}`,
       emoji: award.emoji, kind: 'player',
@@ -5182,11 +5187,11 @@ function profileAchievementMarkup(data, compact, { limit = 5 } = {}) {
   if (compact) {
     return achievementCards(data.achievements, { compact, rankBadge: training, limit,
       hasMore: Number.isFinite(limit) && Number(data.pagination?.total || 0) > data.achievements.length,
-      trainingTeams: data.trainingTeamAchievements || [], wilsonAchievements: data.wilsonAchievements || [] });
+      trainingTeams: data.trainingTeamAchievements || [], wilsonAchievements: data.wilsonAchievements || [], winRateAchievement: data.winRateAchievement });
   }
   return training
-    + (data.achievements.length || data.wilsonAchievements?.length || data.trainingTeamAchievements?.some(course => course.earned) || !data.trainingAchievement
-      ? achievementCards(data.achievements, { compact, trainingTeams: data.trainingTeamAchievements || [], wilsonAchievements: data.wilsonAchievements || [] }) : '');
+    + (data.achievements.length || data.wilsonAchievements?.length || data.winRateAchievement || data.trainingTeamAchievements?.some(course => course.earned) || !data.trainingAchievement
+      ? achievementCards(data.achievements, { compact, trainingTeams: data.trainingTeamAchievements || [], wilsonAchievements: data.wilsonAchievements || [], winRateAchievement: data.winRateAchievement }) : '');
 }
 
 async function loadAllProfileAchievements(data, field, id, isCurrent = () => true) {
@@ -5390,7 +5395,7 @@ async function renderAchievements() {
           { id: "title", label: t("achievements.hallOfFame") }
         ], category, { publicTabs: true })}
         ${window.KTTrainingJourneyUI.achievement(data.trainingAchievement, { locale: i18n.getLocale() })}
-        ${achievementCards(data.achievements, { trainingTeams: data.trainingTeamAchievements || [], wilsonAchievements: data.wilsonAchievements || [] })}
+        ${achievementCards(data.achievements, { trainingTeams: data.trainingTeamAchievements || [], wilsonAchievements: data.wilsonAchievements || [], winRateAchievement: data.winRateAchievement })}
         ${data.pagination ? paginationMarkup("achievements",data.pagination,"achievements.pagination.items") : ""}
         ${(state.administrationContext && state.me?.isAdmin) ? `<dialog class="tiebreaker-help-dialog achievement-create" aria-labelledby="achievement-create-title" data-achievement-dialog>
           <form data-achievement-create class="tiebreaker-help-content">
@@ -5529,6 +5534,11 @@ function profileSettingsMarkup() {
           </div>
           <button class="primary-button" type="submit">${t("profile.settings.changePassword")}</button>
         </form>
+        <section class="settings-block profile-dashboard-card">
+          <h3>${t("profile.delete.title")}</h3>
+          <p class="muted">${t("profile.delete.hint")}</p>
+          <div class="row-actions"><button class="danger-button" type="button" data-profile-delete>${t("profile.delete.action")}</button></div>
+        </section>
   </div>`;
 }
 
@@ -5704,6 +5714,8 @@ function profileStatisticsMarkup(data, history, view) {
         ? t("profile.statistics.operationsHint", { counted: data.operations.games, total: data.games }) : "")}
     ${section("Tac Ops", table("tacOps", "Tac Op", data.tacOps, [
       { key: "wins", label: t("stats.column.wins"), value: row => row.wins }, { ...average, label: t("stats.column.avgVp") }]))}
+    ${section(t("profile.statistics.killzones"), table("killzones", t("games.result.killzoneLabel"), data.killzones || [], [record, average]),
+      t("profile.statistics.killzonesHint"))}
     ${section(t("profile.statistics.rivals"), table("rivals", t("games.filter.playerLabel"), data.rivals, [record, average],
       row => `<a href="/tournament#/players/${row.userId}" data-app-link data-app-route class="text-link-button inline-profile-link">${escapeHtml(row.name)}</a>`), t("profile.statistics.rivalsHint"))}`;
 }
@@ -6082,6 +6094,8 @@ function wireProfileSettings() {
     await updateProfile({ avatarData: null }, t("profile.settings.avatarRemoved"));
   });
 
+  document.querySelector("[data-profile-delete]")?.addEventListener("click", deleteOwnAccount);
+
   nameForm?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = new FormData(nameForm);
@@ -6111,6 +6125,55 @@ function wireProfileSettings() {
       newPassword: form.get("newPassword")
     }, t("profile.settings.passwordChanged"));
   });
+}
+
+// Two separate steps guard against a stray tap: a warning, then the password.
+async function deleteOwnAccount() {
+  if (!await confirmAction({ title: t("profile.delete.title"), message: t("profile.delete.warning"),
+    note: t("profile.delete.kept"), confirmLabel: t("profile.delete.continue") })) return;
+  const dialog = document.createElement("dialog");
+  dialog.className = "tiebreaker-help-dialog confirm-dialog";
+  dialog.setAttribute("aria-labelledby", "profile-delete-title");
+  dialog.innerHTML = `<form class="tiebreaker-help-content" data-profile-delete-form>
+    <div class="tiebreaker-help-header">
+      <div><h3 id="profile-delete-title">${t("profile.delete.passwordTitle")}</h3></div>
+      <button class="dialog-close-button" type="button" data-profile-delete-cancel aria-label="${t("common.close")}">&times;</button>
+    </div>
+    <p class="confirm-dialog-message">${escapeHtml(t("profile.delete.passwordHint", { name: state.me.name }))}</p>
+    <div class="field">
+      <label for="profile-delete-password">${t("profile.settings.currentPassword")}</label>
+      <input id="profile-delete-password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+    </div>
+    <p class="message" role="alert" data-profile-delete-error></p>
+    <div class="row-actions confirm-dialog-actions">
+      <button class="small-button" type="button" data-profile-delete-cancel>${t("common.cancel")}</button>
+      <button class="danger-button" type="submit" disabled>${t("profile.delete.final")}</button>
+    </div>
+  </form>`;
+  document.body.appendChild(dialog);
+  const form = dialog.querySelector("form"), submit = form.querySelector('[type="submit"]');
+  let busy = false;
+  const close = () => { if (!busy) { dialog.close(); dialog.remove(); } };
+  dialog.addEventListener("cancel", event => { event.preventDefault(); close(); });
+  for (const button of dialog.querySelectorAll("[data-profile-delete-cancel]")) button.addEventListener("click", close);
+  form.elements.password.addEventListener("input", () => { submit.disabled = busy || !form.elements.password.value; });
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (busy) return;
+    busy = submit.disabled = true;
+    try {
+      await api("/api/account/delete", { method: "POST", body: { password: form.elements.password.value } });
+      window.KTCompanion?.changed();
+      location.assign("/");
+    } catch (error) {
+      busy = submit.disabled = false;
+      const message = form.querySelector("[data-profile-delete-error]");
+      message.textContent = error.message;
+      message.classList.add("error");
+    }
+  });
+  dialog.showModal();
+  form.elements.password.focus();
 }
 
 async function compressAvatar(file) {
@@ -8061,6 +8124,7 @@ function renderResultForm(gameId, options = {}) {
           <button class="ghost-button" type="button" data-back>${t("games.result.back")}</button>
         </div>
       </div>
+      ${technicalWin ? technicalWinPanel(game.players) : ""}
       <form class="result-form" data-result-form>
         <div class="score-grid">
           ${game.players.map((player) => scoreCard(player, existingResult?.scores?.[player.id], pack, manualTournamentResult)).join("")}
@@ -8130,7 +8194,6 @@ function renderResultForm(gameId, options = {}) {
         ${debugRandomResultButtonMarkup()}
         <button class="primary-button" type="submit">${adminEdit ? t("games.result.saveAction") : t("games.result.submitAction")}</button>
       </form>
-      ${technicalWin ? technicalWinPanel(game.players) : ""}
       <div class="message" data-message></div>
     </section>
   `;
@@ -8308,16 +8371,17 @@ function tournamentScoreForPlayer(existingResult, player) {
   };
 }
 
-// Rendered outside the result form, which stays hidden while players make their
+// Rendered above the result form and outside it: the form is long on a phone and stays hidden while players make their
 // pre-match choices: a no-show must be recordable at that point.
 function technicalWinPanel(players) {
   return `
-    <section class="killzone-panel technical-win-panel" data-technical-win-panel>
-      <h3>${t("games.result.technical.title")}</h3>
+    <details class="killzone-panel technical-win-panel" data-technical-win-panel>
+      <summary>${t("games.result.technical.noShow")}</summary>
+      <p class="muted">${t("games.result.technical.hint")}</p>
       <div class="row-actions">
         ${players.map((player) => `<button class="small-button" type="button" data-technical-win="${player.id}">${escapeHtml(t("games.result.technical.action", { name: player.name }))}</button>`).join("")}
       </div>
-    </section>
+    </details>
   `;
 }
 
@@ -8343,13 +8407,15 @@ function renderTournamentResultForm(data, match, options = {}) {
   const { admin = false, publicRoute = false, returnTo = "" } = options;
   const tournament = data.tournament || {};
   const game = { ...tournamentGameLike(match), tournament };
-  if ((tournament.factionCount || 1) === 1 && !tournament.swapLimit) {
+  const technicalWin = admin || canManageTournamentUi(tournament);
+  // A player reports the kill team declared for the event, as in the bot and the
+  // Mini App. Whoever runs the event can still correct it here.
+  if (technicalWin && (tournament.factionCount || 1) === 1 && !tournament.swapLimit) {
     for (const player of game.players) {
       if (!tournament.customAllowed || !player.factions.some(KTCustomKillTeams.parse)) delete player.factions;
     }
   }
   if (game.players.length !== 2) return;
-  const technicalWin = admin || canManageTournamentUi(tournament);
   const existingResult = match.result || match.pendingResult?.result || null;
   const pack = opsForGame(tournament);
   const missionDefaults = existingResult?.killzone || match.mission || {};
@@ -8362,6 +8428,7 @@ function renderTournamentResultForm(data, match, options = {}) {
         </div>
         <button class="ghost-button" type="button" data-tournament-result-back>${t("games.result.back")}</button>
       </div>
+      ${technicalWin ? technicalWinPanel(game.players) : ""}
       <form class="result-form" data-tournament-result-form>
         ${admin ? "" : `<p class="muted">${gameResultFormHint({ ...game, sourceType: "tournament_match" })}</p>`}
         <div class="score-grid">
@@ -8431,7 +8498,6 @@ function renderTournamentResultForm(data, match, options = {}) {
         ${debugRandomResultButtonMarkup()}
         <button class="primary-button" type="submit">${admin ? t("tournaments.result.completeMatch") : t("games.result.submitAction")}</button>
       </form>
-      ${technicalWin ? technicalWinPanel(game.players) : ""}
       <div class="message" data-message></div>
     </section>
   `;

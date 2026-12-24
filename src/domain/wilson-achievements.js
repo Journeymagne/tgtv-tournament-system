@@ -34,4 +34,25 @@ function playerAchievements(games, userId) {
   });
 }
 
-module.exports = { TIERS, playerAchievements };
+const WIN_RATE = { percent: 67, minGames: 10, name: '67%', nameEn: '67%', emoji: '🎯' };
+
+// Awarded for the game after which the win rate over all public results reads
+// exactly 67%, the way the profile shows it. Later games do not take it away,
+// but correcting an old result recounts it like the badges above.
+// Input is newest first, as in the profile statistics.
+function winRateAchievement(games, userId) {
+  let played = 0, wins = 0;
+  for (const game of [...games].reverse()) {
+    if (game.status !== 'completed' || !game.result) continue;
+    const player = game.players?.find(item => realUserId(item, game) === userId);
+    if (!player) continue;
+    played++;
+    if (Number(game.result.winnerId) === Number(player.id)) wins++;
+    if (played >= WIN_RATE.minGames && Math.round(wins / played * 100) === WIN_RATE.percent) {
+      return { key: 'win-rate-67', ...WIN_RATE, wins, games: played, automatic: true, kind: 'player', userId };
+    }
+  }
+  return null;
+}
+
+module.exports = { TIERS, WIN_RATE, playerAchievements, winRateAchievement };
