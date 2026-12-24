@@ -121,9 +121,9 @@ const KTSeasonHistory = (() => {
       ["rank", t("Место", "Rank"), "#"],
       ["name", team ? t("Команда", "Team") : t("Игрок", "Player")],
       ["games", t("Игр", "Games")],
-      ["wins", t("Победы", "Wins"), t("В", "W")],
-      ["losses", t("Поражения", "Losses"), t("П", "L")],
-      ["draws", t("Ничьи", "Draws"), t("Н", "D")],
+      ["wins", t("Победы", "Wins"), "W"],
+      ["losses", t("Поражения", "Losses"), "L"],
+      ["draws", t("Ничьи", "Draws"), "D"],
       ["winRate", t("Винрейт", "Win rate")],
       ["end", "Elo"]
     ];
@@ -146,7 +146,7 @@ const KTSeasonHistory = (() => {
             <span class="leaderboard-avatar">${avatar}</span><span>${esc(r.name)}</span>
           </a>
           <small>${t("Игр", "Games")} · ${r.games}</small>
-          <small>${t("В", "W")} ${r.wins} · ${t("П", "L")} ${r.losses} · ${t("Н", "D")} ${r.draws}</small></td>
+          <small>W ${r.wins} · L ${r.losses} · D ${r.draws}</small></td>
           <td class="season-extra">${r.games}</td><td class="season-extra">${r.wins}</td>
           <td class="season-extra">${r.losses}</td><td class="season-extra">${r.draws}</td>
           <td>${rate}%</td><td><strong>${r.end ?? r.rating}</strong></td></tr>`;

@@ -2,6 +2,10 @@
 
 KT Companion release history, newest first.
 
+## 1.10.40 - 24 December 2026
+
+- The Russian version now uses W, D and L for wins, draws and losses in profile statistics, tournament standings, ratings and team pages, like the English one.
+
 ## 1.10.39 - 24 December 2026
 
 - Player profiles have a "Personal stats" tab, visible to everyone. It shows the average score, best win streak, recent games, Elo graph, the player's kill teams, results against kill teams, points by operation, Tac Ops and frequent opponents, with venue and season filters.
