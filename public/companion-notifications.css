@@ -12,7 +12,7 @@
 .shared-notification-popup a.unread{border-left:3px solid var(--accent);background:rgb(var(--accent-rgb)/.08)}.shared-notification-popup a span,.shared-notification-popup small{font-size:12px;color:var(--muted)}.shared-notification-popup p:empty{display:none}.shared-notifications[hidden]{display:none}
 @media(max-width:600px){:root .shared-notifications{position:static}.shared-notification-popup{position:fixed;top:var(--companion-bar-height,80px);right:14px;box-sizing:border-box}}
 
-.shared-notification-popup { overscroll-behavior: contain; overflow-wrap: anywhere; }
+.shared-notification-popup { overscroll-behavior: contain; overflow-wrap: anywhere; touch-action: pan-y pinch-zoom; }
 @media (max-width: 600px), (max-height: 500px) {
   /* The panel covers the page here: a tap beside it only closes it and never reaches a link below. */
   .shared-notification-backdrop { position: fixed; inset: 0; z-index: 999; display: block; background: var(--overlay); touch-action: none; }

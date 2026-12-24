@@ -1283,7 +1283,9 @@ function wireNotificationControl() {
     if (state.notificationsOpen) await loadNotifications();
   });
   document.querySelector("[data-notification-backdrop]")?.addEventListener("click", () => closeNotifications());
-  document.querySelector("[data-notification-panel]")?.addEventListener("click", async (event) => {
+  const panel = document.querySelector("[data-notification-panel]");
+  if (panel) window.KTCompanion?.swipeToClose?.(panel, () => closeNotifications({ restoreFocus: true }));
+  panel?.addEventListener("click", async (event) => {
     if (event.target.closest("[data-notification-close]")) {
       closeNotifications({ restoreFocus: true });
       return;
