@@ -76,7 +76,7 @@
   .tournament-results { padding-top: 18px; }
   .tournament-result-podium { grid-template-columns: 1fr; gap: 12px; }
   .tournament-result-champion { min-height: 270px; padding: 20px; }
-  .tournament-result-champion h3 { font-size: 42px; }
+  .tournament-result-champion h3 { font-size: clamp(26px, 8.6vw, 42px); }
   .tournament-result-runners { grid-template-columns: 1fr; gap: 12px; }
   .tournament-result-personal { flex-wrap: wrap; gap: 14px; padding: 20px; }
   .tournament-result-personal > div:nth-child(2) { flex: 1; }
@@ -90,4 +90,14 @@
   .tournament-result-table th:last-child, .tournament-result-table td:last-child { width: 69px; font-size: 9px; }
   .tournament-results-toolbar { flex-wrap: wrap; margin-bottom: 24px; }
   .tournament-completion-banner { padding: 20px; }
+}
+
+@media (max-width: 600px) {
+  .tournament-result-card-heading > span,
+  .tournament-result-runner .tournament-result-card-heading > span,
+  .tournament-result-runner .tournament-result-card-footer,
+  .tournament-result-personal .tournament-result-eyebrow,
+  .tournament-result-table thead th,
+  .tournament-result-table th:last-child,
+  .tournament-result-table td:last-child { font-size: 11px; }
 }

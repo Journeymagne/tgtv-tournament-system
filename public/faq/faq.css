@@ -83,6 +83,17 @@ body[data-companion-section="faq"] .companion-utility .companion-theme-button[ar
 .info-section>footer { margin-top:30px; padding-top:18px; border-top:1px solid var(--line); font-size:12px; }
 .info-section>footer a { text-decoration:none; }
 @media(max-width:550px) { .info-section>header { flex-direction:column; gap:12px; } .info-section>header h3 { font-size:20px; } .info-body>p:first-child { padding-left:14px; font-size:14px; } }
+/* Captions, tags and tabs stay readable on a phone. */
+@media (max-width: 800px) {
+  :root body[data-companion-section="faq"] :is(.eyebrow, .ruling-badge, .record-number, .tag, .source-link, .comment-date, #result-count, .workspace-tabs span) { font-size: 11px; }
+  .card-tags { align-items: center; }
+  .faq-card .card-footer { flex-wrap: wrap; }
+  .faq-card .source-link { display: inline-flex; align-items: center; min-height: 44px; }
+  :root .faq-page :is(.workspace-tabs > :is(a, button), .text-link, .conduct-source, .card-footer button) { font-size: 13px; }
+  .workspace-tabs > :is(a, button) { min-width: 44px; min-height: 44px; }
+  :is(.text-link, .conduct-source, .conduct-outline nav a) { display: inline-flex; align-items: center; min-height: 44px; }
+}
+
 /* Touch controls keep the existing card composition, with a reachable hit area. */
 @media (max-width: 900px), (pointer: coarse) {
   :root .bookmark, :root .edit-card, :root .icon-button, :root .card-footer button { min-width: 44px; min-height: 44px; }

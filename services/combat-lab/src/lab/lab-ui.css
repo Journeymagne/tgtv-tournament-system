@@ -149,3 +149,13 @@
 .lab-shell .form-check-label{color:var(--muted)}
 
 :root .lab-shell .lab-button { min-height:var(--button-height); padding:var(--button-padding); font:var(--button-font-weight) var(--button-font-size)/var(--button-line-height) var(--font-ui); border-radius:var(--button-radius); }
+
+/* Phone captions keep a readable size, and long button labels may take two lines. */
+@media(max-width:680px){
+ :root .lab-shell :is(.eyebrow,.lab-toolbar-hint,.lab-run-context,.lab-run-context small,.calculation-label,.IncDec-label,.lab-panel-heading small,summary){font-size:11px}
+}
+@media(max-width:360px){
+ :root .lab-shell .lab-button{white-space:normal;--button-padding:0 8px;gap:8px}
+ .lab-panel-heading>div{flex-wrap:wrap}
+ .situation-actions{flex-direction:row}
+}
