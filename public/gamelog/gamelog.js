@@ -27,7 +27,7 @@
     opsEmpty: ["Пока нет игр с разбивкой очков.", "No games with a point breakdown yet."], primary: ["Primary", "Primary"], primaryPoints: ["Бонус Primary", "Primary bonus"], opScale: ["Средние очки из {max}. Сначала самые частые.", "Average points out of {max}. Most played first."],
     gamesShort: ["Игр: {count} · W: {wins}", "Games: {count} · W: {wins}"], tableEmpty: ["Пока недостаточно данных.", "Not enough data yet."],
     close: ["Закрыть", "Close"], total: ["Итог", "Total"], you: ["Вы", "You"], tournamentName: ["Турнир", "Tournament"], round: ["раунд {round}", "round {round}"], layout: ["схема {layout}", "layout {layout}"], pack: ["Набор", "Pack"], onlyTotal: ["Для этой игры сохранён только итоговый счёт.", "Only the final score is recorded for this game."],
-    note: ["Заметка", "Note"], noteHint: ["Заметку видите только вы.", "Only you can see this note."], saveNote: ["Сохранить заметку", "Save note"], noteSaved: ["Заметка сохранена.", "Note saved."],
+    note: ["Заметка", "Note"], noteHint: ["Заметку видите только вы.", "Only you can see this note."], teamHint: ["В турнире команда не записана. Ваш выбор виден только в журнале и попадает в его статистику.", "The tournament has no kill team for this game. Your choice is visible and counted only in this log."],
     edit: ["Изменить", "Edit"], remove: ["Удалить", "Delete"], confirmRemove: ["Удалить навсегда", "Delete for good"], removed: ["Игра удалена.", "Game deleted."],
     formAdd: ["Новая игра", "New game"], formEdit: ["Изменить игру", "Edit game"], formHint: ["Добавленные вручную игры видите только вы. На Elo они не влияют.", "Only you can see games added by hand. They do not affect Elo."],
     playedOn: ["Дата игры", "Date played"], approvedOps: ["Approved Ops", "Approved Ops"], ownTeam: ["Ваш киллтим", "Your kill team"], opponentTeam: ["Киллтим соперника", "Opponent's kill team"], opponentName: ["Имя соперника", "Opponent's name"], killzone: ["Карта", "Map"], notChosen: ["Не указано", "Not specified"], chooseTeam: ["Выберите команду", "Choose a team"],
@@ -200,9 +200,11 @@
   }
 
   const dialogHeader = (id, title, subtitle) => `<header><div><h2 id="${id}">${esc(title)}</h2><p>${esc(subtitle)}</p></div><button type="button" class="gl-action gl-close" data-close aria-label="${esc(t("close"))}">×</button></header>`;
-  function openGame(id) {
+  const teamField = (id, name, label, selected, required) => `<div class="gl-field"><label for="${id}">${esc(label)}</label><team-picker><select id="${id}" name="${name}" ${required ? "required" : ""}>${option("", t(required ? "chooseTeam" : "notChosen"), selected || "")}${state.catalog.teams.map(item => option(item, item, selected)).join("")}</select></team-picker></div>`;
+  async function openGame(id) {
     const game = state.data.games.find(item => item.id === id), dialog = $("game-dialog");
     if (!game) return;
+    if (game.teamEditable) try { state.catalog ||= await api("/catalog"); } catch (error) { toast(explain(error)); return; }
     dialog.dataset.game = id;
     const detailed = [game.own, game.other].some(side => side.crit != null), cell = value => value ?? "—";
     const name = side => side.primaryOp ? ` (${OP_NAMES[side.primaryOp]})` : "";
@@ -221,7 +223,7 @@
       ${game.technical ? `<p class="gl-hint">${esc(t("technical"))}</p>` : detailed ? "" : `<p class="gl-hint">${esc(t("onlyTotal"))}</p>`}
       <dl class="gl-facts">${facts.map(([label, value]) => `<dt>${esc(label)}</dt><dd>${value}</dd>`).join("")}</dl>` +
       (game.manualId ? `${game.note ? `<p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(game.note)}</p>` : ""}<p class="gl-error" data-error role="alert"></p><div class="gl-footer"><button type="button" class="gl-action gl-danger gl-start" data-remove>${esc(t("remove"))}</button><button type="button" class="gl-action gl-primary" data-edit>${esc(t("edit"))}</button></div>`
-        : `<label class="gl-field">${esc(t("note"))}<textarea data-note maxlength="2000">${esc(game.note)}</textarea></label><p class="gl-hint">${esc(t("noteHint"))}</p><p class="gl-error" data-error role="alert"></p><div class="gl-footer"><button type="button" class="gl-action gl-primary" data-save-note>${esc(t("saveNote"))}</button></div>`);
+        : `${game.teamEditable ? teamField("game-team", "team", t("ownTeam"), game.teamKey) + `<p class="gl-hint">${esc(t("teamHint"))}</p>` : ""}<label class="gl-field">${esc(t("note"))}<textarea data-note maxlength="2000">${esc(game.note)}</textarea></label><p class="gl-hint">${esc(t("noteHint"))}</p><p class="gl-error" data-error role="alert"></p><div class="gl-footer"><button type="button" class="gl-action gl-primary" data-save-note>${esc(t("save"))}</button></div>`);
     if (!dialog.open) dialog.showModal();
   }
 
@@ -243,7 +245,7 @@
     // A saved game keeps a map that has since left the list.
     const maps = game?.killzone && !killzones.includes(game.killzone) ? [game.killzone, ...killzones] : killzones;
     const select = (name, label, options, attributes = "") => `<label class="gl-field">${esc(label)}<select name="${name}" ${attributes}>${options}</select></label>`;
-    const team = (name, label, selected) => `<div class="gl-field"><label for="form-${name}">${esc(label)}</label><team-picker><select id="form-${name}" name="${name}" required>${option("", t("chooseTeam"), selected || "")}${teams.map(item => option(item, item, selected)).join("")}</select></team-picker></div>`;
+    const team = (name, label, selected) => teamField("form-" + name, name, label, selected, true);
     const points = (name, label, value, max) => `<div class="gl-field"><label for="form-${name}">${esc(label)}</label><score-stepper><input id="form-${name}" name="${name}" type="number" inputmode="numeric" min="0" max="${max}" step="1" required value="${value ?? 0}"></score-stepper></div>`;
     dialog.dataset.game = game?.id || "";
     dialog.innerHTML = dialogHeader("form-title", t(game ? "formEdit" : "formAdd"), t("formHint")) + `<form class="gl-form">
@@ -315,9 +317,9 @@
     if (!button || !game) return;
     if (button.matches("[data-edit]")) { dialog.close(); void openForm(game); }
     if (button.matches("[data-save-note]")) {
-      const note = dialog.querySelector("[data-note]").value;
-      const saved = await act(dialog, () => api(`/games/${game.gameId}/note`, { method: "PUT", body: { note } }));
-      if (saved) { game.note = saved.note; dialog.close(); renderGames(); toast(t("noteSaved")); }
+      const body = { note: dialog.querySelector("[data-note]").value, ...(game.teamEditable && { team: $("game-team").value }) };
+      const saved = await act(dialog, () => api(`/games/${game.gameId}/note`, { method: "PUT", body }));
+      if (saved) { dialog.close(); toast(t("saved")); await load(); }
     }
     if (button.matches("[data-remove]")) {
       if (!button.dataset.confirmed) { button.dataset.confirmed = "true"; button.textContent = t("confirmRemove"); return; }

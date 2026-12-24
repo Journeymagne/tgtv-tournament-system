@@ -23,6 +23,7 @@
       if (refresh || !view.data) tasks.push(api("/gamelog").then(data => { view.data = data; }));
       if (isForm(path) && !view.catalog) tasks.push(api("/gamelog/catalog").then(data => { view.catalog = data; }));
       await Promise.all(tasks);
+      if (find(path[0])?.teamEditable && !view.catalog) view.catalog = await api("/gamelog/catalog");
     }
 
     function listScreen() {
@@ -44,6 +45,8 @@
 
     const missing = () => heading(tr("Журнал игр")) + empty(tr("Игра не найдена"), tr("Возможно, её удалили или результат отменён."), `<a class="secondary" href="#log">${tr("К журналу")}</a>`, "log");
 
+    const teamPicker = (name, label, selected, required) => `<label class="picker">${label}<team-picker><select name="${name}"${required ? " required" : ""}>${option("", tr(required ? "Найти киллтим" : "Не указано"), selected || "")}${view.catalog.teams.map(item => option(item, item, selected)).join("")}</select></team-picker></label>`;
+
     function gameScreen(id) {
       const game = find(id);
       if (!game) return missing();
@@ -64,8 +67,8 @@
         <dl class="match-facts log-facts">${facts.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl>` +
         (game.manualId ? `${game.note ? `<section class="card log-note">${esc(game.note)}</section>` : ""}<p class="notice error" data-log-error role="alert" hidden></p>
           <div class="actions log-actions"><a class="primary" href="#log/${esc(game.id)}/edit">${tr("Изменить")}</a><button type="button" class="danger" data-log-remove="${esc(game.id)}">${tr("Удалить")}</button><a class="secondary" href="#log">${tr("К журналу")}</a></div>`
-          : `<form class="card" data-log-form="note" data-game="${esc(game.id)}"><label class="log-field">${tr("Заметка")}<textarea name="note" maxlength="2000">${esc(game.note)}</textarea></label><p class="subtle">${tr("Заметку видите только вы.")}</p>
-          <p class="notice error" data-log-error role="alert" hidden></p><div class="actions"><button type="submit" class="primary">${tr("Сохранить заметку")}</button><a class="secondary" href="#log">${tr("К журналу")}</a></div></form>`);
+          : `<form class="card" data-log-form="note" data-game="${esc(game.id)}">${game.teamEditable ? teamPicker("team", tr("Ваш киллтим"), game.teamKey) + `<p class="subtle">${tr("В турнире команда не записана. Ваш выбор виден только в журнале и попадает в его статистику.")}</p>` : ""}<label class="log-field">${tr("Заметка")}<textarea name="note" maxlength="2000">${esc(game.note)}</textarea></label><p class="subtle">${tr("Заметку видите только вы.")}</p>
+          <p class="notice error" data-log-error role="alert" hidden></p><div class="actions"><button type="submit" class="primary">${tr("Сохранить")}</button><a class="secondary" href="#log">${tr("К журналу")}</a></div></form>`);
     }
 
     const today = () => { const now = new Date(); return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(part => String(part).padStart(2, "0")).join("-"); };
@@ -77,7 +80,7 @@
       // A saved game keeps a map that has since left the list.
       const maps = game?.killzone && !killzones.includes(game.killzone) ? [game.killzone, ...killzones] : killzones;
       const blank = selected => option("", tr("Не указано"), selected || "");
-      const team = (name, label, selected) => `<label class="picker">${label}<team-picker><select name="${name}" required>${option("", tr("Найти киллтим"), selected || "")}${teams.map(item => option(item, item, selected)).join("")}</select></team-picker></label>`;
+      const team = (name, label, selected) => teamPicker(name, label, selected, true);
       const points = (name, label, value, max) => `<div><label for="log-${name}">${label}</label><score-stepper><input id="log-${name}" name="${name}" type="number" inputmode="numeric" min="0" max="${max}" step="1" required value="${value ?? 0}"></score-stepper></div>`;
       const ops = (name, selected) => blank(selected) + pack[name + "Options"].map(item => option(item, item, selected)).join("");
       return heading(game ? tr("Изменить игру") : tr("Новая игра")) + `<form class="card" data-log-form="game" data-game="${esc(game?.id || "")}">
@@ -125,7 +128,7 @@
     function request(form) {
       const values = Object.fromEntries(new FormData(form)), game = find(form.dataset.game);
       if (form.dataset.logForm === "note") return api(`/gamelog/games/${game.gameId}/note`, values, "PUT")
-        .then(() => done("#log/" + game.id, tr("Заметка сохранена")));
+        .then(() => done("#log/" + game.id, tr("Изменения сохранены")));
       for (const key of [...OPS, "opponentScore"]) values[key] = Number(values[key]);
       if (game) return api("/gamelog/manual/" + game.manualId, { ...values, revision: game.revision }, "PATCH")
         .then(() => done("#log/" + game.id, tr("Изменения сохранены")));

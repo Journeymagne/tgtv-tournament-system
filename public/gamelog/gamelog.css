@@ -106,3 +106,4 @@ body[data-companion-section="gamelog"]{margin:0;min-width:320px}
   #summary .kt-metric-strip dd{white-space:nowrap}
   #summary .kt-metric-strip .kt-metric-note{white-space:normal}
 }
+#game-dialog .gl-hint + .gl-field { margin-top: 14px; }

@@ -8,7 +8,7 @@ const TABLES = {
   knowthykt: ['training_profiles','training_sessions'],
   // Created directly in migration 087; no historical public tables to relocate in 058.
   tierlists: [],
-  // Created directly in migration 213.
+  // Created directly in migration 216.
   gamelog: []
 };
 const SCHEMAS = Object.keys(TABLES);

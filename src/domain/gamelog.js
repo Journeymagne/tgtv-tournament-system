@@ -28,17 +28,26 @@ const rounded = value => Math.round(value * 10) / 10;
 const companionTeam = (row, key, faction, registered) => ({ faction: faction || registered || "",
   teamFromRegistration: Boolean(registered && !faction && !scoreTeam(row.result.scores?.[key] || {})) });
 
+// The player may name the own team only where the tournament system has none.
+// The entry stays in the private log and never reaches the public profile.
+function ownTeam(row) {
+  const team = companionTeam(row, row.own_key, row.own_faction, row.own_registered_team);
+  const editable = !team.faction && !scoreTeam(row.result.scores?.[row.own_key] || {});
+  return { editable, team: editable && row.entered_team ? { ...team, faction: row.entered_team } : team };
+}
+
 // Both sources become the game view that the profile statistics already read.
 function companionGame(row) {
+  const own = ownTeam(row);
   return {
+    teamEditable: own.editable,
     id: "c" + row.game_id, gameId: row.game_id, sourceType: row.source_type, venueMode: row.venue_mode,
     status: "completed", submittedAt: row.played_at.toISOString(), approvedOpsId: row.approved_ops_id,
     result: row.result, note: row.note || "",
     tournament: row.tournament_id ? { id: row.tournament_id, slug: row.tournament_slug, name: row.tournament_name,
       round: row.round_number } : null,
     players: [
-      { id: row.own_key, userId: row.user_id,
-        ...companionTeam(row, row.own_key, row.own_faction, row.own_registered_team) },
+      { id: row.own_key, userId: row.user_id, ...own.team },
       ...(row.opponent_key == null ? [] : [{ id: row.opponent_key, userId: row.opponent_user_id,
         hasProfile: Boolean(row.opponent_user_id), name: row.opponent_name || "",
         ...companionTeam(row, row.opponent_key, row.opponent_faction, row.opponent_registered_team) }])
@@ -76,8 +85,10 @@ function text(value, label, max, { multiline = false } = {}) {
 }
 
 function note(body) {
-  if (!object(body) || Object.keys(body).some(key => key !== "note")) bad("Некорректная заметка.");
-  return text(body.note, "Заметка", MAX_NOTE, { multiline: true });
+  if (!object(body) || Object.keys(body).some(key => !["note", "team"].includes(key))) bad("Некорректная заметка.");
+  return { note: text(body.note, "Заметка", MAX_NOTE, { multiline: true }),
+    // Without the field the saved team stays, an empty value clears it.
+    ...(body.team === undefined ? {} : { team: body.team === "" ? "" : requireKillTeam(body.team) }) };
 }
 
 function playedDay(value, now) {
@@ -169,7 +180,7 @@ function entry(row, userId) {
     killzone: editionName(game.result.killzone?.killzone || ""), layout: game.result.killzone?.layout || null,
     critOp: game.result.killzone?.critOp || "", tournament: game.tournament, note: game.note,
     ...(game.manualId ? { manualId: game.manualId, revision: game.revision, playedOn: game.playedOn,
-      opponentTeamKey: factionKey(opponentTeam) } : { gameId: game.gameId })
+      opponentTeamKey: factionKey(opponentTeam) } : { gameId: game.gameId, teamEditable: game.teamEditable })
   };
 }
 

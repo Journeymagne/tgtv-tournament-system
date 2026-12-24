@@ -210,7 +210,8 @@ const MIGRATIONS = [
   require("./migrations/210_result_letters_release_notes"),
   require("./migrations/211_phone_statistics_release_notes"),
   require("./migrations/212_profile_archive_release_notes"),
-  require("./migrations/213_game_log")
+  require("./migrations/213_guest_leaderboard_release_notes"),
+  require("./migrations/216_game_log")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `

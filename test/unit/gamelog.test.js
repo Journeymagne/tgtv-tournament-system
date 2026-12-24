@@ -75,8 +75,10 @@ test('manual game fields are validated and unknown fields are rejected', () => {
     { opponentName: 'x'.repeat(81) }, { revision: 1 }]) invalid(check(overrides));
   invalid(() => domain.manualPayload(body(), { now, update: true }));
   assert.equal(domain.manualPayload(body({ revision: 2 }), { now, update: true }).revision, 2);
-  assert.equal(domain.note({ note: ' line\r\nnext ' }), 'line\nnext');
+  assert.equal(domain.note({ note: ' line\r\nnext ' }).note, 'line\nnext');
   invalid(() => domain.note({ note: 'ok', gameId: 1 }));
+  assert.deepEqual(domain.note({ note: '', team: '' }), { note: '', team: '' });
+  for (const team of ['No such team', null, 1]) invalid(() => domain.note({ note: '', team }));
 });
 
 test('writes require the account, the session token and the same origin', () => {

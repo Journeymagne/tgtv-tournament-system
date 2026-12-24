@@ -8,22 +8,20 @@ const COLUMNS = ["played_on", "venue_mode", "approved_ops_id", "team", "opponent
 const values = game => [game.playedOn, game.venueMode, game.approvedOpsId, game.team, game.opponentTeam, game.opponentName,
   game.killzone, game.critOp, game.tacOp, game.crit, game.tac, game.kill, game.primary, game.opponentScore, game.note];
 
-async function companionGames(client, userId) {
-  return (await client.query(`SELECT log.*, saved.note FROM tournaments.game_log_games log
+async function companionGames(client, userId, gameId = null) {
+  return (await client.query(`SELECT log.*, saved.note, saved.team AS entered_team FROM tournaments.game_log_games log
     LEFT JOIN gamelog.game_notes saved ON saved.user_id = log.user_id AND saved.game_id = log.game_id
-    WHERE log.user_id = $1 ORDER BY log.played_at DESC, log.game_id DESC`, [userId])).rows;
+    WHERE log.user_id = $1 AND ($2::INTEGER IS NULL OR log.game_id = $2)
+    ORDER BY log.played_at DESC, log.game_id DESC`, [userId, gameId])).rows;
 }
 async function manualGames(client, userId) {
   return (await client.query(`SELECT ${FIELDS} FROM gamelog.manual_games WHERE user_id = $1
     ORDER BY played_on DESC, created_at DESC, id`, [userId])).rows;
 }
-async function hasCompanionGame(client, userId, gameId) {
-  return (await client.query("SELECT 1 FROM tournaments.game_log_games WHERE user_id = $1 AND game_id = $2", [userId, gameId])).rowCount > 0;
-}
-async function saveNote(client, userId, gameId, note) {
-  if (!note) await client.query("DELETE FROM gamelog.game_notes WHERE user_id = $1 AND game_id = $2", [userId, gameId]);
-  else await client.query(`INSERT INTO gamelog.game_notes (user_id, game_id, note) VALUES ($1, $2, $3)
-    ON CONFLICT (user_id, game_id) DO UPDATE SET note = EXCLUDED.note, updated_at = NOW()`, [userId, gameId, note]);
+async function saveNote(client, userId, gameId, { note, team }) {
+  if (!note && !team) await client.query("DELETE FROM gamelog.game_notes WHERE user_id = $1 AND game_id = $2", [userId, gameId]);
+  else await client.query(`INSERT INTO gamelog.game_notes (user_id, game_id, note, team) VALUES ($1, $2, $3, $4)
+    ON CONFLICT (user_id, game_id) DO UPDATE SET note = EXCLUDED.note, team = EXCLUDED.team, updated_at = NOW()`, [userId, gameId, note, team]);
 }
 async function create(client, userId, game) {
   // Caller supplies a transaction; the lock covers only this account's limit.
@@ -46,4 +44,4 @@ async function remove(client, userId, id, revision) {
 async function exists(client, userId, id) {
   return (await client.query("SELECT 1 FROM gamelog.manual_games WHERE id = $1 AND user_id = $2", [id, userId])).rowCount > 0;
 }
-module.exports = { companionGames, manualGames, hasCompanionGame, saveNote, create, update, remove, exists };
+module.exports = { companionGames, manualGames, saveNote, create, update, remove, exists };

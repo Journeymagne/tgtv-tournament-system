@@ -1,5 +1,5 @@
 module.exports = {
-  version: 213,
+  version: 216,
   name: "game_log",
   async up(client) {
     await client.query(`
@@ -76,14 +76,18 @@ module.exports = {
       );
       CREATE INDEX manual_games_user_played_idx ON gamelog.manual_games (user_id, played_on DESC);
 
-      -- game_id has no foreign key on purpose: the tournament system may clear
-      -- its games without asking this service, and such a note is never shown.
+      -- What a player adds to a Companion game: a note, and the own kill team
+      -- when neither the result nor the registration has one. game_id has no
+      -- foreign key on purpose: the tournament system may clear its games
+      -- without asking this service, and such a row is never shown.
       CREATE TABLE gamelog.game_notes (
         user_id INTEGER NOT NULL REFERENCES accounts.users(id) ON DELETE CASCADE,
         game_id INTEGER NOT NULL,
-        note TEXT NOT NULL CHECK (char_length(note) BETWEEN 1 AND 2000),
+        note TEXT NOT NULL DEFAULT '' CHECK (char_length(note) <= 2000),
+        team TEXT NOT NULL DEFAULT '',
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        PRIMARY KEY (user_id, game_id)
+        PRIMARY KEY (user_id, game_id),
+        CHECK (note <> '' OR team <> '')
       );
     `);
   }

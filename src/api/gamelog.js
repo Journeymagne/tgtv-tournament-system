@@ -42,9 +42,12 @@ async function readLog(client, userId, selected = {}) {
 async function saveNote(ctx) {
   const gameId = requirePositiveIntId(ctx.params.id, 404, "Игра не найдена.");
   const value = domain.note(ctx.body);
-  if (gameId > 2147483647 || !await store.hasCompanionGame(ctx.client, ctx.user.id, gameId)) throw new HttpError(404, "Игра не найдена.");
-  await store.saveNote(ctx.client, ctx.user.id, gameId, value);
-  return { note: value };
+  const [row] = gameId > 2147483647 ? [] : await store.companionGames(ctx.client, ctx.user.id, gameId);
+  if (!row) throw new HttpError(404, "Игра не найдена.");
+  if (value.team && !domain.companionGame(row).teamEditable) throw new HttpError(409, "Киллтим этой игры уже записан в турнире. Обновите журнал.");
+  const saved = { note: value.note, team: value.team ?? row.entered_team ?? "" };
+  await store.saveNote(ctx.client, ctx.user.id, gameId, saved);
+  return saved;
 }
 async function createManual(ctx) {
   return { id: await store.create(ctx.client, ctx.user.id, domain.manualPayload(ctx.body)) };

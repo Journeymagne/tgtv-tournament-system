@@ -189,6 +189,9 @@ dialog .actions { justify-content: flex-end; }
 .log-score[data-outcome="losses"] small { color: var(--danger); }
 .log-facts { margin-top: 0; }
 .log-facts > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.log-points { table-layout: fixed; }
+.log-points th:first-child { width: 72px; }
+.log-points :is(th, td) { padding-inline: 6px; }
 .log-points td:first-child { white-space: nowrap; }
 .log-facts dt { color: var(--muted); font-size: 11px; margin-bottom: 4px; }
 .log-facts dd { margin: 0; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }

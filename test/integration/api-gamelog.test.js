@@ -114,6 +114,31 @@ test("a finished tournament gives its registered team to games without one, in t
   assert.deepEqual(await teams(alpha), []);
 });
 
+test("a player names the own team only where the tournament has none, and only the log shows it", async () => {
+  const id = await played("2026-12-10T00:00:00Z"), save = (body, owner = alpha) => tx(() => api.note(context(owner, body, id)));
+  await assert.rejects(save({ note: "", team: "Kommandos" }), { status: 409 }, "a saved team cannot be replaced");
+  await client.query("UPDATE games SET result = result #- ARRAY['scores', $2, 'faction'] WHERE id = $1", [id, String(alpha.id)]);
+  await client.query("UPDATE game_participants SET faction_snapshot = '' WHERE game_id = $1", [id]);
+  const shown = async (owner = alpha) => { const { games: [game], statistics } = await log(owner); return [game.team, game.teamEditable, game.note, statistics.teams.length]; };
+  assert.deepEqual(await shown(), ["", true, "", 0]);
+  await assert.rejects(save({ note: "", team: "Unknown" }), { status: 400 });
+  await assert.rejects(save({ note: "", team: "Kommandos" }, await user("Outsider")), { status: 404 });
+  await save({ note: "", team: "Kommandos" });
+  assert.deepEqual(await shown(), ["Kommandos", true, "", 1]);
+  assert.equal((await log(alpha, "team=" + encodeURIComponent((await log()).games[0].teamKey))).games.length, 1);
+  assert.equal((await log(beta)).games[0].opponentTeam, "", "the opponent does not see the private entry");
+  const publicTeams = async () => { const view = await profile.get({ client, params: { id: String(alpha.id) }, query: new URLSearchParams() }); return (view.body ?? view).teams; };
+  assert.deepEqual(await publicTeams(), []);
+  await save({ note: "Lost the centre" });
+  assert.deepEqual(await shown(), ["Kommandos", true, "Lost the centre", 1], "a note alone keeps the team");
+  await client.query("UPDATE games SET result = jsonb_set(result, ARRAY['scores', $2, 'faction'], '\"Kasrkin\"') WHERE id = $1", [id, String(alpha.id)]);
+  assert.deepEqual(await shown(), ["Kasrkin", false, "Lost the centre", 1], "the tournament record wins");
+  await client.query("UPDATE games SET result = result #- ARRAY['scores', $2, 'faction'] WHERE id = $1", [id, String(alpha.id)]);
+  await save({ note: "", team: "" });
+  assert.deepEqual(await shown(), ["", true, "", 0]);
+  assert.equal((await client.query("SELECT 1 FROM gamelog.game_notes")).rowCount, 0);
+});
+
 test("a manual game is private, changes only its owner's log and keeps Elo", async () => {
   const { body: { id } } = await tx(() => api.create(context(alpha, manual())));
   const [game] = (await log()).games;
