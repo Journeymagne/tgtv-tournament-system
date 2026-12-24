@@ -2558,6 +2558,13 @@ tr:last-child td {
 :is(.leaderboard-table, .teams-leaderboard-table) {
   --table-rank-width: 72px;
 }
+.leaderboard-table {
+  --table-name-min-width: 140px;
+  min-width: calc(var(--table-rank-width) + var(--table-name-min-width) + var(--table-rating-width));
+}
+.teams-leaderboard-table {
+  min-width: calc(var(--table-rank-width) + var(--table-name-min-width) + var(--table-number-width) + var(--table-rating-width));
+}
 .admin-teams-table {
   min-width: calc(var(--table-name-min-width) + var(--table-text-width) + var(--table-number-width) + 2 * var(--table-rating-width));
 }
@@ -2583,6 +2590,7 @@ tr:last-child td {
 }
 :is(.statistics-table, .individual-standings-table, .team-standings-table, .team-individual-standings-table) th { height: 72px; }
 
+.leaderboard-table :is(th, td):last-child,
 :is(.teams-leaderboard-table, .admin-teams-table) :is(th, td):nth-child(n+3):not([colspan]),
 .statistics-table :is(th, td):nth-child(n+2):not([colspan]) {
   text-align: right;

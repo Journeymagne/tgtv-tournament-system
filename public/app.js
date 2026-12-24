@@ -8606,9 +8606,10 @@ function tieBreakerReviewSummary(game, result) {
   let winnerId = null;
   let decidedBy = null;
   if (a && b) {
-    const winnerByPrimary = higherValueWinner(a, b, primary);
-    const winnerByCritTac = higherValueWinner(a, b, critTac);
-    const winnerByApl = higherValueWinner(a, b, apl);
+    const ahead = (values) => values[a.id] === values[b.id] ? null : values[a.id] > values[b.id] ? a : b;
+    const winnerByPrimary = ahead(primary);
+    const winnerByCritTac = ahead(critTac);
+    const winnerByApl = ahead(apl);
     if (winnerByPrimary) {
       winnerId = winnerByPrimary.id;
       decidedBy = "primary";
@@ -9310,7 +9311,7 @@ async function loadTop() { await loadLeaderboardSearch(); }
 async function loadLeaderboardSearch() {
   const requestId = ++leaderboardSearchRequestId;
   const query = state.leaderboardQuery, venue = state.leaderboardVenue, sortQuery = statisticsSortQuery("leaderboard");
-  const data = await api(`/api/users?venue=${encodeURIComponent(venue)}&q=${encodeURIComponent(query)}&page=${state.leaderboardPage || 1}&${sortQuery}${state.view === "top" ? "&seasonStats=1" : ""}`);
+  const data = await api(`/api/users?venue=${encodeURIComponent(venue)}&q=${encodeURIComponent(query)}&page=${state.leaderboardPage || 1}&${sortQuery}${state.view === "top" || !state.me ? "&seasonStats=1" : ""}`);
   if (requestId !== leaderboardSearchRequestId || query !== state.leaderboardQuery || venue !== state.leaderboardVenue || sortQuery !== statisticsSortQuery("leaderboard")) return false;
   state.users = data.users || []; state.leaderboardPagination = data.pagination;
   return true;

@@ -664,6 +664,23 @@ body[data-companion-section="studio"] .workspace {
   }
 }
 
+/* Standard action buttons. Content cards, text links, fields and dense table controls
+   retain their own semantics; they are not implicitly converted into buttons. */
+:root body :is(
+  body[data-companion-section="initiative"] .page-shell button, body[data-companion-section="tracker"] .page-shell button,
+  body[data-companion-section="tournament"] :is(.primary-button,.ghost-button,.danger-button,.small-button),
+  .account-page button, .email-page button, .email-page .action,
+  .training-content .button, .lab-shell .lab-button,
+  .dice-controls button:not(.team-choice):not(.face-tab), .dice-preview .panel-title button, .export-panel button,
+  .mini-shell .primary, .mini-shell .secondary, .mini-shell .danger,
+  body[data-companion-section="faq"] button.primary, body[data-companion-section="faq"] button.secondary,
+  body[data-companion-section="faq"] button[id="new-entry"]
+) {
+  box-sizing:border-box; min-height:var(--button-height); height:auto; padding:var(--button-padding);
+  border-radius:var(--button-radius); font:var(--button-font-weight) var(--button-font-size)/var(--button-line-height) var(--font-ui);
+  text-transform:none; letter-spacing:normal; box-shadow:none;
+}
+
 /* Match the kit's primary and secondary fills as well as its dimensions. */
 :root body :is(.account-page button.primary,.training-content .button.primary,.primary-button) { color:var(--on-accent); border:1px solid var(--accent); }
 :root body[data-companion-section="initiative"] .page-shell button:not(.secondary) { border:1px solid var(--accent); }
