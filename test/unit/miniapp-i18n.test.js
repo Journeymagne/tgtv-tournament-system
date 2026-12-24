@@ -5,7 +5,7 @@ const path = require('node:path');
 const i18n = require('../../public/miniapp/i18n');
 
 test('Mini App interface keys have English translations, including static shell and navigation', () => {
-  const app = fs.readFileSync(path.join(__dirname, '../../public/miniapp/app.js'), 'utf8');
+  const app = ['app.js', 'gamelog.js'].map(name => fs.readFileSync(path.join(__dirname, '../../public/miniapp', name), 'utf8')).join('\n');
   const html = fs.readFileSync(path.join(__dirname, '../../public/miniapp/index.html'), 'utf8');
   const keys = [...app.matchAll(/tr\("([^"]+)"/g), ...html.matchAll(/data-i18n(?:-aria)?="([^"]+)"/g)].map(m => m[1]);
   for (const line of app.split('\n').filter(l => /const (statuses|tabs) =/.test(l))) {

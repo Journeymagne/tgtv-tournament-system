@@ -4,6 +4,7 @@ const msg = require("./messages");
 const access = require('./access');
 const { adminOnly } = require('./config');
 const gameMenu = require('./game-menu');
+const gameLog = require('./game-log');
 const { acquireRatingWriteLock } = require('../db/rating-write-lock');
 
 async function command(client, update, person, chatId, link, action) {
@@ -35,6 +36,7 @@ async function command(client, update, person, chatId, link, action) {
   }
   if (!link) return reply(msg.welcome(locale,false));
   if (gameMenu.handles(action)) return gameMenu.handle({client,update,person,link,user:{id:link.user_id},action});
+  if (action === "log") return reply(await gameLog.screen(client,link.user_id,locale));
   if (action === "stop") {
     await client.query("UPDATE telegram_links SET enabled=FALSE WHERE id=$1",[link.id]);
     await client.query("UPDATE telegram_outbox SET state='cancelled' WHERE link_id=$1 AND notification IS NOT NULL AND state='pending'",[link.id]);

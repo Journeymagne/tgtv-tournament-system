@@ -229,6 +229,8 @@ test('scoped services share sessions, save prepared rounds and survive a tournam
       await assert.rejects(db.query('SELECT model FROM accounts.weapon_profiles'), error => error.code === '42501');
       if (service === 'tournaments') {
         await db.query('SELECT id, name, archetypes FROM studio.approved_kill_teams');
+        // The Mini App and the bot keep the player's game log.
+        await db.query('SELECT id FROM gamelog.manual_games');
         await assert.rejects(db.query('SELECT project FROM studio.studio_projects'), { code: '42501' });
       }
       if (service === 'gamelog') {

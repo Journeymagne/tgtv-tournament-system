@@ -13,7 +13,7 @@ async function main() {
   }
   const commands=[
     ["start","Начать / подключить аккаунт","Start / connect account"],
-    ["games","Мои игры","My games"],["tournaments","Турниры","Tournaments"],
+    ["games","Мои игры","My games"],["log","Журнал игр","Game log"],["tournaments","Турниры","Tournaments"],
     ["profile","Мой профиль","My profile"],["settings","Настройки уведомлений","Notification settings"],
     ["stop","Выключить уведомления","Disable notifications"],["help","Помощь","Help"]
   ];

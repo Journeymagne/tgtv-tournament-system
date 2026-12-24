@@ -282,6 +282,33 @@ test('public API host without a worker preserves ordinary-player notification el
   assert.ok(await payloadFor(pool, rows[0]));
 });
 
+test('the Mini App reads and changes only the game log of the signed-in player', async () => {
+  publicApiHost();
+  const row = await link(player), token = issueToken({ ...row, telegram_id: player.telegramId }, process.env.TELEGRAM_BOT_TOKEN);
+  const other = await link(admin), otherToken = issueToken({ ...other, telegram_id: admin.telegramId }, process.env.TELEGRAM_BOT_TOKEN);
+  const game = { playedOn: '2026-12-12', venueMode: 'irl', approvedOpsId: 'approved-ops-2025', team: 'Kommandos', opponentTeam: 'Pathfinders',
+    opponentName: 'Friend', killzone: '', critOp: '', tacOp: '', crit: 4, tac: 3, kill: 5, primary: 'kill', opponentScore: 10, note: '' };
+  const manual = '/api/miniapp/gamelog/manual';
+  assert.equal((await request(null, '/api/miniapp/gamelog')).status, 401);
+  assert.equal((await request(null, manual, 'POST', game)).status, 401);
+  assert.ok((await request(null, '/api/miniapp/gamelog/catalog', 'GET', undefined, token)).body.teams.includes('Kommandos'));
+  const created = await request(null, manual, 'POST', game, token);
+  assert.equal(created.status, 201);
+  const path = `${manual}/${created.body.id}`;
+  assert.equal((await request(null, '/api/miniapp/gamelog', 'GET', undefined, token)).body.games[0].own.total, 15);
+  assert.equal((await request(null, '/api/miniapp/gamelog', 'GET', undefined, otherToken)).body.total, 0);
+  assert.equal((await request(null, path, 'PATCH', { ...game, revision: 1 }, otherToken)).status, 404);
+  assert.equal((await request(null, path, 'DELETE', { revision: 1 }, otherToken)).status, 404);
+  assert.equal((await request(null, path, 'PATCH', { ...game, opponentScore: 20, revision: 1 }, token)).status, 200);
+  assert.equal((await request(null, path, 'DELETE', { revision: 1 }, token)).status, 409);
+  // The website cookie works too, and a write needs its CSRF token.
+  assert.equal((await request(player, '/api/miniapp/gamelog')).body.games[0].outcome, 'losses');
+  const forged = await fetch(origin + path, { method: 'DELETE', headers: { 'Content-Type': 'application/json', Origin: origin, Cookie: player.cookie,
+    'X-Telegram-Account': String(player.id) }, body: '{"revision":2}' });
+  assert.equal(forged.status, 403);
+  assert.equal((await request(player, path, 'DELETE', { revision: 2 })).status, 200);
+  assert.equal((await request(null, '/api/miniapp/gamelog/games/999/note', 'PUT', { note: 'x' }, token)).status, 404);
+});
 test('a Mini App result from a caller who is not signed in is refused without waiting for the rating lock', async () => {
   const holder = await pool.connect();
   const waited = () => new Promise(resolve => setTimeout(() => resolve({ status: 'waited for the lock' }), 1500));

@@ -49,6 +49,12 @@ test('action buttons keep canonical game and website-only destinations', () => {
     assert.equal(button.web_app, undefined);
   }
 });
+test('game log buttons open the Mini App log and its form', () => {
+  const { appButton } = require('../../src/telegram/messages');
+  const target = href => new URL(appButton('x', href).web_app.url).search;
+  assert.equal(target('/gamelog'), '?screen=log');
+  assert.equal(target('/gamelog?add=1'), '?screen=log&add=1');
+});
 test('missing optional metadata stays readable and long metadata remains within Telegram limits', () => {
   const minimal = notification({ type: 'tournament_pairing', href: '/tournament#/mygames' }, 'en');
   assert.doesNotMatch(minimal.text, /undefined|null|\n{3}/);

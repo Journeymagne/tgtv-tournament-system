@@ -122,7 +122,7 @@ tr.my-row td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .profile-top > div { min-width: 0; }
 .profile-top h2 { margin: 0 0 5px; font-size: 22px; color: var(--ink); text-transform: none; }
 .profile-top p { margin: 0; }
-.bottom-nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: min(100%, 860px); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; border: 1px solid var(--line); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--surface); z-index: 20; padding: 8px max(8px, env(safe-area-inset-right), var(--tg-content-safe-area-inset-right, 0px)) var(--mini-inset-bottom) max(8px, env(safe-area-inset-left), var(--tg-content-safe-area-inset-left, 0px)); box-shadow: var(--shadow); }
+.bottom-nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: min(100%, 860px); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; border: 1px solid var(--line); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--surface); z-index: 20; padding: 8px max(8px, env(safe-area-inset-right), var(--tg-content-safe-area-inset-right, 0px)) var(--mini-inset-bottom) max(8px, env(safe-area-inset-left), var(--tg-content-safe-area-inset-left, 0px)); box-shadow: var(--shadow); }
 .bottom-nav a { min-height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 6px 2px; font-size: 11px; font-weight: 800; color: var(--muted); border: 1px solid transparent; border-radius: var(--button-radius); }
 .bottom-nav a:hover { color: var(--ink); background: var(--panel-2); border-color: var(--line); }
 .bottom-nav a[aria-current="page"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
@@ -175,3 +175,23 @@ dialog .actions { justify-content: flex-end; }
 .sort-button{border:0;background:transparent;color:inherit;font:inherit;font-weight:700;padding:8px 2px;cursor:pointer;text-align:inherit;white-space:nowrap}.sort-button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.sort-reset{margin:8px 0}.list-sort-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:8px 0 14px}.list-sort-tools label{flex:1;min-width:130px}.list-sort-tools select{margin-top:4px}.list-sort-tools .secondary{font-size:12px}
 
 .mini-shell .kt-metric-strip { margin-block: 14px; }
+
+.mini-shell .log-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.log-strip dd { white-space: nowrap; }
+[data-log-form] .score-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.log-add { margin-bottom: 8px; }
+.log-actions { margin-top: 14px; }
+.log-hint { margin: 12px 0 0; }
+.log-note { white-space: pre-wrap; }
+.log-score { display: grid; justify-items: end; gap: 2px; }
+.match-link .log-score small { margin: 0; font-weight: 850; }
+.log-score[data-outcome="wins"] small { color: var(--good); }
+.log-score[data-outcome="losses"] small { color: var(--danger); }
+.log-facts { margin-top: 0; }
+.log-facts > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.log-points td:first-child { white-space: nowrap; }
+.log-facts dt { color: var(--muted); font-size: 11px; margin-bottom: 4px; }
+.log-facts dd { margin: 0; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.log-field { display: grid; gap: 8px; margin: 12px 0; font-size: 13px; font-weight: 700; color: var(--muted); }
+.log-field textarea { width: 100%; min-height: 96px; padding: 10px 12px; font: inherit; font-size: 16px; font-weight: 400; color: var(--ink); background: var(--surface-input); border: 1px solid var(--line); border-radius: 7px; resize: vertical; }
+.log-field textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }

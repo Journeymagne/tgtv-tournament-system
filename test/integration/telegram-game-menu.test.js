@@ -339,6 +339,22 @@ test('elimination bot flow final-submits APL tie resolution and replays without 
   ready(delivery, 'deliver'); await delivery.deliver(pool, await latest(), { send: async () => { throw Object.assign(Error('telegram_network_error'), { retryable: true }); } });
   await act(callback); assert.deepEqual(await games.findById(pool, game.id), saved); assert.deepEqual((await pool.query('SELECT id,rating FROM users ORDER BY id')).rows, ratings);
 });
+test('the log command shows the record and latest games under the restricted role, in the chosen language', async () => {
+  for(const schema of require('../../src/db/schemas').SCHEMAS) process.env[schema.toUpperCase() + '_DB_PASSWORD'] = 'isolated-menu-role-test-' + schema;
+  await require('../../scripts/provision-service-roles').provision();
+  const log = () => tx(async client => { await client.query('SET LOCAL ROLE kt_tournaments'); await bot.handleUpdate(client, update('m:log')); });
+  await log(); assert.match((await latest()).payload.text, /No games yet/);
+  await games.saveFinalResult(pool, game.id, { result: { winnerId: alpha.id, scores: {
+    [alpha.id]: { crit: 6, kill: 5, tac: 4, primary: 'crit', primaryBonus: 3, total: 18, faction: 'Kasrkin' },
+    [bravo.id]: { crit: 1, kill: 1, tac: 1, primary: 'kill', primaryBonus: 1, total: 4, faction: 'Legionaries' } } } });
+  await pool.query("UPDATE users SET name='<b>Bravo' WHERE id=$1", [bravo.id]);
+  await log(); const english = (await latest()).payload;
+  assert.match(english.text, /Games: 1 · W-D-L: 1-0-0 · Win rate: 100%/); assert.match(english.text, /<b>W 18:4<\/b> · Kasrkin — Legionaries/);
+  assert.match(english.text, /&lt;b&gt;Bravo/); assert.doesNotMatch(english.text, /[А-Яа-яЁё]/);
+  assert.deepEqual(buttons(english).map(button => button.url), ['https://example.com/gamelog?add=1', 'https://example.com/gamelog']);
+  await pool.query("UPDATE telegram_links SET locale='ru' WHERE id=$1", [link.id]);
+  await log(); assert.match((await latest()).payload.text, /Журнал игр[^]*Побед: 100%/);
+});
 test('restricted tournaments role runs the actual bot wizard and screen delivery without account secrets', async () => {
   ready(delivery, 'deliver');
   for(const schema of require('../../src/db/schemas').SCHEMAS) process.env[schema.toUpperCase() + '_DB_PASSWORD'] = 'isolated-menu-role-test-' + schema;

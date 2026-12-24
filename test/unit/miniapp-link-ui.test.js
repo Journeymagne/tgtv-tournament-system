@@ -202,7 +202,7 @@ function appHarness(replies) {
   const sortingPath = path.join(__dirname, '../../public/miniapp/sorting.js');
   vm.runInContext(fs.readFileSync(sortingPath, 'utf8'), context, { filename: sortingPath });
   window.KTMiniSorting = context.KTMiniSorting;
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '../../public/miniapp/app.js'), 'utf8'), context);
+  for (const name of ['gamelog.js', 'app.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../../public/miniapp', name), 'utf8'), context);
   return { calls, element, documentEvents, windowEvents,
     click: attribute => documentEvents.get('click')({ preventDefault: noop,
       target: { closest() { return this; }, hasAttribute: name => name === attribute } }),

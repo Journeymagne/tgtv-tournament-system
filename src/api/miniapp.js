@@ -9,6 +9,7 @@ const { gameDetail, changeResult } = require('./game-results');
 const tournaments = require("./tournaments");
 const { publicUser } = require("./views");
 const { DEFAULTS } = require("../telegram/messages");
+const gamelog = require("./gamelog");
 const noStore = body => ({ body, headers: { "Cache-Control": "private, no-store", Vary: "Authorization, Cookie" } });
 
 async function session(ctx) {
@@ -93,5 +94,13 @@ module.exports = { routes: [
   route("GET", "/games/:id/pre-match", require("./pre-match").get),
   route("POST", "/games/:id/pre-match", require("./pre-match").change, true),
   ...["result", "confirm-result", "reject-result"].map(action => route("POST", `/games/:id/${action}`, async ctx => noStore(await changeResult({ ...ctx, params: { ...ctx.params, action } })), true)),
+  // The game log. Its own service answers the website; these routes use the
+  // same actions because the Mini App has its own sign-in.
+  route("GET", "/gamelog", async ctx => noStore(await gamelog.actions.list(ctx))),
+  route("GET", "/gamelog/catalog", async () => noStore(gamelog.catalog().body)),
+  route("PUT", "/gamelog/games/:id/note", async ctx => noStore(await gamelog.actions.note(ctx)), true),
+  route("POST", "/gamelog/manual", async ctx => ({ ...noStore(await gamelog.actions.create(ctx)), status: 201 }), true),
+  route("PATCH", "/gamelog/manual/:id", async ctx => noStore(await gamelog.actions.update(ctx)), true),
+  route("DELETE", "/gamelog/manual/:id", async ctx => noStore(await gamelog.actions.remove(ctx)), true),
   route("PATCH", "/preferences", preferences, true)
 ] };

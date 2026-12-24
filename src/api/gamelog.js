@@ -24,6 +24,8 @@ function manualId(ctx) {
   if (!domain.validId(ctx.params.id)) throw new HttpError(404, "Игра не найдена.");
   return ctx.params.id;
 }
+// The website and the Mini App sign players in differently. The functions down
+// to "actions" expect that their caller has already checked the account.
 async function conflict(ctx, id) {
   if (!await store.exists(ctx.client, ctx.user.id, id)) throw new HttpError(404, "Игра не найдена.");
   throw new HttpError(409, "Игра изменена в другом окне. Обновите журнал.");
@@ -31,36 +33,39 @@ async function conflict(ctx, id) {
 
 function catalog() { return { body: domain.catalog(), headers: { "Cache-Control": "no-cache" } }; }
 
-async function list(ctx) {
-  authorize(ctx);
-  const selected = domain.filters(ctx.query);
-  const companion = (await store.companionGames(ctx.client, ctx.user.id)).map(domain.companionGame);
-  const manual = (await store.manualGames(ctx.client, ctx.user.id)).map(domain.manualGame);
+async function readLog(client, userId, selected = {}) {
+  const companion = (await store.companionGames(client, userId)).map(domain.companionGame);
+  const manual = (await store.manualGames(client, userId)).map(domain.manualGame);
   const games = [...companion, ...manual].sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
-  return response(ctx, domain.gameLog(games, ctx.user.id, selected));
+  return domain.gameLog(games, userId, selected);
 }
-async function note(ctx) {
-  authorize(ctx, true);
+async function saveNote(ctx) {
   const gameId = requirePositiveIntId(ctx.params.id, 404, "Игра не найдена.");
   const value = domain.note(ctx.body);
   if (gameId > 2147483647 || !await store.hasCompanionGame(ctx.client, ctx.user.id, gameId)) throw new HttpError(404, "Игра не найдена.");
   await store.saveNote(ctx.client, ctx.user.id, gameId, value);
-  return response(ctx, { note: value });
+  return { note: value };
 }
-async function create(ctx) {
-  authorize(ctx, true);
-  return response(ctx, { id: await store.create(ctx.client, ctx.user.id, domain.manualPayload(ctx.body)) }, 201);
+async function createManual(ctx) {
+  return { id: await store.create(ctx.client, ctx.user.id, domain.manualPayload(ctx.body)) };
 }
-async function update(ctx) {
-  authorize(ctx, true);
+async function updateManual(ctx) {
   const id = manualId(ctx);
   if (!await store.update(ctx.client, ctx.user.id, id, domain.manualPayload(ctx.body, { update: true }))) await conflict(ctx, id);
-  return response(ctx, { id });
+  return { id };
 }
-async function remove(ctx) {
-  authorize(ctx, true);
+async function removeManual(ctx) {
   const id = manualId(ctx);
   if (!await store.remove(ctx.client, ctx.user.id, id, domain.revision(ctx.body?.revision))) await conflict(ctx, id);
-  return response(ctx, { deleted: true });
+  return { deleted: true };
 }
-module.exports = { catalog, list, note, create, update, remove, csrfToken };
+const actions = { list: ctx => readLog(ctx.client, ctx.user.id, domain.filters(ctx.query)),
+  note: saveNote, create: createManual, update: updateManual, remove: removeManual };
+
+const website = (action, { write = true, status = 200 } = {}) => async ctx => {
+  authorize(ctx, write);
+  return response(ctx, await action(ctx), status);
+};
+module.exports = { catalog, csrfToken, readLog, actions,
+  list: website(actions.list, { write: false }), note: website(actions.note), create: website(actions.create, { status: 201 }),
+  update: website(actions.update), remove: website(actions.remove) };

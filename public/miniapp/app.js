@@ -17,6 +17,7 @@
     tournament: '<path d="M8 3h8v6a4 4 0 0 1-8 0V3Z"/><path d="M8 5H4v3a4 4 0 0 0 4 4m8-7h4v3a4 4 0 0 1-4 4M12 13v5m-4 3h8m-7-3h6"/>',
     match: '<path d="m4 3 6 4 7 10-3 2L6 9 4 3Zm16 0-6 4-2 3m-2 4-3 4-3 3m12-4 4 4M4 17l3 4m10-4-3 4"/>',
     standings: '<path d="M4 20h16M5 20V10h4v10m2 0V4h4v16m2 0v-7h4v7"/>',
+    log: '<path d="M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M8 8h8m-8 4h8m-8 4h5"/>',
     profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
     refresh: '<path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 6a8 8 0 0 1 14 6M4 12a8 8 0 0 0 14 6"/>',
     theme: '<path d="M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10Z"/>',
@@ -31,12 +32,23 @@
   const integer = value => Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : null;
   const statuses = { in_progress: "Идёт турнир", registration_open: "Регистрация открыта", registration_closed: "Скоро начало", completed: "Завершён", cancelled: "Отменён", open: "Можно внести счёт", pending_confirmation: "Ожидает подтверждения" };
   const state = { token: null, csrf: null, user: null, data: null, detail: null, game: null, slug: launch.get("tournament"), dirty: false, busy: false, sequence: 0, query: "", onlyMine: false, ready: false };
-  const tabs = [["match", "Мои игры"], ["tournament", "Мой турнир"], ["standings", "Таблица"], ["profile", "Профиль"]];
+  const tabs = [["match", "Мои игры"], ["tournament", "Мой турнир"], ["standings", "Таблица"], ["log", "Журнал"], ["profile", "Профиль"]];
   let linking = false, bootSequence = 0;
   const linkFlow = window.KTMiniLinkFlow.create({ fetch: (...args) => fetch(...args), initData,
     clearPassword() { const input = document.getElementById("link-password"); if (input) input.value = ""; },
     onChange(view) { if (linking) { applyLocale(view.locale); renderLink(view); } },
     onAuthenticated: session => acceptSession(session, true)
+  });
+
+  const gameLog = window.KTMiniGameLog.create({ api, tr, esc, icon, stat, heading, empty, locale: () => locale,
+    websiteButton: (...args) => websiteButton(...args),
+    // A saved change ends the form, so leaving it needs no question.
+    async done(hash, text) {
+      state.dirty = false; tg?.disableClosingConfirmation?.();
+      history.replaceState(null, "", hash); previousHash = hash;
+      tg?.HapticFeedback?.notificationOccurred("success"); toast(text);
+      await loadScreen({ refresh: true }); window.scrollTo(0, 0);
+    }
   });
 
   function renderLink(view) {
@@ -75,6 +87,7 @@
     state.token = session.accessToken || null; state.csrf = session.csrfToken; state.user = session.user; state.ready = true;
     document.getElementById("refresh-button").disabled = false;
     if (newlyLinked) {
+      gameLog.reset();
       state.data = null; state.detail = null; state.game = null;
       if (!explicitDestination) { history.replaceState(null, "", location.pathname + location.search + "#match"); previousHash = location.hash; }
       toast(tr("Telegram подключён"));
@@ -114,8 +127,8 @@
 
 
   function route() {
-    const [screen, id] = location.hash.slice(1).split("/");
-    return { screen: tabs.some(([key]) => key === screen) ? screen : "tournament", id: integer(id) };
+    const [screen, ...path] = location.hash.slice(1).split("/");
+    return { screen: tabs.some(([key]) => key === screen) ? screen : "tournament", id: integer(path[0]), path };
   }
   function urlImage(value) {
     if (typeof value !== "string") return "";
@@ -318,10 +331,11 @@
   }
 
   function render() {
-    const { screen } = route();
+    const { screen, path } = route();
     nav.innerHTML = tabs.map(([key, name]) => `<a href="#${key}"${key === screen ? ' aria-current="page"' : ""}>${icon(key)}<span>${esc(tr(name))}</span></a>`).join("");
     nav.hidden = false;
-    content.innerHTML = ({ tournament: tournamentScreen, match: matchScreen, standings: standingsScreen, profile: profileScreen })[screen]();
+    content.innerHTML = ({ tournament: tournamentScreen, match: matchScreen, standings: standingsScreen, log: () => gameLog.screen(path), profile: profileScreen })[screen]();
+    if (screen === "log") gameLog.refreshTotal(content);
     content.setAttribute("aria-busy", "false");
     document.title = `${tr(tabs.find(([key]) => key === screen)[1])} · KT Companion`;
     if (initData && tg?.BackButton) screen === "tournament" ? tg.BackButton.hide() : tg.BackButton.show();
@@ -354,8 +368,14 @@
         if (sequence !== state.sequence) return;
         if (game?.tournament?.slug) state.slug = game.tournament.slug;
       }
+      if (current.screen === "log") {
+        await gameLog.load(current.path, refresh);
+        if (sequence !== state.sequence) return;
+        // An open form keeps what the player has already chosen.
+        if (silent && content.querySelector("[data-log-form]")) { connection.hidden = true; return; }
+      }
       let detail = null;
-      if (state.slug && current.screen !== "profile") detail = await api(`/tournaments/${encodeURIComponent(state.slug)}`);
+      if (state.slug && !["profile", "log"].includes(current.screen)) detail = await api(`/tournaments/${encodeURIComponent(state.slug)}`);
       if (sequence !== state.sequence) return;
       if (silent && (state.dirty || state.busy || document.activeElement?.matches("input,select"))) return;
       // The pre-match panel polls independently and owns the player's unsent selections.
@@ -363,7 +383,8 @@
       if (choicePanel && !choicePanel.closest("[hidden]") && i18n.normalize(state.data.locale) === locale &&
           JSON.stringify(game) === JSON.stringify(state.game)) { connection.hidden = true; return; }
       applyLocale(state.data.locale);
-      state.detail = detail; state.game = game; rememberSelection();
+      if (current.screen !== "log") state.detail = detail;
+      state.game = game; rememberSelection();
       if (!state.dirty) tg?.disableClosingConfirmation?.();
       connection.hidden = true; render();
     } catch (err) {
@@ -411,6 +432,15 @@
       if (error) { error.textContent = err.message; error.hidden = false; error.scrollIntoView({ block: "center" }); }
       showError(err);
     } finally { state.busy = false; content.querySelectorAll("button").forEach(b => { b.disabled = false; }); }
+  }
+
+  async function submitLog(container, request) {
+    if (state.busy) return;
+    const buttons = [...container.querySelectorAll("button")], error = container.querySelector("[data-log-error]");
+    state.busy = true; error.hidden = true; buttons.forEach(button => { button.disabled = true; });
+    try { await request(); }
+    catch (err) { error.textContent = err.message; error.hidden = false; error.scrollIntoView({ block: "center" }); if (err.status === 401) showError(err); }
+    finally { state.busy = false; buttons.forEach(button => { button.disabled = false; }); }
   }
 
   async function reload() {
@@ -504,6 +534,11 @@
       updateSortedSurface(surface); return;
     }
     if (target.hasAttribute("data-retry")) { event.preventDefault(); await reload(); return; }
+    if (target.hasAttribute("data-log-more")) { gameLog.more(); render(); return; }
+    if (target.dataset.logRemove) {
+      if (state.busy || !await confirmAction(tr("Удалить игру?"), gameLog.describe(target.dataset.logRemove) + "\n\n" + tr("Восстановить её будет нельзя."))) return;
+      await submitLog(content, () => gameLog.remove(target.dataset.logRemove)); return;
+    }
     if (target.dataset.resultAction) { event.preventDefault(); await saveResult(target.dataset.resultAction); return; }
     if (target.hasAttribute("data-external") && initData && tg?.openLink) { event.preventDefault(); tg.openLink(new URL(target.getAttribute("href"), location.origin).href); return; }
     if (target.getAttribute("href")?.startsWith("#") && (state.dirty || state.busy)) {
@@ -516,6 +551,7 @@
     if (event.target.matches('#result-form select[name="killzone"]')) {
       event.target.form.elements.layout.innerHTML = layoutOptions(event.target.value, null);
     }
+    if (event.target.closest("[data-log-form],[data-log-filter]") && gameLog.changed(event.target)) { render(); return; }
     if (event.target.matches("[data-tournament]")) {
       const next = event.target.value;
       if (state.busy || (state.dirty && !await confirmAction(tr("Сменить турнир?"), tr("Несохранённые изменения формы будут потеряны.")))) { event.target.value = state.slug; return; }
@@ -524,11 +560,11 @@
       await loadScreen();
     }
     if (event.target.id === "only-mine") { state.onlyMine = event.target.checked; document.getElementById("standings-body").innerHTML = tableBody(); }
-    if (event.target.closest("#result-form,#preferences-form")) { state.dirty = true; tg?.enableClosingConfirmation?.(); updateTotals(); }
+    if (event.target.closest("#result-form,#preferences-form,[data-log-form]")) { state.dirty = true; tg?.enableClosingConfirmation?.(); updateTotals(); gameLog.refreshTotal(content); }
   });
   document.addEventListener("input", event => {
     if (event.target.id === "standings-search") { state.query = event.target.value; document.getElementById("standings-body").innerHTML = tableBody(); }
-    if (event.target.closest("#result-form")) { state.dirty = true; tg?.enableClosingConfirmation?.(); updateTotals(); }
+    if (event.target.closest("#result-form,[data-log-form]")) { state.dirty = true; tg?.enableClosingConfirmation?.(); updateTotals(); gameLog.refreshTotal(content); }
   });
   document.addEventListener("submit", async event => {
     if (event.target.id === "link-form") {
@@ -537,6 +573,7 @@
       let password = input.value; input.value = "";
       const submission = linkFlow.submit(name, password); password = ""; await submission; return;
     }
+    if (event.target.dataset.logForm) { event.preventDefault(); await submitLog(event.target, () => gameLog.request(event.target)); return; }
     if (event.target.id === "result-form") { event.preventDefault(); await saveResult("result", event.target); }
     if (event.target.id === "preferences-form") {
       event.preventDefault(); if (state.busy) return;
@@ -568,7 +605,7 @@
   setInterval(() => { if (state.ready && !state.dirty && !state.busy && !document.hidden && !document.activeElement?.matches("input,select")) loadScreen({ silent: true, refresh: true }); }, 45000);
   if (initData) {
     tg.ready(); tg.expand();
-    tg.BackButton?.onClick(() => { if (linking) { linkFlow.cancel(); return; } location.hash = "tournament"; });
+    tg.BackButton?.onClick(() => { if (linking) { linkFlow.cancel(); return; } const { screen, path } = route(); location.hash = screen === "log" && path[0] ? "log" : "tournament"; });
     // Inside Telegram the app follows Telegram's colours and the bot's language.
     // The shared theme-boot.js restores the website's saved appearance whenever
     // the window regains focus, so the Telegram one is applied again after it,
@@ -579,7 +616,8 @@
     followTelegram();
   }
   const start = tg?.initDataUnsafe?.start_param || launch.get("tgWebAppStartParam") || "";
-  const explicitDestination = /^#(tournament|match(?:\/\d+)?|standings|profile)$/.test(location.hash) ||
+  const knownHash = /^#(tournament|match(?:\/\d+)?|standings|profile|log(?:\/(?:new|[cm][\w-]+(?:\/edit)?))?)$/;
+  const explicitDestination = knownHash.test(location.hash) ||
     tabs.some(([key]) => key === launch.get("screen")) || Boolean(integer(launch.get("game"))) || Boolean(launch.get("tournament")) ||
     /^game_\d+$/.test(start) || start.startsWith("tournament_") || tabs.some(([key]) => key === start);
   let initial = tabs.some(([key]) => key === launch.get("screen")) ? launch.get("screen") : "tournament";
@@ -587,7 +625,8 @@
   if (/^game_\d+$/.test(start)) initial = "match/" + integer(start.slice(5));
   else if (start.startsWith("tournament_")) { state.slug = start.slice(11); initial = "tournament"; }
   else if (tabs.some(([key]) => key === start)) initial = start;
-  if (!/^#(tournament|match(?:\/\d+)?|standings|profile)$/.test(location.hash)) history.replaceState(null, "", location.pathname + "#" + initial);
+  if (initial === "log" && launch.has("add")) initial = "log/new";
+  if (!knownHash.test(location.hash)) history.replaceState(null, "", location.pathname + "#" + initial);
   previousHash = location.hash;
   applyLocale(); boot();
 })();

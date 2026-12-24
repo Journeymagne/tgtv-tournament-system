@@ -6,7 +6,7 @@ const DEFAULTS = { pairings: true, results: true, invitations: true, tournaments
 function url(href) {
   const site = configuration().site;
   const candidate = new URL(href.startsWith("#") ? "/tournament" + href : href, site);
-  if (candidate.origin !== site || !/^\/(?:tournament(?:s\/[^/]+)?|teams\/[^/]+)$/.test(candidate.pathname)) throw Error("Invalid Telegram destination");
+  if (candidate.origin !== site || !/^\/(?:tournament(?:s\/[^/]+)?|teams\/[^/]+|gamelog)$/.test(candidate.pathname)) throw Error("Invalid Telegram destination");
   return candidate.href;
 }
 const button = (text, href) => ({ text, url: url(href) });
@@ -19,6 +19,7 @@ function appButton(text, href) {
   const tournament = /^\/tournaments\/([^/]+)$/.exec(destination.pathname);
   if (game) { app.searchParams.set("screen", "match"); app.searchParams.set("game", game[1]); }
   else if (tournament) app.searchParams.set("tournament", decodeURIComponent(tournament[1]));
+  else if (destination.pathname === "/gamelog") { app.searchParams.set("screen", "log"); if (destination.searchParams.has("add")) app.searchParams.set("add", "1"); }
   else if (destination.hash === "#/profile") app.searchParams.set("screen", "profile");
   else if (destination.hash === "#/mygames") app.searchParams.set("screen", "match");
   else if (destination.hash !== "#/tournaments") return button(text, href);
@@ -28,6 +29,7 @@ function menu(locale) {
   return { inline_keyboard: [
     ...(configuration().miniAppUrl ? [[{ text: choose(locale, "Открыть Турнирную систему", "Open Tournament System"), web_app: { url: configuration().miniAppUrl } }]] : []),
     [{ text: choose(locale, "Мои игры", "My games"), callback_data: "m:games" }, { text: choose(locale, "Турниры", "Tournaments"), callback_data: "m:tournaments" }],
+    [{ text: choose(locale, "Журнал игр", "Game log"), callback_data: "m:log" }],
     [{ text: choose(locale, "Мой профиль", "My profile"), callback_data: "m:profile" }, { text: choose(locale, "Настройки", "Settings"), callback_data: "m:settings" }]
   ] };
 }

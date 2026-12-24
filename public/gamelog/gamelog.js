@@ -17,7 +17,7 @@
     newest: ["Сначала новые", "Newest first"], oldest: ["Сначала старые", "Oldest first"], margin: ["Крупные победы", "Biggest wins"], defeat: ["Крупные поражения", "Biggest losses"],
     games: ["Игры", "Games"], record: ["W-D-L", "W-D-L"], winRate: ["Винрейт", "Win rate"], averageScore: ["Средний счёт", "Average score"], bestStreak: ["Лучшая серия побед", "Best win streak"], recent: ["Последние 5 игр", "Last 5 games"], recentNote: ["самая новая справа", "newest on the right"],
     result: ["Итог", "Result"], score: ["Счёт", "Score"], teams: ["Команды", "Teams"], opponent: ["Соперник", "Opponent"], map: ["Карта и Crit Op", "Map and Crit Op"], date: ["Дата", "Date"],
-    unknownTeam: ["Команда не записана", "Team not recorded"], unknownPlayer: ["Без имени", "No name"], technical: ["Технический результат", "Technical result"], hasNote: ["есть заметка", "has a note"], versus: ["против", "vs"],
+    fromRegistration: ["Команда взята из заявки на турнир.", "The kill team comes from the tournament registration."], unknownTeam: ["Команда не записана", "Team not recorded"], unknownPlayer: ["Без имени", "No name"], technical: ["Технический результат", "Technical result"], hasNote: ["есть заметка", "has a note"], versus: ["против", "vs"],
     empty: ["В журнале пока нет игр. Сыграйте турнир или челлендж в компаньоне либо добавьте игру вручную.", "No games yet. Play a tournament or a challenge in Companion, or add a game by hand."],
     noMatches: ["По этим фильтрам игр нет.", "No games match these filters."], reset: ["Сбросить фильтры", "Reset filters"], more: ["Показать ещё {count}", "Show {count} more"],
     activity: ["Игры по месяцам", "Games by month"], activityHint: ["Последние 12 месяцев с играми по фильтрам.", "The 12 months up to your latest filtered game."],
@@ -47,6 +47,8 @@
   const option = (value, label, selected) => `<option value="${esc(value)}" ${value === selected ? "selected" : ""}>${esc(label)}</option>`;
 
   const params = new URLSearchParams(location.search);
+  // The bot's "Add a game" button opens the page with an empty form.
+  let openAdd = params.has("add");
   const state = { user: undefined, csrf: "", data: null, catalog: null, serial: 0, shown: PAGE, search: "", sort: "newest", open: new Set(),
     tab: params.get("tab") === "analytics" ? "analytics" : "history",
     filters: Object.fromEntries(FILTERS.map(key => [key, params.get(key) || ""])) };
@@ -87,6 +89,7 @@
       const data = await api(query.size ? "?" + query : "");
       if (serial !== state.serial) return;
       state.data = data; message(""); render();
+      if (openAdd) { openAdd = false; remember(); void openForm(); }
     } catch (error) {
       if (serial !== state.serial) return;
       message(explain(error), true); $("retry").hidden = false;
@@ -214,6 +217,7 @@
       `<table class="gl-table"><thead><tr><th></th><th class="gl-num">${esc(t("you"))}<small>${esc(game.team || t("unknownTeam"))}</small></th><th class="gl-num">${esc(t("opponent"))}<small>${esc(game.opponentTeam || t("unknownTeam"))}</small></th></tr></thead><tbody>
       ${pointRows.map(([label, own, other]) => `<tr><td>${esc(label)}</td><td class="gl-num">${esc(own)}</td><td class="gl-num">${esc(other)}</td></tr>`).join("")}
       <tr><td><strong>${esc(t("total"))}</strong></td><td class="gl-num"><strong>${cell(game.own.total)}</strong></td><td class="gl-num"><strong>${cell(game.other.total)}</strong></td></tr></tbody></table>
+      ${game.teamFromRegistration || game.opponentTeamFromRegistration ? `<p class="gl-hint">${esc(t("fromRegistration"))}</p>` : ""}
       ${game.technical ? `<p class="gl-hint">${esc(t("technical"))}</p>` : detailed ? "" : `<p class="gl-hint">${esc(t("onlyTotal"))}</p>`}
       <dl class="gl-facts">${facts.map(([label, value]) => `<dt>${esc(label)}</dt><dd>${value}</dd>`).join("")}</dl>` +
       (game.manualId ? `${game.note ? `<p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(game.note)}</p>` : ""}<p class="gl-error" data-error role="alert"></p><div class="gl-footer"><button type="button" class="gl-action gl-danger gl-start" data-remove>${esc(t("remove"))}</button><button type="button" class="gl-action gl-primary" data-edit>${esc(t("edit"))}</button></div>`

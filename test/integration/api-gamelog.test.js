@@ -86,6 +86,34 @@ test("games of an unpublished tournament stay out of the log", async () => {
   assert.equal((await log()).total, 0);
 });
 
+test("a finished tournament gives its registered team to games without one, in the log and the profile", async () => {
+  const id = await played("2026-12-10T00:00:00Z");
+  const { rows: [event] } = await client.query(`INSERT INTO tournaments(slug, name, status, format, participant_mode)
+    VALUES ('old-cup', 'Old cup', 'completed', 'swiss', 'individual') RETURNING id`);
+  const seat = async (person, factions) => (await client.query(`INSERT INTO tournament_participants(tournament_id, user_id, status, faction, factions, source, display_name, display_name_key)
+    VALUES ($1, $2, 'finished', $3, $4, 'admin_manual', $5, lower($5)) RETURNING id`, [event.id, person.id, factions[0] || "", factions, person.name])).rows[0].id;
+  const seats = { [alpha.id]: await seat(alpha, ["Kommandos"]), [beta.id]: await seat(beta, ["Pathfinders", "Legionaries"]) };
+  for (const [userId, participant] of Object.entries(seats)) {
+    await client.query("UPDATE game_participants SET tournament_participant_id = $3, faction_snapshot = '' WHERE game_id = $1 AND user_id = $2", [id, userId, participant]);
+  }
+  const saved = async () => (await client.query("SELECT result FROM games WHERE id = $1", [id])).rows[0].result;
+  const teams = async person => (await profile.get({ client, params: { id: String(person.id) }, query: new URLSearchParams() })).teams.map(team => team.name);
+  assert.deepEqual([(await log()).games[0].team, (await log()).games[0].teamFromRegistration], ["Kasrkin", false], "a saved team always comes first");
+  assert.deepEqual(await teams(alpha), ["Kasrkin"]);
+
+  await client.query("UPDATE games SET result = result #- ARRAY['scores', $2, 'faction'] #- ARRAY['scores', $3, 'faction'] WHERE id = $1", [id, String(alpha.id), String(beta.id)]);
+  const before = await saved(), { games: [game], statistics } = await log();
+  assert.deepEqual([game.team, game.teamFromRegistration], ["Kommandos", true]);
+  assert.deepEqual([game.opponentTeam, game.opponentTeamFromRegistration], ["", false], "two registered teams do not say which one was played");
+  assert.deepEqual(statistics.teams.map(team => team.name), ["Kommandos"]);
+  assert.deepEqual(await teams(alpha), ["Kommandos"]); assert.deepEqual(await teams(beta), []);
+  assert.deepEqual(await saved(), before, "the saved result is not rewritten");
+
+  await client.query("UPDATE tournaments SET status = 'in_progress' WHERE id = $1", [event.id]);
+  assert.equal((await log()).games[0].team, "", "a running tournament may still hide its teams");
+  assert.deepEqual(await teams(alpha), []);
+});
+
 test("a manual game is private, changes only its owner's log and keeps Elo", async () => {
   const { body: { id } } = await tx(() => api.create(context(alpha, manual())));
   const [game] = (await log()).games;
