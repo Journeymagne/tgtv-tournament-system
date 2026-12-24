@@ -142,3 +142,24 @@ test('verified same-account sign-in restores the inbox after an unauthorized ref
   assert.match(app.panel.textContent, /ALPHA CONTENT AFTER SIGN-IN/);
   assert.doesNotMatch(app.panel.textContent, /ALPHA CONTENT BEFORE EXPIRY/);
 });
+
+test('the close button and the backdrop close the shared panel without marking anything read', async () => {
+  const app = await boot(account(1));
+  await app.respond(0, inbox('UNREAD EXCERPT'));
+  const close = app.panel.querySelector('.shared-notification-close');
+  const toggle = app.panel.querySelector('summary');
+  let focused = 0;
+  toggle.focus = () => { focused++; };
+  assert.equal(close.getAttribute('aria-label'), 'Закрыть');
+
+  app.panel.open = true;
+  close.dispatchEvent({ type: 'click' });
+  assert.equal(app.panel.open, false);
+  assert.equal(focused, 1, 'keyboard focus returns to the bell');
+
+  app.panel.open = true;
+  app.panel.querySelector('.shared-notification-backdrop').dispatchEvent({ type: 'click' });
+  assert.equal(app.panel.open, false);
+  await flush();
+  assert.equal(app.requests.filter(request => request.url.includes('/read')).length, 0);
+});

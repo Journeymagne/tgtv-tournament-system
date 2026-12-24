@@ -772,10 +772,8 @@ const TGTV_I18N_EN = {
   "challenge.admin.creditTeam": "Credit {team}",
 
   // -- profile --------------------------------------------------------------
-  "profile.hero.label": "Player profile",
   "profile.hero.role.admin": "Administrator",
-  "profile.hero.role.player": "Player",
-  "profile.hero.joined": "joined {date}",
+  "profile.hero.joined": "Player since {date}",
   "profile.hero.elo": "Elo",
   "profile.metric.matches": "Matches",
   "profile.metric.eloChange": "Season Elo",

@@ -1,14 +1,16 @@
 (function(){
   'use strict';
   const host=document.querySelector('.companion-tools');if(!host)return;
-  const styles=document.createElement('link');styles.rel='stylesheet';styles.href='/companion-notifications.css?v=shared-b876b3a48eeb';document.head.append(styles);
+  const styles=document.createElement('link');styles.rel='stylesheet';styles.href='/companion-notifications.css?v=shared-87a5812728a1';document.head.append(styles);
   const panel=document.createElement('details');panel.className='shared-notifications';panel.hidden=true;
   const toggle=document.createElement('summary');toggle.setAttribute('aria-label','Уведомления');
   toggle.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z"/><path d="M10 21h4"/></svg>';
   const badge=document.createElement('span');badge.className='shared-notification-badge';badge.setAttribute('aria-hidden','true');toggle.append(badge);
   const popup=document.createElement('section');popup.className='shared-notification-popup';popup.setAttribute('aria-label','Уведомления');
-  const heading=document.createElement('h2'),list=document.createElement('div'),status=document.createElement('p'),readAll=document.createElement('button');
-  status.setAttribute('role','status');readAll.type='button';popup.append(heading,status,list,readAll);panel.append(toggle,popup);host.append(panel);
+  const heading=document.createElement('h2'),header=document.createElement('div'),close=document.createElement('button'),backdrop=document.createElement('div'),list=document.createElement('div'),status=document.createElement('p'),readAll=document.createElement('button');
+  status.setAttribute('role','status');readAll.type='button';header.className='shared-notification-header';list.className='shared-notification-list';
+  close.type='button';close.className='shared-notification-close';close.textContent='×';backdrop.className='shared-notification-backdrop';
+  header.append(heading,readAll,close);popup.append(header,status,list);panel.append(toggle,backdrop,popup);host.append(panel);
   let inbox=null,busy=null,userId=null,generation=0,identityKnown=false;
   const english=()=>window.KTAppearance?.locale==='en';
   const title=item=>item.type==='tournament_provider_invitation'
@@ -17,7 +19,7 @@
   function destination(item){try{const url=new URL(item.href?.startsWith('#/')?'/tournament'+item.href:item.href||'/',location.origin);return url.origin===location.origin?url.href:'/';}catch{return '/';}}
   async function api(path,body){const response=await fetch('/api/notifications'+path,{credentials:'same-origin',cache:'no-store',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});if(!response.ok){const error=Error(english()?'Notifications are temporarily unavailable':'Уведомления временно недоступны');error.status=response.status;throw error;}return response.json();}
   function render(){
-    heading.textContent=english()?'Notifications':'Уведомления';readAll.textContent=english()?'Mark all as read':'Прочитать все';
+    heading.textContent=english()?'Notifications':'Уведомления';readAll.textContent=english()?'Mark all as read':'Прочитать все';close.setAttribute('aria-label',english()?'Close':'Закрыть');
     const count=Math.max(0,Math.floor(Number(inbox?.unreadCount)||0));
     badge.hidden=count===0;badge.textContent=count>99?'99+':String(count);
     const label=heading.textContent+(count?': '+count:'');toggle.setAttribute('aria-label',label);toggle.title=label;
@@ -60,6 +62,8 @@
     try{await api('/read',{through,expectedAccountId:userId});if(version!==generation)return;await busy;if(version===generation)await refresh();}
     catch(error){showError(error,version);if(version===generation)readAll.disabled=false;}
   });
+  close.addEventListener('click',()=>{panel.open=false;toggle.focus();});
+  backdrop.addEventListener('click',()=>{panel.open=false;});
   panel.addEventListener('toggle',()=>{if(panel.open)void refresh();});
   document.addEventListener('click',event=>{if(!panel.contains(event.target))panel.open=false;});
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&panel.open){panel.open=false;toggle.focus();}});

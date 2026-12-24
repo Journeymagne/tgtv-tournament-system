@@ -2,6 +2,12 @@
 
 KT Companion release history, newest first.
 
+## 1.10.42 - 24 December 2026
+
+- Your own profile and other players' profiles share one header: name, registration date, MMR, contacts and the archive link keep the same places. Long names no longer break in the middle of a word.
+- A player's archive shows their place on every tournament card. Players who did not reach the playoffs see their place in the group.
+- The notification panel has a close button, and "Mark all as read" stays at the top while scrolling. On phones, a tap outside the panel closes it.
+
 ## 1.10.41 - 24 December 2026
 
 - On phones, the average score and the last five games in profile statistics fit on one line.
