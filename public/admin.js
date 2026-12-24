@@ -2289,7 +2289,7 @@ async function saveAdminTournamentUpdate(form, options = {}) {
       tournament.id === data.tournament.id ? { ...tournament, ...data.tournament } : tournament
     );
     for (const collection of ["statisticsGames", "games"]) {
-      state[collection] = (state[collection] || []).map(game => game.tournament?.id === data.tournament.id
+      state[collection] &&= state[collection].map(game => game.tournament?.id === data.tournament.id
         ? { ...game, tournament: { ...game.tournament, seasonId: data.tournament.seasonId } } : game);
     }
   }

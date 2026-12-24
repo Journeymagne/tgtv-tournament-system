@@ -691,7 +691,7 @@ const TGTV_I18N_EN = {
   "stats.tab.teams": "Killteams",
   "stats.tab.customTeams": "Custom",
   "stats.season.alltime": "Alltime",
-  "stats.error.loadFailed": "Could not load stats: {error}. Restart the local server and refresh the page.",
+  "stats.error.loadFailed": "Could not load stats: {error}. Refresh the page to try again.",
   "stats.filter.classificationLabel": "Classification",
   "stats.filter.all": "All",
   "tournaments.table.search": "Search",

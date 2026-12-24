@@ -142,6 +142,10 @@ test("global complete and paginated game lists use the summary's published-tourn
   assert.equal(page.games.length, 2);
   assert.equal(page.totalCompleted, 2);
   assert.ok(!all.games.some(game => game.tournament?.id === hidden));
+  const { body: light } = await require("../../src/api/statistics-games").createHandler()({ client });
+  assert.deepEqual(light.games.map(game => game.id), all.games.map(game => game.id));
+  assert.deepEqual(light.games.map(game => game.result.winnerId), all.games.map(game => game.result.winnerId));
+  assert.doesNotMatch(JSON.stringify(light), /telegram|email|registerNickname|avatar|description/i);
 });
 test("the public statistics route lives only in tournaments, without loading the account", () => {
   const routes = require("../../src/api/routes-tournaments");

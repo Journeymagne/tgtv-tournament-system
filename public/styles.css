@@ -4423,6 +4423,7 @@ tr:last-child td {
   max-height: min(620px, calc(100vh - 86px));
   overflow: auto;
   overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
   border: 1px solid var(--line-strong);
   border-radius: 10px;
   color: var(--ink);

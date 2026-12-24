@@ -266,6 +266,46 @@
       return true;
     } catch { return false; }
   }
+  // Only a sideways swipe closes a panel: the finger moving up and down belongs to the list in it.
+  // The panel needs touch-action: pan-y, or the browser takes the sideways movement for itself.
+  function swipeToClose(panel, close) {
+    let touch = null;
+    const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const place = (shift, animated) => {
+      panel.style.transition = animated && !calm() ? "transform .16s ease-out, opacity .16s ease-out" : "";
+      panel.style.transform = shift ? `translateX(${shift}px)` : "";
+      panel.style.opacity = shift ? String(Math.max(0, 1 - Math.abs(shift) / panel.offsetWidth)) : "";
+    };
+    panel.addEventListener("pointerdown", event => {
+      if (event.pointerType !== "touch" || !event.isPrimary) return;
+      touch = { id: event.pointerId, x: event.clientX, y: event.clientY, at: event.timeStamp, sideways: false };
+    });
+    panel.addEventListener("pointermove", event => {
+      if (touch?.id !== event.pointerId) return;
+      const dx = event.clientX - touch.x, dy = event.clientY - touch.y;
+      if (!touch.sideways) {
+        if (Math.hypot(dx, dy) < 10) return;
+        if (Math.abs(dx) < Math.abs(dy) * 1.5) { touch = null; return; }
+        touch.sideways = true;
+        panel.setPointerCapture(event.pointerId);
+      }
+      place(dx);
+    });
+    const finish = event => {
+      if (touch?.id !== event.pointerId) return;
+      const { sideways, x, at } = touch;
+      touch = null;
+      if (!sideways) return;
+      const dx = event.clientX - x, distance = Math.abs(dx);
+      const far = distance > Math.min(120, panel.offsetWidth / 3);
+      const quick = distance > 40 && distance / Math.max(1, event.timeStamp - at) > 0.5;
+      if (event.type === "pointercancel" || !(far || quick)) { place(0, true); return; }
+      place(Math.sign(dx) * panel.offsetWidth, true);
+      setTimeout(() => { close(); place(0); }, calm() ? 0 : 160);
+    };
+    panel.addEventListener("pointerup", finish);
+    panel.addEventListener("pointercancel", finish);
+  }
   const ready = session();
   ready.catch(() => {
     // The tournament's /api/me may already have supplied a valid account.
@@ -273,9 +313,9 @@
     setUser(null);
     for (const account of accounts) account.closest('.companion-account-bar').querySelector('.companion-account-status').textContent = "Не удалось проверить вход. Обновите страницу.";
   });
-  window.KTCompanion = { ready, session, setUser, changed, loginUrl, accountReturnUrl, returnAfterLogin, serviceUrl, setTournamentHeader, brandLogoUrl };
+  window.KTCompanion = { ready, session, setUser, changed, loginUrl, accountReturnUrl, returnAfterLogin, serviceUrl, setTournamentHeader, brandLogoUrl, swipeToClose };
   if (active !== 'tournament' && mounts[0]) {
-    const script = document.createElement('script'); script.src='/companion-notifications.js?v=shared-3385d47effcb'; document.head.append(script);
+    const script = document.createElement('script'); script.src='/companion-notifications.js?v=shared-62910d86478c'; document.head.append(script);
   }
   const exports = document.querySelector(".studio-export-menu");
   if (exports) {
