@@ -820,6 +820,9 @@ input[type="file"]::file-selector-button {
 }
 
 .nav-button.sidebar-login {
+  min-height: var(--button-height);
+  padding: var(--button-padding);
+  border-radius: var(--button-radius);
   color: var(--ink);
   font-weight: 700;
   text-decoration: none;
