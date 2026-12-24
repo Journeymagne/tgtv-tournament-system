@@ -44,9 +44,8 @@ Automatic byes and forfeits are deliberately unavailable until their scoring is
 defined. Every round requires an even number of active rosters; removing a
 roster with unfinished matches is rejected before any data changes.
 
-Focused regression cases are in test/unit/doubles.test.js. Under AGENTS.md,
-automated suites run only when merging into main. Local verification uses the
-dedicated PostgreSQL preview database and browser/API smoke checks.
+Focused regression cases are in `test/unit/doubles.test.js`. Local browser/API
+smoke checks use the dedicated PostgreSQL preview database.
 
 Local verification on 2026-10-12 covered migration startup, roster replacement,
 reserves and deletion, four rounds, captain permissions and result confirmation,

@@ -125,5 +125,4 @@ Do not launch duplicate instances; stop only the PID recorded by this launcher.
 
 Verification covers local page/API availability, administrator autologin, desktop
 and mobile layouts, search, rich-text preview and the submission/moderation
-workflow. Repository test suites are not run for a routine local preview, per
-AGENTS.md. Production deployment is separate from this preview.
+workflow. Production deployment is separate from this preview.

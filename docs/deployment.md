@@ -147,7 +147,7 @@ existing `tgtv-server` SSH alias:
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-local-backups.ps1
 ```
 
-This prepares `C:\Backups\KTCompanion` for a single copy at release completion.
+This prepares `Y:\Backups\KTCompanion` for a single copy at release completion.
 The installer removes the previous `KTCompanion-BackupSync` task; it does not
 create scheduled tasks, background polling or logon triggers.
 
@@ -155,7 +155,7 @@ After the production deployment, smoke checks and server backup job succeed,
 the release operator runs the local command once:
 
 ```powershell
-powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\Backups\KTCompanion\Sync-Backups.ps1 -BackupRoot C:\Backups\KTCompanion
+powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File Y:\Backups\KTCompanion\Sync-Backups.ps1 -BackupRoot Y:\Backups\KTCompanion
 ```
 
 Then check `last-sync.json`: it must include the deployed full commit SHA and no
