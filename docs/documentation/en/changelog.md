@@ -2,6 +2,10 @@
 
 KT Companion release history, newest first.
 
+## 1.10.43 - 24 December 2026
+
+- The leaderboard loads again for guests who open the tournament section without signing in.
+
 ## 1.10.42 - 24 December 2026
 
 - Your own profile and other players' profiles share one header: name, registration date, MMR, contacts and the archive link keep the same places. Long names no longer break in the middle of a word.
