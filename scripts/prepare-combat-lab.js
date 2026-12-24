@@ -10,6 +10,19 @@ if (isBuildCurrent(inputFingerprint())) {
   console.log("Combat Lab is unchanged; reusing the /combat build (install and build skipped).");
   process.exit(0);
 }
+// The release workflow builds the calculator on its own runner and leaves the
+// result here: the production server does not have the memory to build it.
+const prebuilt = process.env.TGTV_COMBAT_CACHE_DIR && path.join(process.env.TGTV_COMBAT_CACHE_DIR, "build-companion");
+if (prebuilt && fs.existsSync(prebuilt)) {
+  const target = path.join(serviceRoot, "build-companion");
+  fs.rmSync(target, { recursive: true, force: true });
+  fs.cpSync(prebuilt, target, { recursive: true, verbatimSymlinks: true });
+  if (isBuildCurrent(inputFingerprint())) {
+    console.log("Combat Lab was built by the release workflow; install and build skipped.");
+    process.exit(0);
+  }
+  console.log("The uploaded Combat Lab build belongs to other sources; building it here.");
+}
 const npmCli = process.env.npm_execpath;
 if (!npmCli || !fs.existsSync(npmCli)) {
   console.error("Run this installer through npm: npm run postinstall");

@@ -18,7 +18,7 @@ const dictionaries = {
 const SITE_NAME = "KT Companion";
 const DEFAULT_DESCRIPTION =
   "Kill Team rankings, tournament standings, matchmaking, match results, and All Kill Team Challenge tracking.";
-const ASSET_VERSION = "tournaments-1.10.44";
+const ASSET_VERSION = "tournaments-1.10.45";
 const { version: SHARED_ASSET_VERSION, assets: SHARED_ASSETS } = require("./shared-assets.json");
 // The notification bell and its panel are written once, in the application document.
 const floatingControls = /<div class="floating-controls">[\s\S]*?<\/section>\s*<\/div>\s*<\/div>/

@@ -211,6 +211,7 @@ For production, the resulting layout is:
 /app/tgtv-ts-releases/legacy-<id>/   preserved original app directory
 /app/tgtv-ts-shared/work/           shared runtime files and PM2 logs
 /app/tgtv-ts-cache/<fingerprint>/    calculator node_modules snapshot
+/app/tgtv-ts-cache/build-companion/  calculator build uploaded by the release workflow
 /app/tgtv-ts.env                    external configuration for the next release
 /app/tgtv-ts.update.lock            lock file (lock released automatically on exit)
 ```
@@ -228,6 +229,13 @@ form its key. A stamp checks installed direct package versions and npm's hidden
 lockfile before reuse. It is not a full integrity scan of every installed file.
 Dependencies are copied, never hard-linked/shared across writable releases.
 The first required build after this upgrade creates a dependency stamp/cache.
+
+The release workflow builds the calculator on its own GitHub runner, with the
+Node.js version of the production server, and uploads it to
+`/app/tgtv-ts-cache/build-companion/`. The server uses that build when its
+fingerprint matches the release sources and builds on its own only otherwise.
+On 25 December 2026 a build on the server ran out of memory and stopped the
+release of 1.10.44 before the switch.
 
 After a successful deployment, release cleanup retains the current directory and
 the two most recent older releases with a `healthy` manifest. Other recognized

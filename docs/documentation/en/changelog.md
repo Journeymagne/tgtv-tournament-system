@@ -2,7 +2,7 @@
 
 KT Companion release history, newest first.
 
-## 1.10.44 - 25 December 2026
+## 1.10.45 - 25 December 2026
 
 - One menu with all services now sits on the left of every page. On phones, the menu button opens it. Before, moving between services meant going through the home page.
 - On phones, the header takes one row. Tap your avatar to open your profile, language, theme and sign-out.
