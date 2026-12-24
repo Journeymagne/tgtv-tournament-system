@@ -35,6 +35,35 @@ const definitions = {
   achievementCreateDay: [20, 'Новые достижения / сутки', 'New achievements / day'],
   contentEditHour: [60, 'Правки FAQ и достижений / час', 'FAQ and achievement edits / hour']
 };
+// Every fixed limit on how often something may be asked for, in one list. The
+// numbers are the same for all accounts. PostgreSQL keeps the counters of the
+// first group, so they hold across processes and restarts (quotas.spendRate).
+// The last group is counted in the memory of one process, because it must stop
+// a flood before the database is asked.
+const RATES = Object.freeze({
+  registrationHour: { max: 10, seconds: 3600 },
+  registrationDay: { max: 50, seconds: 86400 },
+  emailAddress: { max: 90, seconds: 900 },
+  emailChange: { max: 5, seconds: 3600 },
+  emailForgot: { max: 5, seconds: 3600 },
+  emailRecipientMinute: { max: 1, seconds: 60 },
+  emailRecipientHour: { max: 5, seconds: 3600 },
+  miniappLinkAddress: { max: 90, seconds: 900 },
+  miniappLinkTelegram: { max: 10, seconds: 300 },
+  miniappLinkChallenge: { max: 5, seconds: 300 },
+  miniappLinkIdentifier: { max: 10, seconds: 900 },
+  telegramLink: { max: 1, seconds: 10 },
+  faqSubmission: { max: 10, seconds: 3600 },
+  faqQuestion: { max: 20, seconds: 3600 },
+  studioReviewPause: { max: 1, seconds: 10 },
+  studioReview: { max: 30, seconds: 3600 },
+  studioReviewReport: { max: 10, seconds: 3600 },
+
+  failedLogin: { max: 30, seconds: 900 },
+  request: { max: 1200, seconds: 60 },
+  write: { max: 120, seconds: 60 },
+  gatewayAddress: { max: 6000, seconds: 60 }
+});
 const DEFAULTS = Object.freeze(Object.fromEntries(Object.entries(definitions).map(([key, value]) => [key, value[0]])));
 const CATALOG = Object.freeze(Object.entries(definitions).map(([key, [value, ru, en, unit = 'count']]) => ({
   key, default: value, max: unit === 'bytes' ? 32 * 1024 * MiB : Math.min(value * 100, 100000), ru, en, unit
@@ -54,4 +83,4 @@ function validateOverrides(input) {
   if (effective.ttsStorageBytes > effective.studioStorageBytes) throw new ValidationError('Объём TTS не может превышать общую квоту Studio.');
   return result;
 }
-module.exports = { MiB, DEFAULTS, CATALOG, validateOverrides };
+module.exports = { MiB, RATES, DEFAULTS, CATALOG, validateOverrides };

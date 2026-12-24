@@ -216,10 +216,10 @@ async function applyProfilePatch(client, id, patch) {
 // Must not open its own transaction: callers below are tx: true routes already inside one.
 async function register({ client, body, req }) {
   if (req) {
-    const key = require('node:crypto').createHash('sha256').update(require('../http/io').clientKey(req, require('../config').TRUST_PROXY) || 'unknown').digest('hex');
-    const budgets = require('../resources/quotas');
-    await budgets.spendKey(client, 'register-hour:' + key, 10, 3600, 'Регистрации с одного IP за час');
-    await budgets.spendKey(client, 'register-day:' + key, 50, 86400, 'Регистрации с одного IP за сутки');
+    const { spendRate } = require('../resources/quotas');
+    const address = require('../http/io').clientKey(req, require('../config').TRUST_PROXY) || 'unknown';
+    await spendRate(client, 'registrationHour', address, 'Слишком много регистраций с одного IP. Повторите позже.');
+    await spendRate(client, 'registrationDay', address, 'Слишком много регистраций с одного IP. Повторите позже.');
   }
   const credentials = readCredentials(body, 6, "Password must be at least 6 characters");
   return createAccount(client, credentials, false, req);

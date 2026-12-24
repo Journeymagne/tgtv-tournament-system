@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { rateKey } = require('../../src/resources/quotas');
 const crypto = require('node:crypto');
 const { TEST_DATABASE_URL } = require('../helpers/db');
 
@@ -38,7 +39,7 @@ test.after(async () => { await server?.close(); await closePool(); });
 test.beforeEach(async () => {
   await pool.query('TRUNCATE users RESTART IDENTITY CASCADE');
   await pool.query('TRUNCATE telegram_updates, telegram_state, telegram_events, telegram_outbox');
-  await pool.query('TRUNCATE accounts.telegram_miniapp_link_flows, accounts.telegram_miniapp_link_budgets');
+  await pool.query('TRUNCATE accounts.telegram_miniapp_link_flows, accounts.resource_budgets');
   limiter.reset();
   telegramId++;
   account = await users.insert(pool, {
@@ -239,7 +240,7 @@ test('linked session bootstrap retains existing behavior beyond challenge admiss
     assert.equal(result.status, 200);
     assert.equal(result.body.authenticated, true);
   }
-  const budget = await pool.query("SELECT hits FROM accounts.telegram_miniapp_link_budgets WHERE kind='telegram' AND key_hash=$1", [hash(String(telegramId))]);
+  const budget = await pool.query("SELECT hits::int FROM accounts.resource_budgets WHERE key=$1", [rateKey('miniappLinkTelegram', String(telegramId))]);
   assert.equal(budget.rows[0].hits, 1);
 });
 
@@ -272,7 +273,7 @@ test('failed-password budgets survive rollback and fresh challenges cannot reset
   telegramId++;
   const fresh = (await bootstrap(launch())).body.link.challenge;
   assert.equal((await request('/api/auth/telegram-link', { challenge: fresh, name: account.name, password })).status, 429);
-  assert.equal((await pool.query("SELECT hits FROM accounts.telegram_miniapp_link_budgets WHERE kind='identifier' AND key_hash=$1", [hash(account.name.toLowerCase())])).rows[0].hits, 11);
+  assert.equal((await pool.query("SELECT hits::int FROM accounts.resource_budgets WHERE key=$1", [rateKey('miniappLinkIdentifier', account.name.toLowerCase())])).rows[0].hits, 10);
   await assertNoWebsiteSessionOrLink();
 });
 
@@ -419,15 +420,15 @@ test('an already linked website account cannot be implicitly replaced', async ()
 
 test('IP admission persists through failed proof transactions and invalid requests do not spend it', async () => {
   const flow = await prepared();
-  const ip = (await pool.query("SELECT key_hash FROM accounts.telegram_miniapp_link_budgets WHERE kind='ip'")).rows[0].key_hash;
-  await pool.query("UPDATE accounts.telegram_miniapp_link_budgets SET hits=89 WHERE kind='ip' AND key_hash=$1", [ip]);
+  const ip = (await pool.query("SELECT key FROM accounts.resource_budgets WHERE key LIKE 'rate:miniappLinkAddress:%'")).rows[0].key;
+  await pool.query("UPDATE accounts.resource_budgets SET hits=89 WHERE key=$1", [ip]);
   assert.equal((await request('/api/miniapp/link/confirm', { ...flow, proof: crypto.randomBytes(32).toString('base64url') }, null, { Origin: 'https://foreign.example' })).status, 403);
-  assert.equal((await pool.query("SELECT hits FROM accounts.telegram_miniapp_link_budgets WHERE kind='ip' AND key_hash=$1", [ip])).rows[0].hits, 89);
+  assert.equal((await pool.query("SELECT hits::int FROM accounts.resource_budgets WHERE key=$1", [ip])).rows[0].hits, 89);
   assert.equal((await request('/api/miniapp/link/confirm', { ...flow, proof: crypto.randomBytes(32).toString('base64url') })).status, 401);
   const limited = await request('/api/miniapp/link/confirm', flow);
   assert.equal(limited.status, 429);
   assert.equal(limited.body.error, 'Too many linking attempts. Try again later.');
-  assert.equal((await pool.query("SELECT hits FROM accounts.telegram_miniapp_link_budgets WHERE kind='ip' AND key_hash=$1", [ip])).rows[0].hits, 91);
+  assert.equal((await pool.query("SELECT hits::int FROM accounts.resource_budgets WHERE key=$1", [ip])).rows[0].hits, 90);
   await assertNoWebsiteSessionOrLink();
 });
 
@@ -467,14 +468,14 @@ test('concurrent website unlink and confirm cannot silently restore a successful
 
 test('invalid JSON shapes and overlong credential fields are rejected before spending budgets', async () => {
   const initial = await bootstrap(launch());
-  const before = (await pool.query('SELECT sum(hits)::int AS n FROM accounts.telegram_miniapp_link_budgets')).rows[0].n;
+  const before = (await pool.query('SELECT sum(hits)::int AS n FROM accounts.resource_budgets')).rows[0].n;
   assert.equal((await request('/api/auth/telegram-link', [])).status, 400);
   assert.equal((await request('/api/auth/telegram-link', { challenge: initial.body.link.challenge, name: 'a'.repeat(255), password })).status, 400);
   assert.equal((await request('/api/auth/telegram-link', { challenge: initial.body.link.challenge, name: account.name, password: 'a'.repeat(257) })).status, 400);
-  assert.equal((await pool.query('SELECT sum(hits)::int AS n FROM accounts.telegram_miniapp_link_budgets')).rows[0].n, before);
+  assert.equal((await pool.query('SELECT sum(hits)::int AS n FROM accounts.resource_budgets')).rows[0].n, before);
 });
 
-test('authorization persists only hashed secrets and admission cleans expired flow/budget rows', async () => {
+test('authorization persists only hashed secrets and admission cleans expired flows', async () => {
   const flow = await prepared();
   const rows = (await pool.query('SELECT * FROM accounts.telegram_miniapp_link_flows')).rows;
   const stored = JSON.stringify(rows);
@@ -482,8 +483,6 @@ test('authorization persists only hashed secrets and admission cleans expired fl
   assert.match(rows[0].challenge_hash, /^[a-f0-9]{64}$/);
   assert.match(rows[0].proof_hash, /^[a-f0-9]{64}$/);
   await pool.query("UPDATE accounts.telegram_miniapp_link_flows SET expires_at=NOW()-INTERVAL '1 second'");
-  await pool.query("UPDATE accounts.telegram_miniapp_link_budgets SET expires_at=NOW()-INTERVAL '1 second'");
   await bootstrap(launch());
   assert.equal((await pool.query('SELECT COUNT(*)::int AS n FROM accounts.telegram_miniapp_link_flows')).rows[0].n, 1);
-  assert.equal((await pool.query('SELECT COUNT(*)::int AS n FROM accounts.telegram_miniapp_link_budgets WHERE expires_at<=NOW()')).rows[0].n, 0);
 });

@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { rateKey } = require('../../src/resources/quotas');
 const crypto = require("node:crypto");
 const http = require("node:http");
 const { TEST_DATABASE_URL } = require("../helpers/db");
@@ -34,7 +35,7 @@ test.beforeEach(async () => {
   process.env.EMAIL_FROM_BY_ORIGIN = JSON.stringify({ "https://killteamcompanion.com": "KT Companion <account@auth.killteamcompanion.com>" });
   global.fetch = httpFetch;
   await pool.query("TRUNCATE users RESTART IDENTITY CASCADE");
-  await pool.query("TRUNCATE email_rate_limits, email_suppressions, email_webhook_events");
+  await pool.query("TRUNCATE resource_budgets, email_suppressions, email_webhook_events");
 });
 test.after(async () => {
   global.fetch = httpFetch;
@@ -72,7 +73,7 @@ async function confirm(user) {
   return token;
 }
 async function expireBudgets() {
-  await pool.query("UPDATE email_rate_limits SET expires_at=NOW()-INTERVAL '1 second'");
+  await pool.query("UPDATE resource_budgets SET expires_at=NOW()-INTERVAL '1 second'");
 }
 
 function regionalRequest(path, body, host = "killteamcompanion.com", requestOrigin = "https://killteamcompanion.com", cookie, method = "POST") {
@@ -373,7 +374,7 @@ test("failed password checks still spend the request limit; foreign origins are 
   const owner = await signup();
   assert.equal((await request("/api/auth/email", "POST",
     { email: "wrong@example.com", currentPassword: "wrong" }, owner.cookie)).status, 401);
-  const budgets = await pool.query("SELECT hits FROM email_rate_limits WHERE key=$1", [hash("ip:127.0.0.1")]);
+  const budgets = await pool.query("SELECT hits::int FROM resource_budgets WHERE key=$1", [rateKey("emailAddress", "127.0.0.1")]);
   assert.ok(budgets.rows[0].hits >= 2);
   const foreign = await httpFetch(origin + "/api/auth/password/forgot", {
     method: "POST", headers: { "Content-Type": "application/json", Origin: "https://foreign.example" },

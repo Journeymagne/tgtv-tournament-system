@@ -80,7 +80,7 @@ test.after(async () => {
 });
 test.beforeEach(async () => {
   await pool.query('TRUNCATE users RESTART IDENTITY CASCADE');
-  await pool.query('TRUNCATE accounts.telegram_miniapp_link_flows,accounts.telegram_miniapp_link_budgets,tournaments.telegram_outbox,tournaments.telegram_updates,tournaments.telegram_state');
+  await pool.query('TRUNCATE accounts.telegram_miniapp_link_flows,accounts.resource_budgets,tournaments.telegram_outbox,tournaments.telegram_updates,tournaments.telegram_state');
   telegramId++;
   account = await users.insert(pool, { name: 'RestrictedLinkPlayer', passwordHash: await hashPassword(password), rating: 1000, isAdmin: false });
 });
@@ -124,7 +124,7 @@ test('actual accounts and tournaments processes complete cookie-independent link
 
 test('real service grants hide passwords/flows and expose only their narrow linking contracts', async () => {
   assert.equal((await databases.accounts.query('SELECT password_hash FROM accounts.users WHERE id=$1', [account.id])).rowCount, 1);
-  for (const table of ['accounts.telegram_miniapp_link_flows', 'accounts.telegram_miniapp_link_budgets']) {
+  for (const table of ['accounts.telegram_miniapp_link_flows', 'accounts.telegram_miniapp_link_budgets', 'accounts.resource_budgets']) {
     await assert.rejects(databases.tournaments.query('SELECT * FROM ' + table), error => error.code === '42501');
   }
   await assert.rejects(databases.tournaments.query('SELECT password_hash FROM accounts.users'), error => error.code === '42501');

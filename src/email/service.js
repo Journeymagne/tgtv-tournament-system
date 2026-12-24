@@ -1,6 +1,7 @@
 const crypto = require("node:crypto");
 const { configuration } = require("./config");
-const { hash, encrypt, spend } = require("./security");
+const { hash, encrypt } = require("./security");
+const { tryRate } = require("../resources/quotas");
 const { message } = require("./templates");
 const access = require("../db/repositories/access");
 const { siteOrigin } = require("../http/sites");
@@ -56,9 +57,9 @@ async function invalidate(client, userId, purpose) {
 async function issue(client, user, email, purpose, locale, req) {
   // Both successful and ignored requests spend recipient budgets. Unverified
   // signups cannot reserve an address, or send unlimited mail to someone else.
-  const minute = await spend(client, "recipient-minute:" + email, 1, 60);
-  const hour = await spend(client, "recipient-hour:" + email, 5, 3600);
-  if (!minute || !hour) return false;
+  const minute = await tryRate(client, "emailRecipientMinute", email);
+  const hour = await tryRate(client, "emailRecipientHour", email);
+  if (minute || hour) return false;
   await invalidate(client, user.id, purpose);
   const token = crypto.randomBytes(32).toString("hex");
   const expires = new Date(Date.now() + (purpose === "reset" ? 30 * 60000 : 24 * 3600000));

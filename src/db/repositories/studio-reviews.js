@@ -1,5 +1,6 @@
 const { randomUUID } = require("node:crypto");
-const { HttpError, rateLimited } = require("../../http/io");
+const { HttpError } = require("../../http/io");
+const { spendRate } = require("../../resources/quotas");
 
 const versionLabel = value => String(value||'').trim()||'1.0';
 const emptySummary = () => ({ count: 0, themeAverage: null, balanceAverage: null, loreAverage: null, overallAverage: null, scope: "all_versions" });
@@ -85,15 +86,8 @@ async function audit(client, row, actor, action, reason = "") {
   await client.query("INSERT INTO studio_review_audit(review_id,actor_id,action,snapshot,reason) VALUES($1,$2,$3,$4,$5)", [row?.id || null,actor,action,row || null,reason]);
 }
 async function rate(client, actor, reporting = false) {
-  await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", ["studio-reviews-user:"+actor]);
-  const actions = reporting ? ["report"] : ["create","update","delete"];
-  const { rows: [row] } = await client.query(`SELECT count(*)::int AS count,
-    EXTRACT(EPOCH FROM (NOW()-MAX(created_at)))::float8 AS age FROM
-    (SELECT actor_id,action,created_at FROM studio_review_audit UNION ALL
-     SELECT actor_id,action,created_at FROM studio_comment_audit) activity
-    WHERE actor_id=$1 AND action=ANY($2::text[]) AND created_at>NOW()-INTERVAL '1 hour'`,[actor,actions]);
-  if (row.count >= (reporting ? 10 : 30) || (!reporting && row.age !== null && row.age < 10)) {
-    throw rateLimited("Слишком часто. Подождите перед повторной отправкой.", row.count >= (reporting ? 10 : 30) ? 3600 : 10-row.age);
+  for (const name of reporting ? ["studioReviewReport"] : ["studioReviewPause", "studioReview"]) {
+    await spendRate(client, name, actor, "Слишком часто. Подождите перед повторной отправкой.");
   }
 }
 async function retractNotification(client, reviewId) {
