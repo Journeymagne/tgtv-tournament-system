@@ -30,6 +30,7 @@
   let user;
   let tournamentHeader;
   const accounts = [];
+  const accountPanels = [];
   const mounts = [...document.querySelectorAll("[data-companion-nav]")];
   let sessionVersion = 0, latestSession;
   const mainContent = document.querySelector('#app, main, #studio-workspace, #root');
@@ -103,6 +104,7 @@
       account.className = "companion-account";
       controls.append(account);
       accounts.push(account);
+      accountPanels.push(accountPanel(bar, profile, controls, account, status));
     }
   }
   if (mounts[0]) {
@@ -120,6 +122,91 @@
     const updateHeight = () => document.documentElement.style.setProperty("--companion-bar-height", mounts[0].offsetHeight + "px");
     updateHeight();
     new ResizeObserver(updateHeight).observe(mounts[0]);
+  }
+  function avatarElement(person) {
+    const avatar = document.createElement('span'); avatar.className = 'companion-avatar'; avatar.setAttribute('aria-hidden', 'true');
+    const initials = String(person.name || 'KT').trim().split(/\s+/).slice(0,2).map(part=>Array.from(part)[0] || '').join('').toUpperCase() || 'KT';
+    avatar.textContent = initials;
+    if (person.avatarUrl) {
+      const image = document.createElement('img'); image.alt = ''; image.decoding = 'async';
+      image.addEventListener('error',()=>avatar.replaceChildren(document.createTextNode(initials)),{once:true});
+      image.src = person.avatarUrl; avatar.replaceChildren(image);
+    }
+    return avatar;
+  }
+  // A phone or a small tablet has room for one row: the profile, language, theme and sign-out move
+  // into a panel behind the avatar. The controls themselves are the same nodes.
+  function accountPanel(bar, profile, controls, account, status) {
+    const narrow = window.matchMedia?.("(max-width:900px)");
+    const toggle = document.createElement("button"); toggle.type = "button"; toggle.className = "companion-panel-toggle";
+    const panel = document.createElement("div"); panel.className = "companion-panel"; panel.hidden = true;
+    panel.id = "companion-panel-" + accountPanels.length;
+    toggle.setAttribute("aria-controls", panel.id);
+    const openProfile = document.createElement("button"); openProfile.type = "button"; openProfile.className = "companion-panel-profile";
+    openProfile.addEventListener("click", () => { close(); profile.querySelector("a")?.click(); });
+    const theme = controls.querySelector(".companion-theme-switch");
+    const appearance = window.KTAppearance;
+    const row = control => {
+      const line = document.createElement("div"); line.className = "companion-panel-row";
+      const label = document.createElement("span"); line.append(label, control);
+      return { line, label };
+    };
+    const languages = document.createElement("div"); languages.className = "companion-language-switch"; languages.setAttribute("role", "group");
+    for (const locale of appearance ? ["ru", "en"] : []) {
+      const button = document.createElement("button"); button.type = "button"; button.dataset.localeChoice = locale;
+      button.textContent = locale.toUpperCase(); button.setAttribute("aria-label", locale === "ru" ? "Русский" : "English");
+      button.addEventListener("click", () => appearance.setLocale(locale));
+      languages.append(button);
+    }
+    const language = appearance && row(languages), themeSlot = document.createElement("div"), themes = appearance && row(themeSlot);
+    if (appearance) panel.append(language.line, themes.line);
+    let signedIn = null;
+    function close() { panel.hidden = true; toggle.setAttribute("aria-expanded", "false"); }
+    function label() {
+      const english = appearance?.locale === "en";
+      openProfile.textContent = english ? "Open profile" : "Открыть профиль";
+      const name = signedIn ? (english ? "Profile and settings" : "Профиль и настройки") : (english ? "Settings" : "Настройки");
+      toggle.setAttribute("aria-label", name); toggle.title = name;
+      if (!appearance) return;
+      language.label.textContent = english ? "Language" : "Язык"; themes.label.textContent = english ? "Theme" : "Тема";
+      languages.setAttribute("aria-label", language.label.textContent);
+      for (const button of languages.children) button.setAttribute("aria-pressed", String(button.dataset.localeChoice === appearance.locale));
+    }
+    function arrange() {
+      const phone = Boolean(narrow?.matches);
+      if (!phone) {
+        close();
+        bar.prepend(profile);
+        const toggleLanguage = controls.querySelector("[data-lang-toggle]");
+        if (theme) toggleLanguage.after(theme);
+        if (theme) theme.after(account); else controls.prepend(account);
+        openProfile.remove();
+        return;
+      }
+      if (theme) themeSlot.append(theme);
+      if (signedIn) { panel.prepend(profile, openProfile); panel.append(account); }
+      else { controls.prepend(account); openProfile.remove(); bar.prepend(profile); }
+    }
+    toggle.addEventListener("click", () => {
+      panel.hidden = !panel.hidden;
+      toggle.setAttribute("aria-expanded", String(!panel.hidden));
+    });
+    document.addEventListener("click", event => {
+      if (!panel.hidden && !panel.contains(event.target) && !toggle.contains(event.target)) close();
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && !panel.hidden) { close(); toggle.focus(); }
+    });
+    profile.addEventListener("click", close);
+    window.addEventListener("kt:appearance", label);
+    narrow?.addEventListener("change", arrange);
+    bar.append(toggle, panel, status);
+    return function show(person) {
+      signedIn = person || null;
+      if (signedIn) toggle.replaceChildren(avatarElement(signedIn));
+      else toggle.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg>';
+      close(); arrange(); label();
+    };
   }
   function accountReturnUrl(next) {
     // Older sign-in links can wrap the original destination in several account URLs.
@@ -186,14 +273,7 @@
         if (user) {
           const profile = document.createElement('a'); profile.className = 'companion-profile';
           profile.href = serviceUrl('tournament') + '#/profile'; profile.dataset.uiSkip = '';
-          const avatar = document.createElement('span'); avatar.className = 'companion-avatar'; avatar.setAttribute('aria-hidden', 'true');
-          const initials = String(user.name || 'KT').trim().split(/\s+/).slice(0,2).map(part=>Array.from(part)[0] || '').join('').toUpperCase() || 'KT';
-          avatar.textContent = initials;
-          if (user.avatarUrl) {
-            const image = document.createElement('img'); image.alt = ''; image.decoding = 'async';
-            image.addEventListener('error',()=>avatar.replaceChildren(document.createTextNode(initials)),{once:true});
-            image.src = user.avatarUrl; avatar.replaceChildren(image);
-          }
+          const avatar = avatarElement(user);
           const name = document.createElement('span'); name.className = 'companion-profile-name'; name.textContent = user.name; name.title = user.name;
           profile.append(avatar, name);
           const rating = user.ratings?.combined ?? user.rating;
@@ -226,6 +306,7 @@
         account.append(button);
       }
     }
+    for (const show of accountPanels) show(user);
   }
   function changed() {
     try { localStorage.setItem("kt-companion-session-change", Date.now() + ":" + Math.random()); } catch {}
@@ -315,7 +396,7 @@
   });
   window.KTCompanion = { ready, session, setUser, changed, loginUrl, accountReturnUrl, returnAfterLogin, serviceUrl, setTournamentHeader, brandLogoUrl, swipeToClose };
   if (active !== 'tournament' && mounts[0]) {
-    const script = document.createElement('script'); script.src='/companion-notifications.js?v=shared-f2b25a43adbf'; document.head.append(script);
+    const script = document.createElement('script'); script.src='/companion-notifications.js?v=shared-0f7cb361b59b'; document.head.append(script);
   }
   const exports = document.querySelector(".studio-export-menu");
   if (exports) {

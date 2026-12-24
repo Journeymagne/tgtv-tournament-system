@@ -255,10 +255,10 @@ body {
 :root .companion-utility :is(button,.companion-login,.shared-notifications>summary):not(:where(.notification-panel *)):not(:disabled):hover { border-color:var(--accent); color:var(--accent-text); }
 :root .companion-utility .companion-login:hover { background:var(--accent-hover); color:var(--on-accent); }
 .companion-theme-switch { display:flex; gap:4px; }
-:root .companion-utility :is(.companion-theme-button,.notification-toggle,.shared-notifications>summary,.menu-toggle) { width:var(--button-height); padding:0; }
+:root .companion-utility :is(.companion-theme-button,.notification-toggle,.shared-notifications>summary,.menu-toggle,.companion-panel-toggle,[data-locale-choice]) { width:var(--button-height); padding:0; }
 :root .companion-utility .menu-toggle { flex-direction:column; gap:5px; padding:9px; }
 :root .companion-utility .menu-toggle span { margin:0; }
-:root .companion-utility :is(.companion-theme-button[aria-pressed="true"],.notification-toggle[aria-expanded="true"],details[open]>summary) { background:rgb(var(--accent-rgb)/.14); border-color:var(--accent); color:var(--accent-text); }
+:root .companion-utility :is(.companion-theme-button[aria-pressed="true"],[data-locale-choice][aria-pressed="true"],.notification-toggle[aria-expanded="true"],details[open]>summary) { background:rgb(var(--accent-rgb)/.14); border-color:var(--accent); color:var(--accent-text); }
 :root .companion-utility button:disabled { opacity:.45; cursor:not-allowed; }
 :root .companion-utility :is(.companion-theme-button,.notification-toggle,.shared-notifications>summary) svg { display:block; flex:none; width:22px; height:22px; pointer-events:none; }
 .companion-notifications { position:relative; display:flex; }
@@ -466,10 +466,6 @@ body[data-companion-section="studio"] .workspace {
     padding: max(8px, env(safe-area-inset-top, 0px)) 12px 8px;
   }
 
-  .companion-service-brand {
-    flex: 1 1 100%;
-  }
-
   .companion-service-name {
     font-size: 13px;
   }
@@ -637,6 +633,38 @@ body[data-companion-section="studio"] .workspace {
   }
 }
 
+/* On phones and small tablets everything but the bell and the avatar lives in this panel. */
+@media (min-width:901px) { .companion-panel-toggle, .companion-panel { display:none !important; } }
+@media (max-width:900px) {
+  .companion-utility { flex-wrap:nowrap; gap:8px; }
+  .companion-service-brand { flex:1 1 auto; }
+  .companion-account-bar { flex:none; flex-wrap:nowrap; gap:8px; }
+  .companion-tools { flex-wrap:nowrap; gap:8px; }
+  .companion-account-status { position:absolute; top:100%; right:12px; padding:4px 8px; background:var(--surface); }
+  .companion-account-status:empty { display:none; }
+  .companion-service-link { min-height:44px; }
+  .companion-service-link > * { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .companion-service-tool { letter-spacing:.06em; }
+  .companion-tools > :is([data-lang-toggle],.companion-theme-switch) { display:none !important; }
+  .companion-tools:not(:has(> .companion-account > *, > .companion-notifications, > .shared-notifications:not([hidden]))) { display:none; }
+  .companion-panel-toggle:has(.companion-avatar) { border:0 !important; border-radius:50% !important; background:none !important; }
+  .companion-panel-toggle .companion-avatar { display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box; width:100%; height:100%; overflow:hidden; border:2px solid var(--accent); border-radius:50%; background:var(--surface-medallion); color:#ffb14a; font:800 14px/1 var(--font-ui); }
+  .companion-panel-toggle .companion-avatar img { display:block; width:100%; height:100%; object-fit:cover; }
+  .companion-panel-toggle[aria-expanded="true"] .companion-avatar { box-shadow:0 0 0 3px rgb(var(--accent-rgb)/.35); }
+  .companion-panel:not([hidden]) {
+    position:absolute; z-index:50; top:calc(100% + 6px); right:max(12px, env(safe-area-inset-right, 0px)); display:grid; gap:12px;
+    box-sizing:border-box; width:min(288px, calc(100vw - 24px)); padding:14px;
+    background:var(--surface); border:1px solid var(--line-strong); border-radius:12px; box-shadow:var(--shadow);
+  }
+  .companion-panel .companion-profile { justify-content:space-between; min-height:0; }
+  :root .companion-panel .companion-profile :is(.companion-avatar,.avatar-button) { display:none; }
+  :root .companion-panel .companion-profile :is(.companion-profile-name,.tournament-header-name) { max-width:none; }
+  .companion-panel-row { display:flex; align-items:center; justify-content:space-between; gap:12px; color:var(--muted); }
+  .companion-language-switch, .companion-panel .companion-theme-switch { display:flex; gap:8px; }
+  .companion-panel .companion-account { display:grid; }
+  :root .companion-utility :is(.companion-panel-profile,.companion-panel .companion-account button) { width:100%; }
+}
+
 /* The profile slots have the same layout for session and tournament data. */
 .companion-profile-slot { min-width:0; max-width:100%; }
 :root .companion-utility .companion-profile { display:flex; align-items:center; gap:10px; min-width:0; max-width:100%; min-height:var(--button-height); padding:0; border-radius:var(--button-radius); color:var(--accent-text); text-decoration:none; }
@@ -646,9 +674,6 @@ body[data-companion-section="studio"] .workspace {
 :root .companion-profile :is(.companion-avatar,.avatar-button) img { display:block; width:100%; height:100%; object-fit:cover; }
 :root .companion-profile :is(.companion-rating,.rating-pill) { display:inline-flex; align-items:center; flex:none; min-height:28px; padding:0 9px; border:0; border-radius:var(--button-radius); background:var(--accent); color:var(--on-accent); font:800 13px/1 var(--font-ui); white-space:nowrap; }
 @media(max-width:600px) {
-  .companion-account-bar { width:100%; justify-content:flex-start; gap:12px; }
-  .companion-profile-slot { flex:1 1 100%; }
-  .companion-tools { justify-content:flex-start; }
   .companion-notifications .notification-panel {
     top: max(12px, env(safe-area-inset-top, 0px));
     max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
