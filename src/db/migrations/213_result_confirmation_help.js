@@ -50,7 +50,7 @@ module.exports = {
         `, [page, locale]);
         if (!current) continue;
         let markdown = current.markdown;
-        for (const [previous, next] of pairs) markdown = markdown.replaceAll(previous, next);
+        for (const [previous, next] of pairs) if (!markdown.includes(next)) markdown = markdown.replaceAll(previous, next);
         if (markdown === current.markdown) continue;
         await client.query(`
           UPDATE tournaments.documentation_pages SET markdown=$3, version=version+1, updated_at=NOW()
