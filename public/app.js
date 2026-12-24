@@ -6872,12 +6872,6 @@ function gameStatisticsValues(game, userId = null) {
     round: game.tournamentMatch?.roundNumber ?? game.teamMatch?.roundNumber ?? game.roundNumber, status: game.status };
 }
 
-function statisticsPlayerKey(player, game) {
-  const userId = Number(player.userId === undefined && game.sourceType === "challenge" ? player.id : player.userId);
-  if (!player.isProxy && player.hasProfile !== false && Number.isSafeInteger(userId) && userId > 0) return "user:" + userId;
-  return JSON.stringify(["guest", game.sourceType, game.tournament?.id ?? "game:" + game.id, player.id, player.name || "Player"]);
-}
-
 function serverSortState(id) {
   if (id === "faction-players") return statisticsSortState(id, "wilsonScore", "desc");
   if (id.startsWith("profile:")) return statisticsSortState(id, "games", "desc");
@@ -7266,17 +7260,14 @@ function killTeamClassification(team) {
 
 function killTeamWinrateSummary(games, custom = false) {
   const stats = new Map();
-  // Kill teams did not play a technical win.
-  const completedGames = games.filter((item) => item.status === "completed" && item.result && !item.result.technical);
   let totalGames = 0;
   let countedGames = 0;
   let mirrorGames = 0;
   let skippedGames = 0;
 
-  for (const game of completedGames) {
+  for (const game of games.filter(KTTeamTotals.counted)) {
     const entries = gameScoreEntries(game).slice(0, 2);
     if (entries.some(entry => entry.custom) !== custom) continue;
-    const picks = custom ? entries.filter(entry => entry.custom) : entries;
     totalGames += 1;
     if (entries.length !== 2) {
       skippedGames += 1;
@@ -7285,86 +7276,46 @@ function killTeamWinrateSummary(games, custom = false) {
     const mirror = entries[0].key === entries[1].key;
     if (mirror) mirrorGames += 1;
     else countedGames += 1;
-    for (const entry of picks) {
+    for (const entry of custom ? entries.filter(entry => entry.custom) : entries) {
       if (!stats.has(entry.key) && (custom || !mirror)) {
-        stats.set(entry.key, { team: entry.custom?.name || entry.team, value: entry.team, games: 0, wins: 0, losses: 0, draws: 0 });
+        stats.set(entry.key, KTTeamTotals.record({ team: entry.custom?.name || entry.team, value: entry.team }));
       }
-      if (!mirror) addKillTeamStat(stats.get(entry.key), Number(game.result.winnerId), entry.player.id);
+      if (!mirror) KTTeamTotals.add(stats.get(entry.key), KTTeamTotals.outcome(game, entry.player));
     }
   }
 
-  const rows = Array.from(stats.values()).map((row) => ({
-    ...row,
-    winRate: row.games ? Math.round((row.wins / row.games) * 100) : 0
-  })).sort((a, b) =>
-    b.winRate - a.winRate ||
-    b.wins - a.wins ||
-    b.games - a.games ||
-    a.team.localeCompare(b.team)
-  );
-
-  return { rows, custom, totalGames, countedGames, mirrorGames, skippedGames };
+  return { rows: [...stats.values()].map(withWinRate).sort(statRowSort), custom, totalGames, countedGames, mirrorGames, skippedGames };
 }
 
 function tacOpWinrateSummary(games, filters = { classification: "all", team: "" }, excludeMirrors = true) {
   const stats = new Map();
-  const completedGames = games.filter((item) => item.status === "completed" && item.result && !item.result.technical);
   let totalPicks = 0;
   let totalGames = 0;
 
-  for (const game of completedGames) {
-    const winnerId = game.result.winnerId ? Number(game.result.winnerId) : null;
+  for (const game of games.filter(KTTeamTotals.counted)) {
     const entries = gameScoreEntries(game);
     if (filters.officialOnly && entries.some(entry => entry.custom)) continue;
     totalGames += 1;
     if (excludeMirrors && entries.length === 2 && entries[0].key === entries[1].key) continue;
     for (const entry of entries) {
-      const { player, score, team } = entry;
-      if (!statsTeamFilterMatchesWithFilters(team, filters)) continue;
-      const tacOp = canonicalTacOpName(score.tacOp, game);
-      if (!tacOp) continue;
-
+      if (!statsTeamFilterMatchesWithFilters(entry.team, filters) || !String(entry.score.tacOp || "").trim()) continue;
       totalPicks += 1;
-      if (!stats.has(tacOp)) {
-        stats.set(tacOp, { tacOp, games: 0, wins: 0, points: 0, primaryGames: 0, primaryPoints: 0 });
-      }
-      const row = stats.get(tacOp);
-      const tacVp = statNumber(score.tac);
-      row.games += 1;
-      row.points += tacVp;
-      if (winnerId === Number(player.id)) row.wins += 1;
-      if (score.primary === "tac") {
-        const primaryBonus = score.primaryBonus !== undefined ? statNumber(score.primaryBonus) : KTMatchRules.primaryBonus(tacVp);
-        row.primaryGames += 1;
-        row.primaryPoints += tacVp + primaryBonus;
-      }
+      KTTeamTotals.addTacOp(stats, game, entry, KTTeamTotals.outcome(game, entry.player));
     }
   }
 
-  const rows = Array.from(stats.values()).map((row) => ({
-    ...row,
-    winRate: row.games ? Math.round((row.wins / row.games) * 100) : 0,
-    avgPoints: formatAverage(row.games ? row.points / row.games : 0),
-    avgPrimaryPoints: row.primaryGames ? formatAverage(row.primaryPoints / row.primaryGames) : "-"
-  })).sort((a, b) =>
-    b.winRate - a.winRate ||
-    b.wins - a.wins ||
-    b.games - a.games ||
-    Number.parseFloat(b.avgPoints) - Number.parseFloat(a.avgPoints) ||
-    a.tacOp.localeCompare(b.tacOp)
-  );
-
+  const rows = KTTeamTotals.tacOpRows(stats).map(({ name, ...row }) => ({ ...row, tacOp: name,
+    avgPoints: formatAverage(row.avgPoints), avgPrimaryPoints: row.primaryGames ? formatAverage(row.avgPrimaryPoints) : "-" }));
   return { rows, totalGames, totalPicks };
 }
 
+function killTeamOfScore(score, player) {
+  const raw = score.faction || score.killTeam || score.team || player.faction;
+  return KTCustomKillTeams.parse(raw) ? raw : canonicalKillTeamName(raw);
+}
+
 function gameScoreEntries(game) {
-  return (game.players || []).map((player) => {
-    const score = game.result?.scores?.[player.id] || game.pendingResult?.result?.scores?.[player.id] || {};
-    const raw = score.faction || score.killTeam || score.team || player.faction;
-    const custom = KTCustomKillTeams.parse(raw);
-    const team = custom ? raw : canonicalKillTeamName(raw);
-    return { player, score, team, custom, key: custom ? "studio:" + custom.id : team };
-  }).filter((entry) => entry.team);
+  return KTTeamTotals.entries(game, killTeamOfScore);
 }
 
 function statsTeamFilterMatchesWithFilters(team, filters) {
@@ -7378,86 +7329,30 @@ function statsTeamFilterMatchesWithFilters(team, filters) {
 }
 
 function teamDetailSummary(team, games, allTimeGames = games) {
-  const custom = KTCustomKillTeams.parse(team);
-  const targetTeam = custom ? team : canonicalKillTeamName(team);
-  const targetKey = custom ? "studio:" + custom.id : targetTeam;
-  const playerStats = new Map();
-  const matchupStats = new Map();
-  const recentGames = [];
-  const totals = { games: 0, wins: 0, losses: 0, draws: 0, mirrorGames: 0 };
-
-  for (const game of games.filter((item) => item.status === "completed" && item.result && !item.result.technical)) {
-    const sides = gameScoreEntries(game).slice(0, 2);
-    if (sides.length !== 2 || (!custom && sides.some(entry => entry.custom))) continue;
-    if (sides.every(side => side.key === targetKey)) { totals.mirrorGames += 1; continue; }
-    for (const [index, entry] of sides.entries()) {
-      if (entry.key !== targetKey) continue;
-      const opponent = sides[1 - index];
-      const result = teamEntryResult(game, entry.player.id);
-      totals.games += 1;
-      totals.wins += result === "win" ? 1 : 0;
-      totals.losses += result === "loss" ? 1 : 0;
-      totals.draws += result === "draw" ? 1 : 0;
-
-      const playerKey = statisticsPlayerKey(entry.player, game);
-      if (!playerStats.has(playerKey)) {
-        playerStats.set(playerKey, { id: entry.player.id, name: entry.player.name, games: 0, wins: 0, losses: 0, draws: 0 });
-      }
-      addRecord(playerStats.get(playerKey), result);
-
-      const opponentName = opponent.custom?.name || opponent.team;
-      if (!matchupStats.has(opponent.key)) {
-        matchupStats.set(opponent.key, { team: opponentName, games: 0, wins: 0, losses: 0, draws: 0 });
-      }
-      addRecord(matchupStats.get(opponent.key), result);
-
-      recentGames.push({
-        game,
-        player: entry.player,
-        opponent: opponent.player,
-        score: entry.score,
-        opponentScore: opponent.score,
-        opponentTeam: opponentName,
-        result
-      });
-    }
-  }
-
-  const withWinRate = (row) => ({
-    ...row,
-    winRate: row.games ? Math.round((row.wins / row.games) * 100) : 0
-  });
-
-  let playerRank = 0;
-  const allTimePlayers = allTimeGames !== games ? teamDetailSummary(team, allTimeGames).players : Array.from(playerStats.values())
-    .map(row => ({ ...withWinRate(row), wilsonScore: wilsonScore(row.wins, row.games) }))
-    .sort((a, b) => b.wilsonScore - a.wilsonScore || statRowSort(a, b))
-    .map(row => ({ ...row, provisional: row.games < FACTION_RANKING_MIN_GAMES,
-      rank: row.games >= FACTION_RANKING_MIN_GAMES ? ++playerRank : null }));
-
+  const targetTeam = KTCustomKillTeams.parse(team) ? team : canonicalKillTeamName(team);
+  const { totals, players, matchups, played } = KTTeamTotals.teamTotals(targetTeam, games, killTeamOfScore);
   return {
     team: targetTeam,
     ...withWinRate(totals),
-    recentGames: recentGames.sort((a, b) =>
+    recentGames: played.sort((a, b) =>
       String(b.game.submittedAt || b.game.result?.confirmedAt || b.game.createdAt || "").localeCompare(String(a.game.submittedAt || a.game.result?.confirmedAt || a.game.createdAt || "")) ||
       Number(b.game.id) - Number(a.game.id)
-    ).slice(0, 5),
-    players: allTimePlayers,
-    matchups: Array.from(matchupStats.values()).map(withWinRate).sort(statRowSort)
+    ).slice(0, 5).map(({ game, entry, opponent, result }) => ({
+      game,
+      player: entry.player,
+      opponent: opponent.player,
+      score: entry.score,
+      opponentScore: opponent.score,
+      opponentTeam: opponent.custom?.name || opponent.team,
+      result
+    })),
+    players: allTimeGames === games ? players : KTTeamTotals.teamTotals(targetTeam, allTimeGames, killTeamOfScore).players,
+    matchups: matchups.map(withWinRate).sort(statRowSort)
   };
 }
 
-function teamEntryResult(game, playerId) {
-  const winnerId = game.result?.winnerId ? Number(game.result.winnerId) : null;
-  if (!winnerId) return "draw";
-  return winnerId === Number(playerId) ? "win" : "loss";
-}
-
-function addRecord(row, result) {
-  row.games += 1;
-  if (result === "win") row.wins += 1;
-  else if (result === "loss") row.losses += 1;
-  else row.draws += 1;
+function withWinRate(row) {
+  return { ...row, winRate: KTTeamTotals.winRate(row) || 0 };
 }
 
 function statRowSort(a, b) {
@@ -7470,8 +7365,8 @@ function statRowSort(a, b) {
 function teamRecentGameCard(item) {
   const score = approvedTotal(item.score);
   const opponentScore = approvedTotal(item.opponentScore);
-  const resultLabel = item.result === "win" ? t("stats.result.won") : item.result === "loss" ? t("stats.result.lost") : t("stats.result.draw");
-  const resultStatus = item.result === "win" ? t("stats.result.status.win") : item.result === "loss" ? t("stats.result.status.loss") : t("stats.result.status.draw");
+  const resultLabel = item.result === "wins" ? t("stats.result.won") : item.result === "losses" ? t("stats.result.lost") : t("stats.result.draw");
+  const resultStatus = item.result === "wins" ? t("stats.result.status.win") : item.result === "losses" ? t("stats.result.status.loss") : t("stats.result.status.draw");
   return `
     <div class="row-card">
       <div class="row-main">
@@ -7479,7 +7374,7 @@ function teamRecentGameCard(item) {
         <div class="row-meta">${resultLabel}, ${score}-${opponentScore} · vs ${escapeHtml(item.opponentTeam)} · ${fmtDate(item.game.submittedAt || item.game.createdAt)}</div>
       </div>
       <div class="row-actions">
-        <span class="status ${item.result === "win" ? "completed" : item.result === "loss" ? "pending" : "open"}">${resultStatus}</span>
+        <span class="status ${item.result === "wins" ? "completed" : item.result === "losses" ? "pending" : "open"}">${resultStatus}</span>
         <a href="/tournament#/games/game/${item.game.id}" data-app-link class="small-button" data-game-open="${item.game.id}">${t("play.action.details")}</a>
       </div>
     </div>
@@ -7519,22 +7414,6 @@ function wireTeamStatistics() {
     renderStatistics();
   });
   wireGameButtons();
-}
-
-function addKillTeamStat(row, winnerId, playerId) {
-  row.games += 1;
-  if (!winnerId) {
-    row.draws += 1;
-  } else if (winnerId === Number(playerId)) {
-    row.wins += 1;
-  } else {
-    row.losses += 1;
-  }
-}
-
-function statNumber(value) {
-  const number = Number(value);
-  return Number.isFinite(number) ? number : 0;
 }
 
 function formatAverage(value) {
@@ -7589,7 +7468,6 @@ function optionsByStatKey(options) {
   return byKey;
 }
 let killTeamOptionByKey = null;
-const tacOpByKey = new WeakMap();
 
 function canonicalKillTeamName(value) {
   const raw = String(value || "").trim();
@@ -7613,15 +7491,6 @@ function comboOptionMatchesQuery(option, query) {
 
 function comboOptionStartsWithQuery(option, query) {
   return searchTextStartsWith(comboOptionSearchText(option), query);
-}
-
-function canonicalTacOpName(value, game) {
-  const raw = String(value || "").trim();
-  if (!raw) return "";
-  const key = statKey(raw);
-  const options = opsForGame(game).tacOpOptions;
-  if (!tacOpByKey.has(options)) tacOpByKey.set(options, optionsByStatKey(options));
-  return tacOpByKey.get(options).get(key) || raw;
 }
 
 function renderChallenge() {

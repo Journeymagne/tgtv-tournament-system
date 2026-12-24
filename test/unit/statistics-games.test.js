@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-require("../helpers/match-rules-global");
+require("../helpers/shared-rules-global");
 const gameData = require("../../public/game-data");
 const { createHandler, statisticsGame } = require("../../src/api/statistics-games");
 
@@ -11,14 +11,11 @@ const sourceOf = name => {
   assert.ok(code, name);
   return code;
 };
-const screen = new Function("opsForGame", "KTCustomKillTeams", "canonicalKillTeamName", "statsTeamFilterMatchesWithFilters",
-  "wilsonScore", "FACTION_RANKING_MIN_GAMES", `const tacOpByKey = new WeakMap();
-  ${["gameScoreEntries", "killTeamWinrateSummary", "tacOpWinrateSummary", "teamDetailSummary", "statisticsPlayerKey", "teamEntryResult",
-    "addRecord", "addKillTeamStat", "statNumber", "formatAverage", "statKey", "optionsByStatKey", "canonicalTacOpName", "statRowSort",
-    "gameStatisticsValues", "approvedTotal"].map(sourceOf).join("\n")}
+const screen = new Function("KTCustomKillTeams", "canonicalKillTeamName", "statsTeamFilterMatchesWithFilters", `
+  ${["killTeamOfScore", "gameScoreEntries", "killTeamWinrateSummary", "tacOpWinrateSummary", "teamDetailSummary", "withWinRate",
+    "formatAverage", "statRowSort", "gameStatisticsValues", "approvedTotal"].map(sourceOf).join("\n")}
   return { killTeamWinrateSummary, tacOpWinrateSummary, teamDetailSummary, gameStatisticsValues, approvedTotal };`)(
-  gameData.opsForGame, require("../../public/custom-kill-teams"), value => value || "", () => true,
-  gameData.wilsonScore, gameData.FACTION_RANKING_MIN_GAMES);
+  require("../../public/custom-kill-teams"), value => value || "", () => true);
 
 const score = (faction, extra = {}) => ({ faction, tacOp: "Plant Banner", tac: 4, crit: 3, kill: 5, primary: "tac", primaryBonus: 2,
   primaryScore: 4, total: 14, ...extra });
@@ -132,4 +129,20 @@ test("the venue switch redraws only the open section and keeps focus on the pres
   await click();
   assert.deepEqual(state, { statisticsVenue: "irl", selectedStatisticsTeam: null });
   assert.deepEqual(calls, ["address", "content", ['[data-venue-tab="statistics"][data-venue="irl"]', { preventScroll: true }]]);
+});
+
+test("the Statistics page and the tier list panel show the same record, players and averages", () => {
+  const { aggregateTeam } = require("../../src/domain/kill-team-statistics");
+  for (const team of ["Kasrkin", "Legionaries", "Kommandos"]) {
+    const panel = aggregateTeam(team, games, { id: "all" }), page = screen.teamDetailSummary(team, games);
+    for (const field of ["games", "wins", "losses", "draws", "mirrorGames", "winRate"]) assert.equal(page[field], panel[field], team + " " + field);
+    assert.deepEqual(page.players.map(({ name, games, wins, rank, wilsonScore }) => ({ name, games, wins, rank, wilsonScore })),
+      panel.topPlayers.map(({ name, games, wins, rank, wilsonScore }) => ({ name, games, wins, rank, wilsonScore })));
+  }
+  const panel = new Map(["Kasrkin", "Legionaries", "Kommandos"].flatMap(team => aggregateTeam(team, games, { id: "all" }).topTacOps)
+    .map(row => [row.name, 0]));
+  for (const team of ["Kasrkin", "Legionaries", "Kommandos"]) {
+    for (const row of aggregateTeam(team, games, { id: "all" }).topTacOps) panel.set(row.name, panel.get(row.name) + row.games);
+  }
+  assert.deepEqual(Object.fromEntries(screen.tacOpWinrateSummary(games).rows.map(row => [row.tacOp, row.games])), Object.fromEntries(panel));
 });

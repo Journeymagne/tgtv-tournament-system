@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-require("../helpers/match-rules-global");
+require("../helpers/shared-rules-global");
 const path = require("node:path");
 const source = ["app.js", "admin.js"].map(file => fs.readFileSync(path.join(__dirname, "../../public", file), "utf8")).join("\n");
 function sourceOf(name) {

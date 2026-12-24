@@ -1,5 +1,5 @@
 {
-  "version": "shared-4da39383c268",
+  "version": "shared-e66050d0fd79",
   "assets": [
     "miniapp/app.js",
     "training/app.js",
@@ -24,6 +24,7 @@
     "miniapp/app.css",
     "score-stepper.js",
     "match-rules.js",
+    "team-totals.js",
     "score-stepper.css",
     "custom-kill-teams.js",
     "team-picker.js",
