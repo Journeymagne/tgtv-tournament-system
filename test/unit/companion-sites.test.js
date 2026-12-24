@@ -76,6 +76,7 @@ test("uncached page configuration uses clean paths even without environment sett
     assert.equal(headers["Cache-Control"], "no-store");
     const root = { window: {} }; vm.runInNewContext(body, root);
     assert.equal(root.window.KT_SITES.subdomains, false);
+    assert.deepEqual([...root.window.KT_SITES.hidden], ["killzoneStudio"]);
     assert.equal(root.window.KT_SITES.urls.studio, configured ? "https://ktcompanion.ru/studio" : "/studio");
   }
 });

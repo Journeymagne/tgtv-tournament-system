@@ -81,7 +81,7 @@ body[data-companion-section="tierlist"]{margin:0;min-width:320px}
 .tl-record-caption{font-size:24px;font-weight:750;margin-bottom:18px;overflow-wrap:anywhere}
 .tl-record-exit{position:fixed;right:12px;top:12px;z-index:50;opacity:.2}.tl-record-exit:hover,.tl-record-exit:focus-visible{opacity:1}
 .tl-recording [data-companion-nav],.tl-recording :is(.tl-hero,.tl-editor-meta,.tl-toolbar,.tl-help,.tl-draft-note,.tl-selection,.tl-search,#shuffle-pool,#restore-guest,#account-note,#page-status){display:none!important}
-.tl-recording .tl-page{padding-top:24px}.tl-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+body.tl-recording:has(> [data-companion-nav]){padding-left:0}.tl-recording .companion-rail{display:none}.tl-recording .tl-page{padding-top:24px}.tl-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
 @media(max-width:1100px){.tl-editor-meta{flex-wrap:wrap}.tl-save-controls{width:100%}.tl-save-state{margin-right:auto}}
 @media (max-width:700px), (hover:none) and (pointer:coarse) {
   .tl-team-stats, .tl-help { display:none; }

@@ -4595,7 +4595,7 @@ if (!window.__tgtvSidebarEscapeBound) {
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") setSidebarOpen(false);
     if (event.key === 'Tab' && document.body.classList.contains('sidebar-open')) {
-      const items = [...document.querySelectorAll('.sidebar button:not(:disabled), .sidebar a[href]')].filter(element => element.getClientRects().length);
+      const items = [...document.querySelectorAll('.companion-rail a[href], .sidebar button:not(:disabled), .sidebar a[href]')].filter(element => element.getClientRects().length);
       const first = items[0], last = items[items.length - 1];
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }

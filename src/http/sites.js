@@ -75,7 +75,7 @@ function handleSiteRequest(req, res, sites = COMPANION_SITES) {
   if (url.pathname === "/companion-sites.js" && ["GET", "HEAD"].includes(req.method)) {
     const origin = siteOrigin(req, sites);
     const urls = origin ? Object.fromEntries(Object.entries(SERVICE_PATHS).map(([name, pathname]) => [name, new URL(pathname, origin).href])) : sites?.urls || SERVICE_PATHS;
-    const config = { subdomains: false, urls };
+    const config = { subdomains: false, urls, hidden: HIDDEN_SERVICES };
     const source = "window.KT_SITES = " + JSON.stringify(config) + ";\n";
     res.writeHead(200, { ...SECURITY_HEADERS, "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "no-store", "Content-Length": Buffer.byteLength(source) });
     res.end(req.method === "HEAD" ? undefined : source);

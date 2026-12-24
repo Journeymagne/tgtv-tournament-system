@@ -122,6 +122,7 @@
     const updateHeight = () => document.documentElement.style.setProperty("--companion-bar-height", mounts[0].offsetHeight + "px");
     updateHeight();
     new ResizeObserver(updateHeight).observe(mounts[0]);
+    mountServices(mounts[0]);
   }
   function avatarElement(person) {
     const avatar = document.createElement('span'); avatar.className = 'companion-avatar'; avatar.setAttribute('aria-hidden', 'true');
@@ -207,6 +208,76 @@
       else toggle.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg>';
       close(); arrange(); label();
     };
+  }
+  // One list of services: a rail beside every page on a computer, a drawer on a phone.
+  // In the tournament app the rail opens together with the app's own sections (body.sidebar-open).
+  function mountServices(mount) {
+    const services = [
+      ["home", "Главная", "Home", "Главная", "Home", '<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>'],
+      ["tournament", "Турниры", "Tournaments", "Турнирная система", "Tournament system", '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 20h8"/>'],
+      ["combat", "Калькулятор", "Calculator", "КТ Калькулятор", "KT Calculator", '<circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/>'],
+      ["initiative", "Инициатива", "Initiative", "Калькулятор инициативы", "Initiative Calculator", '<rect x="4" y="4" width="16" height="16" rx="4"/><path stroke-width="3" d="M9 9h.01M15 15h.01M12 12h.01"/>'],
+      ["tracker", "Трекер", "Tracker", "Трекер активаций", "Activation Tracker", '<path d="M3 6h6v12H3zM15 6h6v12h-6zM12 4v16"/>'],
+      ["faq", "FAQ", "FAQ", "TTS Community FAQ", "TTS Community FAQ", '<path d="M3 5q5-1 9 2 4-3 9-2v14q-5-1-9 2-4-3-9-2zM12 7v14"/>'],
+      ["studio", "Студия", "Studio", "КТ Студия", "KT Studio", '<path d="m4 20 1-5L16 4l4 4L9 19zM14 6l4 4"/>'],
+      ["killzoneStudio", "Карты", "Maps", "Killzone Studio", "Killzone Studio", '<path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>'],
+      ["dice", "Кубики", "Dice", "Dice Generator", "Dice Generator", '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>'],
+      ["training", "Тренажёр", "Training", "Know Thy Kill Team", "Know Thy Kill Team", '<path d="m2 9 10-5 10 5-10 5zM6 11v5q6 4 12 0v-5"/>'],
+      ["tierlist", "Тирлист", "Tier list", "Тирлист", "Tier List", '<path d="M4 6h16M4 12h11M4 18h6"/>']
+    ].filter(([name]) => !sites.hidden?.includes(name));
+    const icon = body => '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
+    const english = () => window.KTAppearance?.locale === "en";
+    const labels = [];
+    // The page translator skips the tournament app, so the menu carries both languages itself.
+    const relabel = () => { for (const label of labels) label(); };
+    function list(full) {
+      const nav = document.createElement("nav"); nav.className = "companion-services"; nav.dataset.uiSkip = "";
+      labels.push(() => nav.setAttribute("aria-label", english() ? "Services" : "Сервисы"));
+      for (const [name, shortRu, shortEn, fullRu, fullEn, body] of services) {
+        const link = document.createElement("a"); link.href = serviceUrl(name); link.innerHTML = icon(body);
+        if (name === active) link.setAttribute("aria-current", "page");
+        const text = document.createElement("span"); link.append(text);
+        labels.push(() => {
+          const title = english() ? fullEn : fullRu;
+          text.textContent = full ? title : english() ? shortEn : shortRu;
+          if (!full) link.title = title;
+        });
+        nav.append(link);
+      }
+      return nav;
+    }
+
+    const rail = document.createElement("div"); rail.className = "companion-rail";
+    rail.append(list(false));
+    mount.after(rail);
+
+    const open = document.createElement("button"); open.type = "button"; open.className = "companion-menu-button";
+    open.setAttribute("aria-haspopup", "dialog"); open.innerHTML = icon('<path d="M4 7h16M4 12h16M4 17h16"/>');
+    const dialog = document.createElement("dialog"); dialog.className = "companion-services-dialog"; dialog.dataset.uiSkip = "";
+    // Focus starts on the drawer itself: a ring around the close button would greet every tap.
+    dialog.tabIndex = -1; dialog.setAttribute("autofocus", "");
+    const head = document.createElement("div"); head.className = "companion-services-head";
+    const title = document.createElement("strong");
+    const close = document.createElement("button"); close.type = "button"; close.innerHTML = icon('<path d="M6 6l12 12M18 6 6 18"/>');
+    head.append(title, close); dialog.append(head, list(true));
+    labels.push(() => {
+      title.textContent = english() ? "Services" : "Сервисы";
+      dialog.setAttribute("aria-label", title.textContent);
+      close.setAttribute("aria-label", english() ? "Close menu" : "Закрыть меню");
+      open.setAttribute("aria-label", english() ? "Open menu" : "Открыть меню");
+    });
+    open.addEventListener("click", () => dialog.showModal());
+    close.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
+    // The drawer belongs to narrow screens: turning a tablet brings the rail back.
+    window.matchMedia("(min-width: 901px)").addEventListener("change", () => dialog.close());
+    // A page restored by the Back button must not come back with the menu still open.
+    window.addEventListener("pagehide", () => dialog.close());
+    mount.querySelector(".companion-service-brand").prepend(open);
+    document.body.append(dialog);
+
+    relabel();
+    window.addEventListener("kt:locale", relabel);
   }
   function accountReturnUrl(next) {
     // Older sign-in links can wrap the original destination in several account URLs.
@@ -396,7 +467,7 @@
   });
   window.KTCompanion = { ready, session, setUser, changed, loginUrl, accountReturnUrl, returnAfterLogin, serviceUrl, setTournamentHeader, brandLogoUrl, swipeToClose };
   if (active !== 'tournament' && mounts[0]) {
-    const script = document.createElement('script'); script.src='/companion-notifications.js?v=shared-5091a26d3541'; document.head.append(script);
+    const script = document.createElement('script'); script.src='/companion-notifications.js?v=shared-682d746dbb66'; document.head.append(script);
   }
   const exports = document.querySelector(".studio-export-menu");
   if (exports) {
