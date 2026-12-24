@@ -1073,7 +1073,7 @@ function renderNotificationControl() {
   const markAllDisabled = state.notificationsMarkingRead || !count || !state.notificationsGeneratedAt;
   const readError = state.notificationsReadError
     ? `<div class="notification-error" role="alert">${t("notifications.readError")}</div>` : "";
-  setLiveContent(panel, `<div class="notification-panel-header"><h2>${t("notifications.title")}</h2><span class="field-help">${t("notifications.latestFive")}</span><button class="small-button notification-mark-all" type="button" data-notification-mark-all ${markAllDisabled ? "disabled" : ""} aria-busy="${Boolean(state.notificationsMarkingRead)}">${t(state.notificationsMarkingRead ? "notifications.markingRead" : "notifications.markAllRead")}</button></div>${readError}${body}`, true);
+  setLiveContent(panel, `<div class="notification-panel-header"><h2>${t("notifications.title")}</h2><button class="dialog-close-button notification-close" type="button" data-notification-close aria-label="${t("common.close")}">&times;</button><span class="field-help">${t("notifications.latestFive")}</span><button class="small-button notification-mark-all" type="button" data-notification-mark-all ${markAllDisabled ? "disabled" : ""} aria-busy="${Boolean(state.notificationsMarkingRead)}">${t(state.notificationsMarkingRead ? "notifications.markingRead" : "notifications.markAllRead")}</button></div>${readError}${body}`, true);
 }
 
 function resetNotifications() {
@@ -1268,13 +1268,24 @@ async function openNotificationItem(item) {
   await openGameDetail(game.id);
 }
 
+function closeNotifications({ restoreFocus = false } = {}) {
+  state.notificationsOpen = false;
+  renderNotificationControl();
+  if (restoreFocus) document.querySelector("[data-notification-toggle]")?.focus();
+}
+
 function wireNotificationControl() {
   document.querySelector("[data-notification-toggle]")?.addEventListener("click", async () => {
     state.notificationsOpen = !state.notificationsOpen;
     renderNotificationControl();
     if (state.notificationsOpen) await loadNotifications();
   });
+  document.querySelector("[data-notification-backdrop]")?.addEventListener("click", () => closeNotifications());
   document.querySelector("[data-notification-panel]")?.addEventListener("click", async (event) => {
+    if (event.target.closest("[data-notification-close]")) {
+      closeNotifications({ restoreFocus: true });
+      return;
+    }
     if (event.target.closest("[data-notification-mark-all]")) {
       await markAllNotificationsRead();
       return;
@@ -1299,14 +1310,11 @@ function wireNotificationControl() {
   document.addEventListener("click", (event) => {
     const control = document.querySelector("[data-notification-control]");
     if (!state.notificationsOpen || control?.contains(event.target)) return;
-    state.notificationsOpen = false;
-    renderNotificationControl();
+    closeNotifications();
   });
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || !state.notificationsOpen) return;
-    state.notificationsOpen = false;
-    renderNotificationControl();
-    document.querySelector("[data-notification-toggle]")?.focus();
+    closeNotifications({ restoreFocus: true });
   });
   // Returning to the tab fires visibilitychange and focus together; one request answers both.
   let resumedAt = 0;
@@ -5097,6 +5105,24 @@ function playerRating(user, venueMode) {
   return Number(user?.ratings?.[venueMode] ?? user?.rating ?? 1000);
 }
 
+// The own profile and another player's page share this header.
+function profileHeroMarkup(user, { backAttribute, titleId = "", admin = false } = {}) {
+  const joined = t("profile.hero.joined", { date: i18n.formatDate(new Date(user.createdAt),
+    { day: "numeric", month: "long", year: "numeric" }).replace(/\sг\.$/, "") });
+  return `
+      <button type="button" class="ghost-button profile-back-button" ${backAttribute}>${t("common.back")}</button>
+      <div class="profile-avatar">${avatarMarkup(user)}</div>
+      <div class="profile-main">
+        <h2${titleId ? ` id="${titleId}"` : ""}>${escapeHtml(user.name)}</h2>
+        <p class="muted">${admin ? `${t("profile.hero.role.admin")} &middot; ` : ""}${escapeHtml(joined)}</p>
+      </div>
+      ${profileRatingsMarkup(user)}
+      <div class="profile-details">
+        ${profileInfoMarkup(user)}
+        <a class="small-button" data-app-link data-app-route href="/history/?userId=${encodeURIComponent(user.id)}">${adminLabel("Архив турниров", "Tournament archive")}</a>
+      </div>`;
+}
+
 // One number, labelled MMR. It is the combined rating underneath; the per-venue
 // TTS and IRL figures stay available on the leaderboard's venue tabs, which is
 // where somebody goes when they want the split.
@@ -5735,16 +5761,7 @@ function renderProfile() {
   content.innerHTML = `
     <section class="card panel profile-dashboard" aria-labelledby="profile-dashboard-title">
     <header class="profile-hero profile-dashboard-hero">
-      <div class="profile-avatar">${avatarMarkup(state.me)}</div>
-      <div class="profile-main">
-        <p class="profile-label">${t("profile.hero.label")}</p>
-        <h2 id="profile-dashboard-title">${escapeHtml(state.me.name)}</h2>
-        <p class="muted">${state.me?.isAdmin ? t("profile.hero.role.admin") : t("profile.hero.role.player")} &middot; ${t("profile.hero.joined", { date: fmtDate(state.me.createdAt) })}</p>
-        ${profileInfoMarkup(state.me)}
-        <a class="small-button" data-app-link data-app-route href="/history/?userId=${encodeURIComponent(state.me.id)}">${adminLabel("Архив турниров", "Tournament archive")}</a>
-      </div>
-      <button class="ghost-button profile-back-button" data-profile-back>${t("common.back")}</button>
-      ${profileRatingsMarkup(state.me)}
+      ${profileHeroMarkup(state.me, { backAttribute: "data-profile-back", titleId: "profile-dashboard-title", admin: state.me.isAdmin })}
     </header>
 
     <dl class="kt-metric-strip">
@@ -5958,17 +5975,7 @@ function renderPlayerProfile() {
 
   content.innerHTML = `
     <section class="card panel profile-hero">
-      <div class="profile-avatar">${avatarMarkup(user)}</div>
-      <div class="profile-main">
-        <p class="profile-label">${t("profile.hero.label")}</p>
-        <h2>${escapeHtml(user.name)}</h2>
-        <p class="muted">${t("profile.hero.role.player")} &middot; ${t("profile.hero.joined", { date: fmtDate(user.createdAt) })}</p>
-        ${profileInfoMarkup(user)}
-        <div class="row-actions"><button class="ghost-button" data-player-back>${t("common.back")}</button>
-          <a class="small-button" data-app-link data-app-route href="/history/?userId=${encodeURIComponent(user.id)}">${adminLabel("Архив турниров", "Tournament archive")}</a>
-        </div>
-      </div>
-      ${profileRatingsMarkup(user)}
+      ${profileHeroMarkup(user, { backAttribute: "data-player-back" })}
     </section>
 
     <dl class="kt-metric-strip">

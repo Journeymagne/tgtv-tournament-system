@@ -87,6 +87,38 @@ test("one linked player retains the original entry in each tournament", () => {
   assert.match(html, /История участия<\/h3><span>2</);
 });
 
+test("a player's history shows the official place, the team's place or the group place, and nothing without data", () => {
+  const solo = { ...cup, teams: false };
+  const events = ["win", "sixth", "team", "group", "unknown"].map((key, i) =>
+    ({ ...(key === "team" ? cup : solo), key, name: key, start: `2026-0${i + 1}-10T00:00:00Z` }));
+  const places = { win: { rank: 1 }, sixth: { rank: 6 }, team: { rank: 2, team: "<Red>" }, group: { rank: 1, group: "Group A" } };
+  const data = { events, players: [
+    { id: "early", name: "Early", userId: 1, eventKeys: ["win", "team", "unknown"], places: { win: places.win, team: places.team } },
+    { id: "later", name: "Later", userId: 1, eventKeys: ["sixth", "group"], places: { sixth: places.sixth, group: places.group } }
+  ] };
+  const card = (html, key) => html.match(new RegExp(`<a [^>]*event=${key}&[^]*?</a>`))[0];
+  const badge = (html, key) => card(html, key).match(/<span class="status archive-place([^"]*)">([^<]*)</)?.slice(1);
+  const html = profile(data, null, "1");
+  assert.deepEqual(badge(html, "win"), [" place-1", "1-е место"]);
+  assert.deepEqual(badge(html, "sixth"), ["", "6-е место"]);
+  assert.deepEqual(badge(html, "team"), [" place-2", "Команда: 2-е место"]);
+  assert.match(card(html, "team"), /&lt;Red&gt; · /);
+  assert.deepEqual(badge(html, "group"), ["", "Группа A: 1-е место"], "a group place never gets a medal colour");
+  assert.equal(badge(html, "unknown"), undefined);
+  assert.doesNotMatch(html, /undefined|null|<Red>/);
+
+  globalThis.KTAppearance = { locale: "en" };
+  try {
+    const ranks = [1, 2, 3, 4, 11, 12, 13, 21, 22, 103, 111];
+    const many = profile({ events: ranks.map(rank => ({ ...solo, key: "r" + rank })), players: [
+      { id: "p", name: "P", eventKeys: ranks.map(rank => "r" + rank), places: Object.fromEntries(ranks.map(rank => ["r" + rank, { rank }])) }
+    ] }, "p");
+    assert.deepEqual(ranks.map(rank => badge(many, "r" + rank)[1]),
+      ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "103rd", "111th"].map(place => place + " place"));
+    assert.equal(badge(profile(data, null, "1"), "group")[1], "Group A: 1st place");
+  } finally { delete globalThis.KTAppearance; }
+});
+
 test("archive navigation contains only tournaments and players, even for administrators", () => {
   const html = tabs("events", true);
   assert.deepEqual([...html.matchAll(/view=(\w+)/g)].map(m => m[1]), ["events", "players"]);

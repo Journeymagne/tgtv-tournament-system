@@ -264,6 +264,10 @@ body {
 .companion-notifications { position:relative; display:flex; }
 .companion-notifications:has(> [data-notification-control][hidden]) { display:none; }
 .companion-notifications .notification-panel { position:absolute; top:calc(100% + 12px); right:0; }
+/* On small screens the panel covers the page: a tap beside it only closes it and never reaches a link below. */
+@media (max-width:900px), (max-height:500px) and (max-width:1000px) {
+  .notification-control:has(> .notification-panel:not([hidden])) > .notification-backdrop { position:fixed; inset:0; display:block; background:var(--overlay); touch-action:none; }
+}
 :root .companion-utility .notification-badge { top:-6px; right:-6px; display:grid; place-items:center; min-width:20px; height:20px; padding:0 4px; border:2px solid var(--surface); border-radius:999px; background:var(--accent); color:var(--on-accent); font:800 10px/1 var(--font-ui); }
 
 .companion-utility :focus-visible,

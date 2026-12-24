@@ -26,6 +26,26 @@ async function archiveRows(client, includePending=false) {
   return result.rows.map(row=>({...row.payload, tournamentId:row.tournament_id}));
 }
 
+// The number printed in the source table. Entrants eliminated before the
+// playoffs have no overall place there, only the one in their group.
+function officialPlace(event,seat) {
+  if (Number.isSafeInteger(seat.rank)) return {rank:seat.rank};
+  // Group tables keep the rank as it was printed, for example "5".
+  const row=event.standings?.find(r=>r.entryId===seat.id && r.group && /^[1-9]\d*$/.test(r.rank));
+  return row && {rank:Number(row.rank),group:row.group};
+}
+function addPlaces(players,events) {
+  for (const player of players.values()) player.places={};
+  for (const event of events) for (const seat of event.entries) {
+    const place=officialPlace(event,seat);
+    if (!place) continue;
+    for (const person of event.teams ? seat.members || [] : [seat]) {
+      const player=players.get(person.identityId);
+      if (player) player.places[event.key]=event.teams ? {...place,team:seat.name} : place;
+    }
+  }
+}
+
 function makeDirectory(events) {
   const players = new Map(), teams = new Map();
   function add(entry,event,group) {
@@ -181,6 +201,7 @@ async function archiveList({client,user,query}) {
   const {players,teams}=makeDirectory(events);
   const archived=new Set((await client.query("SELECT id FROM player_teams WHERE archived_at IS NOT NULL")).rows.map(t=>t.id));
   for (const team of teams.values()) team.guest=archived.has(team.teamId);
+  addPlaces(players,events);
   return {events:events.map(summary),players:[...players.values()],teams:[...teams.values()]};
 }
 function entryView(e) {

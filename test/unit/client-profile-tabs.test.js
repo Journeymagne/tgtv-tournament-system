@@ -57,3 +57,25 @@ test("all account forms are grouped together in the owner's settings", () => {
   for (const content of ["data-avatar-input", "EMAIL_ACCESS", "TELEGRAM_SETTINGS"]) assert.ok(html.includes(content));
   assert.ok(!html.includes("profile.matchmaking"));
 });
+
+test("both profile pages share one header with the registration year and escaped values", () => {
+  for (const name of ["renderProfile", "renderPlayerProfile"]) assert.match(extract(name), /profileHeroMarkup\(/);
+  const render = locale => {
+    const dictionary = require(`../../public/i18n/${locale}.js`);
+    return new Function("t", "i18n", "escapeHtml", "avatarMarkup", "playerRating", "adminLabel", `
+      ${["profileInfoMarkup", "profileRatingsMarkup", "profileHeroMarkup"].map(extract).join("\n")}
+      return profileHeroMarkup;
+    `)((key, values = {}) => dictionary[key].replace(/\{(\w+)\}/g, (_, name) => values[name]),
+      { formatDate: (date, options) => new Intl.DateTimeFormat(locale, options).format(date) },
+      value => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;"), () => "", () => 1060, ru => ru);
+  };
+  const user = { id: 12, name: "<Umbasador>", createdAt: "2026-07-06T12:00:00Z", registerNickname: "БРЭПСЕНЬ", telegramContact: "@<x>" };
+  const own = render("ru")(user, { backAttribute: "data-profile-back", titleId: "profile-dashboard-title", admin: true });
+  assert.match(own, /Администратор &middot; Игрок с 6 июля 2026</);
+  assert.match(own, /<h2 id="profile-dashboard-title">&lt;Umbasador></);
+  assert.match(own, /@&lt;x>/);
+  const other = render("en")({ ...user, registerNickname: "", telegramContact: null }, { backAttribute: "data-player-back" });
+  assert.match(other, /Player since July 6, 2026</);
+  assert.match(other, /data-player-back/);
+  assert.doesNotMatch(other, /profile-info-list|undefined|null| id=""/);
+});

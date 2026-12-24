@@ -46,6 +46,32 @@ test('the same team uses its existing profile across sources and separate import
   }
 });
 
+test('the archive gives every participant the place from the official table',async()=>{
+  const pool=new Pool(poolOptions);
+  await require('../helpers/schema').resetSchemas(pool);
+  await migrate(pool);
+  const client=await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const start='2025-10-01T00:00:00Z';
+    const seat=(id,rank)=>({id,name:id,rank,identityId:'p-'+id});
+    await importHistory(client,await stageHistory(client,[
+      {source:'ezl',gid:71,name:'Swiss',start,entries:[seat('ann',1),seat('bob',2),seat('cat',2),{id:'dan',name:'dan',identityId:'p-dan'}],matches:[]},
+      {source:'thundergrounds',slug:'groups',name:'Groups',start,entries:[seat('ann',3),{id:'bob',name:'bob',identityId:'p-bob'}],matches:[],
+        standings:[{stage:'group',group:'Group B',rank:'1',entryId:'ann'},{stage:'group',group:'Group B',rank:'5',entryId:'bob'}]},
+      {source:'ezl',gid:72,name:'Teams',start,teams:true,teamSize:2,matches:[],
+        entries:[{id:'red',name:'Red',rank:4,members:[seat('ann'),seat('cat')]}]}
+    ]));
+    const {events,players}=await archiveList({client});
+    const key=name=>events.find(e=>e.name===name).key;
+    const places=id=>players.find(p=>p.id==='p-'+id).places;
+    assert.deepEqual(places('ann'),{[key('Swiss')]:{rank:1},[key('Groups')]:{rank:3},[key('Teams')]:{rank:4,team:'Red'}});
+    assert.deepEqual(places('bob'),{[key('Swiss')]:{rank:2},[key('Groups')]:{rank:5,group:'Group B'}});
+    assert.deepEqual(places('cat'),{[key('Swiss')]:{rank:2},[key('Teams')]:{rank:4,team:'Red'}});
+    assert.deepEqual(places('dan'),{});
+  }finally{await client.query('ROLLBACK');client.release();await pool.end();}
+});
+
 test('merging teams awaiting an event date removes only the unused historical roster',async()=>{
   const pool=new Pool(poolOptions);
   await require('../helpers/schema').resetSchemas(pool);

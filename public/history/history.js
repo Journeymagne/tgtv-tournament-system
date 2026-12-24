@@ -80,15 +80,30 @@ const KTArchive = (() => {
     ].filter(Boolean).map(esc).join(" · ");
   }
 
-  function eventList(events, focuses = new Map()) {
+  function ordinal(rank) {
+    if (!en()) return rank + "-е место";
+    const suffix = rank % 100 >= 11 && rank % 100 <= 13 ? "th" : { 1: "st", 2: "nd", 3: "rd" }[rank % 10] || "th";
+    return rank + suffix + " place";
+  }
+
+  function placeBadge(place) {
+    if (!place) return "";
+    const scope = place.group ? stageText("", place.group) : place.team ? t("Команда", "Team") : "";
+    const medal = !place.group && place.rank <= 3 ? ` place-${place.rank}` : "";
+    return `<span class="status archive-place${medal}">${esc([scope, ordinal(place.rank)].filter(Boolean).join(": "))}</span>`;
+  }
+
+  // places is the player's own result for each event; without it the cards describe the events alone.
+  function eventList(events, focuses = new Map(), places) {
     const plural = (n, one, few, many, english) => {
       if (en()) return english + (n === 1 ? "" : english === "match" ? "es" : "s");
       if (n % 100 >= 11 && n % 100 <= 14) return many;
       return n % 10 === 1 ? one : n % 10 >= 2 && n % 10 <= 4 ? few : many;
     };
-    return events.map(e => `<a class="row-card archive-event" ${route} href="${esc(url({ event: e.key, ...focuses.has(e.key) ? { focus: focuses.get(e.key) } : {} }))}">
+    return events.map(e => `<a class="row-card archive-event${places ? " has-place" : ""}" ${route} href="${esc(url({ event: e.key, ...focuses.has(e.key) ? { focus: focuses.get(e.key) } : {} }))}">
       <div class="archive-date"><span>${esc(date(e.start) || t("Дата уточняется", "Date pending"))}</span>${tag(venueText(e), e.needsVenue)}</div>
-      <div class="row-main"><div class="row-title">${esc(e.name)}</div><div class="row-meta">${eventMeta(e)}</div></div>
+      <div class="row-main"><div class="row-title">${esc(e.name)}</div><div class="row-meta">${places?.get(e.key)?.team ? esc(places.get(e.key).team) + " · " : ""}${eventMeta(e)}</div></div>
+      ${places ? `<div class="archive-result">${placeBadge(places.get(e.key))}</div>` : ""}
       <div class="archive-count">${esc(e.entryCount)} <small>${e.teams
         ? plural(e.entryCount, "команда", "команды", "команд", "team") : plural(e.entryCount, "игрок", "игрока", "игроков", "player")}</small></div>
       <div class="archive-count">${esc(e.matchCount)} <small>${plural(e.matchCount, "матч", "матча", "матчей", "match")}</small></div>
@@ -242,12 +257,13 @@ const KTArchive = (() => {
     const records = p.userId ? data.players.filter(item => item.userId === p.userId) : [p];
     const names = [...new Set(records.flatMap(playerText))].filter(name => name !== p.name);
     const focuses = new Map(records.flatMap(record => record.eventKeys.map(key => [key, record.id])));
+    const places = new Map(records.flatMap(record => Object.entries(record.places || {})));
     const events = data.events.filter(e => focuses.has(e.key));
     return `<section class="card panel">
       <div class="panel-header"><div><h2>${esc(p.name)}</h2><p class="muted">${esc(names.join(" · "))}</p></div>
         ${p.userId ? `<a class="small-button" ${route} href="/tournament#/players/${encodeURIComponent(p.userId)}">${t("Профиль игрока", "Player profile")}</a>`
           : tag(t("Гость", "Guest"))}</div>
-      ${listHeading(t("История участия", "Participation history"), events.length)}<div class="list">${eventList(filterEvents(events, {}), focuses)}</div></section>`;
+      ${listHeading(t("История участия", "Participation history"), events.length)}<div class="list">${eventList(filterEvents(events, {}), focuses, places)}</div></section>`;
   }
 
   function destination(state) {

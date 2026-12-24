@@ -70,3 +70,28 @@ test("notification navigation waits for the read to save and completed games rem
   await open({ type: "team_tournament_pairing", gameId: 7, unread: false });
   assert.equal(opened[1], 7);
 });
+
+test("the close button and the backdrop close the tournament panel without a request", async () => {
+  const element = () => ({ handlers: {}, focused: 0, addEventListener(type, run) { this.handlers[type] = run; }, focus() { this.focused++; } });
+  const parts = Object.fromEntries(["toggle", "backdrop", "panel"].map(name => [`[data-notification-${name}]`, element()]));
+  const document = { ...element(), querySelector: selector => parts[selector] || null };
+  const state = { me: { id: 1 }, notificationsOpen: true };
+  let renders = 0;
+  const unexpected = () => { throw Error("closing must not load or mark notifications"); };
+  new Function("state", "document", "window", "renderNotificationControl", "loadNotifications", "markAllNotificationsRead", "openNotificationItem", "scheduleNotificationPoll", `
+    ${sourceOf("closeNotifications")}
+    ${sourceOf("wireNotificationControl")}
+    wireNotificationControl();
+  `)(state, document, { addEventListener() {} }, () => { renders++; }, unexpected, unexpected, unexpected, () => {});
+  const click = selector => ({ target: { closest: wanted => wanted === selector ? {} : null } });
+
+  await parts["[data-notification-panel]"].handlers.click(click("[data-notification-close]"));
+  assert.equal(state.notificationsOpen, false);
+  assert.equal(parts["[data-notification-toggle]"].focused, 1, "keyboard focus returns to the bell");
+
+  state.notificationsOpen = true;
+  parts["[data-notification-backdrop]"].handlers.click(click(null));
+  assert.equal(state.notificationsOpen, false);
+  assert.equal(renders, 2);
+  assert.match(sourceOf("renderNotificationControl"), /data-notification-close aria-label="\$\{t\("common\.close"\)\}"/);
+});
