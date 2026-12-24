@@ -2,6 +2,11 @@
 
 KT Companion release history, newest first.
 
+## 1.10.39 - 24 December 2026
+
+- Player profiles have a "Personal stats" tab, visible to everyone. It shows the average score, best win streak, recent games, Elo graph, the player's kill teams, results against kill teams, points by operation, Tac Ops and frequent opponents, with venue and season filters.
+- "Elo change" in a profile is now "Season Elo". It covers the current season, like the MMR beside it.
+
 ## 1.10.38 - 24 December 2026
 
 - The tournament archive now opens inside the tournament section as its own tab, with the same menu, theme and styling as the rest of the site. Existing archive links keep working.

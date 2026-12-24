@@ -205,7 +205,8 @@ const MIGRATIONS = [
   require("./migrations/205_shared_archive_club_release_notes"),
   require("./migrations/206_club_combined_elo"),
   require("./migrations/207_club_combined_elo_release_notes"),
-  require("./migrations/208_archive_in_app_release_notes")
+  require("./migrations/208_archive_in_app_release_notes"),
+  require("./migrations/209_profile_statistics_release_notes")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `

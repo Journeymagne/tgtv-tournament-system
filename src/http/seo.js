@@ -16,7 +16,7 @@ const dictionaries = {
 const SITE_NAME = "KT Companion";
 const DEFAULT_DESCRIPTION =
   "Kill Team rankings, tournament standings, matchmaking, match results, and All Kill Team Challenge tracking.";
-const ASSET_VERSION = "tournaments-1.10.38";
+const ASSET_VERSION = "tournaments-1.10.39";
 const { version: SHARED_ASSET_VERSION, assets: SHARED_ASSETS } = require("./shared-assets.json");
 const loadingScript = `<script src="/app-loading.js?v=${ASSET_VERSION}"></script>`;
 
