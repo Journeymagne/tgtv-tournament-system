@@ -49,12 +49,26 @@ async function saveNote(ctx) {
   await store.saveNote(ctx.client, ctx.user.id, gameId, saved);
   return saved;
 }
+// The opponent is a hint for the player's own log. The other account is not
+// notified, does not see the game and keeps its rating.
+async function manualGame(ctx, options) {
+  const game = domain.manualPayload(ctx.body, options);
+  if (game.opponentUserId === null) return game;
+  if (game.opponentUserId === ctx.user.id) throw new HttpError(400, "Нельзя выбрать соперником себя.");
+  const name = await store.playerName(ctx.client, game.opponentUserId);
+  if (!name) throw new HttpError(400, "Игрок не найден. Выберите его заново или впишите имя.");
+  return { ...game, opponentName: name };
+}
+async function findPlayers(ctx) {
+  const query = String(ctx.query.get("q") || "").trim().replace(/\s+/g, " ").slice(0, 80);
+  return { players: query.length < 2 ? [] : await store.players(ctx.client, ctx.user.id, query) };
+}
 async function createManual(ctx) {
-  return { id: await store.create(ctx.client, ctx.user.id, domain.manualPayload(ctx.body)) };
+  return { id: await store.create(ctx.client, ctx.user.id, await manualGame(ctx)) };
 }
 async function updateManual(ctx) {
   const id = manualId(ctx);
-  if (!await store.update(ctx.client, ctx.user.id, id, domain.manualPayload(ctx.body, { update: true }))) await conflict(ctx, id);
+  if (!await store.update(ctx.client, ctx.user.id, id, await manualGame(ctx, { update: true }))) await conflict(ctx, id);
   return { id };
 }
 async function removeManual(ctx) {
@@ -63,12 +77,12 @@ async function removeManual(ctx) {
   return { deleted: true };
 }
 const actions = { list: ctx => readLog(ctx.client, ctx.user.id, domain.filters(ctx.query)),
-  note: saveNote, create: createManual, update: updateManual, remove: removeManual };
+  players: findPlayers, note: saveNote, create: createManual, update: updateManual, remove: removeManual };
 
 const website = (action, { write = true, status = 200 } = {}) => async ctx => {
   authorize(ctx, write);
   return response(ctx, await action(ctx), status);
 };
 module.exports = { catalog, csrfToken, readLog, actions,
-  list: website(actions.list, { write: false }), note: website(actions.note), create: website(actions.create, { status: 201 }),
+  list: website(actions.list, { write: false }), players: website(actions.players, { write: false }), note: website(actions.note), create: website(actions.create, { status: 201 }),
   update: website(actions.update), remove: website(actions.remove) };

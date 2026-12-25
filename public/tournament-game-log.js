@@ -7,7 +7,7 @@ window.KTGameLog = (() => {
   const OP_NAMES = { crit: "Crit Op", tac: "Tac Op", kill: "Kill Op" };
   const LETTERS = { wins: "W", draws: "D", losses: "L" };
   const copy = {
-    heading: ["Игры", "Games"],
+    heading: ["История игр", "Game history"],
     intro: ["Турнирные игры и челленджи попадают сюда сами. Остальные добавьте вручную.", "Tournament games and challenges appear here on their own. Add the rest by hand."],
     add: ["Добавить игру", "Add a game"], retry: ["Повторить", "Try again"], loading: ["Загружаем игры…", "Loading games…"],
     filters: ["Фильтры", "Filters"], team: ["Киллтим", "Kill team"], season: ["Сезон", "Season"], venue: ["Площадка", "Venue"], source: ["Источник", "Source"],
@@ -30,8 +30,9 @@ window.KTGameLog = (() => {
     close: ["Закрыть", "Close"], total: ["Итог", "Total"], you: ["Вы", "You"], tournamentName: ["Турнир", "Tournament"], round: ["раунд {round}", "round {round}"], layout: ["схема {layout}", "layout {layout}"], pack: ["Набор", "Pack"], onlyTotal: ["Для этой игры сохранён только итоговый счёт.", "Only the final score is recorded for this game."],
     note: ["Заметка", "Note"], noteHint: ["Заметку видите только вы.", "Only you can see this note."], teamHint: ["В турнире команда не записана. Ваш выбор видите только вы, он учитывается в аналитике этого раздела.", "The tournament has no kill team for this game. Only you can see your choice. It counts in the analytics of this section."],
     openPage: ["Страница игры", "Game page"], edit: ["Изменить", "Edit"], remove: ["Удалить", "Delete"], removeTitle: ["Удалить игру?", "Delete this game?"], removeText: ["Добавленную вручную игру нельзя будет вернуть.", "A game added by hand cannot be restored."], removed: ["Игра удалена.", "Game deleted."],
-    formAdd: ["Новая игра", "New game"], formEdit: ["Изменить игру", "Edit game"], formHint: ["Добавленные вручную игры видите только вы. На Elo они не влияют.", "Only you can see games added by hand. They do not affect Elo."],
-    playedOn: ["Дата игры", "Date played"], approvedOps: ["Approved Ops", "Approved Ops"], ownTeam: ["Ваш киллтим", "Your kill team"], opponentTeam: ["Киллтим соперника", "Opponent's kill team"], opponentName: ["Имя соперника", "Opponent's name"], killzone: ["Карта", "Map"], notChosen: ["Не указано", "Not specified"], chooseTeam: ["Выберите команду", "Choose a team"],
+    formAdd: ["Новая игра", "New game"], formEdit: ["Изменить игру", "Edit game"], formHint: ["Добавленные вручную игры видите только вы. На Elo они не влияют.", "Only you can see games added by hand. They do not affect Elo."], optional: ["Необязательно", "Optional"], undated: ["Дата не указана", "No date"], choose: ["Выберите", "Choose"],
+    opponentFree: ["Выберите игрока Companion или впишите любое имя.", "Pick a Companion player or type any name."], opponentLinked: ["Выбран игрок Companion.", "Companion player selected."],
+    playedOn: ["Дата игры", "Date played"], approvedOps: ["Approved Ops", "Approved Ops"], ownTeam: ["Ваш киллтим", "Your kill team"], opponentTeam: ["Киллтим соперника", "Opponent's kill team"], opponentName: ["Имя соперника", "Opponent's name"], killzone: ["Карта", "Map"], notChosen: ["Не указано", "Not specified"],
     critPoints: ["Очки Crit", "Crit points"], tacPoints: ["Очки Tac", "Tac points"], killPoints: ["Очки Kill", "Kill points"], opponentScore: ["Счёт соперника", "Opponent's score"],
     live: ["Ваш счёт {own}, соперник {other}: {outcome}", "You {own}, opponent {other}: {outcome}"], save: ["Сохранить", "Save"], cancel: ["Отмена", "Cancel"], added: ["Игра добавлена.", "Game added."], saved: ["Изменения сохранены.", "Changes saved."],
     network: ["Нет связи с сервером. Проверьте соединение и повторите.", "Cannot reach the server. Check your connection and try again."], failed: ["Не удалось выполнить действие. Повторите попытку.", "Something went wrong. Try again."],
@@ -43,7 +44,7 @@ window.KTGameLog = (() => {
   const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
   const number = value => value == null ? "—" : new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(value);
   // Days follow Yerevan time, like the seasons counted on the server.
-  const day = game => new Date(game.playedAt).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Yerevan" });
+  const day = game => !game.playedAt ? t("undated") : new Date(game.playedAt).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Yerevan" });
   const record = row => `${row.wins}-${row.draws}-${row.losses}`;
   const option = (value, label, selected) => `<option value="${esc(value)}" ${value === selected ? "selected" : ""}>${esc(label)}</option>`;
 
@@ -153,16 +154,20 @@ window.KTGameLog = (() => {
     return view.sort === "oldest" ? list.reverse() : list.sort(orders[view.sort]);
   }
   const resultBadge = game => `<span class="gl-result" data-outcome="${game.outcome}">${LETTERS[game.outcome]}</span>`;
+  const venue = game => game.venue === "irl" ? esc(t("irl")) : "TTS";
   const score = game => game.own.total == null || game.other.total == null ? "—" : `${game.own.total} : ${game.other.total}`;
+  // A game added without teams is named after the opponent.
+  const teamless = game => game.source === "manual" && !game.team && !game.opponentTeam;
+  const title = game => teamless(game) ? game.opponent.name : `${game.team || t("unknownTeam")} ${t("versus")} ${game.opponentTeam || t("unknownTeam")}`;
   function gamesMarkup() {
     const games = selectedGames(), visible = games.slice(0, view.shown), rest = games.length - visible.length;
     if (!games.length) return `<div class="empty">${esc(t(filtered() ? "noMatches" : "empty"))}</div>`;
     return `<div class="list">${visible.map(game => `<button type="button" class="row-card gl-game" data-game="${esc(game.id)}">
         ${resultBadge(game)}
-        <span class="row-main"><span class="row-title">${esc(game.team || t("unknownTeam"))} ${esc(t("versus"))} ${esc(game.opponentTeam || t("unknownTeam"))}</span>
-          <span class="row-meta">${[game.opponent.name || t("unknownPlayer"), game.tournament?.name || t(game.source + "One"), game.note && t("hasNote")].filter(Boolean).map(esc).join(" · ")}</span></span>
+        <span class="row-main"><span class="row-title">${esc(title(game))}</span>
+          <span class="row-meta">${[!teamless(game) && (game.opponent.name || t("unknownPlayer")), game.tournament?.name || t(game.source + "One"), game.note && t("hasNote")].filter(Boolean).map(esc).join(" · ")}</span></span>
         <span class="gl-map">${esc(game.killzone || "")}${game.critOp ? `<small>${esc(game.critOp)}</small>` : ""}</span>
-        <span class="gl-date">${esc(day(game))}<small>${game.venue === "irl" ? esc(t("irl")) : "TTS"}</small></span>
+        <span class="gl-date">${esc(day(game))}${game.venue ? `<small>${venue(game)}</small>` : ""}</span>
         <span class="gl-score">${score(game)}</span></button>`).join("")}</div>
       ${rest > 0 ? `<div class="gl-more"><button type="button" class="small-button" data-more>${esc(t("more", { count: Math.min(PAGE, rest) }))}</button></div>` : ""}`;
   }
@@ -232,7 +237,7 @@ window.KTGameLog = (() => {
     element.showModal();
     return element;
   }
-  const teamField = (name, label, selected, required) => field(name, label, `<team-picker><select id="gl-${name}" name="${name}" ${required ? "required" : ""}>${option("", t(required ? "chooseTeam" : "notChosen"), selected || "")}${log.catalog.teams.map(item => option(item, item, selected)).join("")}</select></team-picker>`);
+  const teamField = (name, label, selected) => field(name, label, `<team-picker><select id="gl-${name}" name="${name}">${option("", t("notChosen"), selected || "")}${log.catalog.teams.map(item => option(item, item, selected)).join("")}</select></team-picker>`);
   async function openGame(id) {
     const game = log.data.games.find(item => item.id === id);
     if (!game || game.teamEditable && !await loadCatalog()) return;
@@ -242,7 +247,7 @@ window.KTGameLog = (() => {
     const opponent = game.opponent.userId ? `<a class="gl-link" data-app-link data-app-route href="/tournament#/players/${game.opponent.userId}">${esc(game.opponent.name)}</a>` : esc(game.opponent.name || t("unknownPlayer"));
     const facts = [[t("opponent"), opponent],
       game.tournament && [t("tournamentName"), `<a class="gl-link" data-app-link data-app-route href="/tournaments/${encodeURIComponent(game.tournament.slug)}">${esc(game.tournament.name)}</a>${game.tournament.round ? ", " + esc(t("round", { round: game.tournament.round })) : ""}`],
-      !game.tournament && [t("source"), esc(t(game.source + "One"))], [t("venue"), game.venue === "irl" ? esc(t("irl")) : "TTS"],
+      !game.tournament && [t("source"), esc(t(game.source + "One"))], game.venue && [t("venue"), venue(game)],
       game.killzone && [t("killzone"), esc(game.killzone) + (game.layout ? ", " + esc(t("layout", { layout: game.layout })) : "")],
       game.critOp && ["Crit Op", esc(game.critOp)], (game.own.tacOp || game.other.tacOp) && ["Tac Op", `${esc(game.own.tacOp || "—")} / ${esc(game.other.tacOp || "—")}`]].filter(Boolean);
     const page = game.gameId ? `<a class="small-button gl-start" href="/tournament#/games/game/${game.gameId}" data-app-link data-app-route>${esc(t("openPage"))}</a>` : "";
@@ -269,13 +274,13 @@ window.KTGameLog = (() => {
   const today = () => { const now = new Date(); return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(part => String(part).padStart(2, "0")).join("-"); };
   function formScore(form) {
     const value = name => Number(form.elements[name].value) || 0;
-    const own = value("crit") + value("tac") + value("kill") + Math.ceil(value(form.elements.primary.value) / 2), other = value("opponentScore");
+    const own = value("crit") + value("tac") + value("kill") + (form.elements.primary.value ? Math.ceil(value(form.elements.primary.value) / 2) : 0), other = value("opponentScore");
     form.querySelector("[data-total]").textContent = t("live", { own, other, outcome: LETTERS[own > other ? "wins" : own < other ? "losses" : "draws"] });
   }
   function fillOps(form, critOp, tacOp) {
     const pack = log.catalog.packs.find(item => item.id === form.elements.approvedOpsId.value);
-    form.elements.critOp.innerHTML = option("", t("notChosen"), critOp) + pack.critOpOptions.map(name => option(name, name, critOp)).join("");
-    form.elements.tacOp.innerHTML = option("", t("notChosen"), tacOp) + pack.tacOpOptions.map(name => option(name, name, tacOp)).join("");
+    form.elements.critOp.innerHTML = option("", t("choose"), critOp) + pack.critOpOptions.map(name => option(name, name, critOp)).join("");
+    form.elements.tacOp.innerHTML = option("", t("choose"), tacOp) + pack.tacOpOptions.map(name => option(name, name, tacOp)).join("");
   }
   async function openForm(game = null) {
     if (!await loadCatalog()) return;
@@ -283,23 +288,24 @@ window.KTGameLog = (() => {
     // A saved game keeps a map that has since left the list.
     const maps = game?.killzone && !killzones.includes(game.killzone) ? [game.killzone, ...killzones] : killzones;
     const select = (name, label, options, attributes = "") => field(name, label, `<select id="gl-${name}" name="${name}" ${attributes}>${options}</select>`);
-    const team = (name, label, selected) => teamField(name, label, selected, true);
     const points = (name, label, value, max) => field(name, label, `<score-stepper><input id="gl-${name}" name="${name}" type="number" inputmode="numeric" min="0" max="${max}" step="1" required value="${value ?? 0}"></score-stepper>`);
     const dialog = openDialog(t(game ? "formEdit" : "formAdd"), t("formHint"), `<form class="gl-form">
-      ${field("playedOn", t("playedOn"), `<input type="date" id="gl-playedOn" name="playedOn" required min="2018-01-01" max="${today()}" value="${game?.playedOn || today()}">`)}
-      ${select("venueMode", t("venue"), [["tts", "TTS"], ["irl", t("irl")]].map(([id, label]) => option(id, label, game?.venue || last?.venue || "tts")).join(""))}
-      ${team("team", t("ownTeam"), game?.teamKey || (teams.includes(last?.teamKey) ? last.teamKey : ""))}${team("opponentTeam", t("opponentTeam"), game?.opponentTeamKey || "")}
-      ${field("opponentName", t("opponentName"), `<input id="gl-opponentName" name="opponentName" maxlength="80" autocomplete="off" value="${esc(game?.opponent.name)}">`)}
-      ${select("killzone", t("killzone"), option("", t("notChosen"), game?.killzone || "") + maps.map(item => option(item, item, game?.killzone)).join(""))}
-      ${select("approvedOpsId", t("approvedOps"), packs.map(pack => option(pack.id, pack.name, game?.approvedOpsId || defaultPack)).join(""))}
-      ${select("primary", "Primary", OPS.map(key => option(key, OP_NAMES[key], own.primaryOp || "crit")).join(""))}
-      ${select("critOp", "Crit Op", "")}${select("tacOp", "Tac Op", "")}
+      ${field("opponentName", t("opponentName"), `<opponent-picker data-free="${esc(t("opponentFree"))}" data-linked="${esc(t("opponentLinked"))}"><input id="gl-opponentName" name="opponentName" maxlength="80" autocomplete="off" required value="${esc(game?.opponent.name)}"><input type="hidden" name="opponentUserId" value="${esc(game?.opponent.userId)}"></opponent-picker>`, "gl-wide")}
+      <div class="gl-ops-row">${select("critOp", "Crit Op", "", "required")}${select("tacOp", "Tac Op", "", "required")}
+      ${select("primary", "Primary", option("", t("choose"), own.primaryOp || "") + OPS.map(key => option(key, OP_NAMES[key], own.primaryOp)).join(""), "required")}</div>
       <div class="gl-points">${points("crit", t("critPoints"), own.crit, 6)}${points("tac", t("tacPoints"), own.tac, 6)}${points("kill", t("killPoints"), own.kill, 6)}${points("opponentScore", t("opponentScore"), game?.other.total, 21)}</div>
       <p class="gl-total" data-total aria-live="polite"></p>
+      <h4 class="gl-wide">${esc(t("optional"))}</h4>
+      ${teamField("team", t("ownTeam"), game ? game.teamKey : teams.includes(last?.teamKey) ? last.teamKey : "")}${teamField("opponentTeam", t("opponentTeam"), game?.opponentTeamKey || "")}
+      ${field("playedOn", t("playedOn"), `<input type="date" id="gl-playedOn" name="playedOn" min="2018-01-01" max="${today()}" value="${game ? game.playedOn || "" : today()}">`)}
+      ${select("venueMode", t("venue"), [["", t("notChosen")], ["tts", "TTS"], ["irl", t("irl")]].map(([id, label]) => option(id, label, game ? game.venue : last?.venue || "")).join(""))}
+      ${select("killzone", t("killzone"), option("", t("notChosen"), game?.killzone || "") + maps.map(item => option(item, item, game?.killzone)).join(""))}
+      ${select("approvedOpsId", t("approvedOps"), packs.map(pack => option(pack.id, pack.name, game?.approvedOpsId || defaultPack)).join(""))}
       ${field("note", t("note"), `<textarea id="gl-note" name="note" maxlength="2000">${esc(game?.note)}</textarea>`, "gl-wide")}
       <p class="gl-error" data-error role="alert"></p>
       <div class="row-actions gl-wide"><button type="button" class="small-button" data-close>${esc(t("cancel"))}</button><button type="submit" class="primary-button">${esc(t("save"))}</button></div></form>`);
     const form = dialog.querySelector("form");
+    form.querySelector("opponent-picker").search = async query => (await api("/players?q=" + encodeURIComponent(query))).players;
     fillOps(form, game?.critOp || "", own.tacOp || ""); formScore(form);
     form.addEventListener("input", () => formScore(form));
     form.elements.approvedOpsId.addEventListener("change", () => fillOps(form, form.elements.critOp.value, form.elements.tacOp.value));
@@ -307,6 +313,7 @@ window.KTGameLog = (() => {
       event.preventDefault();
       const values = Object.fromEntries(new FormData(form));
       for (const key of [...OPS, "opponentScore"]) values[key] = Number(values[key]);
+      values.opponentUserId = Number(values.opponentUserId) || null;
       if (game) values.revision = game.revision;
       const saved = await act(form, () => api(game ? "/manual/" + game.manualId : "/manual", { method: game ? "PATCH" : "POST", body: values }));
       if (saved) { dialog.close(); toast(t(game ? "saved" : "added")); await refresh(); }

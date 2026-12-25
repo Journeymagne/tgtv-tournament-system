@@ -1,0 +1,6 @@
+opponent-picker { position: relative; display: block; }
+.opponent-picker-menu { position: absolute; z-index: 18; top: calc(var(--button-height, 44px) + 4px); left: 0; right: 0; display: grid; gap: 3px; max-height: 240px; padding: 5px; overflow: auto; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface-input); box-shadow: var(--shadow); }
+.opponent-picker-menu[hidden] { display: none; }
+.opponent-picker-option { min-height: 40px; padding: 9px 10px; border-radius: 6px; color: var(--ink); font-size: 15px; font-weight: 700; line-height: 1.4; letter-spacing: 0; text-transform: none; overflow-wrap: anywhere; cursor: pointer; }
+.opponent-picker-option:is(:hover, [aria-selected="true"]) { background: var(--accent); color: var(--on-accent); }
+.opponent-picker-status { margin: 6px 0 0; color: var(--muted); font-size: 13px; font-weight: 400; line-height: 1.4; letter-spacing: 0; text-transform: none; }

@@ -29,7 +29,7 @@ function menu(locale) {
   return { inline_keyboard: [
     ...(configuration().miniAppUrl ? [[{ text: choose(locale, "Открыть Турнирную систему", "Open Tournament System"), web_app: { url: configuration().miniAppUrl } }]] : []),
     [{ text: choose(locale, "Мои игры", "My games"), callback_data: "m:games" }, { text: choose(locale, "Турниры", "Tournaments"), callback_data: "m:tournaments" }],
-    [{ text: choose(locale, "Журнал игр", "Game log"), callback_data: "m:log" }],
+    [{ text: choose(locale, "История игр", "Game history"), callback_data: "m:log" }],
     [{ text: choose(locale, "Мой профиль", "My profile"), callback_data: "m:profile" }, { text: choose(locale, "Настройки", "Settings"), callback_data: "m:settings" }]
   ] };
 }

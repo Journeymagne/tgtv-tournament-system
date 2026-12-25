@@ -222,6 +222,8 @@ function baseHead({ title, description, canonical, imageUrl, robots = "index, fo
   <script defer src="/score-stepper.js?v=${SHARED_ASSET_VERSION}"></script>
     <link rel="stylesheet" href="/team-picker.css?v=${SHARED_ASSET_VERSION}">
     <script src="/team-picker.js?v=${SHARED_ASSET_VERSION}" defer></script>
+    <link rel="stylesheet" href="/opponent-picker.css?v=${SHARED_ASSET_VERSION}">
+    <script src="/opponent-picker.js?v=${SHARED_ASSET_VERSION}" defer></script>
     <link rel="stylesheet" href="/map-catalog-ui.css?v=${ASSET_VERSION}">
     <link rel="stylesheet" href="/tournament-results.css?v=${SHARED_ASSET_VERSION}">
     <link rel="stylesheet" href="/training/journey-shared.css?v=${SHARED_ASSET_VERSION}">

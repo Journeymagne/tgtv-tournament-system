@@ -1,5 +1,5 @@
 {
-  "version": "shared-be99ce87c7ed",
+  "version": "shared-2997c9a9b24c",
   "assets": [
     "miniapp/app.js",
     "training/app.js",
@@ -29,6 +29,8 @@
     "custom-kill-teams.js",
     "team-picker.js",
     "team-picker.css",
+    "opponent-picker.js",
+    "opponent-picker.css",
     "account-email.css",
     "faq/faq.css",
     "studio/style.css",

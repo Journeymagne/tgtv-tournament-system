@@ -32,7 +32,7 @@
   const integer = value => Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : null;
   const statuses = { in_progress: "Идёт турнир", registration_open: "Регистрация открыта", registration_closed: "Скоро начало", completed: "Завершён", cancelled: "Отменён", open: "Можно внести счёт", pending_confirmation: "Ожидает подтверждения" };
   const state = { token: null, csrf: null, user: null, data: null, detail: null, game: null, slug: launch.get("tournament"), dirty: false, busy: false, sequence: 0, query: "", onlyMine: false, ready: false };
-  const tabs = [["match", "Мои игры"], ["tournament", "Мой турнир"], ["standings", "Таблица"], ["log", "Журнал"], ["profile", "Профиль"]];
+  const tabs = [["match", "Мои игры"], ["tournament", "Мой турнир"], ["standings", "Таблица"], ["log", "История"], ["profile", "Профиль"]];
   let linking = false, bootSequence = 0;
   const linkFlow = window.KTMiniLinkFlow.create({ fetch: (...args) => fetch(...args), initData,
     clearPassword() { const input = document.getElementById("link-password"); if (input) input.value = ""; },

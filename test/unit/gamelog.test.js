@@ -14,7 +14,7 @@ const body = (overrides = {}) => ({ playedOn: '2026-12-01', venueMode: 'tts', ap
 const row = (id, overrides = {}) => {
   const game = domain.manualPayload(body(overrides), { now: Date.parse('2026-12-24T00:00:00Z') });
   return { id, user_id: 7, played_on: game.playedOn, venue_mode: game.venueMode, approved_ops_id: game.approvedOpsId, team: game.team,
-    opponent_team: game.opponentTeam, opponent_name: game.opponentName, killzone: game.killzone, crit_op: game.critOp, tac_op: game.tacOp,
+    opponent_team: game.opponentTeam, opponent_name: game.opponentName, opponent_user_id: game.opponentUserId, created_at: new Date('2026-12-20T10:00:00Z'), killzone: game.killzone, crit_op: game.critOp, tac_op: game.tacOp,
     crit: game.crit, tac: game.tac, kill: game.kill, primary_op: game.primary, opponent_score: game.opponentScore, note: game.note, revision: 1 };
 };
 const companion = (id, overrides = {}) => domain.companionGame({ game_id: id, source_type: 'tournament_match', venue_mode: 'irl',
@@ -68,9 +68,17 @@ test('a best operation needs three games and does not reward one lucky streak', 
 test('manual game fields are validated and unknown fields are rejected', () => {
   const now = Date.parse('2026-12-24T00:00:00Z'), check = overrides => () => domain.manualPayload(body(overrides), { now });
   assert.doesNotThrow(check({}));
-  assert.doesNotThrow(check({ killzone: '', critOp: '', tacOp: '', opponentName: '' }));
+  const bare = domain.manualPayload({ opponentName: 'Friend', critOp: pack.critOpOptions[0], tacOp: pack.tacOpOptions[0], primary: 'tac',
+    crit: 1, tac: 2, kill: 3, opponentScore: 4 }, { now });
+  assert.deepEqual([bare.playedOn, bare.venueMode, bare.approvedOpsId, bare.team, bare.opponentTeam, bare.killzone, bare.note, bare.opponentUserId],
+    [null, '', defaultPack, '', '', '', '', null]);
+  assert.equal(check({ opponentUserId: 8 })().opponentUserId, 8);
+  for (const required of ['opponentName', 'critOp', 'tacOp', 'primary', 'crit', 'tac', 'kill', 'opponentScore']) {
+    invalid(check({ [required]: undefined })); invalid(check({ [required]: '' }));
+  }
+  for (const opponentUserId of [0, -1, 1.5, '8', 2 ** 31]) invalid(check({ opponentUserId }));
   for (const overrides of [{ userId: 9 }, { playedOn: '2026-02-30' }, { playedOn: '2027-01-02' }, { playedOn: '2017-12-31' }, { venueMode: 'both' },
-    { approvedOpsId: '__proto__' }, { team: 'Nobody' }, { opponentTeam: '' }, { killzone: 'Nowhere' }, { critOp: 'Nothing' }, { tacOp: 'Nothing' },
+    { approvedOpsId: '__proto__' }, { team: 'Nobody' }, { opponentTeam: 'Nobody' }, { killzone: 'Nowhere' }, { critOp: 'Nothing' }, { tacOp: 'Nothing' },
     { crit: 7 }, { tac: -1 }, { kill: 1.5 }, { kill: '5' }, { primary: '' }, { opponentScore: 22 }, { note: 'x'.repeat(2001) },
     { opponentName: 'x'.repeat(81) }, { revision: 1 }]) invalid(check(overrides));
   invalid(() => domain.manualPayload(body(), { now, update: true }));
@@ -79,6 +87,19 @@ test('manual game fields are validated and unknown fields are rejected', () => {
   invalid(() => domain.note({ note: 'ok', gameId: 1 }));
   assert.deepEqual(domain.note({ note: '', team: '' }), { note: '', team: '' });
   for (const team of ['No such team', null, 1]) invalid(() => domain.note({ note: '', team }));
+});
+
+test('a game without a date, venue or teams counts in the record but not in seasons and months', () => {
+  const log = domain.gameLog([domain.manualGame(row('a', { playedOn: '', venueMode: '', team: '', opponentTeam: '' }))], 7, all), [game] = log.games;
+  assert.deepEqual([game.playedAt, game.playedOn, game.season, game.venue, game.team, game.opponentTeam], [null, null, '', '', '', '']);
+  assert.deepEqual([log.statistics.games, log.statistics.wins, log.statistics.months, log.statistics.teams], [1, 1, [], []]);
+  assert.deepEqual(log.options.seasons, []);
+  const { statistics, games } = log, keys = ['TELEGRAM_MODE', 'SITE_URL', 'TELEGRAM_BOT_USERNAME'], saved = keys.map(key => process.env[key]);
+  Object.assign(process.env, { TELEGRAM_MODE: 'local', SITE_URL: 'http://localhost:3000', TELEGRAM_BOT_USERNAME: 'test_bot' });
+  let text;
+  try { text = require('../../src/telegram/game-log').render({ statistics, games }, 'ru').text; }
+  finally { keys.forEach((key, index) => { if (saved[index] === undefined) delete process.env[key]; else process.env[key] = saved[index]; }); }
+  assert.doesNotMatch(text, /1970|null|undefined|Invalid/);
 });
 
 test('writes require the account, the session token and the same origin', () => {

@@ -58,12 +58,15 @@ module.exports = {
       CREATE TABLE gamelog.manual_games (
         id UUID PRIMARY KEY,
         user_id INTEGER NOT NULL REFERENCES accounts.users(id) ON DELETE CASCADE,
-        played_on DATE NOT NULL,
-        venue_mode TEXT NOT NULL CHECK (venue_mode IN ('tts', 'irl')),
+        -- Date, venue and teams are optional: a player may not remember them.
+        played_on DATE,
+        venue_mode TEXT NOT NULL DEFAULT '' CHECK (venue_mode IN ('', 'tts', 'irl')),
         approved_ops_id TEXT NOT NULL,
-        team TEXT NOT NULL, opponent_team TEXT NOT NULL,
-        opponent_name TEXT NOT NULL DEFAULT '' CHECK (char_length(opponent_name) <= 80),
-        killzone TEXT NOT NULL DEFAULT '', crit_op TEXT NOT NULL DEFAULT '', tac_op TEXT NOT NULL DEFAULT '',
+        team TEXT NOT NULL DEFAULT '', opponent_team TEXT NOT NULL DEFAULT '',
+        -- The typed name, or a Companion player. The name stays if that account is deleted.
+        opponent_name TEXT NOT NULL CHECK (char_length(opponent_name) BETWEEN 1 AND 80),
+        opponent_user_id INTEGER REFERENCES accounts.users(id) ON DELETE SET NULL CHECK (opponent_user_id <> user_id),
+        killzone TEXT NOT NULL DEFAULT '', crit_op TEXT NOT NULL CHECK (crit_op <> ''), tac_op TEXT NOT NULL CHECK (tac_op <> ''),
         crit SMALLINT NOT NULL CHECK (crit BETWEEN 0 AND 6),
         tac SMALLINT NOT NULL CHECK (tac BETWEEN 0 AND 6),
         kill SMALLINT NOT NULL CHECK (kill BETWEEN 0 AND 6),
@@ -75,6 +78,7 @@ module.exports = {
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
       CREATE INDEX manual_games_user_played_idx ON gamelog.manual_games (user_id, played_on DESC);
+      CREATE INDEX manual_games_opponent_idx ON gamelog.manual_games (opponent_user_id) WHERE opponent_user_id IS NOT NULL;
 
       -- What a player adds to a Companion game: a note, and the own kill team
       -- when neither the result nor the registration has one. game_id has no

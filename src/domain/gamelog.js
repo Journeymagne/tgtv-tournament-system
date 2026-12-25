@@ -1,5 +1,5 @@
 const { HttpError } = require("../http/io");
-const { approvedOpsPacks, opsForGame, ratingSeasons, currentRatingSeason, venueModeOptions } = require("../../public/game-data");
+const { approvedOpsPacks, opsForGame, ratingSeasons, currentRatingSeason, venueModeOptions, DEFAULT_APPROVED_OPS } = require("../../public/game-data");
 const { editionName } = require("../../public/map-catalog");
 const customTeams = require("../../public/custom-kill-teams");
 const { KILLZONES, requireKillTeam } = require("./kill-teams");
@@ -61,8 +61,10 @@ function manualGame(row) {
   const difference = own.total - row.opponent_score;
   return {
     id: "m" + row.id, manualId: row.id, sourceType: "manual", venueMode: row.venue_mode, status: "completed",
-    // Noon in Yerevan keeps the chosen day in every season comparison.
-    submittedAt: new Date(row.played_on + "T12:00:00+04:00").toISOString(), playedOn: row.played_on,
+    // Noon in Yerevan keeps the chosen day in every season comparison. A game
+    // without a date is listed by the moment it was added.
+    submittedAt: (row.played_on ? new Date(row.played_on + "T12:00:00+04:00") : row.created_at).toISOString(),
+    playedOn: row.played_on, undated: !row.played_on,
     approvedOpsId: row.approved_ops_id, note: row.note, revision: row.revision, tournament: null,
     result: {
       winnerId: difference > 0 ? 1 : difference < 0 ? 2 : null,
@@ -71,7 +73,7 @@ function manualGame(row) {
     },
     players: [
       { id: 1, userId: row.user_id, faction: row.team },
-      { id: 2, userId: null, hasProfile: false, name: row.opponent_name, faction: row.opponent_team }
+      { id: 2, userId: row.opponent_user_id, hasProfile: Boolean(row.opponent_user_id), name: row.opponent_name, faction: row.opponent_team }
     ]
   };
 }
@@ -100,31 +102,37 @@ function playedDay(value, now) {
   return value;
 }
 
-function choice(value, options, message) {
+function choice(value, options, message, required = false) {
   const result = text(value, "Выбор", 80);
-  if (result && !options.includes(result)) bad(message);
+  if ((result || required) && !options.includes(result)) bad(message);
   return result;
 }
 
-const MANUAL_FIELDS = ["playedOn", "venueMode", "approvedOpsId", "team", "opponentTeam", "opponentName", "killzone",
+const MANUAL_FIELDS = ["playedOn", "venueMode", "approvedOpsId", "team", "opponentTeam", "opponentName", "opponentUserId", "killzone",
   "critOp", "tacOp", "crit", "tac", "kill", "primary", "opponentScore", "note"];
 
 function manualPayload(body, { update = false, now = Date.now() } = {}) {
   const allowed = update ? [...MANUAL_FIELDS, "revision"] : MANUAL_FIELDS;
   if (!object(body) || Object.keys(body).some(key => !allowed.includes(key))) bad("Некорректные поля игры.");
-  if (!VENUES.includes(body.venueMode)) bad("Выберите, где прошла игра: TTS или вживую.");
-  const pack = Object.hasOwn(approvedOpsPacks, body.approvedOpsId) ? approvedOpsPacks[body.approvedOpsId] : null;
+  const venueMode = body.venueMode || "";
+  if (venueMode && !VENUES.includes(venueMode)) bad("Выберите, где прошла игра: TTS или вживую.");
+  const packId = body.approvedOpsId || DEFAULT_APPROVED_OPS;
+  const pack = Object.hasOwn(approvedOpsPacks, packId) ? approvedOpsPacks[packId] : null;
   if (!pack) bad("Выберите набор Approved Ops.");
   const points = (value, max) => Number.isInteger(value) && value >= 0 && value <= max ? value
     : bad(max === 6 ? "Очки операции: целое число от 0 до 6." : "Счёт соперника: целое число от 0 до 21.");
+  const opponentName = text(body.opponentName, "Соперник", 80);
+  if (!opponentName) bad("Укажите имя соперника.");
+  const opponentUserId = body.opponentUserId ?? null;
+  if (opponentUserId !== null && !(Number.isInteger(opponentUserId) && opponentUserId > 0 && opponentUserId <= 2147483647)) bad("Некорректный игрок.");
+  const team = value => value ? requireKillTeam(value) : "";
   if (!OPS.includes(body.primary)) bad("Выберите Primary.");
   return {
-    playedOn: playedDay(body.playedOn, now), venueMode: body.venueMode, approvedOpsId: pack.id,
-    team: requireKillTeam(body.team), opponentTeam: requireKillTeam(body.opponentTeam),
-    opponentName: text(body.opponentName, "Соперник", 80),
+    playedOn: body.playedOn ? playedDay(body.playedOn, now) : null, venueMode, approvedOpsId: pack.id,
+    team: team(body.team), opponentTeam: team(body.opponentTeam), opponentName, opponentUserId,
     killzone: choice(body.killzone, KILLZONES, "Выберите карту из списка."),
-    critOp: choice(body.critOp, pack.critOpOptions, "Выберите Crit Op из этого набора."),
-    tacOp: choice(body.tacOp, pack.tacOpOptions, "Выберите Tac Op из этого набора."),
+    critOp: choice(body.critOp, pack.critOpOptions, "Выберите Crit Op из этого набора.", true),
+    tacOp: choice(body.tacOp, pack.tacOpOptions, "Выберите Tac Op из этого набора.", true),
     crit: points(body.crit, 6), tac: points(body.tac, 6), kill: points(body.kill, 6), primary: body.primary,
     opponentScore: points(body.opponentScore, 21), note: text(body.note, "Заметка", MAX_NOTE, { multiline: true }),
     ...(update ? { revision: revision(body.revision) } : {})
@@ -149,7 +157,7 @@ function filters(query) {
   };
 }
 
-const seasonOf = game => currentRatingSeason(game.submittedAt).id;
+const seasonOf = game => game.undated ? "" : currentRatingSeason(game.submittedAt).id;
 const sourceOf = game => Object.keys(SOURCES).find(key => SOURCES[key].includes(game.sourceType)) || "challenge";
 const teamName = team => customTeams.parse(team)?.name || team;
 
@@ -172,7 +180,7 @@ function entry(row, userId) {
   const opponentTeam = opponent ? row.opponentTeam || shownTeam(game, opponent, { team: "" }) : "";
   return {
     id: game.id, source: sourceOf(game), teamGame: game.sourceType === "team_match_game",
-    playedAt: game.submittedAt, venue: game.venueMode, approvedOpsId: opsForGame(game).id, season: seasonOf(game),
+    playedAt: game.undated ? null : game.submittedAt, venue: game.venueMode, approvedOpsId: opsForGame(game).id, season: seasonOf(game),
     outcome: row.outcome, technical, teamKey: factionKey(team), team: teamName(team), opponentTeam: teamName(opponentTeam),
     teamFromRegistration: Boolean(own.teamFromRegistration), opponentTeamFromRegistration: Boolean(opponent?.teamFromRegistration),
     opponent: { name: opponent?.name || "", userId: opponent?.hasProfile === false ? null : opponent?.userId || null },
@@ -226,6 +234,7 @@ function statistics(games, userId) {
   });
   const months = new Map();
   for (const { game } of rows) {
+    if (game.undated) continue;
     // Months follow Yerevan time, like the rating seasons.
     const month = new Date(Date.parse(game.submittedAt) + 4 * 36e5).toISOString().slice(0, 7);
     months.set(month, (months.get(month) || 0) + 1);
@@ -267,7 +276,7 @@ function gameLog(games, userId, selected) {
 
 function catalog() {
   const { KILL_TEAMS } = require("./kill-teams");
-  const { killzoneOptions, DEFAULT_APPROVED_OPS } = require("../../public/game-data");
+  const { killzoneOptions } = require("../../public/game-data");
   return { teams: [...KILL_TEAMS].sort((a, b) => a.localeCompare(b)), killzones: killzoneOptions,
     defaultPack: DEFAULT_APPROVED_OPS, packs: Object.values(approvedOpsPacks).reverse() };
 }

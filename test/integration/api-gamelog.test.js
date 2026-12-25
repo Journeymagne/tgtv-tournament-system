@@ -8,6 +8,8 @@ const api = require("../../src/api/gamelog");
 const profile = require("../../src/api/player-statistics");
 const tournaments = require("../../src/api/tournaments");
 
+const pack = require("../../public/game-data").approvedOpsPacks["approved-ops-2025"];
+
 let pool, client, admin, alpha, beta;
 const user = (name, isAdmin = false) => users.insert(client, { name, passwordHash: "test-only", registerNickname: "",
   telegramContact: "@secret", rating: 1000, isAdmin });
@@ -31,7 +33,7 @@ function context(owner, body = {}, id, query = "") {
 }
 const log = async (owner = alpha, query = "") => (await api.list(context(owner, {}, "", query))).body;
 const manual = (overrides = {}) => ({ playedOn: "2026-12-12", venueMode: "irl", approvedOpsId: "approved-ops-2025", team: "Kommandos",
-  opponentTeam: "Pathfinders", opponentName: "Friend", killzone: "", critOp: "", tacOp: "", crit: 4, tac: 3, kill: 5, primary: "kill",
+  opponentTeam: "Pathfinders", opponentName: "Friend", killzone: "", critOp: pack.critOpOptions[0], tacOp: pack.tacOpOptions[0], crit: 4, tac: 3, kill: 5, primary: "kill",
   opponentScore: 10, note: "", ...overrides });
 
 test.before(async () => {
@@ -151,6 +153,37 @@ test("a manual game is private, changes only its owner's log and keeps Elo", asy
   for (const call of [() => api.update(context(beta, manual({ revision: 1 }), id)), () => api.remove(context(beta, { revision: 1 }, id))]) {
     await assert.rejects(tx(call), { status: 404 });
   }
+});
+
+test("the opponent can be a Companion player, who neither sees the game nor gets rating for it", async () => {
+  const find = async (q, owner = alpha) => (await api.players(context(owner, {}, "", "q=" + encodeURIComponent(q)))).body.players;
+  assert.deepEqual(await find("BET"), [{ id: beta.id, name: "Beta" }]);
+  const cyrillic = await user("Журавль");
+  assert.deepEqual(await find("ЖУР"), [{ id: cyrillic.id, name: "Журавль" }]);
+  assert.deepEqual(await find("alp"), [], "the player is not offered as the own opponent");
+  assert.deepEqual(await find("b"), []); assert.deepEqual(await find("%%"), []); assert.deepEqual(await find("secret"), []);
+  const { body: { id } } = await tx(() => api.create(context(alpha, manual({ opponentName: "anything", opponentUserId: beta.id }))));
+  const opponent = async () => (await log()).games[0].opponent;
+  assert.deepEqual(await opponent(), { name: "Beta", userId: beta.id });
+  assert.equal((await log(beta)).total, 0);
+  assert.deepEqual((await client.query("SELECT DISTINCT rating FROM users")).rows.map(row => Number(row.rating)), [1000]);
+  await assert.rejects(tx(() => api.create(context(alpha, manual({ opponentUserId: alpha.id })))), { status: 400 });
+  await assert.rejects(tx(() => api.create(context(alpha, manual({ opponentUserId: 999 })))), { status: 400 });
+  await tx(() => api.update(context(alpha, manual({ opponentName: "Someone else", revision: 1 }), id)));
+  assert.deepEqual(await opponent(), { name: "Someone else", userId: null });
+  await tx(() => api.update(context(alpha, manual({ opponentUserId: beta.id, revision: 2 }), id)));
+  await client.query("DELETE FROM users WHERE id = $1", [beta.id]);
+  assert.deepEqual(await opponent(), { name: "Beta", userId: null }, "the name survives a deleted account");
+});
+
+test("only the opponent, the score and the operations are required", async () => {
+  await played("2026-12-10T00:00:00Z");
+  const { opponentName, crit, tac, kill, primary, opponentScore } = manual();
+  const { packs, defaultPack } = api.catalog().body, current = packs.find(item => item.id === defaultPack);
+  const [critOp] = current.critOpOptions, [tacOp] = current.tacOpOptions;
+  await tx(() => api.create(context(alpha, { opponentName, critOp, tacOp, crit, tac, kill, primary, opponentScore })));
+  const { games: list } = await log(), game = list.find(item => item.manualId);
+  assert.deepEqual([game.playedAt, game.venue, game.team, game.own.total], [null, "", "", 15]);
 });
 
 test("a stale revision cannot overwrite or delete a changed game", async () => {

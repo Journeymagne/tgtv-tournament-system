@@ -292,6 +292,8 @@ test('scoped services share sessions, save prepared rounds and survive a tournam
   // Optional public statistics can fail while the independent editor remains usable.
   await ok(admin.get('/api/statistics/kill-team?team=Kommandos'), 503);
   for (const route of ['/api/session', '/api/studio/drafts', '/api/faq', '/api/knowthykt/progress', '/api/tierlists', '/api/gamelog']) await ok(admin.get(route));
+  // The opponent hint reads player names with the service's own restricted role.
+  assert.ok(Array.isArray((await ok(admin.get('/api/gamelog/players?q=ad'))).players));
   await stop('accounts');
   // Session validation uses the restricted DB contract, not the accounts HTTP process.
   await ok(admin.get('/api/studio/drafts'));

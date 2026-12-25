@@ -295,7 +295,7 @@ const TGTV_I18N_EN = {
   // -- nav ------------------------------------------------------------------
   "nav.leaderboard": "Leaderboard",
   "nav.myGames": "Active Games",
-  "nav.games": "Games",
+  "nav.games": "Game History",
   "nav.tournaments": "Tournaments",
   "nav.playerTeams": "Teams",
   "nav.stats": "Stats",

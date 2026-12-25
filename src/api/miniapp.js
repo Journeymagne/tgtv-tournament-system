@@ -98,6 +98,7 @@ module.exports = { routes: [
   // same actions because the Mini App has its own sign-in.
   route("GET", "/gamelog", async ctx => noStore(await gamelog.actions.list(ctx))),
   route("GET", "/gamelog/catalog", async () => noStore(gamelog.catalog().body)),
+  route("GET", "/gamelog/players", async ctx => noStore(await gamelog.actions.players(ctx))),
   route("PUT", "/gamelog/games/:id/note", async ctx => noStore(await gamelog.actions.note(ctx)), true),
   route("POST", "/gamelog/manual", async ctx => ({ ...noStore(await gamelog.actions.create(ctx)), status: 201 }), true),
   route("PATCH", "/gamelog/manual/:id", async ctx => noStore(await gamelog.actions.update(ctx)), true),

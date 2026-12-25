@@ -353,7 +353,7 @@ test('the log command shows the record and latest games under the restricted rol
   assert.match(english.text, /&lt;b&gt;Bravo/); assert.doesNotMatch(english.text, /[А-Яа-яЁё]/);
   assert.deepEqual(buttons(english).map(button => button.url), ['https://example.com/tournament#/games/add', 'https://example.com/tournament#/games']);
   await pool.query("UPDATE telegram_links SET locale='ru' WHERE id=$1", [link.id]);
-  await log(); assert.match((await latest()).payload.text, /Журнал игр[^]*Побед: 100%/);
+  await log(); assert.match((await latest()).payload.text, /История игр[^]*Побед: 100%/);
 });
 test('restricted tournaments role runs the actual bot wizard and screen delivery without account secrets', async () => {
   ready(delivery, 'deliver');

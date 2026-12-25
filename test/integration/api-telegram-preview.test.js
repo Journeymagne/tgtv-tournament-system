@@ -285,10 +285,13 @@ test('public API host without a worker preserves ordinary-player notification el
 test('the Mini App reads and changes only the game log of the signed-in player', async () => {
   publicApiHost();
   const row = await link(player), token = issueToken({ ...row, telegram_id: player.telegramId }, process.env.TELEGRAM_BOT_TOKEN);
+  const ops = require('../../public/game-data').approvedOpsPacks['approved-ops-2025'];
   const other = await link(admin), otherToken = issueToken({ ...other, telegram_id: admin.telegramId }, process.env.TELEGRAM_BOT_TOKEN);
   const game = { playedOn: '2026-12-12', venueMode: 'irl', approvedOpsId: 'approved-ops-2025', team: 'Kommandos', opponentTeam: 'Pathfinders',
-    opponentName: 'Friend', killzone: '', critOp: '', tacOp: '', crit: 4, tac: 3, kill: 5, primary: 'kill', opponentScore: 10, note: '' };
-  const manual = '/api/miniapp/gamelog/manual';
+    opponentName: 'Friend', killzone: '', critOp: ops.critOpOptions[0], tacOp: ops.tacOpOptions[0], crit: 4, tac: 3, kill: 5, primary: 'kill', opponentScore: 10, note: '' };
+  const manual = '/api/miniapp/gamelog/manual', search = '/api/miniapp/gamelog/players?q=' + encodeURIComponent(admin.name.slice(0, 4));
+  assert.equal((await request(null, search)).status, 401);
+  assert.ok((await request(null, search, 'GET', undefined, token)).body.players.some(item => item.id === admin.id));
   assert.equal((await request(null, '/api/miniapp/gamelog')).status, 401);
   assert.equal((await request(null, manual, 'POST', game)).status, 401);
   assert.ok((await request(null, '/api/miniapp/gamelog/catalog', 'GET', undefined, token)).body.teams.includes('Kommandos'));

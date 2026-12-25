@@ -295,7 +295,7 @@ const TGTV_I18N_RU = {
   // -- nav ------------------------------------------------------------------
   "nav.leaderboard": "Таблица лидеров",
   "nav.myGames": "Активные игры",
-  "nav.games": "Игры",
+  "nav.games": "История игр",
   "nav.tournaments": "Турниры",
   "nav.playerTeams": "Команды",
   "nav.stats": "Статистика",
