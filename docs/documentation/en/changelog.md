@@ -2,6 +2,16 @@
 
 KT Companion release history, newest first.
 
+## 1.10.46 - 25 December 2026
+
+- The Games tab is now the Game History section. It holds all your tournament games and challenges: scores, operation points, kill teams, opponents, maps and dates. The games you played earlier are already there.
+- You can filter the history by kill team, season, venue and source. The Analytics tab shows your win rate, results against kill teams, points for Crit Op, Tac Op and Primary, and games per month. The former list of everyone's games is on the All players tab.
+- You can add any other game by hand. The opponent, the score, Crit Op, Tac Op and Primary are required. Pick the opponent from Companion players or type any name. Only you can see these games, and they do not affect ratings.
+- You can write a private note for every game.
+- If an old tournament game has no kill team, the site takes it from the tournament registration. If it is missing there too, you can enter your own kill team, and only you will see it.
+- Game history is also in Telegram: the History tab in the Mini App and the /log command in the bot.
+- The My Games menu item is now called Active Games.
+
 ## 1.10.45 - 25 December 2026
 
 - One menu with all services now sits on the left of every page. On phones, the menu button opens it. Before, moving between services meant going through the home page.

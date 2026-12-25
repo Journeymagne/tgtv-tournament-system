@@ -215,7 +215,8 @@ const MIGRATIONS = [
   require("./migrations/215_queue_wakeups"),
   require("./migrations/216_account_deletion_check"),
   require("./migrations/217_services_menu_release_notes"),
-  require("./migrations/218_game_log")
+  require("./migrations/218_game_log"),
+  require("./migrations/219_game_log_release_notes")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `
