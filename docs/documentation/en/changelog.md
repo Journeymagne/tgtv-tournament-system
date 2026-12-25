@@ -2,6 +2,11 @@
 
 KT Companion release history, newest first.
 
+## 1.10.47 - 25 December 2026
+
+- Documentation has a new Layout catalogue section with 91 maps from 14 sets, including Volkus, Tomb World, Gallowdark and WTC. Each set has its own link that you can send to other players.
+- The layout catalogue now looks like the rest of Companion, with the shared menu, your profile, and light and dark themes. It is available in Russian and English.
+
 ## 1.10.46 - 25 December 2026
 
 - The Games tab is now the Game History section. It holds all your tournament games and challenges: scores, operation points, kill teams, opponents, maps and dates. The games you played earlier are already there.
