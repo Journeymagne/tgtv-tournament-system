@@ -1,7 +1,7 @@
 // The markup carries the Russian copy; English replaces it for readers who chose it.
 const english = {
   documentTitle: 'Layout catalogue · KT Companion',
-  tournaments: '← Tournaments', documentation: 'Documentation', title: 'Layout catalogue',
+  eyebrow: 'Resources', tournaments: 'Tournaments', documentation: 'Documentation', title: 'Layout catalogue',
   intro: 'Tournament layouts from Approved Ops, WTC and Squad Games.', set: 'Set', allSets: 'All sets',
   rights: 'Images belong to their authors. Squad Games: CC BY 4.0; maps are rendered from the slides with their legends. The Gallowdark+ set uses extra rules: breach points, teleport pads and light terrain.',
   legends: 'Squad Games legends and rules',
@@ -26,7 +26,7 @@ function renderCatalog() {
     const figure = document.createElement('figure'), link = document.createElement('a'), img = document.createElement('img');
     link.href = map.imageUrl; link.target = '_blank'; link.rel = 'noopener';
     // Lazy loading must be set before the address, or the browser starts every download at once.
-    img.loading = 'lazy'; img.alt = `${map.set} · ${map.number}`; img.src = map.imageUrl;
+    img.loading = 'lazy'; img.width = map.width; img.height = map.height; img.alt = `${map.set} · ${map.number}`; img.src = map.imageUrl;
     link.append(img); figure.append(link);
     const caption = document.createElement('figcaption'), title = document.createElement('strong');
     title.textContent = img.alt; caption.append(title);

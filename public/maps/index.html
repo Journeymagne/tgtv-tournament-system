@@ -1,16 +1,36 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Каталог расстановок · KT Companion</title>
-<script src="/theme-boot.js?v=shared-6f60e7853e0d" data-companion-only></script>
-<link rel="icon" href="/brand/kt-companion/favicon.ico">
-<link rel="stylesheet" href="/maps/catalog.css?v=maps-docs">
-<script src="/maps/catalog-data.js?v=maps-hivesprawl" defer></script><script src="/maps/catalog-page.js?v=maps-docs" defer></script>
-</head><body><main>
-<nav><a href="/tournament" data-text="tournaments">← Турниры</a><a href="/tournament#/documentation/map-catalog" data-text="documentation">Документация</a></nav><h1 data-text="title">Каталог расстановок</h1>
-<p data-text="intro">Турнирные расстановки Approved Ops, WTC и Squad Games.</p>
-<label><span data-text="set">Набор</span> <select id="set"><option value="" data-text="allSets">Все наборы</option></select></label>
-<p id="count" role="status"></p><div id="maps"></div>
-<p data-text="rights">Изображения принадлежат их авторам. Squad Games — CC BY 4.0; карты отрисованы из слайдов, легенды сохранены. Набор Gallowdark+ использует дополнительные правила: breach points, teleport pads и light terrain.</p>
-<details><summary data-text="legends">Легенды и правила Squad Games</summary><div id="references"></div></details>
-<p data-text="sources">Изображения Volkus 2024, Volkus 2026, Tomb World 2026, Armageddon 2026 и Hivesprawl предоставлены пользователем. WTC Open 2025: локальная копия Terrain Pack 1.6. Все остальные карты содержат ссылку на проверенный источник. Каталог охватывает турнирные наборы из указанных источников, а не сюжетные и кооперативные миссии.</p>
-</main></body></html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Каталог расстановок · KT Companion</title>
+  <script src="/theme-boot.js?v=shared-101bd2bcde03" data-companion-only></script>
+  <link rel="icon" href="/brand/kt-companion/favicon.ico">
+  <link rel="stylesheet" href="/companion-tokens.css?v=shared-101bd2bcde03">
+  <link rel="stylesheet" href="/companion-shell.css?v=shared-101bd2bcde03">
+  <link rel="stylesheet" href="/maps/catalog.css?v=maps-kt-ui">
+  <script src="/companion-sites.js?v=shared-101bd2bcde03" defer></script>
+  <script src="/companion-i18n.js?v=shared-101bd2bcde03" defer></script>
+  <script src="/companion-shell.js?v=shared-101bd2bcde03" defer></script>
+  <script src="/maps/catalog-data.js?v=maps-hivesprawl" defer></script>
+  <script src="/maps/catalog-page.js?v=maps-kt-ui" defer></script>
+</head>
+<body data-companion-section="maps">
+  <div data-companion-nav></div>
+  <main class="maps-page" data-ui-skip>
+    <header class="maps-panel maps-hero">
+      <div><p class="maps-eyebrow" data-text="eyebrow">Материалы</p><h1 data-text="title">Каталог расстановок</h1><p data-text="intro">Турнирные расстановки Approved Ops, WTC и Squad Games.</p></div>
+      <nav class="maps-actions"><a class="maps-action" href="/tournament#/documentation" data-text="documentation">Документация</a><a class="maps-action" href="/tournaments" data-text="tournaments">Турниры</a></nav>
+    </header>
+    <div class="maps-toolbar">
+      <label><span data-text="set">Набор</span><select id="set"><option value="" data-text="allSets">Все наборы</option></select></label>
+      <p id="count" role="status"></p>
+    </div>
+    <div id="maps"></div>
+    <details class="maps-panel"><summary data-text="legends">Легенды и правила Squad Games</summary><div id="references"></div></details>
+    <footer class="maps-notes">
+      <p data-text="rights">Изображения принадлежат их авторам. Squad Games — CC BY 4.0; карты отрисованы из слайдов, легенды сохранены. Набор Gallowdark+ использует дополнительные правила: breach points, teleport pads и light terrain.</p>
+      <p data-text="sources">Изображения Volkus 2024, Volkus 2026, Tomb World 2026, Armageddon 2026 и Hivesprawl предоставлены пользователем. WTC Open 2025: локальная копия Terrain Pack 1.6. Все остальные карты содержат ссылку на проверенный источник. Каталог охватывает турнирные наборы из указанных источников, а не сюжетные и кооперативные миссии.</p>
+    </footer>
+  </main>
+</body>
+</html>

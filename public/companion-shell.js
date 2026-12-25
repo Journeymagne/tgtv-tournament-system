@@ -55,11 +55,11 @@
     home.append(logo);
     const title = document.createElement("a");
     title.className = "companion-service-link";
-    title.href = active === "account" ? "/account" : serviceUrl(active) + (active === "studio" ? "#/library" : active === "tournament" ? "#/leaderboard" : "");
+    title.href = active === "account" ? "/account" : active === "maps" ? "/maps/index.html" : serviceUrl(active) + (active === "studio" ? "#/library" : active === "tournament" ? "#/leaderboard" : "");
     const name = document.createElement("span"); name.className = "companion-service-name";
     name.textContent = "KT COMPANION";
     title.append(name);
-    const label = ({ account: "Почта и доступ", tournament: "Турнирная система", initiative: "Калькулятор инициативы", tracker: "Трекер активаций", studio: "КТ Студия", killzoneStudio: "Killzone Studio", dice: "Dice Generator", faq: "TTS Community FAQ", combat: "КТ Калькулятор", training: "Know Thy Kill Team", tierlist: "Тирлист" })[active];
+    const label = ({ account: "Почта и доступ", maps: "Каталог расстановок", tournament: "Турнирная система", initiative: "Калькулятор инициативы", tracker: "Трекер активаций", studio: "КТ Студия", killzoneStudio: "Killzone Studio", dice: "Dice Generator", faq: "TTS Community FAQ", combat: "КТ Калькулятор", training: "Know Thy Kill Team", tierlist: "Тирлист" })[active];
     if (label) {
       const tool = document.createElement("small"); tool.className = "companion-service-tool";
       tool.textContent = label; title.append(tool);
@@ -467,7 +467,7 @@
   });
   window.KTCompanion = { ready, session, setUser, changed, loginUrl, accountReturnUrl, returnAfterLogin, serviceUrl, setTournamentHeader, brandLogoUrl, swipeToClose };
   if (active !== 'tournament' && mounts[0]) {
-    const script = document.createElement('script'); script.src='/companion-notifications.js?v=shared-6f60e7853e0d'; document.head.append(script);
+    const script = document.createElement('script'); script.src='/companion-notifications.js?v=shared-101bd2bcde03'; document.head.append(script);
   }
   const exports = document.querySelector(".studio-export-menu");
   if (exports) {
