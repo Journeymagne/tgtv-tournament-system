@@ -48,6 +48,12 @@
       "archived": true
     },
     {
+      "id": "map-catalog",
+      "category": "Материалы",
+      "title": "Каталог расстановок",
+      "summary": "Карты террейна для турниров: Volkus, Tomb World, Gallowdark, WTC и другие наборы."
+    },
+    {
       "id": "handouts",
       "category": "Материалы",
       "title": "Раскладки",
@@ -107,6 +113,12 @@
       "title": "MMR formula",
       "summary": "Elo with K = 32, examples, TTS / IRL / combined ratings and exceptions.",
       "archived": true
+    },
+    {
+      "id": "map-catalog",
+      "category": "Resources",
+      "title": "Layout catalogue",
+      "summary": "Tournament terrain maps: Volkus, Tomb World, Gallowdark, WTC and other sets."
     },
     {
       "id": "handouts",

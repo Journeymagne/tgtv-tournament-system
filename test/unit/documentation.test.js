@@ -13,7 +13,7 @@ const book = (locale, id) => ({ pages: pages.filter((page) => page.locale === lo
 test("documentation lists every public page in both languages", () => {
   for (const locale of ["ru", "en"]) {
     const data = book(locale);
-    assert.deepEqual(data.pages.map((page) => page.id), ["changelog", "pairing-instructions", "handouts", "approved-ops-2026"]);
+    assert.deepEqual(data.pages.map((page) => page.id), ["changelog", "pairing-instructions", "map-catalog", "handouts", "approved-ops-2026"]);
     assert.deepEqual(docs.pageIds, PAGE_IDS);
     const index = docs.render(locale, "", false, data);
     assert.equal((index.match(/class="card panel documentation-card"/g) || []).length, data.pages.length);
@@ -27,6 +27,17 @@ test("documentation lists every public page in both languages", () => {
       assert.equal(new Set(page.headings.map((heading) => heading.id)).size, page.headings.length);
       for (const heading of page.headings) assert.ok(html.includes(`id="${heading.id}"`));
     }
+  }
+});
+
+test("the layout catalogue page lists every map set with its current size", () => {
+  const catalog = require("../../public/maps/catalog.json");
+  const expected = catalog.sets.map((set) => [set, String(catalog.maps.filter((map) => map.set === set).length), `/maps/index.html?set=${encodeURIComponent(set)}`]);
+  for (const locale of ["ru", "en"]) {
+    const { markdown } = book(locale, "map-catalog").page;
+    const rows = [...markdown.matchAll(/^\| \[(.+?)\]\(([^)]+)\) \| (\d+) \|\r?$/gm)].map(([, set, url, size]) => [set, size, url]);
+    assert.deepEqual(rows, expected);
+    assert.match(markdown, new RegExp(`\\b${catalog.maps.length}\\b[^\\n]*\\b${catalog.sets.length}\\b`));
   }
 });
 
