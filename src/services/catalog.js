@@ -23,7 +23,7 @@ function pageService(path) {
   if (/^\/leagues(?:\/|$)/.test(path) || /^\/tournament-leagues(?:-editor)?\.(?:js|css)$/.test(path)) return 'tournaments';
   if (/^\/tierlist(?:\/|$)/.test(path)) return 'tierlists';
   if (['/companion/css/common.css','/training/journey-shared.css'].includes(path)) return null;
-  if (/^\/(?:app\.js|admin\.js|(?:calendar|tournament-providers)\.(?:js|css)|resource-quotas\.js|styles\.css|i18n\/|pairing-warnings\.js|tournament-tables\.js|telegram-account\.js|robots\.txt|sitemap\.xml)/.test(path)) return 'tournaments';
+  if (/^\/(?:app\.js|admin\.js|(?:calendar|tournament-providers)\.(?:js|css)|resource-quotas\.js|styles\.css|i18n\/|pairing-warnings\.js|tournament-tables\.js|(?:telegram|steam)-account\.js|robots\.txt|sitemap\.xml)/.test(path)) return 'tournaments';
   if (/^\/(?:studio|killzone-studio|dice)(?:\/|$)/.test(path)) return 'studio';
   if (/^\/(?:faq|community-faq)(?:\/|$)/.test(path)) return 'faq';
   if (/^\/(?:training|knowthykt|know-thy-kill-team)(?:\/|$)/.test(path)) return 'knowthykt';

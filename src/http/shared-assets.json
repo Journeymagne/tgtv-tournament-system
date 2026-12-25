@@ -1,5 +1,5 @@
 {
-  "version": "shared-101bd2bcde03",
+  "version": "shared-9404c35917d0",
   "assets": [
     "miniapp/app.js",
     "training/app.js",
@@ -57,6 +57,7 @@
     "tierlist/tierlist.css",
     "training/training.css",
     "telegram-account.js",
+    "steam-account.js",
     "account-email.js",
     "training/changelog.js",
     "miniapp/sorting.js",

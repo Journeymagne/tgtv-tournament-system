@@ -1,4 +1,4 @@
-const { createHash } = require("node:crypto");
+const { createHash, randomInt } = require("node:crypto");
 const { HttpError, clientKey } = require("../http/io");
 const { TRUST_PROXY } = require("../config");
 const { spendRate } = require("../resources/quotas");
@@ -109,8 +109,42 @@ async function reject(ctx) {
   return noStore({ status: "rejected" });
 }
 
-module.exports = { receive, list, confirm, reject, notify, routes: [
+// The player gets a code here and types it at the table, which knows the Steam
+// profile of whoever typed it. Steam itself is never contacted.
+const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", CODE_LENGTH = 8;
+const codeText = value => typeof value === "string" ? value.toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
+async function steamStatus({ client, user }) {
+  const link = await store.link(client, user.id);
+  return noStore({ link: link && { steamId: link.steam_id, name: link.steam_name, linkedAt: new Date(link.linked_at).toISOString() } });
+}
+async function createCode({ client, user }) {
+  await spendRate(client, "steamLinkCode", user.id, "Слишком много кодов. Подождите несколько минут.");
+  const code = Array.from({ length: CODE_LENGTH }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
+  const expiresAt = await store.saveCode(client, user.id, hash("steam:" + code));
+  return noStore({ code: code.slice(0, 4) + "-" + code.slice(4), expiresAt: new Date(expiresAt).toISOString() });
+}
+async function unlink({ client, user }) {
+  await store.removeLink(client, user.id);
+  return noStore({ link: null });
+}
+async function linkFromTable({ client, req, body }) {
+  await spendRate(client, "steamLink", clientKey(req, TRUST_PROXY) || "unknown", "Too many attempts. Try again later.");
+  const steamId = domain.steamId(body.steamId), code = codeText(body.code);
+  const userId = code.length === CODE_LENGTH ? await store.useCode(client, hash("steam:" + code)) : null;
+  // Returned, not thrown: a thrown error would roll back the counted attempt.
+  if (!userId) return noStore({ error: "This code is wrong or has expired. Get a new one in your Companion profile." }, 404);
+  await store.saveLink(client, userId, steamId, domain.text(body.name, 80));
+  for (const row of await store.pendingFor(client, steamId)) await notify(client, row, [userId]);
+  const { rows: [account] } = await client.query("SELECT name FROM accounts.users WHERE id = $1", [userId]);
+  return noStore({ linked: true, account: account.name });
+}
+
+module.exports = { receive, list, confirm, reject, notify, steamStatus, createCode, unlink, linkFromTable, routes: [
   { method: "POST", path: "/api/table-games", handler: receive, auth: "none", tx: true, maxBodyBytes: 8192 },
+  { method: "POST", path: "/api/table-games/link", handler: linkFromTable, auth: "none", tx: true, maxBodyBytes: 1024 },
+  { method: "GET", path: "/api/table-games/steam", handler: steamStatus, auth: "user" },
+  { method: "POST", path: "/api/table-games/steam", handler: createCode, auth: "user", tx: true, maxBodyBytes: 1024 },
+  { method: "DELETE", path: "/api/table-games/steam", handler: unlink, auth: "user", tx: true, maxBodyBytes: 1024 },
   { method: "GET", path: "/api/table-games", handler: list, auth: "user" },
   { method: "POST", path: "/api/table-games/:id/confirm", handler: confirm, auth: "user", tx: true, maxBodyBytes: 1024 },
   { method: "POST", path: "/api/table-games/:id/reject", handler: reject, auth: "user", tx: true, maxBodyBytes: 1024 }

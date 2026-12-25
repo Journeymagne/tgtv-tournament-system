@@ -20,6 +20,8 @@
     "Винрейт": "Win rate",
     "Средний счёт": "Average score",
     "Таких игр нет": "No games match",
+    "Стол TTS": "TTS table",
+    "Со стола TTS": "From the TTS table",
     "Выберите другой киллтим или источник.": "Choose another kill team or source.",
     "Показать ещё {count}": "Show {count} more",
     "Аналитика на сайте": "Analytics on the website",

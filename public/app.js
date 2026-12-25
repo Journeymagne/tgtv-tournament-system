@@ -967,7 +967,7 @@ function notificationIcon(type) {
   if (type === "studio_comment") return "☏";
   if (type === "studio_review") return "★";
   if (type === "tournament_started") return "▶";
-  if (type === "game_challenge") return "⚔";
+  if (["game_challenge", "table_game"].includes(type)) return "⚔";
   if (["team_invitation", "tournament_provider_invitation"].includes(type)) return "+";
   if (type === "team_tournament_pairing") return "3";
   return "1";
@@ -981,6 +981,7 @@ function notificationTitle(item) {
   if (item.type === "studio_comment") return (document.documentElement.lang === "en" ? (item.isReply ? "New reply: " : "New question: ") : (item.isReply ? "Новый ответ: " : "Новый вопрос: ")) + (item.teamName || "");
   if (item.type === "studio_review") return (document.documentElement.lang === "en" ? "New review: " : "Новый обзор: ") + (item.teamName || "");
   if (item.type === "tournament_started") return t("notifications.tournamentStarted.title", { tournament: item.tournament?.name || "" });
+  if (item.type === "table_game") return document.documentElement.lang === "en" ? "Confirm the game from the TTS table" : "Подтвердите игру со стола TTS";
   const unknown = t("notifications.unknownPlayer");
   if (item.type === "game_challenge") {
     return t("notifications.challenge.title", { name: item.actor?.name || unknown });
@@ -1206,6 +1207,14 @@ async function openNotificationItem(item) {
   if (item.type === "tournament_provider_invitation") {
     pushAppLocation(providerInvitationDestination(item));
     await handleHashNavigation();
+    return;
+  }
+  if (item.type === "table_game") {
+    state.view = "games";
+    state.gamesTab = "history";
+    await loadGamesSection();
+    syncAppHash();
+    renderShell();
     return;
   }
   if (item.type === "tournament_started") {
@@ -5516,6 +5525,7 @@ function profileSettingsMarkup() {
         </form>
         ${emailProfileMarkup()}
         ${window.KTTelegram?.markup() || ""}
+        ${window.KTSteam?.markup() || ""}
         <form class="settings-block profile-dashboard-card" data-profile-password-form>
           <h3>${t("auth.field.password")}</h3>
           <div class="field">
@@ -6061,6 +6071,7 @@ function renderPlayerProfile() {
 
 function wireProfileSettings() {
   window.KTTelegram?.mount(state.me?.id);
+  window.KTSteam?.mount(state.me?.id);
   const avatarInput = document.querySelector("[data-avatar-input]");
   document.querySelector("[data-avatar-choose]")?.addEventListener("click", () => avatarInput?.click());
   const removeAvatar = document.querySelector("[data-remove-avatar]");

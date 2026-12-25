@@ -34,6 +34,14 @@
 .gl-result { display: inline-grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--line-strong); border-radius: 7px; font-size: 14px; font-weight: 900; }
 .gl-result[data-outcome="wins"] { color: var(--good); border-color: currentColor; }
 .gl-result[data-outcome="losses"] { color: var(--danger); border-color: currentColor; }
+.gl-panel [data-gl="pending"]:not(:empty) { margin-bottom: 18px; }
+.gl-pending { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.gl-pending-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.gl-pending :is(.row-title, .row-meta) { display: block; }
+.gl-pending td:first-child { white-space: nowrap; }
+.gl-pending .status-pill { flex: none; white-space: nowrap; }
+.gl-pending :is(p, .field-help) { margin: 0; }
+.gl-pending [data-error]:empty { display: none; }
 .gl-more { display: flex; justify-content: center; margin-top: 14px; }
 
 .gl-table :is(th, td) { white-space: normal; overflow-wrap: anywhere; }

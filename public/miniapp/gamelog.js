@@ -15,7 +15,7 @@
     // A game added without teams is named after the opponent.
     const teamless = game => game.source === "manual" && !game.team && !game.opponentTeam;
     const title = game => teamless(game) ? game.opponent.name : `${teamName(game.team)} — ${teamName(game.opponentTeam)}`;
-    const sourceName = game => ({ tournament: tr("Турнир"), challenge: tr("Челлендж"), manual: tr("Записана вручную") })[game.source];
+    const sourceName = game => ({ tournament: tr("Турнир"), challenge: tr("Челлендж"), table: tr("Стол TTS"), manual: tr("Записана вручную") })[game.source];
     const option = (value, label, selected) => `<option value="${esc(value)}"${value === selected ? " selected" : ""}>${esc(label)}</option>`;
     const find = id => view.data?.games.find(game => game.id === id);
     const editable = path => path[1] === "edit" ? find(path[0]) : null;
@@ -37,7 +37,7 @@
       const count = outcome => games.filter(game => game.outcome === outcome).length, wins = count("wins");
       const whole = !view.team && !view.source;
       html += `<div class="form-row"><label>${tr("Киллтим")}<select data-log-filter="team">${option("", tr("Все киллтимы"), view.team)}${data.options.teams.map(team => option(team.id, `${team.name} · ${team.games}`, view.team)).join("")}</select></label>
-        <label>${tr("Источник")}<select data-log-filter="source">${[["", tr("Все игры")], ["tournament", tr("Турниры")], ["challenge", tr("Челленджи")], ["manual", tr("Записанные вручную")]].map(([id, label]) => option(id, label, view.source)).join("")}</select></label></div>
+        <label>${tr("Источник")}<select data-log-filter="source">${[["", tr("Все игры")], ["tournament", tr("Турниры")], ["challenge", tr("Челленджи")], ["table", tr("Со стола TTS")], ["manual", tr("Записанные вручную")]].map(([id, label]) => option(id, label, view.source)).join("")}</select></label></div>
         <dl class="kt-metric-strip log-strip">${stat(games.length, tr("Игры"))}${stat(`${wins}-${count("draws")}-${count("losses")}`, "W-D-L")}${stat(games.length ? Math.round(wins / games.length * 100) + "%" : "—", tr("Винрейт"), true)}${whole && stats.score.games ? stat(`${number(stats.score.own)} : ${number(stats.score.opponent)}`, tr("Средний счёт")) : ""}</dl>`;
       if (!games.length) return html + empty(tr("Таких игр нет"), tr("Выберите другой киллтим или источник."), "", "log");
       const rest = games.length - view.shown;

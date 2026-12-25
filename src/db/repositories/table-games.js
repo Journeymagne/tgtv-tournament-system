@@ -54,4 +54,22 @@ async function pendingFor(client, steamId) {
     FROM tournaments.table_games WHERE status = 'pending' AND expires_at > NOW() AND (red_steam_id = $1 OR blue_steam_id = $1)
     ORDER BY sent_at DESC, id DESC`, [steamId])).rows;
 }
-module.exports = { link, linkedUsers, findByKey, lock, pendingCount, insert, replace, confirmSide, finish, reject, pendingFor };
+async function saveCode(client, userId, codeHash) {
+  return (await client.query(`INSERT INTO tournaments.steam_link_codes (user_id, code_hash, expires_at)
+    VALUES ($1, $2, NOW() + INTERVAL '10 minutes')
+    ON CONFLICT (user_id) DO UPDATE SET code_hash = EXCLUDED.code_hash, expires_at = EXCLUDED.expires_at RETURNING expires_at`,
+    [userId, codeHash])).rows[0].expires_at;
+}
+async function useCode(client, codeHash) {
+  return (await client.query("DELETE FROM tournaments.steam_link_codes WHERE code_hash = $1 AND expires_at > NOW() RETURNING user_id", [codeHash])).rows[0]?.user_id ?? null;
+}
+// The latest code wins, so nobody can keep a Steam profile that is not theirs.
+async function saveLink(client, userId, steamId, name) {
+  await client.query("DELETE FROM tournaments.steam_links WHERE user_id = $1 OR steam_id = $2", [userId, steamId]);
+  await client.query("INSERT INTO tournaments.steam_links (user_id, steam_id, steam_name) VALUES ($1, $2, $3)", [userId, steamId, name]);
+}
+async function removeLink(client, userId) {
+  await client.query("DELETE FROM tournaments.steam_links WHERE user_id = $1", [userId]);
+  await client.query("DELETE FROM tournaments.steam_link_codes WHERE user_id = $1", [userId]);
+}
+module.exports = { saveCode, useCode, saveLink, removeLink, link, linkedUsers, findByKey, lock, pendingCount, insert, replace, confirmSide, finish, reject, pendingFor };
