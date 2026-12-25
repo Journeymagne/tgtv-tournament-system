@@ -53,6 +53,7 @@ const RATES = Object.freeze({
   miniappLinkChallenge: { max: 5, seconds: 300 },
   miniappLinkIdentifier: { max: 10, seconds: 900 },
   telegramLink: { max: 1, seconds: 10 },
+  tableGame: { max: 60, seconds: 3600 },
   faqSubmission: { max: 10, seconds: 3600 },
   faqQuestion: { max: 20, seconds: 3600 },
   studioReviewPause: { max: 1, seconds: 10 },

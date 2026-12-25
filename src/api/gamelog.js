@@ -40,9 +40,10 @@ async function readLog(client, userId, selected = {}) {
   return domain.gameLog(games, userId, selected);
 }
 async function saveNote(ctx) {
-  const gameId = requirePositiveIntId(ctx.params.id, 404, "Игра не найдена.");
+  // Unrated games from the table have negative ids in the log.
+  const gameId = Math.sign(Number(ctx.params.id)) * requirePositiveIntId(Math.abs(Number(ctx.params.id)), 404, "Игра не найдена.");
   const value = domain.note(ctx.body);
-  const [row] = gameId > 2147483647 ? [] : await store.companionGames(ctx.client, ctx.user.id, gameId);
+  const [row] = Math.abs(gameId) > 2147483647 ? [] : await store.companionGames(ctx.client, ctx.user.id, gameId);
   if (!row) throw new HttpError(404, "Игра не найдена.");
   if (value.team && !domain.companionGame(row).teamEditable) throw new HttpError(409, "Киллтим этой игры уже записан в турнире. Обновите страницу.");
   const saved = { note: value.note, team: value.team ?? row.entered_team ?? "" };

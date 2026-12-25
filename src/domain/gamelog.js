@@ -12,7 +12,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_NOTE = 2000;
 const OPS = ["crit", "tac", "kill"];
 const VENUES = venueModeOptions.map(option => option.key);
-const SOURCES = { tournament: ["tournament_match", "team_match_game"], challenge: ["challenge"], manual: ["manual"] };
+const SOURCES = { tournament: ["tournament_match", "team_match_game"], challenge: ["challenge"], table: ["table_game"], manual: ["manual"] };
 // A best operation needs three games. The average is pulled towards the
 // player's overall average with the weight of five games, so three lucky games
 // do not beat twenty steady ones.

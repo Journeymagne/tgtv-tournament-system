@@ -37,6 +37,7 @@ module.exports = [
   { method: "PATCH", path: "/api/tournaments/:id/my-registration", handler: myRegistration.update, auth: "user", tx: true },
   ...require("./miniapp").routes,
   ...require("./telegram").routes,
+  ...require("./table-games").routes,
   { method: "PATCH", path: "/api/admin/tournaments/:id/owner", handler: accessManagement.transferOwner, auth: "admin", tx: true },
   { method: "GET", path: "/api/admin/tournaments/:id/staff", handler: accessManagement.staff, auth: "user", permission: "tournament.manage" },
   { method: "POST", path: "/api/admin/tournaments/:id/judges", handler: accessManagement.assignJudge, auth: "user", permission: "judges.manage", tx: true },
