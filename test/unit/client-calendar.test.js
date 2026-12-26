@@ -48,7 +48,7 @@ test('calendar actions use server permissions for organizers, judges and adminis
     { user: { id: 1, isAdmin: true }, canAdd: false, canEdit: false, canCreateTournament: false }
   ];
   for (const { user, canAdd, canEdit, canCreateTournament } of cases) {
-    const sandbox = { module: { exports: {} }, URLSearchParams, location: { search: '' }, matchMedia: () => ({ matches: false }), document: { querySelectorAll: () => [] } };
+    const sandbox = { module: { exports: {} }, URLSearchParams, fetch: async()=>({ok:false}), location: { search: '' }, matchMedia: () => ({ matches: false }), document: { querySelectorAll: () => [] } };
     vm.runInNewContext(source, sandbox);
     const container = { isConnected: true, innerHTML: '', querySelectorAll: () => [], querySelector: () => null };
     const today = new Date(), date = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-');
@@ -66,4 +66,108 @@ test('calendar actions use server permissions for organizers, judges and adminis
     assert.equal(container.innerHTML.includes('data-calendar-delete='), canEdit);
     assert.equal(container.innerHTML.includes('calendarEvent=1'), canCreateTournament);
   }
+});
+
+const december = [
+  {id:1, city:'Тбилиси'},
+  {id:2, city:'', address:'Москва, «Единорог»', tournamentType:'teams'},
+  {id:3, city:'', address:'Москва, «Единорог»'},
+  {id:4, city:'', address:'СПБ, Hobby Games'},
+  {id:5, city:'', address:'Г. Нижний Новгород, Клуб БАЗА'},
+  {id:6, city:'', address:'Клуб CrossWorlds, г. Красноармейск, мкр. Северный'}
+].map(e=>({date:'2026-12-06',name:'Cup',venueMode:'irl',tournamentType:'solo',...e}));
+
+async function mountCities(events, fetch = async () => ({
+  ok:true, json:async () => require('../../public/cities/cities.json')
+})) {
+  const source = fs.readFileSync(path.join(__dirname,'../../public/calendar.js'),'utf8');
+  const sandbox = {
+    module:{exports:{}}, URLSearchParams, fetch, AbortSignal,
+    location:{search:'?calendarMonth=2026-12&calendarEvent=999'},
+    document:{querySelectorAll:()=>[]}, matchMedia:()=>({matches:false})
+  };
+  require('node:vm').runInNewContext(source,sandbox);
+  const input = {addEventListener(type,fn){ this[type]=fn; }};
+  const next = {dataset:{calendarMonth:'1'}};
+  const host = {
+    isConnected:true, querySelectorAll:selector=>selector==='[data-calendar-month]'?[next]:[],
+    querySelector:selector=>selector==='[name="calendarCityFilter"]'?input:null
+  };
+  let items, selected;
+  await sandbox.module.exports.mount(host, {
+    isCurrent:()=>true, t:key=>key, escapeHtml:String, locale:()=>'ru',
+    api:async url=>({events:typeof events==='function'?events(url):events}), wireComboFields:()=>{}, providerLogoUrl:()=>'',
+    comboField(label,name,key,value,placeholder,options) {
+      if(name==='calendarCityFilter') { items=Array.from(options.items); selected=value; }
+      return '';
+    }
+  });
+  return {
+    get items() { return items; },
+    get selected() { return selected; },
+    async nextMonth() { next.onclick(); await new Promise(resolve=>setImmediate(resolve)); },
+    select(value) {
+      input.value=value;
+      input.change();
+      return Array.from(host.innerHTML.matchAll(/data-calendar-event="(\d+)"/g), m=>Number(m[1]));
+    }
+  };
+}
+
+test('calendar city picker and event list agree for explicit cities and IRL addresses', async()=>{
+  const picker=await mountCities(december);
+  assert.deepEqual(picker.items.map(i=>i.label),
+    ['Красноармейск','Москва','Нижний Новгород','Санкт-Петербург','Тбилиси']);
+  assert.match(picker.items.find(i=>i.label==='Москва').search,/Moscow/);
+  assert.deepEqual(picker.select('Москва'),[2,3]);
+  assert.deepEqual(picker.select('Санкт-Петербург'),[4]);
+  assert.deepEqual(picker.select('Тбилиси'),[1]);
+  assert.deepEqual(picker.select(''),[1,2,3,4,5,6]);
+  assert.equal(december[1].city,'');
+});
+
+test('calendar text search includes addresses and still combines with tournament type',()=>{
+  const matches=filterEvents(december,{search:' МОСКВА ',city:'',type:'team'});
+  assert.deepEqual(matches.map(e=>e.id),[2]);
+});
+
+test('explicit city wins, equivalent spellings match, and unrelated addresses stay unclassified',async()=>{
+  const picker=await mountCities([
+    {id:1,city:'Орёл',address:'Москва, клуб'},
+    {id:2,city:' ОРЕЛ '},
+    {id:3,city:'',address:'Московская улица, 7'},
+    {id:4,city:'',address:'Клуб, Земляной Вал, 52'},
+    {id:5,city:'',address:'Москва, клуб',venueMode:'tts'},
+    {id:6,city:'',address:'Москва, г. Казань'}
+  ].map(e=>({date:'2026-12-01',name:'Cup',venueMode:'irl',...e})));
+  assert.equal(picker.items.length,1);
+  assert.deepEqual(picker.select('орёл'),[1,2]);
+  assert.deepEqual(picker.select('Москва'),[]);
+  assert.equal(picker.select('').length,6);
+});
+
+test('unavailable dictionary keeps explicit cities, address search and the monthly list usable',async()=>{
+  const picker=await mountCities(december,async()=>{throw Error('offline');});
+  assert.deepEqual(picker.items.map(i=>i.label),['Тбилиси']);
+  assert.deepEqual(picker.select('Тбилиси'),[1]);
+  assert.equal(picker.select('').length,6);
+  assert.equal(filterEvents(december,{search:'Единорог',city:'',type:''}).length,2);
+});
+
+test('month navigation refreshes options, preserves the active filter and reuses the dictionary',async()=>{
+  let requests=0;
+  const picker=await mountCities(url=>url.endsWith('2026-12')?december:[
+    {id:7,date:'2027-01-02',name:'Cup',city:'Ереван'},
+    {id:8,date:'2027-01-02',name:'Cup',venueMode:'irl',address:'Москва, клуб'}
+  ],async()=>{
+    requests++;
+    return {ok:true,json:async()=>require('../../public/cities/cities.json')};
+  });
+  picker.select('Москва');
+  await picker.nextMonth();
+  assert.equal(requests,1);
+  assert.equal(picker.selected,'Москва');
+  assert.deepEqual(picker.items.map(i=>i.label),['Ереван','Москва']);
+  assert.deepEqual(picker.select('Москва'),[8]);
+  assert.deepEqual(picker.select(''),[7,8]);
 });

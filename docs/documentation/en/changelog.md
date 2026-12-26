@@ -2,6 +2,10 @@
 
 KT Companion release history, newest first.
 
+## 1.10.48 - 26 December 2026
+
+- The calendar now searches event addresses. If an in-person event has no city set, the city filter uses the address when it identifies a single city in the directory.
+
 ## 1.10.47 - 25 December 2026
 
 - Documentation has a new Layout catalogue section with 91 maps from 14 sets, including Volkus, Tomb World, Gallowdark and WTC. Each set has its own link that you can send to other players.
