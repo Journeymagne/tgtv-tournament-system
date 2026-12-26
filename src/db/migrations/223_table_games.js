@@ -1,5 +1,5 @@
 module.exports = {
-  version: 222,
+  version: 223,
   name: "table_games",
   async up(client) {
     await client.query(`
