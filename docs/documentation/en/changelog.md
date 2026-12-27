@@ -2,6 +2,12 @@
 
 KT Companion release history, newest first.
 
+## 1.10.57 - 28 December 2026
+
+- On the Participants tab, open the “⋯” menu next to a player to mark payment, view contact details and registration answers, change their kill team, replace them, drop them or bring them back. On phones, the menu opens at the bottom of the screen.
+- In an individual tournament, assigning a proxy drops the player and crosses out their name in the standings. The proxy takes part in pairings without a separate standings entry. Organizers can remove the proxy, bring the player back or assign a replacement. The replacement takes over the same place, points and results. Unassigned proxy games do not count toward personal league statistics.
+- When you arrive, select “Check in” on the tournament card or page. Organizers can mark individual players present and see how many have arrived. Check-in is on by default for in-person tournaments and off for TTS. You can change it in the format settings. Check-in does not affect pairings.
+
 ## 1.10.56 - 28 December 2026
 
 - In individual Swiss tournaments, open “Edit active pairings” to change the Crit Op, killzone and layout for the whole round. The new assignments apply to all pairings, including completed matches and those awaiting confirmation. Scores, tournament points and ratings stay the same.
