@@ -762,7 +762,7 @@ body[data-companion-section="studio"] .workspace {
 }
 
 @media (min-width: 901px) {
-  body:has(> [data-companion-nav]) {
+  body:has(> [data-companion-nav]):not([data-companion-section="home"]) {
     --companion-rail-width: 92px;
     position: relative;
     padding-left: calc(var(--companion-rail-width) + env(safe-area-inset-left, 0px));
@@ -794,7 +794,7 @@ body[data-companion-section="studio"] .workspace {
 
 /* Between a tablet and a laptop the tables need the room that the rail takes. */
 @media (min-width: 901px) and (max-width: 1020px) {
-  body:has(> [data-companion-nav]) { --companion-rail-width: 80px; }
+  body:has(> [data-companion-nav]):not([data-companion-section="home"]) { --companion-rail-width: 80px; }
   :root body .companion-rail a { font-size: 11px; }
   body[data-companion-section="tournament"] .layout { grid-template-columns: 184px minmax(0, 1fr); gap: 10px; width: calc(100% - 20px); }
   body[data-companion-section="tournament"] .sidebar { padding-inline: 10px; }

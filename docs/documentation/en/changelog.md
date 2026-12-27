@@ -2,6 +2,11 @@
 
 KT Companion release history, newest first.
 
+## 1.10.50 - 27 December 2026
+
+- The home page now shows the next in-person and TTS tournaments. Select a poster to open the tournament. If no upcoming TTS tournament is scheduled, the page shows one with registration still open or the TTS tournaments in progress.
+- Five tabs replace the sidebar on the home page. Find all nine tools under Services, with upcoming events and the latest KT Companion updates below the menu.
+
 ## 1.10.49 - 27 December 2026
 
 - Sign in and open Game History on any player’s profile to see all tournament games, challenges and games added by hand, including older entries. Notes and personal kill team corrections stay private.

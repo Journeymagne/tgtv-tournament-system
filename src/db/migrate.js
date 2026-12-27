@@ -221,7 +221,8 @@ const MIGRATIONS = [
   require("./migrations/221_map_catalog_release_notes"),
   require("./migrations/222_calendar_city_release_notes"),
   require("./migrations/224_game_log_rating"),
-  require("./migrations/225_profile_game_log_release_notes")
+  require("./migrations/225_profile_game_log_release_notes"),
+  require("./migrations/226_home_release_notes")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `

@@ -1,5 +1,5 @@
 {
-  "version": "shared-3f0688bc9060",
+  "version": "shared-e368aff12828",
   "assets": [
     "miniapp/app.js",
     "training/app.js",
@@ -15,6 +15,8 @@
     "companion-notifications.css",
     "companion/css/common.css",
     "companion/css/base.css",
+    "companion/css/home.css",
+    "home.js",
     "companion/css/components.css",
     "companion/css/nav.css",
     "training/journey-shared.css",
