@@ -225,7 +225,8 @@ const MIGRATIONS = [
   require("./migrations/226_home_release_notes"),
   require("./migrations/227_completed_tiebreakers_release_notes"),
   require("./migrations/228_home_service_groups_release_notes"),
-  require("./migrations/229_studio_publications")
+  require("./migrations/229_studio_publications"),
+  require("./migrations/230_studio_independent_playtests")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `

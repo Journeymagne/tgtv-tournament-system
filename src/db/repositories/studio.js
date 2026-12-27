@@ -16,6 +16,7 @@ const draftFields = `
   COALESCE(published,withdrawn)->'team'->>'name' AS published_name,
   project <> COALESCE(published,withdrawn) AS has_changes,
   playtest->'team'->>'version' AS playtest_version,
+  playtest->'team'->>'name' AS playtest_name,
   project <> playtest AS playtest_changes`;
 
 function draftSummary(row) {
@@ -26,7 +27,7 @@ function draftSummary(row) {
     revision: row.revision, publicationId: row.publication_id, publishedAt: row.published_at,
     listed: row.listed, publishedVersion: row.published_version, publishedName: row.published_name,
     hasChanges: !!row.has_changes, playtestId: row.playtest_id, playtestedAt: row.playtested_at,
-    playtestVersion: row.playtest_version, playtestChanges: !!row.playtest_changes
+    playtestVersion: row.playtest_version, playtestName: row.playtest_name, playtestChanges: !!row.playtest_changes
   };
 }
 
@@ -138,16 +139,13 @@ async function manage(client, owner, id, { action, revision, contestEntry }) {
     throw new HttpError(409, "Публикация недоступна. Обновите список команд.");
   }
   if (action === "restore" || action === "playtest") await quotas.spend(client, owner, "studioPublishHour", 3600);
-  // A playtest has its own revocable URL. Nobody with an old library link can
-  // see the test build. Restoring never takes content from the current draft.
-  const clearLink = "playtest=NULL, playtest_id=NULL, playtested_at=NULL";
+  // The library and the playtest link each serve their own saved snapshot.
   const updates = {
     contest: "contest_entry=$3",
     withdraw: "withdrawn=published, published=NULL",
-    restore: "published=withdrawn, withdrawn=NULL, " + clearLink,
-    playtest: `withdrawn=COALESCE(published,withdrawn), published=NULL,
-      playtest=project, playtest_id=COALESCE(playtest_id,$3), playtested_at=NOW()`,
-    revoke: clearLink
+    restore: "published=withdrawn, withdrawn=NULL",
+    playtest: "playtest=project, playtest_id=COALESCE(playtest_id,$3), playtested_at=NOW()",
+    revoke: "playtest=NULL, playtest_id=NULL, playtested_at=NULL"
   };
   const params = [owner, id];
   if (action === "contest") params.push(contestEntry);
@@ -204,8 +202,8 @@ async function save(client, owner, project, revision, publish = false, recoveryI
   const limits = await quotas.limits(client, owner);
   const usage = await quotas.studioUsage(client, owner);
   const { rows: [size] } = await client.query(`SELECT octet_length($1::jsonb::text) * (CASE WHEN $2 THEN 2 ELSE 1 END)
-    + CASE WHEN $2 THEN 0 ELSE COALESCE((SELECT storage_bytes-octet_length(project::text)
-      FROM studio_projects WHERE owner_id=$3 AND project_id=$4),0) END AS bytes`, [project, publish, owner, project.team.id]);
+    + COALESCE((SELECT CASE WHEN $2 THEN octet_length(playtest::text) ELSE storage_bytes-octet_length(project::text) END
+      FROM studio_projects WHERE owner_id=$3 AND project_id=$4),0) AS bytes`, [project, publish, owner, project.team.id]);
   quotas.check('studioProjects', limits.studioProjects, usage.projects, usage.projects + (previous ? 0 : 1));
   quotas.check('studioStorageBytes', limits.studioStorageBytes, usage.bytes, usage.bytes - Number(previous?.storage_bytes || 0) + Number(size.bytes));
   if (!previous) await quotas.spend(client, owner, 'studioCreateDay', 86400, '', limits);
@@ -220,9 +218,6 @@ async function save(client, owner, project, revision, publish = false, recoveryI
     publication_id=EXCLUDED.publication_id, published_at=EXCLUDED.published_at, published_revision=EXCLUDED.published_revision,
     published=CASE WHEN $7 THEN EXCLUDED.project ELSE studio_projects.published END,
     withdrawn=CASE WHEN NOT $7 THEN studio_projects.withdrawn END,
-    playtest=CASE WHEN NOT $7 THEN studio_projects.playtest END,
-    playtest_id=CASE WHEN NOT $7 THEN studio_projects.playtest_id END,
-    playtested_at=CASE WHEN NOT $7 THEN studio_projects.playtested_at END,
     contest_entry=EXCLUDED.contest_entry
     RETURNING ${draftFields}`, [owner, project.team.id, project, revision + 1, now,
     previous?.publication_id || (publish ? randomUUID() : null),

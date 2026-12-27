@@ -453,7 +453,7 @@ test('withdrawal keeps the last release, discussion, approval and TTS while clos
   assert.equal((await request(path)).body.publishedRevision, 2);
 });
 
-test('playtest links are isolated snapshots, revocable, and never expose later edits or overwrite a withdrawn version', async () => {
+test('playtest links are isolated snapshots and can be revoked independently of the public release', async () => {
   const owner = await account('Tester'), id = 'test-link', project = model.newProject(id, 'Draft');
   const link = key => request('/api/studio/playtest', null, { headers: { 'X-Studio-Playtest': key } });
   assert.equal((await request('/api/studio/playtest')).status, 404);
@@ -465,29 +465,81 @@ test('playtest links are isolated snapshots, revocable, and never expose later e
   assert.equal((await save(owner, project, 2)).body.playtestChanges, true);
   const testView = (await link(shared.playtestId)).body;
   assert.equal(testView.project.team.name, 'Draft');
+  assert.equal((await request('/api/studio/drafts', owner)).body.teams[0].playtestName, 'Draft');
   assert.deepEqual(Object.keys(testView).sort(), ['project', 'updatedAt']);
   assert.equal((await manage(owner, id, 3, 'playtest')).body.playtestId, shared.playtestId);
   assert.equal((await link(shared.playtestId)).body.project.team.name, 'Changed');
-  assert.equal((await manage(owner, id, 4, 'revoke')).body.playtestId, null);
+  const released = (await manage(owner, id, 4, 'publish', false)).body;
+  const publication = released.publicationId;
+  assert.equal(released.playtestId, shared.playtestId);
+  assert.equal((await link(shared.playtestId)).body.project.team.name, 'Changed');
+  assert.equal((await manage(owner, id, 5, 'revoke')).body.playtestId, null);
   assert.equal((await link(shared.playtestId)).status, 404);
-  const publication = (await manage(owner, id, 5, 'publish', false)).body.publicationId;
+  const path = '/api/studio/library/' + publication;
+  const stable = (await request(path)).body;
   project.team.name = 'Experimental';
   await save(owner, project, 6);
   const next = (await manage(owner, id, 7, 'playtest')).body;
   assert.notEqual(next.playtestId, shared.playtestId);
+  assert.equal((await link(shared.playtestId)).status, 404);
   assert.notEqual(next.playtestId, publication);
-  assert.equal((await request('/api/studio/library/' + publication)).status, 404);
+  assert.equal(next.listed, true);
+  assert.deepEqual((await request(path)).body, stable);
   assert.equal((await request('/api/studio/library/' + next.playtestId)).status, 404);
-  assert.equal((await request('/api/studio/library')).body.total, 0);
+  const library = (await request('/api/studio/library')).body;
+  assert.deepEqual(library.teams.map(t => t.name), ['Changed']);
+  assert.equal(JSON.stringify(library).includes(next.playtestId), false);
   assert.equal((await link(next.playtestId)).body.project.team.name, 'Experimental');
-  assert.equal((await manage(owner, id, 8, 'restore')).body.playtestId, null);
+  assert.equal((await manage(owner, id, 8, 'revoke')).body.listed, true);
   assert.equal((await link(next.playtestId)).status, 404);
-  assert.equal((await request('/api/studio/library/' + publication)).body.name, 'Changed');
+  assert.deepEqual((await request(path)).body, stable);
   const last = (await manage(owner, id, 9, 'playtest')).body;
   assert.equal((await remove(owner, id, 10)).status, 200);
   assert.equal((await link(last.playtestId)).status, 404);
+  assert.equal((await request(path)).status, 404);
   const { rows: [row] } = await pool.query('SELECT storage_bytes,withdrawn,playtest FROM studio_projects WHERE project_id=$1', [id]);
   assert.deepEqual(row, { storage_bytes: '2', withdrawn: null, playtest: null });
+});
+
+test('the draft, playtest and library can all have different versions across unpublish, restore and publish', async () => {
+  const owner = await account('Author'), id = 'parallel', project = model.newProject(id, 'Alpha');
+  const first = (await save(owner, project, 0, true)).body;
+  const path = '/api/studio/library/' + first.publicationId;
+  const stable = (await request(path)).body;
+  project.team.version = '1.1';
+  await save(owner, project, 1);
+  const shared = (await manage(owner, id, 2, 'playtest')).body;
+  const readLink = async () => (await request('/api/studio/playtest', null, { headers: { 'X-Studio-Playtest': shared.playtestId } })).body;
+  assert.equal(shared.hasChanges, true);
+  assert.equal(shared.playtestChanges, false);
+  project.team.version = '1.2';
+  await save(owner, project, 3);
+  const team = (await request('/api/studio/drafts', owner)).body.teams[0];
+  assert.deepEqual([team.publishedVersion, team.playtestVersion, team.version], ['1.0', '1.1', '1.2']);
+  assert.ok(team.hasChanges && team.playtestChanges);
+  assert.equal((await manage(owner, id, 4, 'withdraw')).body.playtestId, shared.playtestId);
+  assert.equal((await request(path)).status, 404);
+  assert.equal((await readLink()).project.team.version, '1.1');
+  assert.equal((await manage(owner, id, 5, 'playtest')).body.playtestId, shared.playtestId);
+  const testBuild = await readLink();
+  assert.equal(testBuild.project.team.version, '1.2');
+  assert.equal((await request(path)).status, 404);
+  assert.equal((await manage(owner, id, 6, 'restore')).body.playtestId, shared.playtestId);
+  assert.deepEqual((await request(path)).body, stable);
+  assert.deepEqual(await readLink(), testBuild);
+  project.team.version = '1.3';
+  await save(owner, project, 7);
+  const update = (await manage(owner, id, 8, 'publish', true)).body;
+  assert.equal(update.playtestId, shared.playtestId);
+  assert.equal(update.hasChanges, false);
+  assert.equal(update.playtestChanges, true);
+  assert.equal((await request(path)).body.version, '1.3');
+  assert.deepEqual(await readLink(), testBuild);
+  const refreshed = (await manage(owner, id, 9, 'playtest')).body;
+  assert.equal(refreshed.playtestId, shared.playtestId);
+  assert.equal(refreshed.contestEntry, true);
+  assert.equal((await readLink()).project.team.version, '1.3');
+  assert.equal((await request(path)).body.publishedRevision, 2);
 });
 
 test('exact reversions clear the changed flag and a playtest cannot exceed the snapshot storage quota', async () => {
@@ -509,11 +561,18 @@ test('exact reversions clear the changed flag and a playtest cannot exceed the s
   assert.ok(link.playtestId);
   project.team.subtitle = 'Next build';
   await save(owner, project, 4);
+  await pool.query(`INSERT INTO accounts.resource_quotas(user_id, limits, reason)
+    SELECT owner_id,jsonb_build_object('studioStorageBytes',storage_bytes),'test' FROM studio_projects WHERE project_id=$1`, [id]);
+  const overLimit = await save(owner, project, 5, true);
+  assert.equal(overLimit.status, 409);
+  assert.equal(overLimit.body.quota.key, 'studioStorageBytes');
+  assert.equal((await request(publicPath)).body.subtitle, '');
+  await pool.query('DELETE FROM accounts.resource_quotas WHERE user_id=$1', [owner.id]);
   const submitted = (await save(owner, project, 5, true)).body;
-  assert.equal(submitted.playtestId, null);
+  assert.equal(submitted.playtestId, link.playtestId);
   assert.equal(submitted.publicationId, published.publicationId);
   assert.equal((await request(publicPath)).body.subtitle, 'Next build');
-  assert.equal((await request('/api/studio/playtest', null, {headers:{'X-Studio-Playtest':link.playtestId}})).status, 404);
+  assert.equal((await request('/api/studio/playtest', null, {headers:{'X-Studio-Playtest':link.playtestId}})).body.project.team.subtitle, '');
 });
 
 test('only an owner with the confirmed revision may change visibility or make an independent private copy', async () => {
@@ -543,7 +602,7 @@ test('only an owner with the confirmed revision may change visibility or make an
   const results = await Promise.all([manage(owner, id, 2, 'withdraw'), manage(owner, id, 2, 'playtest')]);
   assert.deepEqual(results.map(r => r.status).sort(), [200,409]);
   assert.equal((await save(owner, project, 2, true)).status, 409);
-  assert.equal((await request('/api/studio/library')).body.total, 0);
+  assert.equal((await request('/api/studio/library')).body.total, results[0].status === 200 ? 0 : 1);
 });
 
 test('only the owner can rename a team and receives publication editing controls', async () => {

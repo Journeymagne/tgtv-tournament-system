@@ -2725,7 +2725,6 @@ body[data-companion-section="studio"] :is(button,input,textarea,select,summary,a
 .my-team-state::before { content:""; flex:none; width:7px; height:7px; border-radius:50%; background:currentColor; }
 .my-team-state.is-listed { color:var(--good); }
 .my-team-state.is-changed, .my-team-info small { color:var(--accent-text); }
-.my-team-state.is-link { color:light-dark(#2758ad,#95baff); }
 .my-team-state.is-withdrawn, .my-team-error { color:var(--danger); }
 .my-team-contest { color:var(--muted); border-left:1px solid var(--line-strong); padding-left:8px; }
 .my-team-menu { margin-left:auto; position:relative; flex:none; }
@@ -2752,7 +2751,14 @@ body[data-companion-section="studio"] :is(button,input,textarea,select,summary,a
 #community-list .my-team-info button:hover { color:var(--accent-text); text-decoration:underline; }
 .my-team-actions { border-top:1px solid var(--line); padding-top:14px; margin-top:12px; gap:6px; }
 #community-list .my-team-actions button { flex:1 1 auto; padding:8px; font-size:13px; }
-#community-list .my-team-actions [data-team-action=copy] { flex:0 0 40px; display:grid; place-items:center; padding:0; }
+.my-team-playtest { display:flex; gap:6px; margin-top:8px; }
+#community-list .my-team-playtest button { padding:6px 8px; font-size:13px; }
+#community-list .my-team-playtest [data-team-action=view-playtest] {
+  flex:1; text-align:left; background:rgb(75 137 235/.1); color:light-dark(#2758ad,#95baff); border-color:rgb(75 137 235/.32);
+}
+#community-list .my-team-playtest [data-team-action=view-playtest]:hover { background:rgb(75 137 235/.2); }
+.my-team-playtest time { display:block; font-size:12px; font-weight:400; color:var(--muted); margin-top:3px; }
+#community-list .my-team [data-team-action^=copy] { flex:0 0 40px; display:grid; place-items:center; padding:0; }
 .my-team-next { margin-top:8px; min-height:40px; }
 .my-team-next button { width:100%; }
 @media(max-width:760px){
@@ -2766,4 +2772,5 @@ body[data-companion-section="studio"] :is(button,input,textarea,select,summary,a
 }
 @media(max-width:350px){
   .studio-bar .studio-tabs button { padding-inline:6px; }
+  #community-list .my-team-actions button { padding-inline:4px; }
 }

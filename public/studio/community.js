@@ -60,11 +60,11 @@ function card(team){
 function teamFilters(){
  return [
   ['all',tr('Все','All'),()=>true],
-  ['draft',tr('Черновики','Drafts'),t=>!t.publicationId&&!t.playtestId],
+  ['draft',tr('Черновики','Drafts'),t=>!t.publicationId],
   ['listed',tr('Опубликованные','Published'),t=>t.listed],
   ['changed',tr('С изменениями','With changes'),t=>t.listed&&t.hasChanges||t.playtestId&&t.playtestChanges],
-  ['withdrawn',tr('Снятые','Withdrawn'),t=>t.publicationId&&!t.listed&&!t.playtestId],
-  ['link',tr('По ссылке','Link only'),t=>t.playtestId]
+  ['withdrawn',tr('Снятые','Withdrawn'),t=>t.publicationId&&!t.listed],
+  ['link',tr('Плейтесты','Playtests'),t=>t.playtestId]
  ];
 }
 function teamFeedback(team){
@@ -75,26 +75,25 @@ function teamFeedback(team){
   <button data-open-discussion="${id}">${tr('Комментарии','Comments')} · ${team.commentCount||0}</button>
  </div>`;
 }
+function copyButton(playtest){
+ const label=playtest?tr('Копировать ссылку на плейтест','Copy playtest link'):tr('Копировать ссылку на публикацию','Copy publication link');
+ return `<button data-team-action="${playtest?'copy-playtest':'copy'}" title="${label}" aria-label="${label}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 .5l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7-.5l-3 3a5 5 0 0 0 7 7l2-2"/></svg></button>`;
+}
 function teamCard(team){
  const id=esc(team.id),listed=team.listed,link=team.playtestId,withdrawn=team.publicationId&&!listed;
- const changed=listed?team.hasChanges:link&&team.playtestChanges;
- const [state,label]=link?['link',tr('По ссылке','Link only')]:
-  withdrawn?['withdrawn',tr('Снято с публикации','Withdrawn')]:
+ const [state,label]=withdrawn?['withdrawn',tr('Снято с публикации','Withdrawn')]:
   !listed?['draft',tr('Черновик','Draft')]:
-  changed?['changed',tr('Есть изменения','Unpublished changes')]:['listed',tr('Опубликовано','Published')];
+  team.hasChanges?['changed',tr('Есть изменения','Unpublished changes')]:['listed',tr('Опубликовано','Published')];
  const action=(key,title,css='')=>`<button class="${css}" data-team-action="${key}" ${busy?'disabled':''}>${title}</button>`;
  const name=team.name||tr('Без названия','Untitled');
  const edition=(text,version,stamp)=>`<div><span>${text} <b>v. ${esc(version||'1.0')}</b></span><time>${esc(date(stamp))}</time></div>`;
  const publish=tr('Опубликовать черновик','Publish draft'),restore=tr('Вернуть публикацию','Restore publication');
- const preview=link?tr('Плейтест','Playtest'):tr('Публикация','Publication');
- const copy=link?tr('Копировать ссылку на плейтест','Copy playtest link'):tr('Копировать ссылку','Copy link');
+ const share=tr('Плейтест по ссылке','Share for playtesting');
  const logo=logoImage(team);
  let next='';
- if(link&&changed)next=action('playtest',tr('Обновить плейтест','Update playtest'));
- else if(link)next=action('revoke',tr('Закрыть доступ по ссылке','Disable link'));
- else if(withdrawn)next=action('restore',restore);
+ if(withdrawn)next=action('restore',restore);
  else if(!listed)next=action('publish',tr('Опубликовать','Publish'));
- else if(changed)next=action('publish',tr('Обновить публикацию','Update publication'));
+ else if(team.hasChanges)next=action('publish',tr('Обновить публикацию','Update publication'));
  return `<article class="team-tile my-team" data-team-id="${id}" data-ui-skip>
   <div class="my-team-head">
    <span class="my-team-state is-${state}">${label}</span>
@@ -105,9 +104,8 @@ function teamCard(team){
      <button data-rename-draft="${id}">${tr('Переименовать','Rename')}</button>
      ${action('duplicate',tr('Дублировать','Duplicate'))}
      ${listed?action('contest',team.contestEntry?tr('Снять с конкурса','Leave contest'):tr('На конкурс','Enter contest')):''}
-     ${withdrawn&&link?action('previous',tr('Смотреть снятую версию','View withdrawn version'))+action('restore',restore):''}
-     ${link||withdrawn?action('publish',publish):''}
-     ${link?action('revoke',tr('Отозвать ссылку','Revoke link')):team.publicationId?action('playtest',tr('Плейтест по ссылке','Share for playtesting')):''}
+     ${withdrawn?action('publish',publish):''}
+     ${link?action('revoke',tr('Отозвать ссылку на плейтест','Revoke playtest link')):team.publicationId?action('playtest',share):''}
      ${listed?action('withdraw',tr('Снять с публикации','Unpublish')):''}
      <button class="danger" data-delete-draft="${id}">${tr('Удалить команду','Delete team')}</button>
     </div>
@@ -117,17 +115,21 @@ function teamCard(team){
   <h2>${esc(name)}</h2><p>${esc(team.subtitle||tr('Авторская команда Kill Team','Custom Kill Team'))}</p>
   <div class="my-team-info">
    ${team.error?`<div class="my-team-error">${tr('Правки не сохранены','Edits not saved')}${action('retry',tr('Повторить','Retry'))}</div>`:team.dirty||team.saving?`<small>${tr('Сохраняю…','Saving…')}</small>`:''}
-   ${link&&changed?`<small>${tr('Есть правки для плейтеста','Playtest update available')}</small>`:''}
    ${listed?teamFeedback(team):''}
    ${team.publicationId?edition(listed?tr('В библиотеке','Library'):tr('Публикация','Last release'),team.publishedVersion,team.publishedAt):''}
-   ${link?edition(tr('Плейтест','Playtest'),team.playtestVersion,team.playtestedAt):''}
    ${edition(tr('Черновик','Draft'),team.version,team.updatedAt)}
   </div>
+  ${link?`<div class="my-team-playtest">
+   <button data-team-action="view-playtest" title="${tr('Смотреть плейтест','View playtest')}">
+    ${tr('Плейтест','Playtest')} v. ${esc(team.playtestVersion||'1.0')}<time>${esc(date(team.playtestedAt))}</time>
+   </button>
+   ${team.playtestChanges?`<button data-team-action="playtest" aria-label="${tr('Обновить плейтест','Update playtest')}" ${busy?'disabled':''}>${tr('Обновить','Update')}</button>`:''}
+   ${copyButton(true)}
+  </div>`:''}
   <div class="my-team-actions">
    <button class="primary" data-open-draft="${id}">${tr('Редактировать','Edit')}</button>
-   ${listed||link?`<button data-team-action="view" aria-label="${link?tr('Смотреть плейтест','View playtest'):tr('Смотреть публикацию','View publication')}">${preview}</button>
-    <button data-team-action="copy" title="${copy}" aria-label="${copy}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 .5l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7-.5l-3 3a5 5 0 0 0 7 7l2-2"/></svg></button>`:
-    withdrawn?action('previous',tr('Смотреть версию','View version')):action('playtest',tr('Плейтест по ссылке','Share for playtesting'))}
+   ${listed?`<button data-team-action="view" aria-label="${tr('Смотреть публикацию','View publication')}">${tr('Публикация','Publication')}</button>${copyButton(false)}`:
+    withdrawn?action('previous',tr('Смотреть версию','View version')):link?'':action('playtest',share)}
   </div>
   <div class="my-team-next">${next}</div>
  </article>`;
@@ -139,7 +141,7 @@ function syncViewLocation(){
 function showEditor(){++requestVersion;view='editor';$('.workspace').hidden=false;$('#studio-workspace').classList.remove('my-teams-view');$('#community-panel').hidden=true;updateTabs();syncViewLocation()}
 function renderDrafts(){
  const teams=cloud.list().sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||''));
- const matches=teams.filter(team=>[team.name,team.subtitle,team.publishedName].some(value=>(value||'').toLowerCase().includes(teamQuery)));
+ const matches=teams.filter(team=>[team.name,team.subtitle,team.publishedName,team.playtestName].some(value=>(value||'').toLowerCase().includes(teamQuery)));
  const filters=teamFilters(),filtered=matches.filter(filters.find(([key])=>key===teamFilter)[2]);
  const buttons=filters.map(([key,label,include])=>`<button data-team-filter="${key}" aria-pressed="${key===teamFilter}" data-ui-skip>${label} <span>${matches.filter(include).length}</span></button>`).join('');
  const controls=$('#my-teams-filters');
@@ -383,50 +385,52 @@ function showLink(url,playtest){
  const dialog=$('#team-link-dialog'),field=$('#team-link-value');
  $('#team-link-title').textContent=playtest?tr('Ссылка на плейтест','Playtest link'):tr('Ссылка на команду','Team link');
  $('#team-link-description').textContent=playtest?
-  tr('Каждый, у кого есть ссылка, может посмотреть эту версию и экспортировать её. Новые правки останутся в черновике до обновления плейтеста.','Anyone with the link can view and export this version. Later edits stay private until you update the playtest.'):
+  tr('По ссылке можно посмотреть и экспортировать эту версию. Участники увидят новые правки, когда вы обновите плейтест.','Anyone with the link can view and export this version. Playtesters will see new edits when you update the playtest.'):
   tr('Команда доступна всем в библиотеке.','Anyone can view this team in the library.');
  field.value=url;
  if(!dialog.open)dialog.showModal();
  field.focus();field.select();
 }
-async function copyLink(url,playtest=false){
+async function copyLink(url){
+ const playtest=url.includes('#/playtest/');
  try{
   await navigator.clipboard.writeText(url);
   if($('#team-link-dialog').open)$('#team-link-dialog').close();
-  adapter.toast(tr('Ссылка скопирована.','Link copied.'));
+  adapter.toast(playtest?tr('Ссылка на плейтест скопирована.','Playtest link copied.'):tr('Ссылка на публикацию скопирована.','Publication link copied.'));
  }catch{
   showLink(url,playtest);
   $('#team-link-description').textContent=tr('Скопируйте выделенную ссылку.','Copy the selected link.');
  }
 }
 function actionInfo(action,team){
- const closeLink=team?.playtestId?tr(' Ссылка на плейтест перестанет работать.',' The playtest link will stop working.'):'';
+ const keepTest=team?.playtestId?tr(' Ссылка и версия плейтеста сохранятся.',' The playtest link and version will stay the same.'):'';
+ const keepPublic=team?.listed?tr(' Версия в библиотеке останется прежней.',' The library version will stay the same.'):'';
  switch(action){
   case 'publish': return [
    team?.listed?tr('Обновить публикацию','Update publication'):tr('Опубликовать','Publish'),
    (team?.publicationId?tr('Черновик заменит последнюю публикацию по прежнему адресу.','The draft will replace the last published version at its original address.'):
-    tr('Команда появится в общей библиотеке.','The team will appear in the public library.'))+closeLink,
+    tr('Команда появится в общей библиотеке.','The team will appear in the public library.'))+keepTest,
    tr('Команда опубликована.','Team published.')];
   case 'withdraw':return [
    tr('Снять с публикации','Unpublish'),
-   tr('Команда исчезнет из библиотеки. Её нельзя будет открыть по старой ссылке или выбрать при регистрации на турнир. Черновик, оценки, обзоры, обсуждение, печать и ссылки TTS сохранятся.','The team will leave the library and new tournament registration lists. Its public link will stop working. Your draft, ratings, reviews, discussion, seal and TTS links will be kept.'),
+   tr('Команда исчезнет из библиотеки и списка команд для регистрации на турнир. Публичная ссылка перестанет работать. Черновик, оценки, обзоры, обсуждение, печать и ссылки TTS сохранятся.','The team will leave the library and new tournament registration lists. Its public link will stop working. Your draft, ratings, reviews, discussion, seal and TTS links will be kept.')+keepTest,
    tr('Команда снята с публикации.','Team unpublished.')];
   case 'restore':return [
    tr('Вернуть публикацию','Restore publication'),
-   tr('По прежней ссылке снова откроется последняя опубликованная версия. Правки черновика останутся личными.','The original link will show the last published version again. Draft edits stay private.')+closeLink,
+   tr('По прежней публичной ссылке снова откроется последняя опубликованная версия.','The original public link will show the last published version again.')+keepTest,
    tr('Публикация восстановлена.','Publication restored.')];
   case 'contest':return [
    team.contestEntry?tr('Снять с конкурса','Leave contest'):tr('На конкурс','Enter contest'),
-   tr('Изменится только отметка в библиотеке. Правки черновика останутся личными.','Only the contest label will change. Draft edits stay private.'),
+   tr('Изменится только отметка в библиотеке.','Only the contest label in the library will change.'),
    tr('Участие в конкурсе изменено.','Contest status updated.')];
   case 'playtest':return [
    team.playtestId?tr('Обновить плейтест','Update playtest'):tr('Создать ссылку на плейтест','Create playtest link'),
-   (team.listed?tr('Команда будет снята с публикации. Старая публичная ссылка закроется. ','The team will be unpublished and the old public link will stop working. '):'')+
-   tr('Все, у кого есть ссылка на плейтест, смогут посмотреть и экспортировать текущий черновик. Дальнейшие правки останутся личными до обновления плейтеста.','Anyone with the playtest link can view and export the current draft. Later edits remain private until you update the playtest.'),
+   (team.playtestId?tr('По той же ссылке участники смогут посмотреть и экспортировать текущую версию черновика.','Playtesters can view and export the current draft at the same link.'):
+    tr('Все, у кого есть ссылка, смогут посмотреть и экспортировать текущую версию черновика.','Anyone with the link can view and export the current version of the draft.'))+keepPublic,
    tr('Плейтест обновлён.','Playtest updated.')];
   case 'revoke':return [
-   tr('Отозвать ссылку','Revoke link'),
-   tr('Ссылка на плейтест перестанет работать. Черновик сохранится.','The playtest link will stop working. Your draft will be kept.'),
+   tr('Отозвать ссылку на плейтест','Revoke playtest link'),
+   tr('Ссылка на плейтест перестанет работать. Черновик сохранится.','The playtest link will stop working. Your draft will be kept.')+keepPublic,
    tr('Ссылка отозвана.','Link revoked.')];
   case 'duplicate':return [null,null,tr('Создана личная копия команды.','Private copy created.')];
  }
@@ -438,8 +442,8 @@ async function publicationOptions(entry,action='publish',team=entry){
  $('#publication-contest').hidden=action!=='publish';
  $('#publish-options-title').textContent=title;
  const archived=action==='restore'||action==='withdraw'||action==='contest';
- const name=archived?entry.publishedName:team?.name;
- const version=archived?entry.publishedVersion:team?.version;
+ const name=archived?entry.publishedName:action==='revoke'?entry.playtestName:team?.name;
+ const version=archived?entry.publishedVersion:action==='revoke'?entry.playtestVersion:team?.version;
  $('#publication-target').textContent=(name||team?.name||'')+' · v. '+(version||'1.0');
  $('#publication-description').textContent=note;
  $('#confirm-publication').textContent=title;
@@ -453,8 +457,10 @@ async function teamAction(id,action){
  if(busy||!cloud)return;
  let team=cloud.state(id);
  if(!team)return;
- if(action==='copy')return copyLink(shareUrl(team.playtestId||team.publicationId,!!team.playtestId),!!team.playtestId);
- if(action==='view')return team.playtestId?openSnapshot('playtest',team.playtestId):openPublication(team.publicationId);
+ if(action==='copy')return copyLink(shareUrl(team.publicationId));
+ if(action==='view')return openPublication(team.publicationId);
+ if(action==='copy-playtest')return copyLink(shareUrl(team.playtestId,true));
+ if(action==='view-playtest')return openSnapshot('playtest',team.playtestId);
  if(action==='previous')return openSnapshot('previous',id);
  busy=true;busyAction='manage';status();
  try{
@@ -586,7 +592,7 @@ async function init(options){
    $('#my-teams-filters [data-team-filter="'+teamFilter+'"]').focus({preventScroll:true});
   }
   if(button.dataset.teamAction)void teamAction(button.closest('[data-team-id]').dataset.teamId,button.dataset.teamAction);
-  if(button.id==='publication-link'&&publication&&publication.mode!=='previous')void copyLink(shareUrl(publication.id,!!publication.mode),!!publication.mode);
+  if(button.id==='publication-link'&&publication&&publication.mode!=='previous')void copyLink(shareUrl(publication.id,publication.mode==='playtest'));
   if(button.id==='close-team-link')$('#team-link-dialog').close();
   if(button.id==='copy-team-link')void copyLink($('#team-link-value').value);
   if(button.dataset.studioView){offset=0;void show(button.dataset.studioView)}
