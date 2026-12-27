@@ -4170,6 +4170,70 @@ function editablePairingBody(preview) {
   })) };
 }
 
+test("active Swiss mission edits reach every open pairing, including unchanged and late games", async () => {
+  const { tournament, started, params } = await reviewSoloCup(6, { venueMode: "tts" });
+  const round = started.rounds[0];
+  const context = { client, user: root, params: { ...params, roundId: String(round.id) } };
+  const preview = () => tournamentsApi.getActivePairingsAdmin(context);
+  const save = body => tournamentsApi.updateActivePairingsAdmin({ ...context, body });
+  const form = editablePairingBody(await preview());
+  const mission = { critOp: "Loot", killzone: "Volkus Any", layout: 14 };
+  const endsAt = "2027-01-01T12:00:00.000Z";
+  for (const invalid of [null, [], { status: "completed" }, { critOp: ["Loot"] }, { critOp: "Reboot" },
+    { killzone: "Unknown" }, { killzone: "Volkus 2026", layout: 14 }]) {
+    await assert.rejects(save({ ...form, mission: invalid }), { status: 400 });
+  }
+  const saved = await save({ ...form, mission, endsAt });
+  assert.deepEqual(saved.rounds[0].matches.map(m => m.gameId), round.matches.map(m => m.gameId));
+  assert.deepEqual(saved.rounds[0].metadata.mission, mission);
+  for (const match of saved.rounds[0].matches) assert.deepEqual(match.mission, mission);
+  await assert.rejects(save(form), { status: 409 });
+  const reopened = await preview();
+  assert.deepEqual(reopened.round.mission, mission);
+  const edit = editablePairingBody(reopened);
+  const [a, b] = edit.matchups;
+  [a.participantBId, b.participantBId] = [b.participantBId, a.participantBId];
+  const next = { critOp: "Secure", killzone: "Gallowdark", layout: 3 };
+  const paired = await save({ ...edit, mission: next });
+  assert.equal(paired.rounds[0].metadata.endsAt, endsAt);
+  for (const match of paired.rounds[0].matches) assert.deepEqual(match.mission, next);
+  await addUserParticipant(tournament, await createUser("Late A"));
+  await addUserParticipant(tournament, await createUser("Late B"));
+  const publicView = await tournamentsApi.getPublic({ client, user: null, params: { slug: tournament.slug } });
+  assert.equal(publicView.rounds[0].matches.length, 4);
+  for (const match of publicView.rounds[0].matches) assert.deepEqual(match.mission, next);
+  const untouched = await save(editablePairingBody(await preview()));
+  for (const match of untouched.rounds[0].matches) assert.deepEqual(match.mission, next);
+  const cleared = await save({ ...editablePairingBody(await preview()), mission: { critOp: "", killzone: "", layout: "" } });
+  assert.ok(cleared.rounds[0].matches.every(m => m.mission === null));
+});
+
+test("active IRL mission edits preserve table layouts unless a shared map is selected", async () => {
+  const tournament = await createPublishedTournament({ format: "swiss", swissRoundCount: 2, venueMode: "irl" });
+  const context = { client, user: root, params: { id: String(tournament.id) } };
+  for (const name of ["One", "Two", "Three", "Four"]) await addUserParticipant(tournament, await createUser(name));
+  for (const [index, killzone] of ["Volkus", "Gallowdark"].entries()) {
+    await tournamentsApi.addTableAdmin({ ...context, body: { tableNumber: index + 1, killzone, deployment: index + 1 } });
+  }
+  const started = await closeAndStart(tournament);
+  const round = started.rounds[0];
+  context.params.roundId = String(round.id);
+  const edit = async mission => tournamentsApi.updateActivePairingsAdmin({ ...context, body: {
+    ...editablePairingBody(await tournamentsApi.getActivePairingsAdmin(context)), mission
+  } });
+  const changed = await edit({ critOp: "Secure" });
+  for (const [index, match] of changed.rounds[0].matches.entries()) {
+    assert.deepEqual(match.mission, { ...round.matches[index].mission, critOp: "Secure" });
+  }
+  const shared = await edit({ killzone: "Tomb World 2026", layout: 4 });
+  for (const match of shared.rounds[0].matches) {
+    assert.deepEqual(match.mission, { critOp: "Secure", killzone: "Tomb World 2026", layout: 4 });
+  }
+  assert.deepEqual(shared.tables, started.tables);
+  const restored = await edit({ killzone: "", layout: "" });
+  assert.deepEqual(restored.rounds[0].matches, changed.rounds[0].matches);
+});
+
 test("an organizer can edit automatic pairings, place a waiting player and roll back all late entrants", async () => {
   const { tournament, started, params } = await reviewSoloCup();
   const round = started.rounds[0];
@@ -4273,9 +4337,10 @@ test("active Swiss editor protects submitted results, player coverage, scope and
   const started = await closeAndStart(tournament);
   const params = { id: String(tournament.id), roundId: String(started.rounds[0].id) };
   const [completed, pending] = started.rounds[0].matches;
+  const killzone = { critOp: "Loot", killzone: "Gallowdark", layout: 1 };
   await tournamentsApi.saveMatchResultAdmin({ client, user: root, params: { ...params, matchId: String(completed.id) },
-    body: { scores: scores(completed.participantA.userId, completed.participantB.userId) } });
-  const result = require("../../src/domain/scoring").calculateSubmittedResult({ scores: scores(pending.participantA.userId, pending.participantB.userId) }, pending.participantA.userId, pending.participantB.userId);
+    body: { killzone, scores: scores(completed.participantA.userId, completed.participantB.userId) } });
+  const result = require("../../src/domain/scoring").calculateSubmittedResult({ killzone, scores: scores(pending.participantA.userId, pending.participantB.userId) }, pending.participantA.userId, pending.participantB.userId);
   const pendingResult = { result, submittedBy: pending.participantA.userId };
   await inTransaction(client, async () => {
     await gamesRepo.savePendingResult(client, pending.gameId, { submittedBy: pending.participantA.userId, pendingResult });
@@ -4301,6 +4366,16 @@ test("active Swiss editor protects submitted results, player coverage, scope and
     } } }), error => error.status === 409);
   const saved = await tournamentsApi.updateActivePairingsAdmin({ client, user: root, params, body: valid });
   assert.deepEqual(saved.rounds[0].matches.map(m => m.gameId), started.rounds[0].matches.map(m => m.gameId));
+  const fresh = await tournamentsApi.getActivePairingsAdmin({ client, user: root, params });
+  const mission = { critOp: "Transmission", killzone: "Volkus 2026", layout: 5 };
+  await assert.rejects(tournamentsApi.updateActivePairingsAdmin({ client, user: { id: pending.participantA.userId }, params,
+    body: { ...editablePairingBody(fresh), mission } }), { status: 403 });
+  const updated = await tournamentsApi.updateActivePairingsAdmin({ client, user: root, params,
+    body: { ...editablePairingBody(fresh), mission } });
+  assert.deepEqual(updated.rounds[0].matches, saved.rounds[0].matches.map(match => ({ ...match, mission })));
+  assert.deepEqual(updated.standings, saved.standings);
+  const reopened = await tournamentsApi.getActivePairingsAdmin({ client, user: root, params });
+  assert.deepEqual(reopened.lockedMatches, fresh.lockedMatches.map(match => ({ ...match, mission })));
   assert.deepEqual((await client.query("SELECT * FROM games ORDER BY id")).rows, gamesBefore);
   assert.deepEqual((await client.query("SELECT id,rating,rating_tts,rating_irl FROM users ORDER BY id")).rows, ratingsBefore);
 });

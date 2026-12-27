@@ -188,7 +188,7 @@ function chooseTableForMatch(tables, match, history, usedThisRound) {
 }
 
 function missionForMatch(tournament, table, roundMission = {}) {
-  if (tournament.venueMode === "irl") {
+  if (tournament.venueMode === "irl" && !roundMission.killzone) {
     const mission = parseKillzone({
       killzone: table?.killzone || "",
       critOp: roundMission.critOp || "",
@@ -1207,8 +1207,26 @@ async function updateActivePairingsAdmin({ client, user, params, body = {} }) {
   const { tournament, round, participants, matches, tables, revision } = context;
   if (body.expectedRevision !== revision) throw new HttpError(409, "Round changed. Reopen the pairing editor and try again");
   if (!Array.isArray(body.matchups) || body.matchups.length > 128 ||
-      Object.keys(body).some(key => !["matchups", "expectedRevision", "endsAt", "removedMatchIds"].includes(key))) {
+      Object.keys(body).some(key => !["matchups", "expectedRevision", "endsAt", "mission", "removedMatchIds"].includes(key))) {
     throw new ValidationError("Provide the editable round pairings");
+  }
+  const roundPatch = roundDeadlinePatch(tournament, body);
+  if (Object.hasOwn(body, "mission")) {
+    const input = body.mission;
+    const fields = ["critOp", "killzone", "layout"];
+    if (!input || typeof input !== "object" || Array.isArray(input) ||
+        Object.entries(input).some(([key, value]) => !fields.includes(key) ||
+          (value !== null && typeof value !== "string" && !(key === "layout" && Number.isInteger(value) && value > 0)))) {
+      throw new ValidationError("Invalid pairing fields");
+    }
+    const previous = round.metadata?.mission || {};
+    const mission = normalizeRoundMission({ ...previous, ...input }, tournament);
+    if (tournament.venueMode === "irl" && mission.layout && !mission.killzone) {
+      throw new ValidationError("Choose a valid Killzone");
+    }
+    if (fields.some(key => (mission[key] || "") !== (previous[key] || ""))) {
+      roundPatch.mission = mission;
+    }
   }
   const editable = matches.filter(pairingIsEditable);
   const locked = matches.filter(match => !pairingIsEditable(match));
@@ -1257,17 +1275,36 @@ async function updateActivePairingsAdmin({ client, user, params, body = {} }) {
   pairingWarnings.assertUniquePhysicalTables([...locked, ...plans].map(match =>
     pairingWarnings.individual({ ...match, roundNumber: round.roundNumber }, participants, tables)), tournament.venueMode);
   plans.push(...deletions.map(previous => ({ previous, participantAId: null, participantBId: null, tableId: null })));
-  await saveActivePairings(client, user, context, plans, roundDeadlinePatch(tournament, body));
+  await saveActivePairings(client, user, context, plans, roundPatch);
   return fullView(client, tournament, user, { includeAudit: true, includePrivate: true });
 }
 
-async function saveActivePairings(client, user, { tournament, round, participants, matches, tables }, plans, deadline = {}) {
+async function saveActivePairings(client, user, { tournament, round, participants, matches, tables }, plans, roundPatch = {}) {
+  const metadata = { ...round.metadata, ...roundPatch };
+  const mapChanged = ["killzone", "layout"].some(key =>
+    (metadata.mission?.[key] || "") !== (round.metadata?.mission?.[key] || ""));
+  function assignedMission(previous, tableId) {
+    if (previous?.tableId === tableId && !mapChanged) {
+      if (!roundPatch.mission) return previous.mission;
+      // A physical table may have been reconfigured since the draw.
+      return parseKillzone({ ...previous.mission, critOp: metadata.mission.critOp }, opsForGame(tournament).critOpOptions);
+    }
+    return missionForMatch(tournament, tables.find(table => table.id === tableId), metadata.mission || {});
+  }
   const listed = new Set(participants.filter(isListedParticipant).map(p => p.id));
   const changed = plans.filter(plan => !plan.previous ||
     plan.previous.participantAId !== plan.participantAId || plan.previous.participantBId !== plan.participantBId ||
     plan.previous.tableId !== plan.tableId || (!plan.participantAId && !plan.participantBId));
   await requireUnplayedGames(client, changed.map(plan => plan.previous).filter(Boolean));
-  await gamesRepo.removeBySourceIds(client, "tournament_match", changed.map(plan => plan.previous?.id).filter(Boolean));
+  const replacedIds = changed.map(plan => plan.previous?.id).filter(Boolean);
+  await gamesRepo.removeBySourceIds(client, "tournament_match", replacedIds);
+  if (roundPatch.mission) {
+    // The assignment also changes for locked pairings. Never recreate their games or rewrite submitted results.
+    const retained = matches.filter(match => !match.isBye && !replacedIds.includes(match.id));
+    await matchesRepo.updateRoundMissions(client, round.id, retained.map(match => ({
+      id: match.id, mission: assignedMission(match, match.tableId)
+    })));
+  }
   let position = Math.max(0, ...matches.map(match => match.bracketPosition || 0));
   for (const plan of changed) {
     const { previous, participantAId, participantBId, tableId } = plan;
@@ -1275,9 +1312,7 @@ async function saveActivePairings(client, user, { tournament, round, participant
       if (previous) await matchesRepo.remove(client, previous.id);
       continue;
     }
-    const table = tables.find(item => item.id === tableId);
-    const mission = previous?.tableId === tableId ? previous.mission :
-      missionForMatch(tournament, table, round.metadata?.mission || {});
+    const mission = assignedMission(previous, tableId);
     const patch = { participantAId, participantBId, tableId, mission, participantSnapshots: {},
       gameId: null, status: listed.has(participantAId) && listed.has(participantBId) ? MATCH_STATUSES.ACTIVE : MATCH_STATUSES.NOT_READY };
     const match = previous ? await matchesRepo.update(client, previous.id, patch) : await matchesRepo.insert(client, {
@@ -1296,7 +1331,6 @@ async function saveActivePairings(client, user, { tournament, round, participant
     if (player.status !== PARTICIPANT_STATUSES.PENDING_PLACEMENT || !assigned.has(player.id)) continue;
     newcomers.push(await participantsRepo.update(client, player.id, { status: PARTICIPANT_STATUSES.ACTIVE, placedAt }));
   }
-  const metadata = { ...round.metadata, ...deadline };
   if (newcomers.length) {
     metadata.activatedParticipantIds = [...new Set([...activatedParticipantIdsForRound(round, participants), ...newcomers.map(player => player.id)])];
   }
@@ -1308,7 +1342,8 @@ async function saveActivePairings(client, user, { tournament, round, participant
     metadata
   });
   await audit(client, tournament, user, "round_pairings_edit", {
-    entityType: "round", entityId: round.id, before: { matches }, after: { matches: after }
+    entityType: "round", entityId: round.id,
+    before: { matches, mission: round.metadata?.mission }, after: { matches: after, mission: metadata.mission }
   });
   return newcomers;
 }

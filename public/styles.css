@@ -1042,6 +1042,34 @@ input[type="file"]::file-selector-button {
   width: min(1080px, 100%);
 }
 
+.modal-backdrop:has(.active-pairings) { padding-bottom: 0; }
+
+.active-pairings .round-setup-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.active-pairings .message:empty,
+.active-pairings.has-round-map :is([data-round-table-map], [data-round-table-deployment]) {
+  display: none;
+}
+
+.active-pairings .killzone-grid { align-items: start; }
+.active-pairings .killzone-grid .field { margin-bottom: 0; min-width: 0; }
+.active-pairings .map-catalog-preview .team-table-image { max-height: 110px; }
+.active-pairings .map-catalog-preview p { margin-bottom: 0; font-size: 13px; }
+
+@media (min-width: 900px) {
+  .active-pairings .killzone-grid:has(.map-catalog-preview:not(:empty)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) 150px;
+  }
+  .active-pairings .map-catalog-preview { grid-column: auto; }
+}
+
 .round-setup-tools {
   display: flex;
   align-items: center;
