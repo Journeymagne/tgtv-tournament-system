@@ -4241,6 +4241,41 @@ test("legacy proxy recovery needs a matching audit event and does not duplicate 
   assert.equal(participant.userId, first.userId);
 });
 
+test("legacy removed proxies recover only verified former players without replaying matches", async () => {
+  const repair = require("../../src/db/migrations/239_removed_proxy_players");
+  const { started, params } = await reviewSoloCup();
+  const match = started.rounds[0].matches[0];
+  const first = match.participantA, second = match.participantB;
+  const get = () => tournamentsApi.getAdmin({ client, user: root, params });
+  await tournamentsApi.saveMatchResultAdmin({ client, user: root, params: { ...params, matchId: String(match.id) },
+    body: { scores: scores(first.userId, second.userId) } });
+  const original = await get();
+  for (const p of [first, second]) {
+    const { participant } = await tournamentsApi.updateParticipant({ client, user: root,
+      params: { ...params, participantId: String(p.id) }, body: { proxy: true } });
+    // Legacy replacements overwrote the player, before separate owners or faction arrays.
+    await client.query("DELETE FROM tournament_participants WHERE proxy_seat_id=$1", [p.id]);
+    await client.query("UPDATE tournament_audit_events SET before=before-'factions' WHERE entity_id=$1 AND event_type='participant_replace'", [p.id]);
+    await leaveSwiss(params, participant);
+  }
+  await client.query("UPDATE tournament_audit_events SET after=after-'displayName' WHERE entity_id=$1 AND event_type='participant_remove'", [second.id]);
+  const history = async () => (await client.query(`SELECT to_jsonb(m) AS match, to_jsonb(g) AS game
+    FROM tournament_matches m LEFT JOIN games g ON g.id=m.game_id WHERE m.tournament_id=$1 ORDER BY m.id`, [params.id])).rows;
+  const before = await history();
+  assert.equal((await repair.up(client)).rowCount, 1);
+  assert.equal((await repair.up(client)).rowCount, 0);
+  const after = await get();
+  assert.deepEqual(await history(), before);
+  assert.equal(after.rounds[0].matches.find(m => m.id === match.id).participantA.userId, first.userId);
+  assert.deepEqual(after.removedParticipants.map(p => p.userId), [first.userId]);
+  assert.equal(after.removedParticipants[0].isProxy, false);
+  assert.equal(after.removedParticipants[0].id, first.id);
+  assert.equal(after.standings.find(r => r.participantId === first.id).matchPoints,
+    original.standings.find(r => r.participantId === first.id).matchPoints);
+  await restoreSwiss(params, after.removedParticipants[0]);
+  assert.ok((await get()).participants.some(p => p.userId === first.userId && p.status === "active"));
+});
+
 test("proxy replacements preserve win-only personal Elo after later linking and replay", async () => {
   const tournament = await createPublishedTournament({ format: "swiss", swissRoundCount: 2 });
   for (const name of ["Proxy A", "Proxy B", "Proxy C", "Proxy D"]) await addUserParticipant(tournament, await createUser(name));
