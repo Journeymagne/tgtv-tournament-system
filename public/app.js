@@ -3384,6 +3384,23 @@ function tournamentRoundMatchCounts(round, tournament = {}) {
   return counts;
 }
 
+function tournamentRoundMissionMarkup(round, tournament) {
+  const team = tournament.participantMode === "team";
+  const mission = round.metadata?.mission || round.mission || {};
+  const assignments = team || (mission.killzone && mission.critOp) ? [] : (round.matches || [])
+    .filter(match => !match.isBye && match.status !== "cancelled")
+    .map(matchPreviewMission);
+  const tables = team ? round.tables || round.metadata?.tables || [] : assignments;
+  const missions = team ? round.metadata?.missions || round.missions || [] : assignments;
+  const distinct = values => [...new Set(values.filter(Boolean))].join(", ") || "—";
+  const killzone = mission.killzone || distinct(tables.map(table => table.killzone));
+  const critOp = mission.critOp || distinct(missions.map(item => typeof item === "string" ? item : item.critOp));
+  return `<div class="round-setup-tools tournament-round-mission">
+    <span><b class="muted">${t("games.result.killzoneLabel")}:</b> ${escapeHtml(killzone)}</span>
+    <span><b class="muted">${t(team ? "teams.pairing.pool" : "op.crit")}:</b> ${escapeHtml(critOp)}</span>
+  </div>`;
+}
+
 function tournamentRoundProgressMarkup(round, tournament = {}) {
   const counts = tournamentRoundMatchCounts(round, tournament);
   return `<p class="round-match-summary" aria-live="polite" aria-atomic="true">${escapeHtml(plural("tournaments.round.matchCount", counts.total))} (<span class="match-result-state" data-result-state="completed">${escapeHtml(t("tournaments.round.playedCount", { count: counts.completed }))}</span>, <span class="match-result-state" data-result-state="pending">${escapeHtml(t("tournaments.round.pendingCount", { count: counts.pending }))}</span>, <span class="match-result-state" data-result-state="unplayed">${escapeHtml(t("tournaments.round.unplayedCount", { count: counts.unplayed }))}</span>)</p>`;
@@ -3437,6 +3454,7 @@ function tournamentRoundsTabbedMarkup(rounds, matchMarkup, selectionKey = "", to
             <span class="status ${round.status === "active" ? "pending" : round.status === "completed" ? "completed" : ""}">${escapeHtml(tournamentMatchStatusLabel(round.status, tournament, round.roundNumber))}</span>
           </div>
           <p class="tournament-round-deadline"><strong>${t("tournaments.round.deadline")}:</strong> ${tournamentRoundDeadlineMarkup(round)}</p>
+          ${tournamentRoundMissionMarkup(round, tournament)}
           ${tournamentRoundProgressMarkup(round, tournament)}
           <div class="tournament-round-search">
             <div class="field">
@@ -4496,7 +4514,7 @@ function loadAdminUi() {
   if (adminUiPromise) return adminUiPromise;
   adminUiPromise = new Promise((resolve) => {
     const script = document.createElement("script");
-    script.src = "/admin.js?v=tournaments-1.10.54";
+    script.src = "/admin.js?v=tournaments-1.10.54-round-info";
     // Resolves either way: a failed load leaves the placeholder below in
     // charge, so the rest of the page still renders for the administrator.
     script.onload = () => resolve(window.TGTV_ADMIN || null);
