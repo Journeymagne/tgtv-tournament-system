@@ -34,6 +34,11 @@ function expectedMatches(result) {
   return sum([result?.wins, result?.draws, result?.losses]);
 }
 
+function earnedPoints(match, slot) {
+  if (match.doubleForfeit) return 0;
+  return match.winnerParticipantId === slot ? 3 : match.winnerParticipantId == null ? 1 : 0;
+}
+
 function trimmedBuchholz(values) {
   if (!values.every(Number.isFinite)) return null;
   if (values.length <= 2) return 0;
@@ -77,10 +82,9 @@ function soloContributions(bundle, bindings, rule, output, base) {
     const result = official.get(slot);
     const expected = expectedMatches(result) ?? (result && tournament.format === "swiss" ? tournament.swissRoundCount : null);
     const reliable = entries.length > 0 && (expected == null || expected === entries.length) &&
-      entries.every(({ match }) => match.isBye ? match.winnerParticipantId === slot : !!match.result);
+      entries.every(({ match }) => match.isBye ? match.winnerParticipantId === slot : match.doubleForfeit || !!match.result);
     completeHistory.set(slot, reliable);
-    const earned = entries.map(({ match }) =>
-      match.winnerParticipantId === slot ? 3 : match.winnerParticipantId == null ? 1 : 0);
+    const earned = entries.map(({ match }) => earnedPoints(match, slot));
     finalTp.set(slot, number(result?.matchPoints) ?? (reliable ? sum(earned) : null));
   }
 
@@ -138,8 +142,7 @@ function soloContributions(bundle, bindings, rule, output, base) {
       tournamentId: tournament.id, participantId: slot, candidateKeys, action: "confirm_place_recipient" });
     const split = groups.size > 1;
     if (split && rule.primary === "tp" && Number.isFinite(result.matchPoints)) {
-      const earned = entries.reduce((total, entry) => total +
-        (entry.match.winnerParticipantId === slot ? 3 : entry.match.winnerParticipantId == null ? 1 : 0), 0);
+      const earned = entries.reduce((total, entry) => total + earnedPoints(entry.match, slot), 0);
       if (earned !== result.matchPoints) output.missing("matchPoints", { participantId: slot });
     }
     for (const [key, appearances] of groups) {
@@ -148,13 +151,15 @@ function soloContributions(bundle, bindings, rule, output, base) {
       const reliable = completeHistory.get(slot) && playedGames.length > 0;
       const scores = playedGames.map(entry => {
         if (entry.match.isBye) return { points: 3, win: 1, vp: 0, diff: 0, tac: 0 };
+        if (entry.match.doubleForfeit) return { points: 0, win: 0, vp: 0, diff: 0, tac: 0 };
         const vp = number(entry.score.total);
         const oppVp = number(entry.opponent?.score.total);
         const win = Number(entry.match.winnerParticipantId === slot);
-        return { points: win ? 3 : entry.match.winnerParticipantId == null ? 1 : 0, win,
+        return { points: earnedPoints(entry.match, slot), win,
           vp, diff: vp == null || oppVp == null ? null : vp - oppVp, tac: number(entry.score.tac) };
       });
-      const opponents = playedGames.filter(entry => !entry.match.isBye).map(entry => finalTp.get(entry.opponent?.slot));
+      const pairings = playedGames.filter(entry => !entry.match.isBye && !entry.match.doubleForfeit);
+      const opponents = pairings.map(entry => finalTp.get(entry.opponent?.slot));
       const take = (published, fallback) => (!split ? number(published) : null) ?? (reliable ? fallback : null);
       const metric = field => sum(scores.map(score => score[field]));
       const metrics = {
@@ -163,7 +168,7 @@ function soloContributions(bundle, bindings, rule, output, base) {
         strength_of_schedule: take(result.strengthOfSchedule, sum(opponents)), buchholz: take(result.buchholz, trimmedBuchholz(opponents))
       };
       if (rule.criteria.some(c => c.metric === "head_to_head") && (!reliable ||
-        playedGames.some(entry => !entry.match.isBye && !entry.opponent))) output.missing("head_to_head", { participantId: slot });
+        pairings.some(entry => !entry.opponent))) output.missing("head_to_head", { participantId: slot });
       output.contributions.push({
         ...base, sourceKey: identity.sourceKey, subjectKey: identity.subjectKey, name: identity.name,
         identityStatus: identity.identityStatus, displayName: identity.displayName,

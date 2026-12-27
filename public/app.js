@@ -2163,6 +2163,7 @@ async function renderPublicTournamentRoute(slug, options = {}) {
       }
     }
     if (window.location.hash === "#my-registration") state.tournamentInfoTab = "my-registration";
+    if (window.location.hash === "#matches") state.tournamentInfoTab = "matches";
     renderPublicTournament(data);
   } catch (err) {
     if (requestId !== publicTournamentRequestId || !isCurrentPublicTournamentRoute(slug)) return;
@@ -3109,7 +3110,8 @@ function roundPairingsText(round) {
   }
   return round.matches.filter(match => match.participantA || match.participantB).map(match => {
     if (match.isBye) return `${playerLabel(match.participantA || match.participantB)} vs ${t("tournaments.match.byeUpper")}`;
-    return `${playerLabel(match.participantA)} vs ${playerLabel(match.participantB)}`;
+    const pair = `${playerLabel(match.participantA)} vs ${playerLabel(match.participantB)}`;
+    return match.doubleForfeit ? `${pair} — ${t("tournaments.match.doubleForfeit")}` : pair;
   }).join("\n");
 }
 
@@ -3274,7 +3276,7 @@ function displayedStandings(data) {
 
 function publicStandingsTable(data) {
   const standings = displayedStandings(data);
-  const participants = new Map((data.participants || []).map((item) => [item.id, item]));
+  const participants = TGTVTournamentResults.standingsParticipants(data);
   const tiebreakerColumns = (data.tournament?.tiebreakerOrder || [])
     .filter((key, index, order) => order.indexOf(key) === index)
     .map((key) => {
@@ -3307,10 +3309,11 @@ function publicStandingsTable(data) {
         <tbody>
           ${standings.map((row) => {
             const participant = participants.get(row.participantId);
+            const name = tournamentParticipantProfileLink(participant, t("tournaments.player.fallback"));
             return `
               <tr>
                 <td class="rank">${row.rank}</td>
-                <td>${tournamentParticipantProfileLink(participant, t("tournaments.player.fallback"))}</td>
+                <td>${participant?.status === "removed" ? `<s title="${escapeHtml(tournamentParticipantStatusLabel("removed"))}">${name}</s>` : name}</td>
                 <td>${escapeHtml(tournamentFactionsLabel(participant || {}))}</td>
                 <td>${row.matchPoints}</td>
                 <td>${row.wins}-${row.draws}-${row.losses}</td>
@@ -3463,18 +3466,22 @@ function tournamentGameDetailsLink(gameId) {
 function publicMatchMarkup(match, tournament = {}, actions = publicMatchActions(match, tournament)) {
   const score = publicMatchScore(match, tournament);
   const mission = matchPreviewMission(match);
-  const meta = [score, matchSetupMeta(match, mission)].filter(Boolean).join(" / ");
+  const meta = matchSetupMeta(match, mission);
+  const name = player => {
+    const link = tournamentParticipantProfileLink(player);
+    return match.doubleForfeit || player?.status === "removed" ? `<s>${link}</s>` : link;
+  };
   return `
     <details class="row-card tournament-match-disclosure" data-match-disclosure="${match.id}" ${state.tournamentMatchViews?.[tournament.id]?.expanded?.[match.id] ? "open" : ""}>
       <summary>
         <div class="row-main">
-          <div class="row-title">${tournamentParticipantProfileLink(match.participantA)} vs ${match.isBye ? t("tournaments.match.byeUpper") : tournamentParticipantProfileLink(match.participantB)}</div>
+          <div class="row-title">${name(match.participantA)} vs ${match.isBye ? t("tournaments.match.byeUpper") : name(match.participantB)}</div>
           ${score ? `<div class="row-meta">${escapeHtml(score)}</div>` : ""}
         </div>
         <span class="status ${match.status === "active" || match.status === "pending_confirmation" ? "pending" : match.status === "completed" ? "completed" : ""}">${escapeHtml(tournamentMatchStatusLabel(match.status, tournament, match.roundNumber))}</span>
       </summary>
       <div class="tournament-match-content">
-        <div class="row-meta">${escapeHtml(meta)}</div>
+        ${meta ? `<div class="row-meta">${escapeHtml(meta)}</div>` : ""}
         ${match.isBye ? "" : teamTableImageMarkup(match.table?.imageId ? match.table : mission)}
         ${pairingWarningsMarkup(match.pairingWarnings)}
         <div class="row-actions">
@@ -3507,6 +3514,10 @@ function publicMatchActions(match, tournament = {}) {
 
 function publicMatchScore(match, tournament) {
   if (match.isBye) return t("tournaments.match.bye");
+  if (match.doubleForfeit) return t("tournaments.match.doubleForfeit");
+  if (match.status === "not_ready" && [match.participantA, match.participantB].some(p => p?.status === "removed")) {
+    return t("tournaments.match.playerRemoved");
+  }
   if (match.status === "not_ready" && tournament?.status === "registration_closed") return "";
   const result = match.result || match.pendingResult?.result;
   const a = match.participantA;
@@ -4485,7 +4496,7 @@ function loadAdminUi() {
   if (adminUiPromise) return adminUiPromise;
   adminUiPromise = new Promise((resolve) => {
     const script = document.createElement("script");
-    script.src = "/admin.js?v=tournaments-1.10.51";
+    script.src = "/admin.js?v=tournaments-1.10.54";
     // Resolves either way: a failed load leaves the placeholder below in
     // charge, so the rest of the page still renders for the administrator.
     script.onload = () => resolve(window.TGTV_ADMIN || null);
@@ -11336,7 +11347,8 @@ function wireTournamentTabButtons(root, data, options) {
       state.tournamentInfoTab = tab;
       if (options.publicRoute && tab === "my-registration") {
         pushAppLocation(tournamentPublicPath(data.tournament.slug) + "#my-registration", { replace: true });
-      } else if (options.publicRoute && (window.location.hash === "#my-registration" || (window.location.hash === "#settings" && tab !== "settings"))) {
+      } else if (options.publicRoute && (window.location.hash === "#my-registration" || (window.location.hash === "#matches" && tab !== "matches") ||
+        (window.location.hash === "#settings" && tab !== "settings"))) {
         pushAppLocation(tournamentPublicPath(data.tournament.slug), { replace: true });
       }
       const origin = navigationUrl();
@@ -11385,7 +11397,7 @@ function wireTournamentDataTables(data) {
 
   const individualTable = document.querySelector(".individual-standings-table");
   if (individualTable) {
-    const participants = new Map((data.participants || []).map(person => [person.id, person]));
+    const participants = TGTVTournamentResults.standingsParticipants(data);
     const metadata = displayedStandings(data).map(row => ({ factions: factionsFor(participants.get(row.participantId)) }));
     enhance(".individual-standings-table", "individualStandings", {
       types: { 1: "text", 2: "text", 4: "record" }, ascendingColumns: [0], defaultSort: { column: 0, direction: "asc" },
@@ -11537,7 +11549,16 @@ function renderRoundSetupModal(preview) {
             ${preview.prepared ? '<strong data-round-setup-summary aria-live="polite"></strong>' : ""}
             <button class="small-button" type="button" data-round-setup-shuffle>${t("admin.roundSetup.shuffle")}</button>
           </div>` : ""}
-          ${preview.activePairings ? `<div class="field-help" data-round-setup-unassigned></div>${preview.lockedMatches.length ? `<section class="admin-subpanel"><h3>${t("admin.round.lockedPairings")}</h3><div class="list">${preview.lockedMatches.map(match => `<div class="row-card compact-row-card"><div class="row-main"><div class="row-title">${escapeHtml(match.participantA?.displayName || "—")} vs ${match.isBye ? t("tournaments.match.byeUpper") : escapeHtml(match.participantB?.displayName || "—")}</div><div class="row-meta">${escapeHtml(tournamentMatchStatusLabel(match.status))}</div></div></div>`).join("")}</div></section>` : ""}` : ""}
+          ${preview.activePairings ? `<div class="field-help" data-round-setup-unassigned></div>${preview.lockedMatches.length ? `<section class="admin-subpanel"><h3>${t("admin.round.lockedPairings")}</h3><div class="list">${preview.lockedMatches.map(match => {
+            const side = player => {
+              const name = escapeHtml(player?.displayName || "—");
+              return match.doubleForfeit || player?.status === "removed" ? `<s>${name}</s>` : name;
+            };
+            const label = match.doubleForfeit ? t("tournaments.match.doubleForfeit") : tournamentMatchStatusLabel(match.status);
+            return `<div class="row-card compact-row-card"><div class="row-main">
+              <div class="row-title">${side(match.participantA)} vs ${match.isBye ? t("tournaments.match.byeUpper") : side(match.participantB)}</div>
+              <div class="row-meta">${escapeHtml(label)}</div></div></div>`;
+          }).join("")}</div></section>` : ""}` : ""}
           <div class="round-setup-list" data-round-setup-list>
             ${(preview.tableOnly ? [] : round.matches || []).map((match, index) =>
               match.isBye ? `<input type="hidden" data-round-bye-index="${index}" value="${match.participantAId || ""}">`

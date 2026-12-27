@@ -14,6 +14,9 @@ function recalculateMatch(match, participants, game, gameParticipants = []) {
     return { winnerParticipantId, matchPoints: { [winnerParticipantId]: 3 } };
   }
   if (sides.length !== 2) throw new ValidationError(`Match ${match.id}: two participants are required`);
+  if (match.doubleForfeit) {
+    return { winnerParticipantId: null, matchPoints: { [sides[0].id]: 0, [sides[1].id]: 0 } };
+  }
   if (match.gameId && (!game || game.sourceType !== 'tournament_match' || game.sourceId !== match.id ||
       game.status !== 'completed' || !game.result)) {
     throw new ValidationError(`Match ${match.id}: completed game link is invalid`);

@@ -1155,6 +1155,8 @@ function adminTournamentParticipantsContent(data) {
   if (tournament.participantMode === "team") return adminTeamRostersContent(data);
   const participants = data.participants || [];
   const visibleParticipants = listedTournamentParticipants(participants);
+  const removed = tournament.status === "in_progress" && tournament.format === "swiss" && !tournament.roundDraft
+    ? data.removedParticipants || [] : [];
   const canRemove = !["completed", "cancelled"].includes(tournament.status);
   const canBulkAdd = !["in_progress", "completed", "cancelled"].includes(tournament.status);
   const readOnly = ["completed", "cancelled"].includes(tournament.status);
@@ -1194,6 +1196,13 @@ function adminTournamentParticipantsContent(data) {
           <button class="small-button" type="submit">${t("admin.tournament.participants.bulkAdd")}</button>
         </form>
       ` : ""}
+      ${removed.length ? `<details class="admin-settings-section">
+        <summary>${t("admin.round.removedPlayers")} (${removed.length})</summary>
+        <div class="list">${removed.map(player => `<div class="row-card compact-row-card">
+          <div class="row-main"><s>${tournamentParticipantProfileLink(player)}</s></div>
+          <button class="small-button" type="button" data-admin-participant-restore="${player.id}">${t("admin.round.restore")}</button>
+        </div>`).join("")}</div>
+      </details>` : ""}
       <div class="list">
         ${visibleParticipants.length ? visibleParticipants.map((participant) => adminTournamentParticipantAdminRow(participant, data, {
           canRemove,
@@ -1298,17 +1307,21 @@ function adminCompletedMatchEditable(match, data = {}) {
 }
 
 function adminTournamentMatchMarkup(match, data = {}) {
-  const canResult = data.tournament?.status === "in_progress" &&
+  const canResult = !match.doubleForfeit && data.tournament?.status === "in_progress" &&
     ["active", "pending_confirmation", "completed"].includes(match.status) && !match.isBye && match.participantA && match.participantB &&
     adminCompletedMatchEditable(match, data);
   const ownSubmission = Boolean(state.me?.id) && match.pendingResult?.submittedBy === state.me.id;
   const canReview = canResult && match.status === "pending_confirmation" && match.pendingResult?.result && !ownSubmission;
-  const canReset = data.tournament?.status === "in_progress" && data.tournament?.format === "swiss" &&
+  const canReset = !match.doubleForfeit && data.tournament?.status === "in_progress" && data.tournament?.format === "swiss" &&
     data.tournament?.participantMode !== "team" && !data.tournament?.roundDraft &&
     data.rounds?.[data.rounds.length - 1]?.id === match.roundId && !match.isBye &&
     ["completed", "pending_confirmation"].includes(match.status);
   const actionLabel = match.status === "active" ? t("play.action.enterResult") : t("play.action.editResult");
+  const canRestore = data.tournament?.status === "in_progress" && data.tournament?.format === "swiss" && !data.tournament.roundDraft;
+  const removed = canRestore ? [match.participantA, match.participantB].filter(p => p?.status === "removed" &&
+    data.removedParticipants?.some(seat => seat.id === p.id && seat.userId === p.userId && seat.displayName === p.displayName)) : [];
   const actions = `
+    ${removed.map(p => `<button type="button" class="small-button" data-admin-participant-restore="${p.id}">${escapeHtml(t("admin.round.restoreName", { name: p.displayName }))}</button>`).join("")}
     ${canReview ? `<button class="primary-button" data-admin-tournament-match-review="${match.id}">${t("play.action.reviewResult")}</button>` : ""}
     ${canResult ? `<button class="small-button" data-admin-tournament-match-result="${match.id}">${actionLabel}</button>` : ""}
     ${canReset ? `<button class="danger-button" data-admin-tournament-match-reset="${match.id}">${t("admin.round.resetMatch")}</button>` : ""}
@@ -2261,6 +2274,10 @@ function wireAdminTournamentControls(options = {}) {
     }
   });
 
+  document.querySelectorAll("[data-admin-participant-restore]").forEach(button => {
+    onLive(button, "click", () => restoreAdminTournamentParticipant(Number(button.dataset.adminParticipantRestore)));
+  });
+
   document.querySelectorAll("[data-admin-tournament-match-review]").forEach((button) => {
     onLive(button, "click", () => {
       const detail = state.adminTournamentDetail;
@@ -2842,13 +2859,41 @@ async function removeAdminTournamentParticipant(participantId) {
   const tournament = detail?.tournament;
   if (!tournament) return;
   const participant = (detail.participants || []).find((item) => item.id === participantId);
-  if (!await confirmDelete(t(tournament.status === "in_progress" ? "dialog.admin.removeStartedParticipant" : "dialog.admin.removeParticipant", { name: participant?.displayName || t("dialog.admin.participantFallback") }), t("admin.tournament.participants.remove"))) return;
+  const active = tournament.status === "in_progress" && participant?.status === "active";
+  const second = active && detail.rounds?.at(-1)?.matches.some(m => m.status === "not_ready" &&
+    [m.participantAId, m.participantBId].includes(participantId) && [m.participantA, m.participantB].some(p => p?.status === "removed"));
+  const prompt = second ? "dialog.admin.removeBoth" : active ? "dialog.admin.removeStartedParticipant" : "dialog.admin.removeParticipant";
+  const message = t(prompt, { name: participant?.displayName || t("dialog.admin.participantFallback") });
+  const confirmLabel = t("admin.tournament.participants.remove");
+  const confirmed = active
+    ? await confirmAction({ message, confirmLabel, note: t("dialog.admin.restoreHint") })
+    : await confirmDelete(message, confirmLabel);
+  if (!confirmed) return;
   try {
-    await api(`/api/admin/tournaments/${tournament.id}/participants/${participantId}`, { method: "DELETE", body: {
+    const result = await api(`/api/admin/tournaments/${tournament.id}/participants/${participantId}`, { method: "DELETE", body: {
       expectedIdentity: { userId: participant.userId, displayName: participant.displayName, isProxy: Boolean(participant.isProxy) }
     } });
     await refreshTournamentParticipantView(tournament);
-    if (tournament.status === "in_progress") setMessage(t("admin.round.participantRemoved"));
+    if (active) setMessage(t(result.doubleForfeit ? "tournaments.match.doubleForfeit" : "admin.round.participantRemoved"));
+  } catch (err) {
+    setMessage(err.message, true);
+  }
+}
+
+async function restoreAdminTournamentParticipant(participantId) {
+  const detail = currentTournamentDetail();
+  const player = detail?.removedParticipants?.find(item => item.id === participantId);
+  if (!player) return;
+  const match = detail.rounds?.at(-1)?.matches.find(m => [m.participantAId, m.participantBId].includes(participantId));
+  const note = match?.doubleForfeit ? "dialog.admin.undoDoubleForfeit" :
+    match?.status === "not_ready" ? "dialog.admin.restorePairing" : "dialog.admin.restoreNext";
+  if (!await confirmAction({ message: t("dialog.admin.restoreParticipant", { name: player.displayName }),
+    note: t(note), confirmLabel: t("admin.round.restore"), danger: false })) return;
+  try {
+    await api(`/api/admin/tournaments/${detail.tournament.id}/participants/${participantId}/restore`,
+      { method: "POST", body: { expectedRemovedAt: player.removedAt } });
+    await refreshTournamentParticipantView(detail.tournament);
+    setMessage(t("admin.round.restored", { name: player.displayName }));
   } catch (err) {
     setMessage(err.message, true);
   }

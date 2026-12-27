@@ -234,6 +234,7 @@ function tournamentMatchView(match, participantById = new Map(), tournament) {
     bracketPosition: match.bracketPosition,
     status: match.status,
     isBye: match.isBye,
+    doubleForfeit: Boolean(match.doubleForfeit),
     participantAId: match.participantAId,
     participantBId: match.participantBId,
     participantA,
@@ -378,8 +379,7 @@ function tournamentDetailView({
     }
     return view;
   };
-  // Removed seats remain available to historical matches, while the current
-  // roster and standings contain only participants who are still listed.
+  // Past matches and standings use the same visibility rules for players who left.
   const participantById = new Map(matchParticipants.map(participant => [participant.id, participantView(participant)]));
   const participantViews = participants.map(participant => participantById.get(participant.id) || participantView(participant));
   const tableViews = tables.map(tournamentTableView);
@@ -389,8 +389,11 @@ function tournamentDetailView({
     table: tableById.get(match.tableId) || null
   }));
   return {
-    tournament: { ...tournamentSummaryView(tournament), viewer },
+    tournament: { ...tournamentSummaryView(tournament), viewer,
+      ...(viewer.canAdmin && tournament.roundDraft ? { roundDraft: { roundNumber: tournament.roundDraft.roundNumber } } : {}) },
     participants: participantViews,
+    removedParticipants: standings.filter(row => row.participant.status === "removed")
+      .map(row => participantById.get(row.participant.id)),
     tables: tableViews,
     rounds: rounds.map((round) => tournamentRoundView(round, matchesWithTables, participantById, tournament)),
     tournamentGames,

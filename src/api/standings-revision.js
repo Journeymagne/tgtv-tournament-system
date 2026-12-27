@@ -6,7 +6,7 @@ const { HttpError } = require("../http/io");
 function standingsRevision(tournament, standings) {
   const table = standings.map(({ participant, roster, ...metrics }) => {
     const identity = participant
-      ? [participant.id, participant.userId, participant.displayName, participant.isProxy]
+      ? [participant.id, participant.userId, participant.displayName, participant.isProxy, participant.status === "removed"]
       : [roster.id, roster.teamId, roster.name, roster.members.filter(member => !member.endedAt)
         .map(member => [member.slot, member.id, member.userId, member.isProxy]).sort((a, b) => a[0] - b[0])];
     return [identity, metrics];

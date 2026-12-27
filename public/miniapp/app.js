@@ -202,11 +202,13 @@
     if (!detail) return [];
     const team = detail.tournament.participantMode === "team";
     const final = detail.tournament.status === "completed" && Array.isArray(detail.finalResults) && detail.finalResults.length ? detail.finalResults : null;
+    const entries = team ? detail.rosters || [] : [...(detail.participants || []), ...(detail.removedParticipants || [])];
+    const byId = new Map(entries.map(entry => [entry.id, entry]));
     return (final || detail.standings || []).map(row => {
-      const entity = team ? detail.rosters?.find(p => p.id === row.rosterId) : detail.participants?.find(p => p.id === row.participantId);
+      const entity = byId.get(team ? row.rosterId : row.participantId);
       const own = team ? entity?.captainUserId === state.user.id || entity?.members?.some(m => m.userId === state.user.id && !m.endedAt) : entity?.userId === state.user.id;
       return { ...row, name: team ? entity?.name : entity?.user?.name || entity?.displayName, faction: team ? entity?.team?.name || entity?.teamNameSnapshot : KTCustomKillTeams.display(entity?.faction),
-        own, points: team ? row.teamTournamentPoints : row.matchPoints, rank: row.rank ?? row.place };
+        own, removed: !team && entity?.status === "removed", points: team ? row.teamTournamentPoints : row.matchPoints, rank: row.rank ?? row.place };
     });
   }
   function tournamentScreen() {
@@ -308,7 +310,12 @@
   function tableBody() {
     const metrics = standingsMetrics();
     const rows = ordering.sortRows(standingsRows(), sortView("standings"), ordering.columns.standings, locale).filter(row => (!state.onlyMine || row.own) && (!state.query || `${row.name || ""} ${row.faction || ""}`.toLocaleLowerCase(locale).includes(state.query.toLocaleLowerCase(locale))));
-    return rows.length ? rows.map(row => `<tr${row.own ? ' class="my-row"' : ""}><td><span class="rank">${esc(row.rank)}</span></td><td><strong>${esc(row.name || tr("Участник"))}${row.own ? ` <span class="accent">${tr("· вы")}</span>` : ""}</strong><small>${esc(row.faction || "")}</small></td><td class="numeric"><b>${esc(row.points ?? "—")}</b></td>${metrics.map(([key]) => `<td class="numeric">${esc(metricValue(row, key))}</td>`).join("")}</tr>`).join("") : `<tr><td colspan="${3 + metrics.length}">${tr("Ничего не найдено.")}</td></tr>`;
+    if (!rows.length) return `<tr><td colspan="${3 + metrics.length}">${tr("Ничего не найдено.")}</td></tr>`;
+    return rows.map(row => {
+      const name = esc(row.name || tr("Участник"));
+      const label = row.removed ? `<s title="${esc(tr("Снят с турнира"))}">${name}</s>` : name;
+      return `<tr${row.own ? ' class="my-row"' : ""}><td><span class="rank">${esc(row.rank)}</span></td><td><strong>${label}${row.own ? ` <span class="accent">${tr("· вы")}</span>` : ""}</strong><small>${esc(row.faction || "")}</small></td><td class="numeric"><b>${esc(row.points ?? "—")}</b></td>${metrics.map(([key]) => `<td class="numeric">${esc(metricValue(row, key))}</td>`).join("")}</tr>`;
+    }).join("");
   }
   function standingsScreen() {
     let html = heading(tr("Турнирная таблица")) + picker();

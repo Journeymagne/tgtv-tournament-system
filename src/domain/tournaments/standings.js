@@ -4,8 +4,12 @@ function scoreFor(match, participant, participantsById) {
   if (match.isBye && match.winnerParticipantId === participant.id) {
     return { points: 3, win: 1, draw: 0, loss: 0, totalVp: 0, totalPrimary: 0, vpDiff: 0, opponentId: null };
   }
-  if (match.status !== "completed" || !match.result) return null;
+  if (match.status !== "completed") return null;
   if (![match.participantAId, match.participantBId].includes(participant.id)) return null;
+  if (match.doubleForfeit) {
+    return { points: 0, win: 0, draw: 0, loss: 1, totalVp: 0, totalPrimary: 0, vpDiff: 0, opponentId: null };
+  }
+  if (!match.result) return null;
 
   const opponentId = match.participantAId === participant.id ? match.participantBId : match.participantAId;
   const opponent = participantsById.get(opponentId);
@@ -129,7 +133,12 @@ function buildStandings(participants, matches, tiebreakerOrder = []) {
   });
 
   const byParticipantId = new Map(allRows.map((row) => [row.participant.id, row]));
-  const rows = allRows.filter(row => !["withdrawn", "removed"].includes(row.participant.status));
+  // A removal ends pairing eligibility. Keep the player's place once they
+  // entered the draw, including older events without a placement timestamp.
+  const rows = allRows.filter(({ participant, wins, draws, losses }) =>
+    participant.status !== "withdrawn" &&
+    (participant.status !== "removed" || participant.placedAt || wins + draws + losses > 0)
+  );
   for (const row of rows) {
     const opponentMatchPoints = row.opponents.map((opponentId) =>
       Number(byParticipantId.get(opponentId)?.matchPoints || 0)

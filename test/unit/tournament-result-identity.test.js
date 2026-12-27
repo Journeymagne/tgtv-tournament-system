@@ -38,6 +38,7 @@ test('public match preview uses the canonical participant winner under colliding
   const body = app.match(/function publicMatchScore\([^\n]*\) \{[\s\S]*?\r?\n\}/)[0];
   const render = new Function('t', body + ';return publicMatchScore;')((key, values) => values ? `${values.score}, ${values.name} won` : key);
   assert.equal(render({ ...match, participantA: a, participantB: b }), '13-15, corias won');
+  assert.equal(render({ doubleForfeit: true, participantA: a, participantB: b }), 'tournaments.match.doubleForfeit');
   assert.equal(render({ ...match, winnerParticipantId: null, participantA: a, participantB: b, result: { ...result, winnerId: null } }), '13-15');
   assert.equal(render({ ...match, winnerParticipantId: a.id, participantA: { ...a, userId: null }, participantB: b,
     result: { winnerId: -a.id, scores: { [-a.id]: { total: 16 }, [b.userId]: { total: 15 } } } }), '16-15, Tony Te Amo won');

@@ -153,7 +153,7 @@ function matchParticipantIds(match) {
 function tableHistoryByParticipant(matches) {
   const history = new Map();
   for (const match of matches) {
-    if (!match.tableId) continue;
+    if (!match.tableId || match.doubleForfeit) continue;
     for (const participantId of matchParticipantIds(match)) {
       if (!history.has(participantId)) history.set(participantId, new Set());
       history.get(participantId).add(match.tableId);
@@ -942,7 +942,7 @@ async function matchResetContext(client, user, params, forUpdate = false) {
   if (match.roundId !== round?.id || round.status === ROUND_STATUSES.NOT_READY) {
     throw new HttpError(409, "A result cannot be reset after a later round has been generated");
   }
-  if (match.isBye || ![MATCH_STATUSES.COMPLETED, MATCH_STATUSES.PENDING_CONFIRMATION].includes(match.status)) {
+  if (match.isBye || match.doubleForfeit || ![MATCH_STATUSES.COMPLETED, MATCH_STATUSES.PENDING_CONFIRMATION].includes(match.status)) {
     throw new HttpError(409, "This match has no submitted result to reset");
   }
   const participants = await participantsRepo.listByTournament(client, tournament.id, { forUpdate });
@@ -1019,8 +1019,8 @@ async function requireUnplayedGames(client, matches) {
 }
 
 async function removeParticipant({ client, user, params, body = {} }) {
-  if (!canManageTournament(user, params.id)) throw new HttpError(403, "Tournament access required");
   const tournament = await requireTournament(client, params.id, { forUpdate: true });
+  if (!canManageTournament(user, tournament)) throw new HttpError(403, "Tournament access required");
   assertEditableSetup(tournament);
   const participantId = requirePositiveIntId(params.participantId, 404, "Participant not found");
   const participant = await participantsRepo.lockById(client, participantId);
@@ -1051,22 +1051,25 @@ async function removeParticipant({ client, user, params, body = {} }) {
     }
     await requireUnplayedGames(client, related);
     await gamesRepo.removeBySourceIds(client, "tournament_match", related.map(match => match.id));
+    const removed = new Set(related.length ? (await participantsRepo.listByTournament(client, tournament.id))
+      .filter(p => p.status === PARTICIPANT_STATUSES.REMOVED).map(p => p.id) : []);
+    removed.add(participant.id);
     for (const match of related) {
-      // Keep an unfinished slot until the administrator repairs the pairing.
-      // Removing somebody must never award an automatic win or finish the round.
+      // Keep both seats until the organizer actually reassigns the pairing.
+      const both = removed.has(match.participantAId) && removed.has(match.participantBId);
       const updated = await matchesRepo.update(client, match.id, {
-        participantAId: match.participantAId === participant.id ? null : match.participantAId,
-        participantBId: match.participantBId === participant.id ? null : match.participantBId,
-        participantSnapshots: {}, gameId: null, status: MATCH_STATUSES.NOT_READY
+        gameId: null, status: both ? "double_forfeit" : MATCH_STATUSES.NOT_READY,
+        ...(both ? { completedAt: nowIso(), matchPoints: { [match.participantAId]: 0, [match.participantBId]: 0 } } : {})
       });
       changedMatches.push({ before: match, after: updated });
     }
-    if (related.length) await roundsRepo.update(client, latest.id, { status: ROUND_STATUSES.ACTIVE, completedAt: null });
   }
   const updated = await participantsRepo.update(client, participant.id, {
     status: PARTICIPANT_STATUSES.REMOVED,
     removedAt: nowIso()
   });
+  const closed = changedMatches.find(change => change.after.doubleForfeit);
+  if (closed) await syncSwiss(client, tournament, user, closed.after);
   await clearPreparedRounds(client, tournament);
   await audit(client, tournament, user, "participant_remove", {
     entityType: "participant",
@@ -1074,6 +1077,56 @@ async function removeParticipant({ client, user, params, body = {} }) {
     before: participant,
     after: updated,
     metadata: { changedMatches }
+  });
+  return { participant: updated, doubleForfeit: Boolean(closed) };
+}
+
+async function restoreParticipant({ client, user, params, body = {} }) {
+  const tournament = await requireTournament(client, params.id, { forUpdate: true });
+  if (!canManageTournament(user, tournament)) throw new HttpError(403, "Tournament access required");
+  if (tournament.format !== TOURNAMENT_FORMATS.SWISS || tournament.participantMode === "team" ||
+      tournament.status !== TOURNAMENT_STATUSES.IN_PROGRESS || tournament.roundDraft) {
+    throw new HttpError(409, "Players can only return to a running individual Swiss tournament");
+  }
+  const id = requirePositiveIntId(params.participantId, 404, "Participant not found");
+  const participants = await participantsRepo.lockByTournament(client, tournament.id);
+  const player = participants.find(p => p.id === id);
+  if (!player) throw new HttpError(404, "Participant not found");
+  if (player.status !== PARTICIPANT_STATUSES.REMOVED || !player.removedAt || body.expectedRemovedAt !== player.removedAt) {
+    throw new HttpError(409, "Removal changed. Refresh the participant list before restoring this player");
+  }
+  const matches = await matchesRepo.listByTournament(client, tournament.id);
+  if (!player.placedAt && !participantHasGeneratedMatch(id, matches)) {
+    throw new HttpError(409, "Only players who entered the draw can return to their seat");
+  }
+  const listed = participants.filter(isListedParticipant);
+  if (tournament.registrationLimit && listed.length >= tournament.registrationLimit) throw new HttpError(409, "Registration limit reached");
+  if (listed.some(p => p.displayNameKey === player.displayNameKey || (player.userId && p.userId === player.userId))) {
+    throw new HttpError(409, "Player or display name already participates in this tournament");
+  }
+  const seed = listed.some(p => p.seed === player.seed) ? Math.max(...listed.map(p => p.seed)) + 1 : player.seed;
+  const updated = await participantsRepo.update(client, id, { status: PARTICIPANT_STATUSES.ACTIVE, removedAt: null, seed });
+  // Once the next draw exists, the old result is final. Never displace a
+  // substitute or change a submitted game when a seat returns to the field.
+  const latest = (await roundsRepo.listByTournament(client, tournament.id)).at(-1);
+  const match = matches.find(m => m.roundId === latest?.id && matchParticipantIds(m).includes(id) &&
+    (m.doubleForfeit || (m.status === MATCH_STATUSES.NOT_READY && pairingIsEditable(m))));
+  const changedMatches = [];
+  if (match) {
+    const opponentId = match.participantAId === id ? match.participantBId : match.participantAId;
+    const ready = listed.some(p => p.id === opponentId && p.status === PARTICIPANT_STATUSES.ACTIVE);
+    const after = await matchesRepo.update(client, match.id, {
+      status: ready ? MATCH_STATUSES.ACTIVE : MATCH_STATUSES.NOT_READY, matchPoints: null, completedAt: null
+    });
+    if (ready) {
+      const { participantA, participantB } = requireMatchParticipants(after, participants);
+      await ensureTournamentGame(client, tournament, after, participantA, participantB);
+    }
+    if (match.doubleForfeit) await roundsRepo.update(client, latest.id, { status: ROUND_STATUSES.ACTIVE, completedAt: null });
+    changedMatches.push({ before: match, after });
+  }
+  await audit(client, tournament, user, "participant_restore", {
+    entityType: "participant", entityId: id, before: player, after: updated, metadata: { changedMatches }
   });
   return { participant: updated };
 }
@@ -1134,11 +1187,17 @@ async function getActivePairingsAdmin({ client, user, params }) {
   const { round, participants, matches, tables, revision } = await activePairingsContext(client, user, params);
   const editable = matches.filter(pairingIsEditable);
   const locked = matches.filter(match => !pairingIsEditable(match));
+  const available = activePairingParticipants(participants, editable, locked);
+  const eligible = new Set(available.map(p => p.id));
+  const slots = editable.map(m => ({ ...m,
+    participantAId: eligible.has(m.participantAId) ? m.participantAId : null,
+    participantBId: eligible.has(m.participantBId) ? m.participantBId : null
+  }));
   return {
     activePairings: true, revision,
-    round: roundSetupView({ ...round, mission: round.metadata?.mission, matches: editable }, tables, participants),
+    round: roundSetupView({ ...round, mission: round.metadata?.mission, matches: slots }, tables, participants),
     lockedMatches: roundSetupView({ ...round, matches: locked }, tables, participants).matches,
-    participants: activePairingParticipants(participants, editable, locked),
+    participants: available,
     tables: tables.map(tournamentTableView)
   };
 }
@@ -1181,7 +1240,11 @@ async function updateActivePairingsAdmin({ client, user, params, body = {} }) {
     }
     const tableId = tournament.venueMode === "irl" ? optionalId(input.tableId) : null;
     if (tableId && !tables.some(table => table.id === tableId)) throw new ValidationError("Pairing uses an unknown table");
-    return { previous, participantAId, participantBId, tableId };
+    // Saving an unchanged empty slot (e.g. a table edit) keeps its removed player.
+    const keepA = previous && !participantAId && participantBId && previous.participantBId === participantBId && !eligible.has(previous.participantAId);
+    const keepB = previous && !participantBId && participantAId && previous.participantAId === participantAId && !eligible.has(previous.participantBId);
+    return { previous, participantAId: keepA ? previous.participantAId : participantAId,
+      participantBId: keepB ? previous.participantBId : participantBId, tableId };
   });
   if (seenMatches.size !== editable.length) throw new ValidationError("Include each editable match exactly once");
   const retainedPlayers = editable.filter(match => !removed.has(match.id)).flatMap(matchParticipantIds);
@@ -1199,6 +1262,7 @@ async function updateActivePairingsAdmin({ client, user, params, body = {} }) {
 }
 
 async function saveActivePairings(client, user, { tournament, round, participants, matches, tables }, plans, deadline = {}) {
+  const listed = new Set(participants.filter(isListedParticipant).map(p => p.id));
   const changed = plans.filter(plan => !plan.previous ||
     plan.previous.participantAId !== plan.participantAId || plan.previous.participantBId !== plan.participantBId ||
     plan.previous.tableId !== plan.tableId || (!plan.participantAId && !plan.participantBId));
@@ -1215,7 +1279,7 @@ async function saveActivePairings(client, user, { tournament, round, participant
     const mission = previous?.tableId === tableId ? previous.mission :
       missionForMatch(tournament, table, round.metadata?.mission || {});
     const patch = { participantAId, participantBId, tableId, mission, participantSnapshots: {},
-      gameId: null, status: participantAId && participantBId ? MATCH_STATUSES.ACTIVE : MATCH_STATUSES.NOT_READY };
+      gameId: null, status: listed.has(participantAId) && listed.has(participantBId) ? MATCH_STATUSES.ACTIVE : MATCH_STATUSES.NOT_READY };
     const match = previous ? await matchesRepo.update(client, previous.id, patch) : await matchesRepo.insert(client, {
       ...patch, tournamentId: tournament.id, roundId: round.id, roundNumber: round.roundNumber,
       bracketPosition: ++position, isBye: false
@@ -1441,6 +1505,7 @@ function roundSetupView(roundBlueprint, tables, participants) {
       bracketPosition: match.bracketPosition || index + 1,
       status: match.status,
       isBye: Boolean(match.isBye),
+      doubleForfeit: Boolean(match.doubleForfeit),
       participantAId: match.participantAId || null,
       participantBId: match.participantBId || null,
       participantA: matchParticipant(match, participantsById.get(match.participantAId)),
@@ -2264,6 +2329,7 @@ function roundIsComplete(round, matches) {
 }
 
 async function assertCompletedMatchEditable(client, tournament, match) {
+  if (match.doubleForfeit) throw new HttpError(409, "Restore the removed players before entering a result");
   if (match.status !== MATCH_STATUSES.COMPLETED) return false;
 
   const matches = await matchesRepo.listByTournament(client, tournament.id);
@@ -2802,6 +2868,7 @@ module.exports = {
   bulkParticipants,
   updateParticipant,
   removeParticipant,
+  restoreParticipant,
   updateRoundDeadlineAdmin,
   getActivePairingsAdmin,
   updateActivePairingsAdmin,
@@ -2843,7 +2910,7 @@ module.exports = {
 // A preceding membership change must be visible at every write entry point.
 const { withProviderWriteAccess } = require("./authorization");
 for (const name of ["updateAdmin","deleteAdmin","publishAdmin","closeRegistration","reopenRegistration",
-  "addParticipant","bulkParticipants","updateParticipant","removeParticipant","updateActivePairingsAdmin","updateRoundDeadlineAdmin",
+  "addParticipant","bulkParticipants","updateParticipant","removeParticipant","restoreParticipant","updateActivePairingsAdmin","updateRoundDeadlineAdmin",
   "resetMatchResultAdmin","updateSeeds","regenerateSeeds","startAdmin","generateNextRoundAdmin","rollbackLatestRoundAdmin",
   "addTableAdmin","updateTableAdmin","deleteTableAdmin","publishFinalStandingsAdmin","recalculateStandingsAdmin","saveMatchResultAdmin"]) {
   module.exports[name] = withProviderWriteAccess(module.exports[name]);
@@ -2853,6 +2920,6 @@ for (const name of ["join","withdraw","submitResult","confirmResult","rejectResu
 }
 
 for (const name of ["deleteAdmin", "resetMatchResultAdmin", "submitResult", "confirmResult", "rejectResult", "saveMatchResultAdmin",
-  "updateParticipant", "removeParticipant", "updateActivePairingsAdmin", "recalculateStandingsAdmin", "rollbackLatestRoundAdmin"]) {
+  "updateParticipant", "removeParticipant", "restoreParticipant", "updateActivePairingsAdmin", "recalculateStandingsAdmin", "rollbackLatestRoundAdmin"]) {
   module.exports[name] = require("../db/rating-write-lock").withRatingWriteLock(module.exports[name]);
 }

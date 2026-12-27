@@ -19,6 +19,7 @@ function roundValues(match, participant, participants, tables) {
   if (match.isBye && match.winnerParticipantId === participant.id) {
     return [table, null, null, null, null, 0, 0, 3];
   }
+  if (match.doubleForfeit) return [table, null, null, null, null, null, null, 0];
   // Pending submissions must not look like confirmed scores (or zero-point losses).
   if (match.status !== "completed" || !match.result) return [table, ...Array(7).fill(null)];
   const opponentId = match.participantAId === participant.id ? match.participantBId : match.participantAId;
@@ -54,14 +55,16 @@ function tournamentExportTable({ tournament, participants = [], rounds = [], mat
   const results = tournament.finalResults?.length
     ? tournament.finalResults.map(row => ({ ...row, participant: participantById.get(row.participantId) }))
     : standings;
-  const rows = results.filter(row => row.participant).map(row => {
+  const removedRows = new Set();
+  const rows = results.filter(row => row.participant).map((row, index) => {
     const participant = row.participant;
+    if (participant.status === "removed") removedRows.add(index);
     return [row.rank, false, participant.displayName || peopleById.get(participant.userId)?.name || "",
       (participant.factions?.length ? participant.factions : [participant.faction].filter(Boolean)).map(display).join(" / "), row.matchPoints,
       ...tiebreakers.map(entry => entry ? row[entry[0]] ?? null : null),
       ...groups.flatMap(group => roundValues(group.matches.get(participant.id), participant, participantById, tableById))];
   });
-  return { title: tournament.name || "Итоги турнира", headers, rows, summaryColumns, groups: groups.map(g => g.title) };
+  return { title: tournament.name || "Итоги турнира", headers, rows, removedRows, summaryColumns, groups: groups.map(g => g.title) };
 }
 
 const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
@@ -104,8 +107,10 @@ function tournamentExportXlsx(data) {
     const width = i === 2 || i === 3 ? 28 : i >= 5 && i < table.summaryColumns ? 25 : i < 5 ? 18 : 13;
     return `<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"/>`;
   }).join("");
-  const rows = table.rows.map((values, i) => `<row r="${i + 3}" ht="26" customHeight="1">${values.map((value, col) =>
-    cell(value, i + 3, col, col === 1 ? 4 : typeof value === "number" ? 3 : 0)).join("")}</row>`).join("");
+  const rows = table.rows.map((values, i) => `<row r="${i + 3}" ht="26" customHeight="1">${values.map((value, col) => {
+    if (col === 2 && table.removedRows.has(i)) return cell(value, i + 3, col, 5);
+    return cell(value, i + 3, col, col === 1 ? 4 : typeof value === "number" ? 3 : 0);
+  }).join("")}</row>`).join("");
   const worksheet = `<worksheet xmlns="${NS}"><dimension ref="A1:${lastColumn}${lastRow}"/>` +
     '<sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane xSplit="4" ySplit="2" topLeftCell="E3" activePane="bottomRight" state="frozen"/><selection pane="bottomRight" activeCell="E3" sqref="E3"/></sheetView></sheetViews>' +
     `<sheetFormatPr defaultRowHeight="26"/><cols>${columns}</cols><sheetData>` +
@@ -116,15 +121,17 @@ function tournamentExportXlsx(data) {
   // editable boolean values. No macros, drawings or server-side challenge state.
   const checkbox = `<extLst><ext uri="{C7286773-470A-42A8-94C5-96B5CB345126}" xmlns:xfpb="${BAG}"><xfpb:xfComplement i="0"/></ext></extLst>`;
   const styles = `<styleSheet xmlns="${NS}">` +
-    '<fonts count="3"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="13"/><name val="Arial"/></font></fonts>' +
+    '<fonts count="4"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="13"/><name val="Arial"/></font>' +
+    '<font><strike/><sz val="11"/><name val="Arial"/></font></fonts>' +
     '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF243746"/><bgColor indexed="64"/></patternFill></fill></fills>' +
     '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-    '<cellXfs count="5">' +
+    '<cellXfs count="6">' +
     '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>' +
     '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
     '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>' +
     '<xf numFmtId="1" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="center" horizontal="right"/></xf>' +
     `<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center"/>${checkbox}</xf>` +
+    '<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>' +
     '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
   const bagPath = "featurePropertyBag/featurePropertyBag.xml";
   const files = {

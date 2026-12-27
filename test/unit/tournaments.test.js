@@ -497,6 +497,19 @@ test("standings use Total VP and VP Diff only when they are enabled in tiebreake
   assert.equal(withTiebreakers[0].vpDiff, 2);
 });
 
+test("standings retain placed players and recorded results after removal, excluding unused registrations", () => {
+  const players = [
+    participant(1, 1, { status: "removed", placedAt: "2026-12-27T11:00:00Z" }),
+    participant(2, 2, { status: "removed" }),
+    participant(3, 3, { status: "withdrawn" }),
+    participant(4, 4, { status: "active" }),
+    participant(5, 5, { status: "removed" })
+  ];
+  const rows = buildStandings(players, [completedSwissMatch(1, 4, 5, 5)], ["total_vp"]);
+  assert.deepEqual(rows.map(row => [row.participant.id, row.rank, row.matchPoints]), [[5, 1, 3], [4, 2, 0], [1, 3, 0]]);
+  assert.equal(rows[1].strengthOfSchedule, 3);
+});
+
 test("Total Primary sums bonuses per completed game and only breaks ties when selected", () => {
   const players = [participant(1, 1), participant(2, 2)];
   const rounds = [[1, 3], [2, 1]].map(([a, b], index) => ({

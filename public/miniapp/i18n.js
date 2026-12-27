@@ -207,6 +207,7 @@
     "Бонус": "Bonus",
     "Другие игры": "Other games",
     "Участник": "Participant",
+    "Снят с турнира": "Removed from tournament",
     "Ничего не найдено.": "No results found.",
     "Турнирная таблица": "Tournament standings",
     "Таблица ещё не готова": "Standings not ready yet",

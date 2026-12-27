@@ -76,6 +76,15 @@ function finalData(team = true) {
     { rank: 3, name: 'Third', gamesPlayed: 6, matchPoints: 15 }];
   return data;
 }
+test('published results identify and strike removed players without putting them back in the roster', () => {
+  const data = finalData(false);
+  data.removedParticipants = [{ ...data.participants.pop(), status: 'removed', displayName: 'Left <Cup>' }];
+  const html = results.render(data, { t: key => key });
+  assert.equal(results.buildModel(data).entries[0].name, 'Left <Cup>');
+  assert.equal((html.match(/<s\b[^>]*>Left &lt;Cup&gt;<\/s>/g) || []).length, 2);
+  assert.doesNotMatch(html, /<s\b[^>]*>Roster/);
+});
+
 test('results preserve published ranks, top ten, shared personal winners and source data', () => {
   for (const team of [true, false]) {
     const data = finalData(team), before = structuredClone(data), model = results.buildModel(data);

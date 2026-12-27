@@ -261,7 +261,9 @@ function mapTournamentMatch(row) {
     roundId: row.round_id,
     roundNumber: row.round_number,
     bracketPosition: row.bracket_position,
-    status: row.status,
+    // Like a bye this closes the round without creating a game.
+    status: row.status === "double_forfeit" ? "completed" : row.status,
+    doubleForfeit: row.status === "double_forfeit",
     isBye: Boolean(row.is_bye),
     participantSnapshots: row.participant_snapshots || {},
     participantAId: row.participant_a_id,

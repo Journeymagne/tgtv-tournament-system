@@ -16,6 +16,21 @@ function adminMatchRenderer(state = {}) {
   )(state, (key, args) => args?.layout || key, String, () => "13:12", require("../../public/map-catalog"), player => player?.displayName || "", String, () => "", () => []);
 }
 
+test("double forfeits show both crossed out names and individual returns instead of score editing", () => {
+  const render = adminMatchRenderer();
+  const participantA = { id: 12, displayName: "Alpha", status: "removed" };
+  const participantB = { id: 13, displayName: "Bravo", status: "removed" };
+  const match = { id: 7, participantA, participantB, roundId: 2, status: "completed", doubleForfeit: true };
+  const data = { tournament: { id: 8, format: "swiss", status: "in_progress" }, rounds: [{ id: 2, matches: [match] }],
+    removedParticipants: [participantA, participantB] };
+  const html = render(match, data);
+  assert.ok(html.includes("<s>Alpha</s> vs <s>Bravo</s>"));
+  for (const p of data.removedParticipants) assert.ok(html.includes(`data-admin-participant-restore="${p.id}"`));
+  assert.doesNotMatch(html, /data-admin-tournament-match-(result|reset)/);
+  data.tournament.status = "completed";
+  assert.doesNotMatch(render(match, data), /data-admin-participant-restore/);
+});
+
 test("expanded match shows the assigned layout or the map recorded with the score", () => {
   const render = adminMatchRenderer();
   const mission = { killzone: "Volkus 2026", critOp: "Signal Pulse", layout: null };

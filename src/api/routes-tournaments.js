@@ -327,6 +327,13 @@ module.exports = [
   },
   {
     method: "POST",
+    path: "/api/admin/tournaments/:id/participants/:participantId/restore",
+    handler: tournaments.restoreParticipant,
+    auth: "admin",
+    tx: true
+  },
+  {
+    method: "POST",
     path: "/api/admin/tournaments/:id/seeds",
     handler: tournaments.updateSeeds,
     auth: "admin",

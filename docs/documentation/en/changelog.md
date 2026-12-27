@@ -2,6 +2,12 @@
 
 KT Companion release history, newest first.
 
+## 1.10.54 - 28 December 2026
+
+- In individual Swiss tournaments, removed players keep their ranks and results. Their names appear crossed out in the standings and pairings, and they sit out future draws.
+- If both players are removed before playing, each receives a loss and 0 tournament points. Ratings stay unchanged.
+- Organizers can reinstate removed players. Reinstating a player before the next draw reopens a double forfeit. After the draw, the previous round’s result stands.
+
 ## 1.10.53 - 28 December 2026
 
 - My teams in KT Studio brings drafts and published teams together. Each card shows versions, dates, ratings and comments. You can search, filter and duplicate teams or enter them in a contest.

@@ -68,7 +68,7 @@ function playedPairKey(aId, bId) {
 function playedPairs(matches) {
   const pairs = new Set();
   for (const match of matches) {
-    if (match.isBye || !match.participantAId || !match.participantBId) continue;
+    if (match.isBye || match.doubleForfeit || !match.participantAId || !match.participantBId) continue;
     if (match.status !== MATCH_STATUSES.COMPLETED) continue;
     pairs.add(playedPairKey(match.participantAId, match.participantBId));
   }
