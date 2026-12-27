@@ -2,6 +2,10 @@
 
 KT Companion release history, newest first.
 
+## 1.10.55 - 28 December 2026
+
+- The Matches tab now shows the killzone and Crit Op below each round’s end time. If tables use different killzones, each appears once. Team tournaments show the round’s Crit Ops pool.
+
 ## 1.10.54 - 28 December 2026
 
 - In individual Swiss tournaments, removed players keep their ranks and results. Their names appear crossed out in the standings and pairings, and they sit out future draws.
