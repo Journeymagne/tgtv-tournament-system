@@ -14,13 +14,11 @@ window.KTGameLog = (() => {
     allTeams: ["Все киллтимы", "All kill teams"], allSeasons: ["Все сезоны", "All seasons"], allVenues: ["TTS и вживую", "TTS and in person"], allSources: ["Все игры", "All games"],
     irl: ["Вживую", "In person"], tournament: ["Турниры", "Tournaments"], challenge: ["Челленджи", "Challenges"], table: ["Со стола TTS", "From the TTS table"], manual: ["Добавленные вручную", "Added by hand"],
     tournamentOne: ["Турнир", "Tournament"], challengeOne: ["Челлендж", "Challenge"], tableOne: ["Стол TTS", "TTS table"], manualOne: ["Добавлена вручную", "Added by hand"],
-    pendingTitle: ["Игры со стола TTS", "Games from the TTS table"], pendingHint: ["Игра попадёт в историю, когда её подтвердят оба игрока.", "A game joins the history after both players confirm it."],
-    rated: ["Рейтинговая", "Rated"], unrated: ["Без рейтинга", "Unrated"], confirm: ["Подтвердить", "Confirm"], notMine: ["Не моя игра", "Not my game"],
-    waiting: ["Вы подтвердили. Ждём соперника.", "You confirmed. Waiting for the opponent."], waitingLink: ["Вы подтвердили. Соперник ещё не привязал Steam к KT Companion.", "You confirmed. The opponent has not linked Steam to KT Companion yet."],
-    fixHint: ["Ошибка в счёте? Исправьте его на столе и отправьте игру ещё раз.", "Wrong score? Correct it on the table and send the game again."],
-    ratedConfirm: ["Игра рейтинговая: после подтверждения обоими игроками изменится Elo.", "This game is rated: Elo changes once both players confirm it."],
-    confirmed: ["Игра подтверждена.", "Game confirmed."], confirmedBoth: ["Игра сохранена в истории.", "The game is saved in your history."], rejected: ["Игра удалена у обоих игроков.", "The game is removed for both players."],
+    waitingTitle: ["Ждут привязки Steam", "Waiting for a Steam link"], waitingHint: ["Соперник ещё не привязал Steam к KT Companion. Игра попадёт в историю, как только он это сделает.", "The opponent has not linked Steam to KT Companion yet. The game joins the history as soon as they do."],
+    waitingUntil: ["Ждём до {date}", "Waiting until {date}"], rated: ["Рейтинговая", "Rated"], unrated: ["Без рейтинга", "Unrated"], notMine: ["Не моя игра", "Not my game"], rejected: ["Игра удалена у обоих игроков.", "The game is removed for both players."],
+    undoHint: ["Игра отправлена со стола TTS. В течение суток её можно удалить у обоих игроков.", "Sent from the TTS table. For one day it can be removed for both players."],
     rejectTitle: ["Удалить эту игру?", "Remove this game?"], rejectText: ["Она исчезнет и у соперника. Со стола её можно отправить снова.", "It also disappears for your opponent. It can be sent from the table again."],
+    rejectRated: ["Она исчезнет и у соперника, рейтинг обоих вернётся к прежнему. Со стола её можно отправить снова.", "It also disappears for your opponent, and both ratings return to what they were. It can be sent from the table again."],
     history: ["История", "History"], analytics: ["Аналитика", "Analytics"], search: ["Поиск", "Search"], searchPlaceholder: ["Соперник, команда, турнир, заметка", "Opponent, team, tournament, note"], sort: ["Порядок", "Order"],
     newest: ["Сначала новые", "Newest first"], oldest: ["Сначала старые", "Oldest first"], margin: ["Крупные победы", "Biggest wins"], defeat: ["Крупные поражения", "Biggest losses"],
     games: ["Игры", "Games"], record: ["W-D-L", "W-D-L"], winRate: ["Винрейт", "Win rate"], averageScore: ["Средний счёт", "Average score"], bestStreak: ["Лучшая серия побед", "Best win streak"], recent: ["Последние 5 игр", "Last 5 games"], recentNote: ["самая новая справа", "newest on the right"],
@@ -59,14 +57,14 @@ window.KTGameLog = (() => {
   // page reload restore it. The answer of the server stays here.
   const emptyView = () => ({ filters: Object.fromEntries(FILTERS.map(key => [key, ""])), search: "", sort: "newest", shown: PAGE, open: [] });
   let context = null, view = emptyView(), root = null, dialog = null;
-  let log = { user: null, data: null, pending: [], catalog: null, csrf: "", error: "", serial: 0 };
+  let log = { user: null, data: null, table: null, catalog: null, csrf: "", error: "", serial: 0 };
   const part = name => root.querySelector(`[data-gl="${name}"]`);
   const filtered = () => Boolean(view.search.trim()) && context.tab === "history" || Object.values(view.filters).some(Boolean);
 
   function adopt(next) {
     if (log.user !== next.userId) {
       dialog?.close();
-      log = { user: next.userId, data: null, pending: [], catalog: null, csrf: "", error: "", serial: log.serial + 1 };
+      log = { user: next.userId, data: null, table: null, catalog: null, csrf: "", error: "", serial: log.serial + 1 };
     }
     context = next; view = next.view;
   }
@@ -121,11 +119,11 @@ window.KTGameLog = (() => {
     const serial = ++log.serial;
     const query = new URLSearchParams(Object.entries(view.filters).filter(([, value]) => value));
     try {
-      const [data, pending] = await Promise.all([api(query.size ? "?" + query : ""), tableGames().catch(() => null)]);
+      const [data, table] = await Promise.all([api(query.size ? "?" + query : ""), tableGames().catch(() => null)]);
       if (serial !== log.serial) return;
       log.data = data; log.error = "";
       // The history opens even when the games from the table cannot be loaded.
-      if (pending) log.pending = pending.games;
+      if (table) log.table = table;
     } catch (error) {
       if (serial === log.serial) log.error = explain(error);
     }
@@ -227,34 +225,32 @@ window.KTGameLog = (() => {
       (data.own.games ? `<div class="gl-columns">${opsMarkup("Tac Op", data.tacOps, 6)}${opsMarkup("Crit Op", data.critOps, 6)}${opsMarkup("Primary", data.primaries, 3)}</div>` : "");
   }
 
-  function pendingMarkup() {
-    if (!log.pending?.length) return "";
-    const cell = value => value ?? "—";
-    const primary = side => side.primary ? `${side.primaryBonus} (${OP_NAMES[side.primary]})` : "—";
-    return section(t("pendingTitle"), t("pendingHint"), `<div class="list">${log.pending.map(game => {
-      const facts = [game.killzone && game.killzone + (game.layout ? ", " + t("layout", { layout: game.layout }) : ""), game.critOp,
-        new Date(game.sentAt).toLocaleString(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })].filter(Boolean);
-      const rows = [...OPS.map(key => [OP_NAMES[key], cell(game.own[key]), cell(game.other[key])]), ["Primary", primary(game.own), primary(game.other)], ["Tac Op", game.own.tacOp || "—", game.other.tacOp || "—"]];
-      return `<article class="row-card gl-pending" data-pending="${game.id}">
-        <div class="gl-pending-head"><span class="row-main"><span class="row-title">${esc(game.opponent.name || t("unknownPlayer"))}</span>
-          <span class="row-meta">${facts.map(esc).join(" · ")}</span></span><span class="status-pill">${esc(t(game.rated ? "rated" : "unrated"))}</span></div>
-        <div class="table-wrap"><table class="gl-table"><thead><tr><th></th><th class="gl-num">${esc(t("you"))}<small>${esc(game.own.team || t("unknownTeam"))}</small></th><th class="gl-num">${esc(t("opponent"))}<small>${esc(game.other.team || t("unknownTeam"))}</small></th></tr></thead><tbody>
-          ${rows.map(([label, own, other]) => `<tr><td>${esc(label)}</td><td class="gl-num">${esc(own)}</td><td class="gl-num">${esc(other)}</td></tr>`).join("")}
-          <tr><td><strong>${esc(t("total"))}</strong></td><td class="gl-num"><strong>${game.own.total}</strong></td><td class="gl-num"><strong>${game.other.total}</strong></td></tr></tbody></table></div>
-        <p class="field-help">${esc(t(game.confirmed ? game.opponent.linked ? "waiting" : "waitingLink" : game.rated ? "ratedConfirm" : "fixHint"))}</p>
-        <p class="gl-error" data-error role="alert"></p>
-        <div class="row-actions"><button type="button" class="small-button" data-reject>${esc(t("notMine"))}</button>
-          ${game.confirmed ? "" : `<button type="button" class="primary-button" data-confirm>${esc(t("confirm"))}</button>`}</div></article>`;
-    }).join("")}</div>`);
+  // The cards of the game page, so a game looks the same wherever it is opened.
+  function scoreCard(heading, team, side) {
+    const row = (label, value) => `<div class="row-card"><div class="row-main"><div class="row-title">${esc(label)}</div></div><div class="row-actions"><span class="status">${esc(value)}</span></div></div>`;
+    const lines = [[t("team"), team || t("unknownTeam")], ...(side.crit == null ? [] : [["Tac Op", side.tacOp || "—"], [t("critPoints"), side.crit], [t("tacPoints"), side.tac],
+      [t("killPoints"), side.kill], ["Primary Op", OP_NAMES[side.primaryOp] || "—"], [t("primaryPoints"), side.primary ?? 0]])];
+    return `<div class="score-card review-score-card"><h4>${heading}</h4><div class="review-lines">${lines.map(line => row(...line)).join("")}</div>
+      <div class="total-line"><span>${esc(t("total"))}</span><span>${side.total ?? "—"} VP</span></div></div>`;
   }
-  async function answerPending(button) {
-    const card = button.closest("[data-pending]"), game = log.pending.find(item => item.id === Number(card.dataset.pending));
-    const rejecting = button.matches("[data-reject]");
-    if (!game || rejecting && !await context.confirm({ title: t("rejectTitle"), message: t("rejectText"), confirmLabel: t("notMine") })) return;
-    const result = await act(card, () => tableGames(`/${game.id}/${rejecting ? "reject" : "confirm"}`, { revision: game.revision }));
-    if (!result) return;
-    toast(t(rejecting ? "rejected" : result.status === "confirmed" ? "confirmedBoth" : "confirmed"));
+  function waitingMarkup() {
+    const games = log.table?.waiting || [];
+    if (!games.length) return "";
+    return section(t("waitingTitle"), t("waitingHint"), `<div class="list">${games.map(game => `<article class="row-card gl-game gl-waiting" data-waiting="${game.id}">
+        ${resultBadge({ outcome: game.own.total > game.other.total ? "wins" : game.own.total < game.other.total ? "losses" : "draws" })}
+        <span class="row-main"><span class="row-title">${esc(`${game.own.team || t("unknownTeam")} ${t("versus")} ${game.other.team || t("unknownTeam")}`)}</span>
+          <span class="row-meta">${[game.opponent.name || t("unknownPlayer"), t(game.rated ? "rated" : "unrated"), t("waitingUntil", { date: new Date(game.expiresAt).toLocaleDateString(locale(), { day: "numeric", month: "short" }) })].map(esc).join(" · ")}</span></span>
+        <span class="gl-map">${esc(game.killzone)}${game.critOp ? `<small>${esc(game.critOp)}</small>` : ""}</span>
+        <span class="gl-date">${esc(day({ playedAt: game.sentAt }))}<small>TTS</small></span>
+        <span class="gl-score">${game.own.total} : ${game.other.total}</span>
+        <button type="button" class="small-button" data-reject>${esc(t("notMine"))}</button><p class="gl-error" data-error role="alert"></p></article>`).join("")}</div>`);
+  }
+  async function removeTableGame(element, item) {
+    if (!await context.confirm({ title: t("rejectTitle"), message: t(item.rated && item.gameId ? "rejectRated" : "rejectText"), confirmLabel: t("notMine") })) return false;
+    if (!await act(element, () => tableGames(`/${item.id}/reject`, { revision: item.revision }))) return false;
+    toast(t("rejected"));
     await refresh();
+    return true;
   }
 
   function renderBody() { part("body").innerHTML = context.tab === "analytics" ? analyticsMarkup() : gamesMarkup(); }
@@ -268,7 +264,7 @@ window.KTGameLog = (() => {
     const focused = part("filters").contains(document.activeElement) && document.activeElement.name;
     part("filters").innerHTML = filtersMarkup();
     if (focused) part("filters").elements[focused]?.focus();
-    part("pending").innerHTML = pendingMarkup();
+    part("waiting").innerHTML = waitingMarkup();
     part("summary").innerHTML = summaryMarkup();
     renderBody();
   }
@@ -291,25 +287,23 @@ window.KTGameLog = (() => {
   async function openGame(id) {
     const game = log.data.games.find(item => item.id === id);
     if (!game || game.teamEditable && !await loadCatalog()) return;
-    const detailed = [game.own, game.other].some(side => side.crit != null), cell = value => value ?? "—";
-    const name = side => side.primaryOp ? ` (${OP_NAMES[side.primaryOp]})` : "";
-    const pointRows = detailed ? [...OPS.map(key => [OP_NAMES[key], cell(game.own[key]), cell(game.other[key])]), ["Primary", cell(game.own.primary) + name(game.own), cell(game.other.primary) + name(game.other)]] : [];
+    const detailed = [game.own, game.other].some(side => side.crit != null);
     const opponent = game.opponent.userId ? `<a class="gl-link" data-app-link data-app-route href="/tournament#/players/${game.opponent.userId}">${esc(game.opponent.name)}</a>` : esc(game.opponent.name || t("unknownPlayer"));
-    const facts = [[t("opponent"), opponent],
+    const facts = [
       game.tournament && [t("tournamentName"), `<a class="gl-link" data-app-link data-app-route href="/tournaments/${encodeURIComponent(game.tournament.slug)}">${esc(game.tournament.name)}</a>${game.tournament.round ? ", " + esc(t("round", { round: game.tournament.round })) : ""}`],
-      !game.tournament && [t("source"), esc(t(game.source + "One"))], game.venue && [t("venue"), venue(game)],
-      game.killzone && [t("killzone"), esc(game.killzone) + (game.layout ? ", " + esc(t("layout", { layout: game.layout })) : "")],
-      game.critOp && ["Crit Op", esc(game.critOp)], (game.own.tacOp || game.other.tacOp) && ["Tac Op", `${esc(game.own.tacOp || "—")} / ${esc(game.other.tacOp || "—")}`]].filter(Boolean);
+      !game.tournament && [t("source"), esc(t(game.source + "One"))], game.venue && [t("venue"), venue(game)]].filter(Boolean);
+    const mission = [game.killzone && `${t("killzone")}: ${game.killzone}`, game.critOp && `Crit Op: ${game.critOp}`, game.layout && t("layout", { layout: game.layout })].filter(Boolean).join(" / ");
+    const sent = game.gameId && log.table?.undoable.find(item => item.gameId === game.gameId);
     const page = game.gameId > 0 ? `<a class="small-button gl-start" href="/tournament#/games/game/${game.gameId}" data-app-link data-app-route>${esc(t("openPage"))}</a>` : "";
     const element = openDialog(`${LETTERS[game.outcome]} · ${score(game)}`, day(game),
-      `<div class="table-wrap"><table class="gl-table"><thead><tr><th></th><th class="gl-num">${esc(t("you"))}<small>${esc(game.team || t("unknownTeam"))}</small></th><th class="gl-num">${esc(t("opponent"))}<small>${esc(game.opponentTeam || t("unknownTeam"))}</small></th></tr></thead><tbody>
-      ${pointRows.map(([label, own, other]) => `<tr><td>${esc(label)}</td><td class="gl-num">${esc(own)}</td><td class="gl-num">${esc(other)}</td></tr>`).join("")}
-      <tr><td><strong>${esc(t("total"))}</strong></td><td class="gl-num"><strong>${cell(game.own.total)}</strong></td><td class="gl-num"><strong>${cell(game.other.total)}</strong></td></tr></tbody></table></div>
+      `${mission ? `<div class="killzone-review">${esc(mission)}</div>` : ""}
+      <div class="score-grid">${scoreCard(esc(t("you")), game.team, game.own)}${scoreCard(opponent, game.opponentTeam, game.other)}</div>
       ${game.teamFromRegistration || game.opponentTeamFromRegistration ? `<p class="field-help">${esc(t("fromRegistration"))}</p>` : ""}
       ${game.technical ? `<p class="field-help">${esc(t("technical"))}</p>` : detailed ? "" : `<p class="field-help">${esc(t("onlyTotal"))}</p>`}
       <dl class="gl-facts">${facts.map(([label, value]) => `<dt>${esc(label)}</dt><dd>${value}</dd>`).join("")}</dl>` +
       (game.manualId ? `${game.note ? `<p class="gl-note">${esc(game.note)}</p>` : ""}<p class="gl-error" data-error role="alert"></p><div class="row-actions"><button type="button" class="danger-button gl-start" data-remove>${esc(t("remove"))}</button><button type="button" class="primary-button" data-edit>${esc(t("edit"))}</button></div>`
-        : `${game.teamEditable ? teamField("team-own", t("ownTeam"), game.teamKey) + `<p class="field-help">${esc(t("teamHint"))}</p>` : ""}${field("game-note", t("note"), `<textarea id="gl-game-note" maxlength="2000">${esc(game.note)}</textarea>`)}<p class="field-help">${esc(t("noteHint"))}</p><p class="gl-error" data-error role="alert"></p><div class="row-actions">${page}<button type="button" class="primary-button" data-save-note>${esc(t("save"))}</button></div>`));
+        : `${game.teamEditable ? teamField("team-own", t("ownTeam"), game.teamKey) + `<p class="field-help">${esc(t("teamHint"))}</p>` : ""}${field("game-note", t("note"), `<textarea id="gl-game-note" maxlength="2000">${esc(game.note)}</textarea>`)}<p class="field-help">${esc(t("noteHint"))}</p>${sent ? `<p class="field-help">${esc(t("undoHint"))}</p>` : ""}<p class="gl-error" data-error role="alert"></p><div class="row-actions">${page}${sent ? `<button type="button" class="danger-button${page ? "" : " gl-start"}" data-reject>${esc(t("notMine"))}</button>` : ""}<button type="button" class="primary-button" data-save-note>${esc(t("save"))}</button></div>`));
+    element.querySelector("[data-reject]")?.addEventListener("click", async () => { if (await removeTableGame(element, sent)) element.close(); });
     element.querySelector("[data-edit]")?.addEventListener("click", () => void openForm(game));
     element.querySelector("[data-save-note]")?.addEventListener("click", async () => {
       const body = { note: element.querySelector("#gl-game-note").value, ...(game.teamEditable && { team: element.querySelector("[name=team-own]").value }) };
@@ -386,7 +380,7 @@ window.KTGameLog = (() => {
       <div class="panel-header"><div><h2>${esc(t("heading"))}</h2><p class="muted">${esc(t("intro"))}</p></div>
         <div class="row-actions"><button type="button" class="primary-button" data-gl="add" hidden>${esc(t("add"))}</button></div></div>
       <div data-gl="status" aria-live="polite"></div>
-      <div data-gl="pending"></div>
+      <div data-gl="waiting"></div>
       <form class="gl-filters" data-gl="filters" data-tab="${context.tab}" aria-label="${esc(t("filters"))}"></form>
       <div data-gl="summary"></div><div data-gl="body" class="gl-body"></div></section>`;
     const filters = part("filters");
@@ -409,7 +403,10 @@ window.KTGameLog = (() => {
       const target = event.target;
       if (target.closest("[data-gl=add]")) void openForm();
       else if (target.closest("[data-retry]")) void refresh();
-      else if (target.closest("[data-confirm], [data-reject]")) void answerPending(target.closest("button"));
+      else if (target.closest("[data-reject]")) {
+        const card = target.closest("[data-waiting]"), item = log.table.waiting.find(game => game.id === Number(card.dataset.waiting));
+        if (item) void removeTableGame(card, item);
+      }
       else if (target.closest("[data-more]")) { view.shown += PAGE; context.remember(); renderBody(); }
       else if (target.closest("[data-game]")) void openGame(target.closest("[data-game]").dataset.game);
       else if (target.closest("[data-team]")) {

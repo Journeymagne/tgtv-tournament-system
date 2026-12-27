@@ -12,8 +12,6 @@ let pool, client, alpha, beta, stranger, serial = 0;
 const user = name => users.insert(client, { name, passwordHash: "test-only", registerNickname: "", telegramContact: "", rating: 1000, isAdmin: false });
 const link = (person, steamId) => client.query("INSERT INTO tournaments.steam_links(user_id, steam_id) VALUES($1, $2)", [person.id, steamId]);
 const rating = async person => (await client.query("SELECT rating, rating_tts FROM accounts.users WHERE id=$1", [person.id])).rows[0];
-const notices = async person => (await client.query(
-  "SELECT count(*)::int AS count FROM tournaments.notification_outbox WHERE user_id=$1", [person.id])).rows[0].count;
 async function tx(fn) {
   await client.query("BEGIN");
   try { const value = await fn(); await client.query("COMMIT"); return value; }
@@ -44,69 +42,82 @@ test.beforeEach(async () => {
 });
 test.afterEach(() => client.release());
 
-test("an unrated game waits for both players, then joins their history and changes no rating", async () => {
+const check = body => tx(() => api.check({ client, body, req: { headers: {}, socket: { remoteAddress: "203.0.113.6" } } })).then(result => result.body);
+const notice = async person => (await client.query(
+  "SELECT payload->>'state' AS state FROM tournaments.notification_messages WHERE user_id=$1 ORDER BY created_at DESC", [person.id])).rows.map(row => row.state);
+const undoable = async person => (await list(person)).undoable;
+
+test("an unrated game is saved at once for both players and changes no rating", async () => {
   await link(alpha, RED); await link(beta, BLUE);
-  const answer = (await send(sent())).body;
-  assert.deepEqual([answer.rated, answer.red.linked, answer.blue.linked, answer.blue.confirmed], [false, true, true, false]);
-  assert.ok(await notices(alpha) > 0); assert.ok(await notices(beta) > 0);
-  const [game] = (await list(alpha)).games;
-  assert.deepEqual([game.own.team, game.own.total, game.other.total, game.critOp, game.killzone, game.layout, game.opponent.name],
-    ["Navy Breachers", 18, 8, "Unlock Archeotech", "Volkus 2026", 2, "Beta"]);
-  assert.equal((await list(stranger)).games.length, 0);
-  await assert.rejects(act("confirm", stranger, game.id, 1), status(404));
-  assert.equal((await act("confirm", alpha, game.id, 1)).body.status, "pending");
-  assert.equal((await history(alpha)).total, 0);
   const before = [await rating(alpha), await rating(beta)];
-  assert.deepEqual((await act("confirm", beta, game.id, 1)).body, { status: "confirmed", rated: false, gameId: null });
+  const answer = (await send(sent())).body;
+  assert.deepEqual([answer.status, answer.rated, answer.tournament, answer.red.linked, answer.blue.linked], ["saved", false, false, true, true]);
+  assert.deepEqual([await notice(alpha), await notice(beta)], [["saved"], ["saved"]]);
   assert.deepEqual([await rating(alpha), await rating(beta)], before);
   assert.equal((await client.query("SELECT count(*)::int AS count FROM tournaments.games")).rows[0].count, 0);
   for (const [person, outcome, own, other] of [[alpha, "wins", 18, 8], [beta, "losses", 8, 18]]) {
     const [entry] = (await history(person, "source=table")).games;
-    assert.deepEqual([entry.source, entry.venue, entry.outcome, entry.own.total, entry.other.total], ["table", "tts", outcome, own, other]);
-    assert.ok(entry.gameId < 0);
+    assert.deepEqual([entry.source, entry.venue, entry.outcome, entry.own.total, entry.other.total, entry.critOp, entry.killzone, entry.layout],
+      ["table", "tts", outcome, own, other, "Unlock Archeotech", "Volkus 2026", 2]);
+    const [item] = await undoable(person);
+    assert.deepEqual([item.gameId, entry.gameId < 0], [entry.gameId, true]);
   }
-  assert.equal((await list(alpha)).games.length, 0);
+  assert.deepEqual([(await list(alpha)).waiting, (await undoable(stranger)).length], [[], 0]);
 });
 
 test("a private note can be written for a game from the table, and only by its players", async () => {
   await link(alpha, RED); await link(beta, BLUE);
   await send(sent());
-  const [{ id }] = (await list(alpha)).games;
-  await act("confirm", alpha, id, 1); await act("confirm", beta, id, 1);
-  const write = person => gamelog.actions.note({ client, user: person, params: { id: String(-id) }, body: { note: "Good game" } });
+  const [{ gameId }] = (await history(alpha)).games;
+  const write = person => gamelog.actions.note({ client, user: person, params: { id: String(gameId) }, body: { note: "Good game" } });
   await write(alpha);
   assert.equal((await history(alpha)).games[0].note, "Good game");
   assert.equal((await history(beta)).games[0].note, "");
   await assert.rejects(async () => write(stranger), status(404));
 });
 
-test("a rated game becomes an ordinary game and moves both ratings once", async () => {
+test("a rated game becomes an ordinary game, and either player can take it back for a day", async () => {
   await link(alpha, RED); await link(beta, BLUE);
+  const before = [await rating(alpha), await rating(beta)];
   await send(sent({ rated: true }));
-  const [{ id }] = (await list(beta)).games;
-  await act("confirm", beta, id, 1);
-  const { gameId } = (await act("confirm", alpha, id, 1)).body;
-  assert.ok(gameId > 0);
   assert.ok((await rating(alpha)).rating_tts > 1000); assert.ok((await rating(beta)).rating_tts < 1000);
-  const log = await history(alpha);
-  assert.equal(log.total, 1); assert.equal(log.games[0].gameId, gameId);
-  await assert.rejects(act("confirm", alpha, id, 1), status(409));
+  const log = await history(alpha), [item] = await undoable(beta);
+  assert.deepEqual([log.total, log.games[0].gameId, item.rated], [1, item.gameId, true]);
+  await send(sent({ rated: true }));
+  await assert.rejects(act("reject", stranger, item.id, item.revision), status(404));
+  await assert.rejects(act("reject", beta, item.id, item.revision + 1), status(409));
+  await act("reject", beta, item.id, item.revision);
+  assert.equal((await history(alpha)).total, 1);
+  assert.ok((await notice(alpha)).includes("removed"));
+  const [last] = await undoable(alpha);
+  await act("reject", alpha, last.id, last.revision);
+  assert.deepEqual([await rating(alpha), await rating(beta)], before);
+  await assert.rejects(act("reject", alpha, last.id, last.revision), status(404));
+  await require("../helpers/rating-history").assertRatingHistorySettled(client, "undo");
 });
 
-test("a rated game completes the open game of the pair and refuses one that waits for confirmation", async () => {
+test("a saved game older than a day stays", async () => {
   await link(alpha, RED); await link(beta, BLUE);
-  const open = await games.insert(client, { approvedOpsId: "approved-ops-2026", challengeId: null, playerIds: [alpha.id, beta.id], venueMode: "tts" });
+  const body = sent({ rated: true });
+  await send(body);
+  const [item] = await undoable(alpha);
+  await client.query("UPDATE tournaments.table_games SET saved_at=NOW()-INTERVAL '25 hours'");
+  assert.deepEqual(await undoable(alpha), []);
+  await assert.rejects(act("reject", alpha, item.id, item.revision), status(409));
+  await assert.rejects(send({ ...body, rated: false }), status(409));
+  assert.equal((await history(alpha)).total, 1);
+});
+
+test("a rated game completes the active game of the pair, and taking it back reopens a challenge", async () => {
+  await link(alpha, RED); await link(beta, BLUE);
+  const { rows: [challenge] } = await client.query(
+    "INSERT INTO tournaments.challenges(from_user_id, to_user_id, status) VALUES($1, $2, 'accepted') RETURNING id", [alpha.id, beta.id]);
+  const open = await games.insert(client, { approvedOpsId: "approved-ops-2026", challengeId: challenge.id, playerIds: [alpha.id, beta.id], venueMode: "tts" });
   await send(sent({ rated: true }));
-  let [{ id }] = (await list(alpha)).games;
-  await act("confirm", alpha, id, 1);
-  assert.equal((await act("confirm", beta, id, 1)).body.gameId, open.id);
-  const busy = await games.insert(client, { approvedOpsId: "approved-ops-2026", challengeId: null, playerIds: [alpha.id, beta.id], venueMode: "tts" });
-  await client.query("UPDATE tournaments.games SET status='pending_confirmation' WHERE id=$1", [busy.id]);
-  await send(sent({ rated: true }));
-  [{ id }] = (await list(alpha)).games;
-  await act("confirm", alpha, id, 1);
-  await assert.rejects(act("confirm", beta, id, 1), status(409));
-  assert.equal((await list(beta)).games[0].confirmed, false);
+  const [item] = await undoable(alpha);
+  assert.equal(item.gameId, open.id);
+  await act("reject", alpha, item.id, item.revision);
+  assert.equal((await games.findById(client, open.id)).status, "open");
 });
 
 test("an incomplete score is refused with the list of gaps, and Force send keeps the gaps empty", async () => {
@@ -116,50 +127,207 @@ test("an incomplete score is refused with the list of gaps, and Force send keeps
     && ["the Crit Op card", "the killzone", "Blue: kill team", "Blue: Crit Op points", "Blue: Primary Op", "Blue: Tac Op"].every(text => error.message.includes(text)));
   await assert.rejects(send(sent({ ...gaps, force: true, rated: true })), status(422));
   await send(sent({ ...gaps, force: true }));
-  const [game] = (await list(beta)).games;
-  assert.deepEqual([game.own.total, game.own.team, game.own.primary, game.killzone, game.critOp], [0, "", "", "", ""]);
-  await act("confirm", alpha, game.id, 1); await act("confirm", beta, game.id, 1);
   const [entry] = (await history(beta)).games;
   assert.deepEqual([entry.outcome, entry.own.total, entry.other.total, entry.killzone], ["losses", 0, 18, ""]);
 });
 
-test("sending again: the same score changes nothing, a new score asks both players again", async () => {
+test("sending again: the same game changes nothing, a corrected one takes its place", async () => {
   await link(alpha, RED); await link(beta, BLUE);
-  const body = sent();
+  const body = sent({ rated: true });
   await send(body);
-  const [{ id }] = (await list(alpha)).games;
-  await act("confirm", alpha, id, 1);
-  assert.equal((await send(body)).body.updated, false);
-  assert.equal((await list(alpha)).games[0].confirmed, true);
-  assert.equal((await send({ ...body, red: { ...body.red, kill: 6 } })).body.updated, true);
-  const [game] = (await list(alpha)).games;
-  assert.deepEqual([game.id, game.revision, game.confirmed, game.own.kill], [id, 2, false, 6]);
-  await assert.rejects(act("confirm", beta, id, 1), status(409));
-  await act("confirm", alpha, id, 2); await act("confirm", beta, id, 2);
-  await assert.rejects(send(body), status(409));
+  const first = await rating(alpha);
+  assert.deepEqual([(await send(body)).body.updated, await rating(alpha)], [false, first]);
+  assert.equal((await send({ ...body, red: { ...body.red, crit: 0 }, blue: { ...body.blue, crit: 6, tac: 6 } , force: true })).body.updated, true);
+  assert.ok((await rating(alpha)).rating_tts < 1000);
   assert.equal((await history(alpha)).total, 1);
+  await send({ ...body, rated: false });
+  assert.equal((await rating(alpha)).rating_tts, 1000);
+  assert.deepEqual([(await history(alpha)).total, (await history(alpha)).games[0].source], [1, "table"]);
+  await require("../helpers/rating-history").assertRatingHistorySettled(client, "replace");
 });
 
-test("a rejected game disappears for both players, and an expired one cannot be confirmed", async () => {
-  await link(alpha, RED); await link(beta, BLUE);
-  await send(sent());
-  let [{ id }] = (await list(alpha)).games;
-  await act("reject", beta, id, 1);
-  assert.deepEqual([(await list(alpha)).games.length, (await list(beta)).games.length], [0, 0]);
-  await assert.rejects(act("confirm", alpha, id, 1), status(409));
-  await send(sent());
-  [{ id }] = (await list(alpha)).games;
-  await client.query("UPDATE tournaments.table_games SET expires_at=NOW()-INTERVAL '1 minute' WHERE id=$1", [id]);
-  assert.equal((await list(alpha)).games.length, 0);
-  await assert.rejects(act("confirm", alpha, id, 1), status(409));
+test("a game waits for the missing Steam link and is saved when it appears", async () => {
+  const claim = async (person, steamId) => tx(async () => {
+    const { code } = (await api.createCode({ client, user: person })).body;
+    return api.linkFromTable({ client, req: { headers: {}, socket: { remoteAddress: "203.0.113.8" } }, body: { code, steamId, name: "Steam" } });
+  });
+  const answer = (await send(sent({ rated: true }))).body;
+  assert.deepEqual([answer.status, answer.red.linked, answer.blue.linked], ["waiting", false, false]);
+  assert.deepEqual(await list(alpha), { linked: false, waiting: [], undoable: [] });
+  await claim(alpha, RED);
+  const [game] = (await list(alpha)).waiting;
+  assert.deepEqual([game.own.team, game.own.total, game.other.total, game.critOp, game.killzone, game.layout, game.opponent.name],
+    ["Navy Breachers", 18, 8, "Unlock Archeotech", "Volkus 2026", 2, "Blue Steam"]);
+  assert.equal((await history(alpha)).total, 0);
+  await claim(beta, BLUE);
+  assert.deepEqual([(await list(alpha)).waiting.length, (await history(alpha)).total, (await history(beta)).total], [0, 1, 1]);
+  assert.ok((await rating(alpha)).rating_tts > 1000);
 });
 
-test("a game sent before Steam is linked appears after linking", async () => {
-  const answer = (await send(sent())).body;
-  assert.deepEqual([answer.red.linked, answer.blue.linked], [false, false]);
-  assert.deepEqual(await list(alpha), { linked: false, games: [] });
+test("a waiting game can be removed, and an expired one is never saved", async () => {
   await link(alpha, RED);
-  assert.equal((await list(alpha)).games.length, 1);
+  await send(sent());
+  const [game] = (await list(alpha)).waiting;
+  await act("reject", alpha, game.id, game.revision);
+  assert.equal((await list(alpha)).waiting.length, 0);
+  await send(sent());
+  await client.query("UPDATE tournaments.table_games SET expires_at=NOW()-INTERVAL '1 minute'");
+  assert.equal((await list(alpha)).waiting.length, 0);
+});
+
+async function tournament({ factions = ["Navy Breachers", "Kommandos"], ...overrides } = {}) {
+  const tournaments = require("../../src/api/tournaments");
+  const root = await users.insert(client, { name: "Root " + ++serial, passwordHash: "test-only", registerNickname: "", telegramContact: "", rating: 1000, isAdmin: true });
+  const created = (await tx(() => tournaments.createAdmin({ client, user: root, body: { name: "Table Cup " + serial, tacOpChoice: false,
+    description: "A test tournament with enough public data to publish.", gameSystem: "Warhammer 40k Kill Team", startsAt: "2026-08-10T10:00:00.000Z",
+    rulesSummary: "Approved Ops result payload. Win 3, draw 1, loss 0.", rulesLink: "https://example.com/rules.pdf", format: "swiss", swissRoundCount: 1,
+    venueMode: "tts", ...overrides } }))).body.tournament;
+  const params = { id: String(created.id) };
+  await tx(() => tournaments.publishAdmin({ client, user: root, params, body: { status: "registration_open" } }));
+  // Alpha meets Beta in the first round, the other seats only fill the field.
+  const elimination = created.format === "single_elimination", ids = [];
+  for (let index = 0; index < (elimination ? 8 : 4); index++) {
+    const person = index === 0 ? alpha : index === (elimination ? 7 : 1) ? beta : await user(`Filler ${serial} ${index}`);
+    const faction = factions[person === alpha ? 0 : 1];
+    ids.push((await tx(() => tournaments.addParticipant({ client, user: root, params, body: { userId: person.id, factions: [faction] } }))).body.participant.id);
+  }
+  await tx(() => tournaments.closeRegistration({ client, user: root, params }));
+  await tx(() => tournaments.updateSeeds({ client, user: root, params, body: { participantIds: ids } }));
+  await tx(() => tournaments.generateNextRoundAdmin({ client, user: root, params, body: elimination ? {}
+    : { matchups: [{ participantAId: ids[0], participantBId: ids[1] }, { participantAId: ids[2], participantBId: ids[3] }] } }));
+  await tx(() => tournaments.startAdmin({ client, user: root, params }));
+  const { rows: [match] } = await client.query("SELECT * FROM tournaments.tournament_match_results WHERE tournament_id=$1 AND status='active' ORDER BY id LIMIT 1", [created.id]);
+  return { ...created, match, reload: async () => (await client.query("SELECT * FROM tournaments.tournament_match_results WHERE id=$1", [match.id])).rows[0] };
+}
+
+for (const requireResultConfirmation of [false, true]) {
+  test(`a result goes straight to the running tournament match, confirmation required: ${requireResultConfirmation}`, async () => {
+    await link(alpha, RED); await link(beta, BLUE);
+    const cup = await tournament({ requireResultConfirmation });
+    const found = (await check(sent())).tournament;
+    assert.deepEqual([found.type, found.id, found.name, found.round, found.problem], ["tournament_match", cup.match.id, cup.name, 1, null]);
+    const body = sent({ match: { type: found.type, id: found.id }, rated: true });
+    const answer = (await send(body)).body;
+    assert.deepEqual([answer.status, answer.tournament, answer.rated], ["saved", true, false]);
+    const match = await cup.reload();
+    assert.equal(match.status, "completed");
+    assert.deepEqual([match.result.killzone.killzone, match.result.killzone.critOp, match.result.killzone.layout], ["Volkus 2026", "Unlock Archeotech", 2]);
+    const log = await history(alpha);
+    assert.deepEqual([log.total, log.games[0].source, log.games[0].own.total, log.games[0].tournament.name], [1, "tournament", 18, cup.name]);
+    assert.deepEqual(await undoable(alpha), []);
+    assert.equal((await send(body)).body.updated, false);
+    await assert.rejects(send({ ...body, red: { ...body.red, kill: 6 } }), status(409));
+    const { rows: [{ id }] } = await client.query("SELECT id FROM tournaments.table_games");
+    await assert.rejects(act("reject", alpha, id, 1), status(409));
+    assert.equal((await check(sent())).tournament, null);
+    await assert.rejects(send(sent({ match: body.match })), status(409));
+  });
+}
+
+test("a tournament match is refused for other kill teams, another pack, another venue, an incomplete score and an unlinked player", async () => {
+  await link(alpha, RED); await link(beta, BLUE);
+  const cup = await tournament({ factions: ["Kasrkin", "Kommandos"] });
+  const match = { type: "tournament_match", id: cup.match.id };
+  assert.equal((await check(sent())).tournament.problem, "teams");
+  await assert.rejects(send(sent({ match })), error => error.status === 409 && /kill teams differ/.test(error.message));
+  const fitting = overrides => { const body = sent(overrides); return { ...body, red: { ...body.red, team: "Kasrkin" } }; };
+  assert.equal((await check(fitting())).tournament.problem, null);
+  const partial = fitting({ force: true, killzone: "" });
+  assert.equal((await check(partial)).tournament.problem, "score");
+  await assert.rejects(send({ ...partial, match }), status(422));
+  await client.query("UPDATE tournaments.tournaments SET approved_ops_id='approved-ops-2025' WHERE id=$1", [cup.id]);
+  assert.equal((await check(fitting())).tournament.problem, "pack");
+  await client.query("UPDATE tournaments.tournaments SET approved_ops_id='approved-ops-2026', venue_mode='irl' WHERE id=$1", [cup.id]);
+  assert.equal((await check(fitting())).tournament, null);
+  await client.query("DELETE FROM tournaments.steam_links WHERE user_id=$1", [beta.id]);
+  await assert.rejects(send(fitting({ match })), error => error.status === 409 && /link Steam/.test(error.message));
+  assert.equal((await cup.reload()).status, "active");
+  await assert.rejects(send(fitting({ match: { type: "games", id: 1 } })), status(400));
+});
+
+test("of two running matches the one with the same kill teams is offered", async () => {
+  await link(alpha, RED); await link(beta, BLUE);
+  const cup = await tournament();
+  await tournament({ factions: ["Kasrkin", "Kommandos"] });
+  assert.equal((await check(sent())).tournament.id, cup.match.id);
+});
+
+test("a tied elimination match uses the tiebreakers the table knows and asks for the rest on the site", async () => {
+  await link(alpha, RED); await link(beta, BLUE);
+  const cup = await tournament({ format: "single_elimination", singleEliminationSize: 8 }), match = { type: "tournament_match", id: cup.match.id };
+  const side = (steamId, team, crit, tac, kill, primary, tacOp) => ({ steamId, name: "", team, crit, tac, kill, primary, tacOp });
+  const equal = sent({ match, red: side(RED, "Navy Breachers", 2, 2, 2, "crit", "Sabotage"), blue: side(BLUE, "Kommandos", 2, 2, 2, "tac", "Flare Signal") });
+  await assert.rejects(send(equal), error => error.status === 409 && /tiebreakers/.test(error.message));
+  await send({ ...equal, red: side(RED, "Navy Breachers", 4, 1, 2, "crit", "Sabotage"), blue: side(BLUE, "Kommandos", 2, 4, 2, "crit", "Flare Signal") });
+  const saved = await cup.reload();
+  assert.deepEqual([saved.status, saved.result.tiebreakers.decidedBy], ["completed", "primary"]);
+});
+
+test("a result waiting on the site is replaced by the one agreed at the table, whoever entered it", async () => {
+  await link(alpha, RED); await link(beta, BLUE);
+  const cup = await tournament({ requireResultConfirmation: true });
+  const row = kill => ({ crit: 1, tac: 1, kill, primary: "crit" });
+  await tx(() => require("../../src/api/tournaments").submitResult({ client, user: beta, params: { id: String(cup.id), matchId: String(cup.match.id) },
+    body: { scores: { [alpha.id]: row(1), [beta.id]: row(5) } } }));
+  await send(sent({ match: { type: "tournament_match", id: cup.match.id } }));
+  const saved = await cup.reload();
+  assert.deepEqual([saved.status, saved.result.scores[alpha.id].total], ["completed", 18]);
+});
+
+test("a result goes to the players' own game of a team tournament and counts for the team match", async () => {
+  await link(alpha, RED); await link(beta, BLUE);
+  const tournaments = require("../../src/api/tournaments"), teams = require("../../src/api/team-tournaments");
+  const root = await users.insert(client, { name: "Team root", passwordHash: "test-only", registerNickname: "", telegramContact: "", rating: 1000, isAdmin: true });
+  const { tournament: cup } = (await tx(() => tournaments.createAdmin({ client, user: root, body: { name: "Table Team Cup", tacOpChoice: false,
+    description: "A test tournament with enough public data to publish.", gameSystem: "Warhammer 40k Kill Team", startsAt: "2026-08-10T10:00:00.000Z",
+    rulesSummary: "Approved Ops result payload. Win 3, draw 1, loss 0.", rulesLink: "https://example.com/rules.pdf", format: "swiss", swissRoundCount: 1,
+    participantMode: "team", teamSize: 3, pairingType: "shield_sword", captainPairingEnabled: false, venueMode: "tts", requireResultConfirmation: true } }))).body;
+  const params = { id: String(cup.id) };
+  await tx(() => tournaments.publishAdmin({ client, user: root, params, body: { status: "registration_open" } }));
+  const rosters = [];
+  for (const [index, leader] of [alpha, beta, await user("Third"), await user("Fourth")].entries()) {
+    const { team } = (await tx(() => require("../../src/api/player-teams").create({ client, user: leader, body: { name: "Table team " + index } }))).body;
+    const faction = index ? "Kommandos" : "Navy Breachers", proxy = { proxy: true, userId: null, faction: "" };
+    rosters.push((await tx(() => teams.registerRoster({ client, user: root, params, body: { teamId: team.id, captainUserId: leader.id,
+      members: [{ userId: leader.id, faction }, proxy, proxy] } }))).body.roster);
+  }
+  await tx(() => tournaments.closeRegistration({ client, user: root, params }));
+  await tx(() => tournaments.generateNextRoundAdmin({ client, user: root, params, body: {
+    tables: ["Volkus", "Gallowdark", "Tomb World"].map((killzone, index) => ({ killzone, deployment: index + 1 })),
+    matchups: [{ rosterAId: rosters[0].id, rosterBId: rosters[1].id }, { rosterAId: rosters[2].id, rosterBId: rosters[3].id }] } }));
+  const started = await tx(() => tournaments.startAdmin({ client, user: root, params }));
+  const match = started.teamMatches.find(item => [item.rosterA, item.rosterB].some(roster => roster.captainUserId === alpha.id));
+  assert.ok([match.rosterA, match.rosterB].some(roster => roster.captainUserId === beta.id));
+  assert.equal((await check(sent())).tournament, null);
+  const paired = await tx(() => teams.manualPairings({ client, user: root, params: { ...params, matchId: String(match.id) },
+    body: { pairings: match.rosterA.members.map((member, index) => ({ rosterAMemberId: member.id, rosterBMemberId: match.rosterB.members[index].id,
+      tableId: match.tableIds[index], mission: match.missions[index].critOp })) } }));
+  const own = paired.teamMatch.games.find(item => item.game.playerIds.includes(alpha.id));
+  const found = (await check(sent())).tournament;
+  assert.deepEqual([found.type, found.id, found.name, found.problem], ["team_match_game", own.gameId, "Table Team Cup", null]);
+  await send(sent({ match: { type: found.type, id: found.id } }));
+  const saved = await games.findById(client, own.gameId);
+  assert.deepEqual([saved.status, saved.result.scores[alpha.id].total, saved.result.scores[beta.id].total], ["completed", 18, 8]);
+  assert.deepEqual([(await history(alpha)).total, (await history(alpha)).games[0].teamGame], [1, true]);
+  assert.equal((await check(sent())).tournament, null);
+});
+
+test("choices revealed on the site before the game must match the ones on the table", async () => {
+  await link(alpha, RED); await link(beta, BLUE);
+  const cup = await tournament({ approvedOpsId: "approved-ops-2026", tacOpChoice: true }), match = { type: "tournament_match", id: cup.match.id };
+  await assert.rejects(send(sent({ match })), error => error.status === 409 && /Reveal/.test(error.message));
+  const choose = (red, blue) => client.query(`INSERT INTO tournaments.game_pre_match(game_id, choices, revealed) VALUES($1, $2, TRUE)
+    ON CONFLICT (game_id) DO UPDATE SET choices = EXCLUDED.choices`, [cup.match.game_id, JSON.stringify({
+    [alpha.id]: { faction: "Navy Breachers", tacOp: "Sabotage", primary: red, passed: false },
+    [beta.id]: { faction: "Kommandos", tacOp: blue, primary: "kill", passed: false } })]);
+  for (const [primary, tacOp] of [["tac", "Flare Signal"], ["crit", "Trophies"]]) {
+    await choose(primary, tacOp);
+    await assert.rejects(send(sent({ match })), error => error.status === 409 && /revealed another/.test(error.message));
+    assert.equal((await cup.reload()).status, "active");
+  }
+  await choose("crit", "Flare Signal");
+  await send(sent({ match }));
+  assert.equal((await cup.reload()).status, "completed");
 });
 
 test("a one-time code links Steam, the latest code wins, and a code works once", async () => {
@@ -170,7 +338,7 @@ test("a one-time code links Steam, the latest code wins, and a code works once",
   assert.match(first, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
   assert.deepEqual((await claim(first.toLowerCase().replace("-", " "), RED)).body, { linked: true, account: "Alpha" });
   assert.equal((await claim(first, RED)).status, 404);
-  assert.equal((await list(alpha)).games.length, 1); assert.ok(await notices(alpha) > 0);
+  assert.equal((await list(alpha)).waiting.length, 1);
   await claim(await code(beta), RED);
   assert.equal((await api.steamStatus({ client, user: alpha })).body.link, null);
   assert.equal((await api.steamStatus({ client, user: beta })).body.link.steamId, RED);
@@ -194,8 +362,6 @@ test("the open endpoint refuses malformed and excessive requests", async () => {
 test("the history of a player survives the deletion of the opponent's account", async () => {
   await link(alpha, RED); await link(beta, BLUE);
   await send(sent());
-  const [{ id }] = (await list(alpha)).games;
-  await act("confirm", alpha, id, 1); await act("confirm", beta, id, 1);
   await client.query("DELETE FROM accounts.users WHERE id=$1", [beta.id]);
   const [entry] = (await history(alpha)).games;
   assert.deepEqual([entry.outcome, entry.own.total, entry.opponent.userId, entry.opponent.name], ["wins", 18, null, "Blue Steam"]);

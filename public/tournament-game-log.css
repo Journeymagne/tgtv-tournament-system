@@ -34,14 +34,10 @@
 .gl-result { display: inline-grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--line-strong); border-radius: 7px; font-size: 14px; font-weight: 900; }
 .gl-result[data-outcome="wins"] { color: var(--good); border-color: currentColor; }
 .gl-result[data-outcome="losses"] { color: var(--danger); border-color: currentColor; }
-.gl-panel [data-gl="pending"]:not(:empty) { margin-bottom: 18px; }
-.gl-pending { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.gl-pending-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.gl-pending :is(.row-title, .row-meta) { display: block; }
-.gl-pending td:first-child { white-space: nowrap; }
-.gl-pending .status-pill { flex: none; white-space: nowrap; }
-.gl-pending :is(p, .field-help) { margin: 0; }
-.gl-pending [data-error]:empty { display: none; }
+.gl-panel [data-gl="waiting"]:not(:empty) { margin-bottom: 18px; }
+.gl-waiting { grid-template-columns: 32px minmax(0, 1fr) minmax(0, 150px) 116px 76px auto; align-items: center; }
+.gl-waiting:hover { border-color: var(--line); background: var(--panel); }
+.gl-waiting [data-error] { grid-column: 1 / -1; margin: 0; }
 .gl-more { display: flex; justify-content: center; margin-top: 14px; }
 
 .gl-table :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
@@ -71,11 +67,16 @@
 .gl-bar i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--accent); }
 
 .gl-dialog { max-height: calc(100dvh - 32px); overflow: auto; font-variant-numeric: tabular-nums; }
-.gl-dialog .gl-table td:first-child { overflow-wrap: normal; white-space: nowrap; }
 .gl-dialog h3 { font-size: 22px; font-weight: 950; }
 .gl-dialog .field { min-width: 0; }
-.gl-dialog .table-wrap + .field-help { margin-top: 10px; }
+.gl-dialog .score-grid + .field-help { margin-top: 10px; }
 .gl-dialog .field + .field-help { margin: -6px 0 14px; }
+.gl-dialog .killzone-review { margin-top: 0; }
+.gl-dialog .score-card h4 .gl-link { min-height: 0; padding: 0; color: inherit; font: inherit; text-transform: inherit; }
+.gl-dialog .review-score-card .row-card { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; min-height: 0; padding: 6px 10px; }
+.gl-dialog .review-lines .row-main { flex: none; }
+.gl-dialog .review-lines .row-actions { width: auto; min-width: 0; flex-wrap: nowrap; }
+.gl-dialog .review-lines .status { height: auto; min-height: 28px; padding: 6px 9px 4px; white-space: normal; }
 .gl-dialog .field textarea { min-height: 88px; }
 .gl-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 16px 0; line-height: 1.4; }
 .gl-facts dt { color: var(--muted); }
@@ -99,6 +100,7 @@ p.gl-error:empty { display: none; }
   .gl-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .gl-columns { grid-template-columns: minmax(0, 1fr); }
   .gl-game { grid-template-columns: 32px minmax(0, 1fr) 116px 70px; }
+  .gl-waiting { grid-template-columns: 32px minmax(0, 1fr) 116px 70px auto; }
   .gl-map { display: none; }
 }
 @container game-log (max-width: 560px) {
@@ -107,6 +109,8 @@ p.gl-error:empty { display: none; }
   .gl-filters[data-tab="history"] .gl-reset { grid-column: auto; grid-row: auto; }
   .gl-filters[data-tab="analytics"] .gl-reset { grid-column: 1 / -1; }
   .gl-game { grid-template-columns: 32px minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px; }
+  .gl-waiting { align-items: start; }
+  .gl-waiting > button { grid-column: 1 / -1; margin-top: 8px; }
   .gl-game .row-title { font-size: 15px; }
   .gl-score { grid-column: 3; grid-row: 1; }
   .gl-panel .kt-metric-strip dd { font-size: 19px; white-space: nowrap; }

@@ -981,7 +981,9 @@ function notificationTitle(item) {
   if (item.type === "studio_comment") return (document.documentElement.lang === "en" ? (item.isReply ? "New reply: " : "New question: ") : (item.isReply ? "Новый ответ: " : "Новый вопрос: ")) + (item.teamName || "");
   if (item.type === "studio_review") return (document.documentElement.lang === "en" ? "New review: " : "Новый обзор: ") + (item.teamName || "");
   if (item.type === "tournament_started") return t("notifications.tournamentStarted.title", { tournament: item.tournament?.name || "" });
-  if (item.type === "table_game") return document.documentElement.lang === "en" ? "Confirm the game from the TTS table" : "Подтвердите игру со стола TTS";
+  if (item.type === "table_game") return item.state === "removed"
+    ? document.documentElement.lang === "en" ? "Your opponent removed the game from the TTS table" : "Соперник удалил игру со стола TTS"
+    : document.documentElement.lang === "en" ? "The game from the TTS table is saved" : "Игра со стола TTS сохранена";
   const unknown = t("notifications.unknownPlayer");
   if (item.type === "game_challenge") {
     return t("notifications.challenge.title", { name: item.actor?.name || unknown });

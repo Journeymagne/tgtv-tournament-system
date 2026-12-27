@@ -8,6 +8,7 @@ const SIDES = ["red", "blue"];
 const OPS = ["crit", "tac", "kill"];
 const OP_NAMES = { crit: "Crit Op", tac: "Tac Op", kill: "Kill Op" };
 const STEAM_ID = /^7656119\d{10}$/;
+const MATCH_TYPES = ["tournament_match", "team_match_game"];
 const KEY = /^[A-Za-z0-9-]{24,80}$/;
 // Names on the table that differ from the ones Companion stores.
 const TEAM_ALIASES = { exoditedragonmasters: "Dragon Masters", imperialnavybreachers: "Navy Breachers", murderwings: "Murderwing" };
@@ -63,8 +64,18 @@ function missing(game) {
   return list;
 }
 
+// The tournament pairing the players chose at the table.
+function pickMatch(value) {
+  if (value == null) return null;
+  if (!object(value) || !MATCH_TYPES.includes(value.type) || !Number.isInteger(value.id) || value.id < 1 || value.id > 2147483647) bad("Invalid tournament match.");
+  return { type: value.type, id: value.id };
+}
+
+function tableKey(value) {
+  return typeof value === "string" && KEY.test(value) ? value : bad("Invalid game key.");
+}
+
 function tablePayload(body) {
-  if (typeof body.key !== "string" || !KEY.test(body.key)) bad("Invalid game key.");
   if (!object(body.red) || !object(body.blue)) bad("Both players are required.");
   const players = Object.fromEntries(SIDES.map(color => [color, { steamId: steamId(body[color].steamId), name: text(body[color].name, 80) }]));
   if (players.red.steamId === players.blue.steamId) bad("Red and Blue must be two different players.");
@@ -78,16 +89,16 @@ function tablePayload(body) {
     layout: killzone && Number.isInteger(body.layout) && validLayout(killzone, body.layout) ? body.layout : null,
     red: side(body.red, pack), blue: side(body.blue, pack)
   };
-  const rated = body.rated === true;
-  if (!force) {
-    const list = missing(game);
-    if (list.length) throw new HttpError(422, "The score is not complete. Missing: " + list.join(", ") + ".");
-  }
+  const match = pickMatch(body.match), rated = !match && body.rated === true;
+  if (match) game.match = match;
+  const gaps = missing(game);
+  if (gaps.length && !force) throw new HttpError(422, "The score is not complete. Missing: " + gaps.join(", ") + ".");
+  if (gaps.length && match) throw new HttpError(422, "A tournament needs the complete score. Missing: " + gaps.join(", ") + ".");
   // Ratings use the scoring of a Companion game, and it needs both Primary Ops.
   if (rated && SIDES.some(color => !game[color].primary)) {
     throw new HttpError(422, "A rated game needs the Primary Op of both players. Fill them in or send it unrated.");
   }
-  return { key: body.key, rated, players, game };
+  return { rated, players, game };
 }
 
 function sideScore(player) {
@@ -111,4 +122,4 @@ function tableResult(game, redKey, blueKey) {
   };
 }
 
-module.exports = { SIDES, tablePayload, tableResult, sideScore, missing, steamId, text };
+module.exports = { SIDES, tableKey, tablePayload, tableResult, sideScore, missing, steamId, text };

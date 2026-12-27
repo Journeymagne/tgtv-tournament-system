@@ -1,6 +1,8 @@
 const LIFETIME = "7 days";
-const FIELDS = `id, status, revision, rated, red_steam_id, blue_steam_id, red_name, blue_name, payload,
-  red_confirmed_by, blue_confirmed_by, sent_at, expires_at`;
+// How long a player can take back a game that is already saved.
+const UNDO = "24 hours";
+const FIELDS = `id, status, revision, rated, tournament, red_steam_id, blue_steam_id, red_name, blue_name, payload,
+  red_user_id, blue_user_id, game_id, sent_at, expires_at, saved_at, COALESCE(saved_at > NOW() - INTERVAL '${UNDO}', FALSE) AS undoable`;
 
 async function link(client, userId) {
   return (await client.query("SELECT steam_id, steam_name, linked_at FROM tournaments.steam_links WHERE user_id = $1", [userId])).rows[0] || null;
@@ -26,26 +28,44 @@ async function insert(client, keyHash, sent) {
     VALUES ($1, $2, $3, $4, $5, $6, $7::JSONB, NOW() + INTERVAL '${LIFETIME}')
     ON CONFLICT (key_hash) DO NOTHING RETURNING ${FIELDS}`, [keyHash, ...values(sent)])).rows[0] || null;
 }
-// Sending the same game again changes nothing. Any difference is a new
-// revision, and both players confirm it anew.
+// A corrected game takes the place of the one sent before with the same key.
 async function replace(client, id, sent) {
   return (await client.query(`UPDATE tournaments.table_games SET rated = $2, red_steam_id = $3, blue_steam_id = $4,
-      red_name = $5, blue_name = $6, payload = $7::JSONB, status = 'pending', revision = revision + 1,
-      red_confirmed_by = NULL, blue_confirmed_by = NULL, sent_at = NOW(), expires_at = NOW() + INTERVAL '${LIFETIME}'
-    WHERE id = $1 AND (status <> 'pending' OR expires_at <= NOW()
-      OR (rated, red_steam_id, blue_steam_id, payload) IS DISTINCT FROM ($2::BOOLEAN, $3::TEXT, $4::TEXT, $7::JSONB))
-    RETURNING ${FIELDS}`, [id, ...values(sent)])).rows[0] || null;
+      red_name = $5, blue_name = $6, payload = $7::JSONB, status = 'pending', revision = revision + 1, tournament = FALSE,
+      red_user_id = NULL, blue_user_id = NULL, red_key = NULL, blue_key = NULL, result = NULL, game_id = NULL, saved_at = NULL,
+      sent_at = NOW(), expires_at = NOW() + INTERVAL '${LIFETIME}'
+    WHERE id = $1 RETURNING ${FIELDS}`, [id, ...values(sent)])).rows[0];
 }
-async function confirmSide(client, id, color, userId) {
-  const column = color === "red" ? "red_confirmed_by" : "blue_confirmed_by";
-  return (await client.query(`UPDATE tournaments.table_games SET ${column} = $2 WHERE id = $1 RETURNING ${FIELDS}`, [id, userId])).rows[0];
-}
-async function finish(client, id, { redKey, blueKey, result, gameId }) {
-  await client.query(`UPDATE tournaments.table_games SET status = 'confirmed', red_key = $2, blue_key = $3, result = $4::JSONB, game_id = $5
-    WHERE id = $1`, [id, redKey, blueKey, JSON.stringify(result), gameId]);
+async function finish(client, id, { redId, blueId, result, gameId, tournament }) {
+  return (await client.query(`UPDATE tournaments.table_games SET status = 'confirmed', red_user_id = $2, blue_user_id = $3, red_key = $2, blue_key = $3,
+      result = $4::JSONB, game_id = $5, tournament = $6, saved_at = NOW()
+    WHERE id = $1 RETURNING ${FIELDS}`, [id, redId, blueId, JSON.stringify(result), gameId, tournament])).rows[0];
 }
 async function reject(client, id) {
-  await client.query("UPDATE tournaments.table_games SET status = 'rejected', red_confirmed_by = NULL, blue_confirmed_by = NULL WHERE id = $1", [id]);
+  await client.query("UPDATE tournaments.table_games SET status = 'rejected' WHERE id = $1", [id]);
+}
+async function undoableFor(client, userId) {
+  return (await client.query(`SELECT ${FIELDS} FROM tournaments.table_games WHERE status = 'confirmed' AND NOT tournament
+    AND saved_at > NOW() - INTERVAL '${UNDO}' AND (red_user_id = $1 OR blue_user_id = $1)`, [userId])).rows;
+}
+// Running Tabletop Simulator matches of exactly these two accounts, newest first.
+async function openMatches(client, redId, blueId) {
+  const player = side => `CASE WHEN m.participant_snapshots ? m.participant_${side}_id::TEXT
+    THEN (m.participant_snapshots->(m.participant_${side}_id::TEXT)->>'userId')::INT ELSE ${side}.user_id END`;
+  return (await client.query(`SELECT * FROM (
+      SELECT 'tournament_match' AS type, m.id, m.tournament_id, m.round_number, m.created_at
+      FROM tournaments.tournament_matches m JOIN tournaments.tournaments t ON t.id = m.tournament_id
+      JOIN tournaments.tournament_participants a ON a.id = m.participant_a_id
+      JOIN tournaments.tournament_participants b ON b.id = m.participant_b_id
+      WHERE t.status = 'in_progress' AND t.venue_mode = 'tts' AND m.status IN ('active', 'pending_confirmation')
+        AND ARRAY[${player("a")}, ${player("b")}] IN (ARRAY[$1::INT, $2::INT], ARRAY[$2::INT, $1::INT])
+      UNION ALL
+      SELECT 'team_match_game', g.id, t.id, m.round_number, g.created_at
+      FROM tournaments.games g JOIN tournaments.tournament_team_match_games l ON l.game_id = g.id
+      JOIN tournaments.tournament_team_matches m ON m.id = l.team_match_id JOIN tournaments.tournaments t ON t.id = m.tournament_id
+      WHERE t.status = 'in_progress' AND t.venue_mode = 'tts' AND m.phase = 'in_progress' AND g.status IN ('open', 'pending_confirmation')
+        AND g.player_ids @> ARRAY[$1::INT, $2::INT]
+    ) found ORDER BY created_at DESC, id DESC LIMIT 10`, [redId, blueId])).rows;
 }
 async function pendingFor(client, steamId) {
   return (await client.query(`SELECT ${FIELDS},
@@ -72,4 +92,4 @@ async function removeLink(client, userId) {
   await client.query("DELETE FROM tournaments.steam_links WHERE user_id = $1", [userId]);
   await client.query("DELETE FROM tournaments.steam_link_codes WHERE user_id = $1", [userId]);
 }
-module.exports = { saveCode, useCode, saveLink, removeLink, link, linkedUsers, findByKey, lock, pendingCount, insert, replace, confirmSide, finish, reject, pendingFor };
+module.exports = { saveCode, useCode, saveLink, removeLink, link, linkedUsers, findByKey, lock, pendingCount, insert, replace, finish, reject, undoableFor, openMatches, pendingFor };
