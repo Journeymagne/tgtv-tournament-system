@@ -37,9 +37,12 @@ const TOURNAMENT_COLUMNS = `
 const COMPACT_TOURNAMENT_COLUMNS = TOURNAMENT_COLUMNS.split(',').map(column => column.trim())
   .filter(column => column && !['logo_data', 'description', 'rules_summary', 'rules_link', 'final_results', 'round_draft'].includes(column)).join(', ');
 
+// Historical winner repairs also read entrants on schemas before proxy_seat_id.
 const TOURNAMENT_PARTICIPANT_COLUMNS = `
   id, tournament_id, user_id, display_name, display_name_key, faction, factions,
-  faction_rules, seed, status, source, paid, is_proxy, joined_at, withdrawn_at, removed_at,
+  faction_rules, seed, status, source, paid, is_proxy,
+  CASE WHEN status = 'removed' THEN (to_jsonb(tournament_participants)->>'proxy_seat_id')::int END AS proxy_seat_id,
+  joined_at, withdrawn_at, removed_at,
   placed_at, updated_at
 `;
 
@@ -222,6 +225,7 @@ function mapTournamentParticipant(row) {
     displayName: row.display_name,
     displayNameKey: row.display_name_key,
     isProxy: Boolean(row.is_proxy),
+    ...(row.proxy_seat_id ? { proxySeatId: row.proxy_seat_id } : {}),
     paid: Boolean(row.paid),
     faction: row.faction || "",
     factions: row.factions?.length ? row.factions : row.faction ? [row.faction] : [],

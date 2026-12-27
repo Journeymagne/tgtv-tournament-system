@@ -23,7 +23,7 @@ const { attachTournamentGameDetails } = require("./tournament-game-details");
 const { buildTournamentPreview } = require("../domain/tournaments/preview");
 const { normalizeRoundDeadline, roundDeadlinePatch } = require("../domain/tournaments/round-deadline");
 const { buildStandings } = require("../domain/tournaments/standings");
-const { matchParticipant, participantResultKey, winnerParticipantIdFromResult, assertMatchWinner, tournamentResultSnapshot } = require("../domain/tournaments/results");
+const { matchParticipant, participantIdentity, participantResultKey, winnerParticipantIdFromResult, assertMatchWinner, tournamentResultSnapshot } = require("../domain/tournaments/results");
 const { parseKillzone } = require("../domain/scoring");
 const { applyTournamentElo } = require("./tournament-elo");
 const { registrationCatalog, hasRegisteredCustomTeams } = require("../db/repositories/approved-kill-teams");
@@ -700,7 +700,8 @@ async function assertParticipantCapacityAllowed(client, tournament, additionalCo
     const quotas = require('../resources/quotas'), limits = await quotas.limits(client, tournament.ownerUserId);
     // Withdrawn/removed entries retain history and still consume storage.
     // Repeated removal must not make unlimited fresh participant rows possible.
-    quotas.check('tournamentParticipants', limits.tournamentParticipants, participants.length, participants.length + additionalCount);
+    const seats = participants.filter(participant => !participant.proxySeatId).length;
+    quotas.check('tournamentParticipants', limits.tournamentParticipants, seats, seats + additionalCount);
   }
   if (tournament.registrationLimit && registeredCount + additionalCount > tournament.registrationLimit) {
     throw new HttpError(409, "Registration limit reached");
@@ -730,6 +731,9 @@ async function createParticipant(client, tournament, user, body, source, capacit
     allowEmpty: source !== "self_join", approved: await registrationCatalog(client, tournament, [body])
   });
   const displayName = normalizeParticipantName(body.displayName || body.name || linkedUser?.name);
+  if (await participantsRepo.findProxyOwner(client, tournament.id, linkedUser?.id, participantNameKey(displayName))) {
+    throw new HttpError(409, "Return this player through their proxy");
+  }
   const status = round ? PARTICIPANT_STATUSES.PENDING_PLACEMENT : PARTICIPANT_STATUSES.JOINED;
   const seed = (await participantsRepo.maxSeed(client, tournament.id)) + 1;
   let participant;
@@ -882,7 +886,9 @@ async function updateParticipant({ client, user, params, body }) {
   if (Object.hasOwn(body, "userId") || Object.hasOwn(body, "proxy")) {
     const updated = await require("./tournament-participant-replacement").replaceParticipant(
       client, tournament, participant, user, body);
-    if (updated.userId !== participant.userId) await swapRounds.supersedeSelections(client, tournament, participant.id, null);
+    if (updated.userId !== participant.userId || updated.isProxy !== participant.isProxy) {
+      await swapRounds.supersedeSelections(client, tournament, participant.id, null);
+    }
     await clearPreparedRounds(client, tournament);
     await audit(client, tournament, user, "participant_replace", {
       entityType: "participant", entityId: participant.id, before: participant, after: updated,
@@ -890,6 +896,7 @@ async function updateParticipant({ client, user, params, body }) {
     });
     return { participant: updated };
   }
+  if (participant.isProxy || participant.proxySeatId) throw new HttpError(409, "This registration is held by a proxy");
   if (Object.prototype.hasOwnProperty.call(body, "displayName")) {
     if (tournament.status === TOURNAMENT_STATUSES.IN_PROGRESS) {
       throw new HttpError(409, "Participant names are locked after start");
@@ -897,6 +904,9 @@ async function updateParticipant({ client, user, params, body }) {
     const displayName = normalizeParticipantName(body.displayName);
     patch.displayName = displayName;
     patch.displayNameKey = participantNameKey(displayName);
+    if (await participantsRepo.findProxyOwner(client, tournament.id, null, patch.displayNameKey)) {
+      throw new HttpError(409, "Return this player through their proxy");
+    }
   }
   if (Object.hasOwn(body, "faction") || Object.hasOwn(body, "factions")) {
     patch.factions = normalizeFactions(body, tournament, {
@@ -1028,7 +1038,13 @@ async function removeParticipant({ client, user, params, body = {} }) {
     throw new HttpError(404, "Participant not found");
   }
   if (!isListedParticipant(participant)) throw new HttpError(409, "Participant has already left the tournament");
+  const identity = body.expectedIdentity;
+  if (identity && (identity.userId !== participant.userId || identity.displayName !== participant.displayName ||
+      identity.isProxy !== Boolean(participant.isProxy))) {
+    throw new HttpError(409, "Participant changed. Refresh the participant list before removing them");
+  }
   const changedMatches = [];
+  let related = [];
   if (tournament.status === TOURNAMENT_STATUSES.IN_PROGRESS) {
     const matches = await matchesRepo.listByTournament(client, tournament.id);
     if (tournament.participantMode === "team" || (tournament.format !== TOURNAMENT_FORMATS.SWISS && (
@@ -1037,22 +1053,29 @@ async function removeParticipant({ client, user, params, body = {} }) {
     ))) {
       throw new HttpError(409, "Participants with generated matches cannot be removed after start");
     }
-    const identity = body.expectedIdentity;
-    if ((identity || participantHasGeneratedMatch(participant.id, matches)) &&
-        (!identity || identity.userId !== participant.userId || identity.displayName !== participant.displayName ||
-         identity.isProxy !== Boolean(participant.isProxy))) {
+    if (!identity && participantHasGeneratedMatch(participant.id, matches)) {
       throw new HttpError(409, "Participant changed. Refresh the participant list before removing them");
     }
-    const related = matches.filter(match => matchParticipantIds(match).includes(participant.id) &&
+    related = matches.filter(match => matchParticipantIds(match).includes(participant.id) &&
       match.status !== MATCH_STATUSES.COMPLETED);
     const latest = (await roundsRepo.listByTournament(client, tournament.id)).at(-1);
     if (related.some(match => match.roundId !== latest?.id)) {
       throw new HttpError(409, "Only pairings in the latest round can be changed");
     }
     await requireUnplayedGames(client, related);
+  }
+  // Deleting a proxy leaves the human removed. Keep the original seat in
+  // unplayed pairings and freeze actual proxy opponents in completed games.
+  if (participant.isProxy) {
+    const owner = (await participantsRepo.lockByTournament(client, tournament.id)).find(p => p.proxySeatId === participant.id);
+    if (owner) await require("./tournament-participant-replacement").replaceParticipant(
+      client, tournament, participant, user, {}, owner.id);
+    await swapRounds.supersedeSelections(client, tournament, participant.id, null);
+  }
+  if (related.length) {
     await gamesRepo.removeBySourceIds(client, "tournament_match", related.map(match => match.id));
-    const removed = new Set(related.length ? (await participantsRepo.listByTournament(client, tournament.id))
-      .filter(p => p.status === PARTICIPANT_STATUSES.REMOVED).map(p => p.id) : []);
+    const removed = new Set((await participantsRepo.listByTournament(client, tournament.id))
+      .filter(p => p.status === PARTICIPANT_STATUSES.REMOVED).map(p => p.id));
     removed.add(participant.id);
     for (const match of related) {
       // Keep both seats until the organizer actually reassigns the pairing.
@@ -1084,16 +1107,29 @@ async function removeParticipant({ client, user, params, body = {} }) {
 async function restoreParticipant({ client, user, params, body = {} }) {
   const tournament = await requireTournament(client, params.id, { forUpdate: true });
   if (!canManageTournament(user, tournament)) throw new HttpError(403, "Tournament access required");
-  if (tournament.format !== TOURNAMENT_FORMATS.SWISS || tournament.participantMode === "team" ||
-      tournament.status !== TOURNAMENT_STATUSES.IN_PROGRESS || tournament.roundDraft) {
-    throw new HttpError(409, "Players can only return to a running individual Swiss tournament");
-  }
+  assertEditableSetup(tournament);
   const id = requirePositiveIntId(params.participantId, 404, "Participant not found");
   const participants = await participantsRepo.lockByTournament(client, tournament.id);
   const player = participants.find(p => p.id === id);
   if (!player) throw new HttpError(404, "Participant not found");
-  if (player.status !== PARTICIPANT_STATUSES.REMOVED || !player.removedAt || body.expectedRemovedAt !== player.removedAt) {
+  if (player.isProxy || player.status !== PARTICIPANT_STATUSES.REMOVED || !player.removedAt || body.expectedRemovedAt !== player.removedAt) {
     throw new HttpError(409, "Removal changed. Refresh the participant list before restoring this player");
+  }
+  if (player.proxySeatId) {
+    const seat = participants.find(p => p.id === player.proxySeatId && p.isProxy);
+    if (!seat) throw new HttpError(409, "Removal changed. Refresh the participant list before restoring this player");
+    const updated = await require("./tournament-participant-replacement").replaceParticipant(
+      client, tournament, seat, user, {}, player.id);
+    await swapRounds.supersedeSelections(client, tournament, seat.id, null);
+    await clearPreparedRounds(client, tournament);
+    await audit(client, tournament, user, "participant_restore", {
+      entityType: "participant", entityId: seat.id, before: seat, after: updated, metadata: { removedId: player.id }
+    });
+    return { participant: updated };
+  }
+  if (tournament.format !== TOURNAMENT_FORMATS.SWISS || tournament.participantMode === "team" ||
+      tournament.status !== TOURNAMENT_STATUSES.IN_PROGRESS || tournament.roundDraft) {
+    throw new HttpError(409, "Players can only return to a running individual Swiss tournament");
   }
   const matches = await matchesRepo.listByTournament(client, tournament.id);
   if (!player.placedAt && !participantHasGeneratedMatch(id, matches)) {
@@ -1101,7 +1137,8 @@ async function restoreParticipant({ client, user, params, body = {} }) {
   }
   const listed = participants.filter(isListedParticipant);
   if (tournament.registrationLimit && listed.length >= tournament.registrationLimit) throw new HttpError(409, "Registration limit reached");
-  if (listed.some(p => p.displayNameKey === player.displayNameKey || (player.userId && p.userId === player.userId))) {
+  if (participants.some(p => (isListedParticipant(p) || p.proxySeatId) &&
+      (p.displayNameKey === player.displayNameKey || (player.userId && p.userId === player.userId)))) {
     throw new HttpError(409, "Player or display name already participates in this tournament");
   }
   const seed = listed.some(p => p.seed === player.seed) ? Math.max(...listed.map(p => p.seed)) + 1 : player.seed;
@@ -2172,9 +2209,9 @@ async function publishFinalStandingsAdmin({ client, user, params, body, requireS
     return finalResultFromStanding(row, manualOrder ? index + 1 : row.rank);
   });
 
-  for (const row of standings) {
-    if (["active", "pending_placement"].includes(row.participant.status)) {
-      await participantsRepo.update(client, row.participant.id, {
+  for (const participant of participants) {
+    if (["active", "pending_placement"].includes(participant.status)) {
+      await participantsRepo.update(client, participant.id, {
         status: PARTICIPANT_STATUSES.FINISHED
       });
     }
@@ -2612,7 +2649,7 @@ async function carryResultFactions(client, tournament, match, participants, side
   for (const side of sides) {
     const current = participantById(participants, side.id);
     // A submitted game may still belong to the previous occupant of this seat.
-    if (!current || current.userId !== side.userId || participantResultKey(current) !== participantResultKey(side) ||
+    if (!current || current.isProxy || current.userId !== side.userId || participantResultKey(current) !== participantResultKey(side) ||
         (!current.userId && current.displayName !== side.displayName)) continue;
     const faction = playedSingleFaction(tournament, result, current);
     if (!faction || current.faction === faction) continue;
@@ -2660,6 +2697,10 @@ async function completeMatch(
 
   const completed = await matchesRepo.update(client, match.id, {
     status: MATCH_STATUSES.COMPLETED,
+    // A proxy can disappear between rounds. Freeze both names with the score.
+    ...(participantA.isProxy || participantB.isProxy ? { participantSnapshots: {
+      [participantA.id]: participantIdentity(participantA), [participantB.id]: participantIdentity(participantB)
+    } } : {}),
     pendingResult: null,
     result: tournamentResultSnapshot(finalResult, [participantA, participantB]),
     matchPoints: matchPointsFor(match, winnerParticipantId),

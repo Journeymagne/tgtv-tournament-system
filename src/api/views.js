@@ -197,6 +197,7 @@ function tournamentParticipantView(participant, people = []) {
     user: user ? publicUser(user) : null,
     displayName: participant.displayName,
     isProxy: Boolean(participant.isProxy),
+    ...(participant.proxySeatId ? { proxySeatId: participant.proxySeatId } : {}),
     faction: participant.faction || "",
     factions: participant.factions || (participant.faction ? [participant.faction] : []),
     factionRules: participant.factionRules || "",
@@ -373,7 +374,7 @@ function tournamentDetailView({
   const hideFactions = tournamentFactionsHidden(rounds) && !viewer.canAdmin;
   const participantView = (participant) => {
     const view = tournamentParticipantView(participant, people);
-    if (viewer.canAdmin) view.paid = Boolean(participant.paid);
+    if (viewer.canAdmin && !participant.isProxy) view.paid = Boolean(participant.paid);
     if (hideFactions && participant.id !== viewer.participantId) {
       return { ...view, faction: "", factions: [], factionRules: "", factionHidden: true };
     }
@@ -393,7 +394,7 @@ function tournamentDetailView({
       ...(viewer.canAdmin && tournament.roundDraft ? { roundDraft: { roundNumber: tournament.roundDraft.roundNumber } } : {}) },
     participants: participantViews,
     removedParticipants: standings.filter(row => row.participant.status === "removed")
-      .map(row => participantById.get(row.participant.id)),
+      .map(row => ({ ...participantById.get(row.participant.id), seed: row.participant.seed })),
     tables: tableViews,
     rounds: rounds.map((round) => tournamentRoundView(round, matchesWithTables, participantById, tournament)),
     tournamentGames,

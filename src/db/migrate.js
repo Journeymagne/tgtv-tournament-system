@@ -230,7 +230,8 @@ const MIGRATIONS = [
   require("./migrations/231_studio_publications_release_notes"),
   require("./migrations/232_swiss_double_forfeit"),
   require("./migrations/233_swiss_return_release_notes"),
-  require("./migrations/234_round_mission_release_notes")
+  require("./migrations/234_round_mission_release_notes"),
+  require("./migrations/236_individual_proxy_seats")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `

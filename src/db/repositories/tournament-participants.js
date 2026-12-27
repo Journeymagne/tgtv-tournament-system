@@ -85,6 +85,14 @@ async function findByTournamentUser(client, tournamentId, userId, options = {}) 
   return mapTournamentParticipant(rows[0]);
 }
 
+async function findProxyOwner(client, tournamentId, userId, nameKey) {
+  const { rows } = await client.query(
+    `SELECT id FROM tournament_participants
+     WHERE tournament_id = $1 AND proxy_seat_id IS NOT NULL
+       AND (user_id = $2 OR display_name_key = $3) LIMIT 1`, [tournamentId, userId, nameKey]);
+  return rows[0];
+}
+
 async function lockById(client, id) {
   const { rows } = await client.query(
     `SELECT ${COLUMNS} FROM tournament_participants WHERE id = $1 FOR UPDATE`,
@@ -112,8 +120,7 @@ async function update(client, id, patch, { clearRegistrationAnswers = false } = 
     values.push(patch[field] === undefined ? null : patch[field]);
     assignments.push(`${column} = $${values.length}`);
   }
-  // The seat ID survives player replacement. The original entrant's private
-  // registration answers belong only to that entrant.
+  // Registration answers belong to the person, not to the competitive seat.
   if (clearRegistrationAnswers) assignments.push("registration_answers = '[]'::jsonb");
   if (!assignments.length) {
     const locked = await lockById(client, id);
@@ -128,6 +135,33 @@ async function update(client, id, patch, { clearRegistrationAnswers = false } = 
     values
   );
   return mapTournamentParticipant(rows[0]);
+}
+
+// Matches always reference the competitive seat. Keep the displaced person's
+// registration separately for as long as a proxy occupies that seat.
+async function saveProxyOwner(client, seatId) {
+  const { rows } = await client.query(
+    `INSERT INTO tournament_participants
+      (tournament_id, proxy_seat_id, user_id, display_name, display_name_key, faction, factions,
+       faction_rules, seed, status, source, paid, joined_at, placed_at, removed_at, registration_answers)
+     SELECT tournament_id, id, user_id, display_name, display_name_key, faction, factions,
+       faction_rules, seed, 'removed', source, paid, joined_at, placed_at, NOW(), registration_answers
+     FROM tournament_participants WHERE id = $1 AND NOT is_proxy
+     RETURNING ${COLUMNS}`, [seatId]);
+  return mapTournamentParticipant(rows[0]);
+}
+
+async function releaseProxyOwner(client, owner, returning) {
+  if (returning) {
+    await client.query(
+      `UPDATE tournament_participants seat
+       SET registration_answers = original.registration_answers, paid = original.paid,
+           source = original.source, joined_at = original.joined_at
+       FROM tournament_participants original
+       WHERE original.id = $1 AND original.proxy_seat_id = seat.id AND seat.is_proxy`, [owner.id]);
+  }
+  await client.query("DELETE FROM tournament_participants WHERE id = $1 AND proxy_seat_id = $2",
+    [owner.id, owner.proxySeatId]);
 }
 
 async function setAllCompetitiveStatus(client, tournamentId, status) {
@@ -147,8 +181,11 @@ module.exports = {
   insert,
   listByTournament,
   findByTournamentUser,
+  findProxyOwner,
   lockById,
   lockByTournament,
+  saveProxyOwner,
+  releaseProxyOwner,
   update,
   setAllCompetitiveStatus,
   maxSeed

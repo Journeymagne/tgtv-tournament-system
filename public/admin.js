@@ -1165,9 +1165,11 @@ function adminTournamentParticipantsContent(data) {
   const readOnly = ["completed", "cancelled"].includes(tournament.status);
   const seedLocked = readOnly || tournament.status === "in_progress";
   const rows = listedTournamentParticipants(participants);
+  const owners = new Map(data.removedParticipants?.filter(p => p.proxySeatId).map(p => [p.proxySeatId, p]));
   if (data.removedParticipants?.length) {
     rows.push(...data.removedParticipants);
-    rows.sort((a, b) => a.seed - b.seed || a.id - b.id);
+    rows.sort((a, b) => a.seed - b.seed || (a.proxySeatId || a.id) - (b.proxySeatId || b.id) ||
+      Number(Boolean(b.proxySeatId)) - Number(Boolean(a.proxySeatId)));
   }
   const canSeed = !seedLocked && rows.some(p => ["joined", "active"].includes(p.status));
   return `
@@ -1210,7 +1212,7 @@ function adminTournamentParticipantsContent(data) {
           <span class="participant-fee">${t("admin.players.fee")}</span>
           <span class="participant-state">${t("admin.players.status")}</span>
         </div>
-        ${rows.map(p => adminTournamentParticipantAdminRow(p, canSeed)).join("")}
+        ${rows.map(p => adminTournamentParticipantAdminRow(p, canSeed, owners.get(p.id), !p.isProxy || participantMenuOptions(p, data).length > 0)).join("")}
       </div>` : `<div class="empty">${t("tournaments.participants.empty")}</div>`}
       ${canSeed ? `<div class="row-actions">
         <button class="small-button" data-admin-tournament-regenerate-seeds>${t("admin.tournament.participants.regenerateSeeds")}</button>
@@ -1255,13 +1257,14 @@ function participantFee(paid) {
   return `${participantIcon(paid ? "paid" : "unpaid")}${t(paid ? "admin.players.paid" : "admin.players.unpaid")}`;
 }
 
-function adminTournamentParticipantAdminRow(player, canSeed) {
+function adminTournamentParticipantAdminRow(player, canSeed, owner, hasActions = true) {
   const removed = player.status === "removed";
   const state = removed ? "removed" : ["active", "joined"].includes(player.status) ? "active" : "other";
   const status = escapeHtml(tournamentParticipantStatusLabel(player.status));
   const name = tournamentParticipantProfileLink(player);
   const team = escapeHtml(tournamentFactionsLabel(player));
-  const contact = participantContactMarkup(player.user, false);
+  const proxyFor = owner && escapeHtml(t("admin.players.proxyFor", { name: owner.displayName }));
+  const contact = proxyFor || participantContactMarkup(player.user, false);
   const label = escapeHtml(t("admin.players.actions", { name: player.displayName }));
   return `<div class="participant-line participant-admin-row is-${state}" role="group" aria-label="${escapeHtml(player.displayName)}, ${status}">
     ${canSeed && ["joined", "active"].includes(player.status)
@@ -1270,28 +1273,42 @@ function adminTournamentParticipantAdminRow(player, canSeed) {
     <div class="participant-identity">
       <div class="participant-name">${removed ? `<s>${name}</s>` : name}</div>
       ${contact ? `<span class="participant-contact">${contact}</span>` : ""}
-      <span class="participant-compact-team">${team}</span>
+      <span class="participant-compact-team">${proxyFor || team}</span>
     </div>
     <span class="participant-team">${team}</span>
-    <span class="participant-fee" role="status">${participantFee(player.paid)}</span>
+    <span class="participant-fee" role="status">${player.isProxy ? "—" : participantFee(player.paid)}</span>
     <span class="participant-state">${status}</span>
-    <button type="button" class="participant-more" aria-label="${label}" aria-haspopup="dialog"
-      aria-expanded="false" data-participant-menu="${player.id}">${participantIcon("more")}</button>
+    ${hasActions ? `<button type="button" class="participant-more" aria-label="${label}" aria-haspopup="dialog"
+      aria-expanded="false" data-participant-menu="${player.id}">${participantIcon("more")}</button>` : ""}
   </div>`;
 }
 
 function participantMenuOptions(player, data) {
   const { tournament } = data;
   const removed = player.status === "removed";
-  const edit = !removed && !["completed", "cancelled"].includes(tournament.status);
+  const readOnly = ["completed", "cancelled"].includes(tournament.status);
+  const edit = !removed && !readOnly;
   const actions = [];
+  if (player.isProxy) {
+    if (edit && !["eliminated", "finished"].includes(player.status) && !participantResultPending(data, player.id)) {
+      actions.push("account");
+      if (data.removedParticipants?.some(p => p.proxySeatId === player.id)) actions.push("restore");
+      if (canRemoveTournamentParticipant(data, player)) actions.push("remove");
+    }
+    return actions;
+  }
   if (!removed) actions.push(player.paid ? "unpay" : "pay");
   if (tournament.viewer?.canAdmin !== false && canManageTournamentUi(tournament)) actions.push("contacts");
   if (edit) {
     actions.push("team");
     if (!["eliminated", "finished"].includes(player.status)) actions.push("swap");
   }
-  if (removed && tournament.status === "in_progress" && tournament.format === "swiss" && !tournament.roundDraft) {
+  if (player.proxySeatId) {
+    const seat = data.participants?.find(p => p.id === player.proxySeatId && p.isProxy);
+    if (!readOnly && seat && !["eliminated", "finished"].includes(seat.status) && !participantResultPending(data, seat.id)) {
+      actions.push("restore");
+    }
+  } else if (removed && tournament.status === "in_progress" && tournament.format === "swiss" && !tournament.roundDraft) {
     actions.push("restore");
   } else if (canRemoveTournamentParticipant(data, player)) {
     actions.push("remove");
@@ -1299,18 +1316,21 @@ function participantMenuOptions(player, data) {
   return actions;
 }
 
-function participantAction(action, icon, key, next = false) {
+function participantAction(action, icon, key, next = false, params) {
   return `<button type="button" class="participant-action" data-player-action="${action}">
-    ${participantIcon(icon)}<span>${t(key)}</span>${next ? participantIcon("right") : ""}
+    ${participantIcon(icon)}<span>${escapeHtml(t(key, params))}</span>${next ? participantIcon("right") : ""}
   </button>`;
 }
 
 function participantActionsMarkup(player, data) {
+  const owner = player.isProxy && data.removedParticipants?.find(p => p.proxySeatId === player.id);
   const keys = {
     pay: ["card", "admin.players.pay"], unpay: ["card", "admin.players.unpay"],
     contacts: ["form", "admin.players.contacts", true], team: ["team", "admin.players.changeTeam", true],
-    swap: ["swap", "admin.players.swap", true], restore: ["restore", "admin.players.restore"],
-    remove: ["remove", data.tournament.status === "in_progress" ? "admin.players.remove" : "admin.tournament.participants.remove"]
+    swap: ["swap", "admin.players.swap", true], account: ["user", "admin.players.replaceProxy", true],
+    restore: owner ? ["restore", "admin.round.restoreName", false, { name: owner.displayName }] : ["restore", "admin.players.restore"],
+    remove: ["remove", player.isProxy ? "admin.players.deleteProxy" :
+      data.tournament.status === "in_progress" ? "admin.players.remove" : "admin.tournament.participants.remove"]
   };
   return participantMenuOptions(player, data).map(action => participantAction(action, ...keys[action])).join("");
 }
@@ -1354,7 +1374,8 @@ function participantMenuPage(page, player, data) {
         <button type="submit" class="primary-button">${t("common.save")}</button>
       </form>`;
       case "swap": return participantAction("account", "user", "admin.players.account", true) +
-        (player.isProxy ? "" : participantAction("proxy", "proxy", "admin.tournament.participants.replaceProxy", true));
+        (participantResultPending(data, player.id) ? `<p class="muted">${t("admin.players.proxyPending")}</p>` :
+          participantAction("proxy", "proxy", "admin.tournament.participants.replaceProxy"));
       case "account": return participantAccountForm(player, data);
       default: return participantActionsMarkup(player, data);
     }
@@ -2227,9 +2248,13 @@ function openParticipantMenu(trigger, data) {
     const action = button.dataset.playerAction;
     switch (action) {
       case "close": return dialog.close();
-      case "back": return render(dialog.dataset.page === "account" ? "swap" : "home", dialog.dataset.page);
+      case "back": return render(dialog.dataset.page === "account" && !player.isProxy ? "swap" : "home", dialog.dataset.page);
       case "remove": dialog.close(); return removeAdminTournamentParticipant(id);
-      case "restore": dialog.close(); return restoreAdminTournamentParticipant(id);
+      case "restore": {
+        const owner = player.isProxy && data.removedParticipants?.find(p => p.proxySeatId === id);
+        dialog.close();
+        return restoreAdminTournamentParticipant(owner ? owner.id : id);
+      }
       case "pay":
       case "unpay":
         return save(button, async () => {
@@ -3058,14 +3083,19 @@ async function removeAdminTournamentParticipant(participantId) {
   const tournament = detail?.tournament;
   if (!tournament) return;
   const participant = (detail.participants || []).find((item) => item.id === participantId);
+  if (!participant) return;
+  const owner = participant.isProxy && detail.removedParticipants?.find(p => p.proxySeatId === participantId);
   const active = tournament.status === "in_progress" && participant?.status === "active";
   const second = active && detail.rounds?.at(-1)?.matches.some(m => m.status === "not_ready" &&
     [m.participantAId, m.participantBId].includes(participantId) && [m.participantA, m.participantB].some(p => p?.status === "removed"));
-  const prompt = second ? "dialog.admin.removeBoth" : active ? "dialog.admin.removeStartedParticipant" : "dialog.admin.removeParticipant";
-  const message = t(prompt, { name: participant?.displayName || t("dialog.admin.participantFallback") });
-  const confirmLabel = t("admin.tournament.participants.remove");
-  const confirmed = active
-    ? await confirmAction({ message, confirmLabel, note: t("dialog.admin.restoreHint") })
+  const prompt = participant.isProxy ? "dialog.admin.removeParticipant" : second ? "dialog.admin.removeBoth" :
+    active ? "dialog.admin.removeStartedParticipant" : "dialog.admin.removeParticipant";
+  const message = t(prompt, { name: participant.displayName });
+  const confirmLabel = t(participant.isProxy ? "admin.players.deleteProxy" : "admin.tournament.participants.remove");
+  const note = owner ? t(second ? "admin.players.deleteProxyBoth" : "admin.players.deleteProxyNote", { name: owner.displayName }) :
+    active && !participant.isProxy ? t("dialog.admin.restoreHint") : "";
+  const confirmed = note
+    ? await confirmAction({ message, confirmLabel, note })
     : await confirmDelete(message, confirmLabel);
   if (!confirmed) return;
   try {
@@ -3073,7 +3103,9 @@ async function removeAdminTournamentParticipant(participantId) {
       expectedIdentity: { userId: participant.userId, displayName: participant.displayName, isProxy: Boolean(participant.isProxy) }
     } });
     await refreshTournamentParticipantView(tournament);
-    if (active) setMessage(t(result.doubleForfeit ? "tournaments.match.doubleForfeit" : "admin.round.participantRemoved"));
+    if (result.doubleForfeit) setMessage(t("tournaments.match.doubleForfeit"));
+    else if (participant.isProxy) setMessage(t("admin.players.proxyDeleted"));
+    else if (active) setMessage(t("admin.round.participantRemoved"));
   } catch (err) {
     setMessage(err.message, true);
   }
@@ -3084,7 +3116,7 @@ async function restoreAdminTournamentParticipant(participantId) {
   const player = detail?.removedParticipants?.find(item => item.id === participantId);
   if (!player) return;
   const match = detail.rounds?.at(-1)?.matches.find(m => [m.participantAId, m.participantBId].includes(participantId));
-  const note = match?.doubleForfeit ? "dialog.admin.undoDoubleForfeit" :
+  const note = player.proxySeatId ? "admin.players.restoreProxyNote" : match?.doubleForfeit ? "dialog.admin.undoDoubleForfeit" :
     match?.status === "not_ready" ? "dialog.admin.restorePairing" : "dialog.admin.restoreNext";
   if (!await confirmAction({ message: t("dialog.admin.restoreParticipant", { name: player.displayName }),
     note: t(note), confirmLabel: t("admin.round.restore"), danger: false })) return;
@@ -3105,8 +3137,15 @@ async function saveParticipantChanges(dialog, tournament, participantId, body) {
 }
 
 async function changeParticipantAccount(dialog, tournament, participant, userId) {
-  const message = t(userId ? "admin.tournament.participants.replaceConfirm" : "admin.tournament.participants.proxyConfirm");
-  if (!await confirmAction({ message, confirmLabel: t("admin.tournament.participants.replace") })) return;
+  const owner = participant.isProxy && currentTournamentDetail()?.removedParticipants?.find(p => p.proxySeatId === participant.id);
+  const returning = owner && owner.userId === userId;
+  const message = returning ? t("dialog.admin.restoreParticipant", { name: owner.displayName }) :
+    owner ? t("admin.players.replaceProxyConfirm", { name: owner.displayName }) :
+    userId ? t("admin.tournament.participants.replaceConfirm") :
+      t("admin.tournament.participants.proxyConfirm", { name: participant.displayName });
+  const note = returning ? t("admin.players.restoreProxyNote") : !userId ? t("admin.players.proxyNote") : "";
+  const confirmLabel = t(returning ? "admin.round.restore" : "admin.tournament.participants.replace");
+  if (!await confirmAction({ message, confirmLabel, note, danger: !returning })) return;
   await saveParticipantChanges(dialog, tournament, participant.id, {
     ...(userId ? { userId } : { proxy: true }),
     expectedIdentity: { userId: participant.userId, displayName: participant.displayName, isProxy: Boolean(participant.isProxy) }

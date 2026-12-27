@@ -35,17 +35,30 @@ test("individual participant rows keep the seed and identity visible and defer f
   const removed = render({ ...player, status: "removed" }, false);
   assert.match(removed, /<s>Mira &lt;9&gt;<\/s>/);
   assert.doesNotMatch(removed, /<input/);
+  const proxy = render({ id: 9, seed: 12, isProxy: true, status: "active", displayName: "Proxybot 1" }, false, player);
+  assert.match(proxy, /Proxybot 1/);
+  assert.match(proxy, /Mira &lt;9&gt;/);
+  assert.doesNotMatch(proxy, /admin\.players\.(un)?paid|t\.me|<9>/);
 });
 
 test("the participant menu offers only actions allowed by the current round and player state", () => {
   const options = new Function("canManageTournamentUi",
-    `${["tournamentParticipantHasMatch", "canRemoveTournamentParticipant", "participantMenuOptions"].map(sourceOf).join("\n")}
+    `${["tournamentParticipantHasMatch", "participantResultPending", "canRemoveTournamentParticipant", "participantMenuOptions"].map(sourceOf).join("\n")}
       return participantMenuOptions;`
   )(() => true);
   const data = { tournament: { id: 3, status: "in_progress", format: "swiss" }, rounds: [] };
   const player = { id: 8, status: "active", paid: false };
   assert.deepEqual(options(player, data), ["pay", "contacts", "team", "swap", "remove"]);
+  const proxy = { ...player, isProxy: true };
+  const owner = { id: 12, status: "removed", proxySeatId: proxy.id };
+  data.participants = [proxy];
+  assert.deepEqual(options(proxy, data), ["account", "remove"]);
+  data.removedParticipants = [owner];
+  assert.deepEqual(options(proxy, data), ["account", "restore", "remove"]);
+  assert.deepEqual(options(owner, data), ["contacts", "restore"]);
   data.rounds.push({ matches: [{ participantAId: 8, status: "pending_confirmation" }] });
+  assert.deepEqual(options(proxy, data), []);
+  assert.deepEqual(options(owner, data), ["contacts"]);
   assert.deepEqual(options({ ...player, paid: true }, data), ["unpay", "contacts", "team", "swap"]);
   const removed = { ...player, status: "removed" };
   assert.deepEqual(options(removed, data), ["contacts", "restore"]);

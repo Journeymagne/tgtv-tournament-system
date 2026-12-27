@@ -58,11 +58,12 @@ function tournamentExportTable({ tournament, participants = [], rounds = [], mat
   const removedRows = new Set();
   const rows = results.filter(row => row.participant).map((row, index) => {
     const participant = row.participant;
+    const seat = participantById.get(participant.proxySeatId) || participant;
     if (participant.status === "removed") removedRows.add(index);
     return [row.rank, false, participant.displayName || peopleById.get(participant.userId)?.name || "",
       (participant.factions?.length ? participant.factions : [participant.faction].filter(Boolean)).map(display).join(" / "), row.matchPoints,
       ...tiebreakers.map(entry => entry ? row[entry[0]] ?? null : null),
-      ...groups.flatMap(group => roundValues(group.matches.get(participant.id), participant, participantById, tableById))];
+      ...groups.flatMap(group => roundValues(group.matches.get(seat.id), seat, participantById, tableById))];
   });
   return { title: tournament.name || "Итоги турнира", headers, rows, removedRows, summaryColumns, groups: groups.map(g => g.title) };
 }

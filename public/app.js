@@ -9894,14 +9894,18 @@ function tournamentParticipantHasMatch(data, participantId) {
   );
 }
 
+function participantResultPending(data, participantId) {
+  return (data.rounds || []).some(round => (round.matches || []).some(match =>
+    [match.participantAId, match.participantBId].includes(participantId) && match.status === "pending_confirmation"));
+}
+
 function canRemoveTournamentParticipant(data, participant) {
   const tournament = data.tournament || {};
   if (!participant || ["withdrawn", "removed"].includes(participant.status)) return false;
   if (["completed", "cancelled"].includes(tournament.status)) return false;
   if (tournament.status !== "in_progress") return true;
   if (tournament.format === "swiss" && tournament.participantMode !== "team") {
-    return !(data.rounds || []).some(round => (round.matches || []).some(match =>
-      [match.participantAId, match.participantBId].includes(participant.id) && match.status === "pending_confirmation"));
+    return !participantResultPending(data, participant.id);
   }
   return participant.status === "pending_placement" && !tournamentParticipantHasMatch(data, participant.id);
 }
