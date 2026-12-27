@@ -2,6 +2,10 @@
 
 KT Companion release history, newest first.
 
+## 1.10.51 - 27 December 2026
+
+- Super admins can change the tiebreaker order in a completed singles or team tournament. Go to Settings → Tiebreakers, select “Recalculate places and medals” and confirm the replacement of published places. Match scores and Elo ratings stay the same.
+
 ## 1.10.50 - 27 December 2026
 
 - The home page now shows the next in-person and TTS tournaments. Select a poster to open the tournament. If no upcoming TTS tournament is scheduled, the page shows one with registration still open or the TTS tournaments in progress.

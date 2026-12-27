@@ -1,7 +1,7 @@
 const { registrationAnswerSnapshot } = require("../domain/tournaments/registration-fields");
 const { opsForGame } = require("../../public/game-data");
 const { HttpError, ValidationError } = require("../http/io");
-const { canManageTournament, canFinishTournament, canDeleteTournament, tournamentPermissions } = require("../domain/access");
+const { canManageTournament, canFinishTournament, canDeleteTournament, canChangeCompletedTiebreakers, tournamentPermissions } = require("../domain/access");
 const tournamentsRepo = require("../db/repositories/tournaments");
 const participantsRepo = require("../db/repositories/tournament-participants");
 const roundsRepo = require("../db/repositories/tournament-rounds");
@@ -1933,6 +1933,20 @@ async function ensureTournamentGame(client, tournament, match, participantA, par
   return game;
 }
 
+async function lockStandingsInputs(client, tournament) {
+  const participants = await participantsRepo.lockByTournament(client, tournament.id);
+  await client.query("SELECT id FROM tournament_matches WHERE tournament_id=$1 ORDER BY id FOR UPDATE", [tournament.id]);
+  const matches = await matchesRepo.listByTournament(client, tournament.id);
+  return { participants, matches };
+}
+
+function recalculatedFinalResults(tournament, standings) {
+  const previous = new Map((tournament.finalResults || []).map(row => [row.participantId, row]));
+  return standings.map(row => ({
+    ...previous.get(row.participant.id), ...finalResultFromStanding(row, row.rank)
+  }));
+}
+
 async function recalculateStandingsAdmin({ client, user, params, body = {} }) {
   if (!canManageTournament(user, params.id)) throw new HttpError(403, "Tournament access required");
   const tournament = await requireTournament(client, params.id, { forUpdate: true });
@@ -1947,9 +1961,7 @@ async function recalculateStandingsAdmin({ client, user, params, body = {} }) {
   if (published && body.replacePublished !== true) {
     throw new HttpError(409, "Confirm replacing published places and podium awards");
   }
-  const participants = await participantsRepo.lockByTournament(client, tournament.id);
-  await client.query("SELECT id FROM tournament_matches WHERE tournament_id=$1 ORDER BY id FOR UPDATE", [tournament.id]);
-  const matches = await matchesRepo.listByTournament(client, tournament.id);
+  const { participants, matches } = await lockStandingsInputs(client, tournament);
   if (published) {
     assertStandingsRevision(tournament, buildStandings(participants, matches, tournament.tiebreakerOrder), body.standingsRevision);
   }
@@ -1979,10 +1991,7 @@ async function recalculateStandingsAdmin({ client, user, params, body = {} }) {
     Object.assign(match, patch);
   }
   const standings = buildStandings(participants, matches, tournament.tiebreakerOrder);
-  const previous = new Map((tournament.finalResults || []).map(row => [row.participantId, row]));
-  const finalResults = published ? standings.map(row => ({
-    ...previous.get(row.participant.id), ...finalResultFromStanding(row, row.rank)
-  })) : tournament.finalResults;
+  const finalResults = published ? recalculatedFinalResults(tournament, standings) : tournament.finalResults;
   const updated = await tournamentsRepo.update(client, tournament.id, { finalResults });
   if (published) {
     await require("../db/repositories/achievements").syncPodium(client, updated, user.id);
@@ -1998,8 +2007,15 @@ async function recalculateStandingsAdmin({ client, user, params, body = {} }) {
 }
 
 async function applyStandingsTiebreakerOrder(client, tournament, user, body) {
-  if (tournament.status !== TOURNAMENT_STATUSES.IN_PROGRESS || tournament.finalResults?.length) {
-    throw new HttpError(409, "Tiebreakers can be recalculated while the tournament is in progress");
+  const completed = tournament.status === TOURNAMENT_STATUSES.COMPLETED;
+  if (completed) {
+    if (!canChangeCompletedTiebreakers(user, tournament)) {
+      if (tournament.pairingType === "wtc_doubles") throw new ValidationError("WTC Doubles uses fixed tiebreakers: individual wins, mean SOS, total VP, Tac Op");
+      throw new HttpError(403, "Super administrator rights required");
+    }
+    if (body.replacePublished !== true) throw new HttpError(409, "Confirm replacing published places and podium awards");
+  } else if (tournament.status !== TOURNAMENT_STATUSES.IN_PROGRESS || tournament.finalResults?.length) {
+    throw new HttpError(409, "Start the tournament before recalculating standings");
   }
   if (body.expectedUpdatedAt && body.expectedUpdatedAt !== tournament.updatedAt) {
     throw new HttpError(409, "Tournament was changed by another administrator. Reload its settings before saving.");
@@ -2015,8 +2031,29 @@ async function applyStandingsTiebreakerOrder(client, tournament, user, body) {
   if (require("../resources/audit").unchanged(tournament, patch)) {
     return fullView(client, tournament, user, { includeAudit: true });
   }
+  const before = { [field]: tournament[field] };
+  if (completed) {
+    // Validate the reviewed order first. Changing priorities never repairs games or replays Elo.
+    before.finalResults = tournament.finalResults;
+    if (team) {
+      patch.finalResults = await require("./team-tournaments").reorderFinalStandings(client, tournament, order, body.standingsRevision);
+    } else {
+      const { participants, matches } = await lockStandingsInputs(client, tournament);
+      assertStandingsRevision(tournament, buildStandings(participants, matches, tournament.tiebreakerOrder), body.standingsRevision);
+      if (!matches.some(match => match.status === MATCH_STATUSES.COMPLETED)) throw new HttpError(409, "No completed matches to recalculate");
+      patch.finalResults = recalculatedFinalResults(tournament, buildStandings(participants, matches, order));
+    }
+  }
   const updated = await tournamentsRepo.update(client, tournament.id, patch);
-  await audit(client, updated, user, "update", { before: { [field]: tournament[field] }, after: patch });
+  if (completed) {
+    await require("../db/repositories/achievements").syncPodium(client, updated, user.id);
+    await require("../db/repositories/leagues").syncTournamentIdentities(client, updated.id);
+  }
+  await audit(client, updated, user, completed ? "standings_recalculated" : "update", {
+    before, after: patch,
+    ...(completed && { entityType: "tournament", entityId: tournament.id,
+      metadata: { repairedMatches: 0, publishedPlacesReplaced: true, tiebreakerOrderChanged: true } })
+  });
   return fullView(client, updated, user, { includeAudit: true });
 }
 

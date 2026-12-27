@@ -82,6 +82,38 @@ test('team results remain live until the organizer explicitly finishes; judge, i
   assert.equal((await publicView()).tournament.completedAt, completedAt);
 });
 
+test('completed team tiebreakers update roster places and both podiums without changing the finish time', async () => {
+  const params = { id: cup.id };
+  const { match } = await personalGame(8, 15);
+  await matches.update(client, match.id, { phase: 'completed', teamTournamentPointsA: 1, teamTournamentPointsB: 1 });
+  await rounds.update(client, round.id, { status: 'completed' });
+  await tournaments.update(client, cup.id, { swissRoundCount: 1, teamTiebreakerOrder: [] });
+  const secondTeam = await teams.insert(client, { slug: 'second-team', name: 'Second', nameKey: 'second', leaderUserId: b.id });
+  await rosters.update(client, rosterA.id, { status: 'active', seed: 1 });
+  await rosters.update(client, rosterB.id, { status: 'active', seed: 2, teamId: secondTeam.id });
+  const completed = await api.publishFinalStandingsAdmin({ client, user: owner, params, body: {} });
+  assert.equal(completed.finalResults[0].rosterId, rosterA.id);
+  const body = { tiebreakerOrder: ['total_vp'], replacePublished: true, expectedUpdatedAt: completed.tournament.updatedAt,
+    standingsRevision: completed.standingsRevision };
+  const apply = (user, changes) => api.recalculateStandingsAdmin({ client, user, params, body: { ...body, ...changes } });
+  const root = { ...owner, isAdmin: true, isSuperAdmin: true };
+  await assert.rejects(apply({ ...owner, isAdmin: true }), { status: 403 });
+  await assert.rejects(apply(root, { standingsRevision: 'stale' }), { status: 409 });
+  await client.query('BEGIN');
+  try {
+    const changed = await apply(root);
+    assert.deepEqual(changed.tournament.teamTiebreakerOrder, ['total_vp']);
+    assert.equal(changed.tournament.completedAt, completed.tournament.completedAt);
+    assert.deepEqual(changed.finalResults.map(row => row.rosterId), [rosterB.id, rosterA.id]);
+    assert.deepEqual(changed.finalResults.map(row => row.rosterId), changed.standings.map(row => row.rosterId));
+    assert.deepEqual(changed.rosters.map(r => r.finalPlace), [2, 1]);
+    assert.deepEqual(changed.rosters.map(r => r.finishedAt), completed.rosters.map(r => r.finishedAt));
+    const medals = await client.query(`SELECT w.team_id,w.user_id FROM achievements a JOIN achievement_awards w ON w.achievement_id=a.id
+      WHERE a.tournament_id=$1 AND a.place=1 ORDER BY a.kind`, [cup.id]);
+    assert.deepEqual(medals.rows, [{ team_id: null, user_id: b.id }, { team_id: secondTeam.id, user_id: null }]);
+  } finally { await client.query('ROLLBACK'); }
+});
+
 test('saving the final personal game completes the last team round without publishing tournament results', async () => {
   await tournaments.update(client, cup.id, { swissRoundCount: 1 });
   const { match } = await personalGame();

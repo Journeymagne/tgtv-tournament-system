@@ -414,7 +414,7 @@ const RUSSIAN = {
   "Start the tournament before recalculating standings": "Пересчитать таблицу можно после начала турнира.",
   "Confirm replacing published places and podium awards": "Подтвердите замену опубликованных мест и наград.",
   "No completed matches to recalculate": "Нет завершённых матчей для пересчёта.",
-  "Tiebreakers can be recalculated while the tournament is in progress": "Пересчитать тайбрейки можно, только пока идёт турнир.",
+  "WTC Doubles uses fixed tiebreakers: individual wins, mean SOS, total VP, Tac Op": "В WTC Doubles порядок тайбрейкеров фиксирован. Учитываются личные победы, средний SOS, суммарные VP и Tac Op.",
   "Choose valid standings tiebreakers": "Выберите тайбрейки из списка.",
   "Choose up to four standings tiebreakers": "Выберите не больше четырёх тайбрейков.",
   "Standings tiebreakers must be unique": "Тайбрейки не должны повторяться.",

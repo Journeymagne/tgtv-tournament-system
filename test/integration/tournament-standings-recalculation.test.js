@@ -29,8 +29,7 @@ test.before(async () => {
         throw error;
       }
     },
-    loadUser: async (_, req) => req.headers['x-test-role'] === 'admin' ? admin :
-      req.headers['x-test-role'] === 'player' ? { id: 124, isAdmin: false } : null
+    loadUser: async (_, req) => ({ admin, super: { id: 176 }, player: { id: 124 }, judge: { id: 162 } })[req.headers['x-test-role']] || null
   }));
 });
 test.after(async () => { await server.close(); await pool.end(); });
@@ -95,8 +94,77 @@ test('applying a new solo tiebreaker order saves it and changes tied places with
   assert.deepEqual((await client.query('SELECT * FROM tournament_matches ORDER BY id')).rows, matches);
   assert.deepEqual((await client.query('SELECT * FROM games ORDER BY id')).rows, games);
   await client.query("UPDATE tournaments SET status='completed' WHERE id=10");
-  assert.equal((await request({ tiebreakerOrder: [], replacePublished: true })).status, 409);
+  assert.equal((await request({ tiebreakerOrder: [], replacePublished: true })).status, 403);
   assert.deepEqual((await tournamentsRepo.findById(client, 10)).tiebreakerOrder, tiebreakerOrder);
+});
+
+test('only the super admin can replace published places and medals by changing tiebreakers', async () => {
+  await client.query(`INSERT INTO platform_ownership(owner_user_id) VALUES (176);
+    UPDATE tournaments SET owner_user_id=124 WHERE id=10;
+    INSERT INTO tournament_judges(tournament_id,user_id) VALUES (10,162)`);
+  const live = await publicView();
+  const saved = live.standings.map(row => ({ ...row, note: 'seat ' + row.participantId }));
+  const cup = await tournamentsRepo.update(client, 10, { status: 'completed', completedAt: '2026-12-27T15:00:00Z', finalResults: saved });
+  await achievements.syncPodium(client, cup, admin.id);
+  const before = await publicView();
+  const body = { tiebreakerOrder: ['strength_of_schedule', 'vp_diff'], replacePublished: true,
+    expectedUpdatedAt: cup.updatedAt, standingsRevision: before.standingsRevision };
+  const medals = async () => (await client.query(`SELECT a.place, w.user_id FROM achievements a
+    JOIN achievement_awards w ON a.id=w.achievement_id WHERE a.tournament_id=10 ORDER BY a.place,w.user_id`)).rows;
+  const snapshot = async () => (await client.query(`SELECT m.*,g.result,g.elo FROM tournament_matches m
+    JOIN games g ON g.id=m.game_id WHERE m.tournament_id=10 ORDER BY m.id`)).rows;
+  const games = await snapshot(), original = await medals();
+  assert.deepEqual(original.at(-1), { place: 3, user_id: 176 });
+  for (const role of ['admin', 'player', 'judge']) assert.equal((await request(body, role)).status, 403);
+  for (const change of [{ replacePublished: false }, { standingsRevision: undefined }, { standingsRevision: 'stale' },
+    { expectedUpdatedAt: 'stale' }]) assert.equal((await request({ ...body, ...change }, 'super')).status, 409);
+  assert.equal((await request({ ...body, tiebreakerOrder: ['vp_diff', 'vp_diff'] }, 'super')).status, 400);
+  assert.deepEqual((await publicView()).finalResults, saved);
+  assert.deepEqual(await medals(), original);
+  const result = await request(body, 'super');
+  assert.equal(result.status, 200, JSON.stringify(result.body));
+  assert.equal(result.body.tournament.viewer.canChangeCompletedTiebreakers, true);
+  const after = await publicView();
+  assert.equal(after.tournament.status, 'completed');
+  assert.equal(after.tournament.completedAt, cup.completedAt);
+  assert.deepEqual(after.tournament.tiebreakerOrder, body.tiebreakerOrder);
+  assert.deepEqual(after.finalResults, after.standings.map(row => ({ ...row, note: 'seat ' + row.participantId })));
+  assert.deepEqual(after.finalResults.map(row => row.participantId), [124, 108, 110, 120]);
+  assert.deepEqual(await medals(), [...original.slice(0, 2), { place: 3, user_id: 162 }]);
+  assert.deepEqual(await snapshot(), games);
+  assert.equal((await request({ ...body, expectedUpdatedAt: after.tournament.updatedAt, tiebreakerOrder: [] }, 'super')).status, 409);
+  assert.equal((await request({ ...body, standingsRevision: after.standingsRevision, expectedUpdatedAt: after.tournament.updatedAt }, 'super')).status, 200);
+  const audit = (await client.query("SELECT * FROM tournament_audit_events WHERE event_type='standings_recalculated'")).rows;
+  assert.equal(audit.length, 1);
+  assert.equal(audit[0].actor_user_id, 176);
+  assert.deepEqual(audit[0].before, { tiebreakerOrder: cup.tiebreakerOrder, finalResults: saved });
+  assert.deepEqual(audit[0].after, { tiebreakerOrder: body.tiebreakerOrder, finalResults: after.finalResults });
+  const ties = await request({ ...body, expectedUpdatedAt: after.tournament.updatedAt,
+    standingsRevision: after.standingsRevision, tiebreakerOrder: [] }, 'super');
+  assert.equal(ties.status, 200);
+  assert.deepEqual(ties.body.finalResults.map(row => row.rank), [1, 2, 3, 3]);
+  assert.deepEqual((await medals()).filter(row => row.place === 3).map(row => row.user_id), [162, 176]);
+});
+
+test('a failure after handing out medals rolls back the order, published ranks and awards together', async t => {
+  await client.query('INSERT INTO platform_ownership(owner_user_id) VALUES (176)');
+  const live = await publicView();
+  const cup = await tournamentsRepo.update(client, 10, { status: 'completed', finalResults: live.standings });
+  await achievements.syncPodium(client, cup, admin.id);
+  const before = await publicView();
+  const awards = async () => (await client.query('SELECT * FROM achievement_awards ORDER BY id')).rows;
+  const original = await awards();
+  const sync = achievements.syncPodium;
+  const failure = t.mock.method(achievements, 'syncPodium', async (...args) => {
+    await sync(...args);
+    throw new Error('Simulated podium failure');
+  });
+  const response = await request({ tiebreakerOrder: ['strength_of_schedule', 'vp_diff'], replacePublished: true,
+    standingsRevision: before.standingsRevision }, 'super');
+  assert.equal(response.status, 500);
+  assert.equal(failure.mock.callCount(), 1);
+  assert.equal((await publicView()).standingsRevision, before.standingsRevision);
+  assert.deepEqual(await awards(), original);
 });
 
 test('all team formats can apply their tiebreaker order before the first result', async () => {

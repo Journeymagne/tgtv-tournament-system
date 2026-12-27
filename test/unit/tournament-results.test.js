@@ -52,6 +52,18 @@ test('organizers delete unfinished tournaments; only the super admin deletes a c
   assert.equal(tournamentPermissions({ id: 12, managedTournamentIds: [7] }, { id: 7, ownerUserId: 11, status: 'draft' }).canDelete, false);
   assert.equal(tournamentPermissions({ id: 11 }, { id: 7, ownerUserId: 11, status: 'draft' }).canDelete, true);
 });
+test('only super admins can change completed tiebreakers, except in the archive and fixed WTC Doubles', () => {
+  const tournament = { id: 7, ownerUserId: 11, status: 'completed' };
+  const allowed = (user, patch) => tournamentPermissions(user, { ...tournament, ...patch }).canChangeCompletedTiebreakers;
+  for (const user of [null, { id: 11 }, { id: 9, isAdmin: true }, { id: 4, managedTournamentIds: [7] }]) {
+    assert.equal(allowed(user), false);
+  }
+  const root = { id: 2, isSuperAdmin: true };
+  assert.equal(allowed(root), true);
+  for (const patch of [{ historyKey: 'import' }, { pairingType: 'wtc_doubles' }, { status: 'cancelled' }]) {
+    assert.equal(allowed(root, patch), false);
+  }
+});
 function finalData(team = true) {
   const data = ready(team); data.tournament.status = 'completed';
   data.rosters = Array.from({ length: 12 }, (_, i) => ({ id: i + 1, name: `Roster ${i + 1}`, members: [{ displayNameSnapshot: 'Player <one>' }] }));

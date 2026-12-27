@@ -1880,7 +1880,19 @@ async function publishFinalStandings(client, tournament, user, review = null) {
   const historicalRosters = await rostersRepo.listByTournament(client, tournament.id, { includeWithdrawn: true });
   const standings = teamStandings(rosters, matches, tournament.teamTiebreakerOrder ?? null, { ...tournament, historicalRosters });
   if (review) assertStandingsRevision(tournament, standings, review.expected);
-  const finalResults = standings.map((row) => ({
+  const finalResults = teamFinalResults(standings);
+  for (const row of standings) await rostersRepo.update(client, row.roster.id, { status: "finished", finalPlace: row.rank, finishedAt: nowIso() });
+  const updated = await tournamentsRepo.update(client, tournament.id, { status: "completed", completedAt: tournament.completedAt || nowIso(), finalResults });
+  await require("../db/repositories/achievements").syncPodium(client, updated, user.id);
+  await require("../db/repositories/leagues").syncTournamentIdentities(client, updated.id);
+  await audit(client, updated, user, "team_standings_publish", { after: finalResults });
+  return tournamentData(client, updated, user, { includeAudit: true });
+}
+
+function teamFinalResults(standings, previous = []) {
+  const byRoster = new Map(previous.map(row => [row.rosterId, row]));
+  return standings.map((row) => ({
+    ...byRoster.get(row.roster.id),
     rank: row.rank,
     rosterId: row.roster.id,
     teamTournamentPoints: row.teamTournamentPoints,
@@ -1895,12 +1907,21 @@ async function publishFinalStandings(client, tournament, user, review = null) {
     tacOpPoints: row.tacOpPoints,
     strengthOfSchedule: row.strengthOfSchedule
   }));
-  for (const row of standings) await rostersRepo.update(client, row.roster.id, { status: "finished", finalPlace: row.rank, finishedAt: nowIso() });
-  const updated = await tournamentsRepo.update(client, tournament.id, { status: "completed", completedAt: tournament.completedAt || nowIso(), finalResults });
-  await require("../db/repositories/achievements").syncPodium(client, updated, user.id);
-  await require("../db/repositories/leagues").syncTournamentIdentities(client, updated.id);
-  await audit(client, updated, user, "team_standings_publish", { after: finalResults });
-  return tournamentData(client, updated, user, { includeAudit: true });
+}
+
+// The caller holds the tournament lock and writes final results and medals in the same transaction.
+async function reorderFinalStandings(client, tournament, order, revision) {
+  const historicalRosters = await rostersRepo.listByTournament(client, tournament.id);
+  const rosters = historicalRosters.filter(roster => roster.status !== "withdrawn");
+  const matches = await teamMatchesRepo.listByTournament(client, tournament.id);
+  if (!matches.some(match => match.phase === "completed")) throw new HttpError(409, "No completed matches to recalculate");
+  const calculate = priorities => teamStandings(rosters, matches, priorities, { ...tournament, historicalRosters });
+  assertStandingsRevision(tournament, calculate(tournament.teamTiebreakerOrder), revision);
+  const standings = calculate(order);
+  for (const { roster, rank } of standings) {
+    if (roster.finalPlace !== rank) await rostersRepo.update(client, roster.id, { finalPlace: rank });
+  }
+  return teamFinalResults(standings, tournament.finalResults || []);
 }
 
 async function deleteTournamentGames(client, tournamentId) {
@@ -1960,6 +1981,7 @@ module.exports = {
   recomputeTeamMatch,
   recalculateTeamRatings,
   publishFinalStandings,
+  reorderFinalStandings,
   deleteTournamentGames,
   rollbackLatestRound,
   tournamentData,

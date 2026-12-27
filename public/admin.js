@@ -10,7 +10,8 @@
 
 function adminTournamentSettingsContent(data, creating = false) {
   const tournament = data.tournament || {};
-  const canApplyTiebreakers = tournament.status === "in_progress" && !tournament.finalResults?.length;
+  const canApplyTiebreakers = (tournament.status === "in_progress" && !tournament.finalResults?.length) ||
+    (tournament.status === "completed" && tournament.viewer?.canChangeCompletedTiebreakers);
   const hasTables = !creating && (tournament.venueMode === "irl" || tournament.participantMode === "team");
   const tabs = [
     ["tournament", t("admin.tournament.setup.tournament")],
@@ -1056,7 +1057,9 @@ function adminLiveTiebreakersForm(tournament) {
     <form class="tournament-live-tiebreakers" data-admin-tournament-tiebreakers>
       ${tournament.participantMode === "team" ? teamTournamentTiebreakerFields(tournament) : tournamentIndividualTiebreakerFields(tournament)}
       <div class="admin-save-row">
-        <button class="primary-button" type="submit">${t("admin.tournament.setup.recalculate")}</button>
+        <button class="primary-button" type="submit">${tournament.status === "completed"
+          ? adminLabel("Пересчитать места и медали", "Recalculate places and medals")
+          : t("admin.tournament.setup.recalculate")}</button>
         <span class="autosave-status" data-tiebreaker-save-status role="status"></span>
       </div>
     </form>
@@ -1751,21 +1754,29 @@ function wireAdminTournamentTiebreakers() {
   const form = document.querySelector("[data-admin-tournament-tiebreakers]");
   if (!form) return;
   wireTournamentTiebreakerHelp(form);
+  const tournament = state.adminTournamentDetail.tournament;
+  const completed = tournament.status === "completed";
+  const team = tournament.participantMode === "team";
+  const original = team ? tournament.teamTiebreakerOrder : tournament.tiebreakerOrder;
   const selects = Array.from(form.querySelectorAll("select"));
   const custom = form.elements.customTeamTiebreakers || form.elements.customIndividualTiebreakers;
   const button = form.querySelector("button[type='submit']");
   const status = form.querySelector("[data-tiebreaker-save-status]");
   let values = selects.map(select => select.value);
+  const selectedOrder = () => custom?.checked === false ? (team ? null : []) : values.filter(Boolean);
+  const unchanged = () => completed && JSON.stringify(selectedOrder()) === JSON.stringify(original);
+  let saving = false;
   const setStatus = (text, kind) => {
     status.textContent = text;
     status.dataset.status = kind;
   };
   const syncControls = () => {
+    button.disabled = saving || unchanged();
     if (custom) {
-      custom.disabled = button.disabled;
+      custom.disabled = saving;
       form.querySelector(".tiebreaker-rank-list").hidden = !custom.checked;
     }
-    selects.forEach(select => { select.disabled = button.disabled || custom?.checked === false; });
+    selects.forEach(select => { select.disabled = saving || custom?.checked === false; });
   };
   syncControls();
 
@@ -1778,23 +1789,41 @@ function wireAdminTournamentTiebreakers() {
       values = selects.map(select => select.value);
     }
     syncControls();
-    setStatus(t("admin.tournament.autosave.unsaved"), "pending");
+    if (unchanged()) {
+      delete form.dataset.liveDirty;
+      setStatus("", "");
+    } else setStatus(t("admin.tournament.autosave.unsaved"), "pending");
   });
   onLive(form, "submit", async event => {
     event.preventDefault();
-    const tournament = state.adminTournamentDetail?.tournament;
-    if (!tournament || state.adminStandingsRecalculating) return;
-    const tiebreakerOrder = custom?.checked === false ? (tournament.participantMode === 'team' ? null : []) : values.filter(Boolean);
-    state.adminStandingsRecalculating = button.disabled = true;
+    const detail = state.adminTournamentDetail;
+    if (detail?.tournament?.id !== tournament.id || state.adminStandingsRecalculating || unchanged()) return;
+    const tiebreakerOrder = selectedOrder();
+    const body = { tiebreakerOrder, expectedUpdatedAt: detail.tournament.updatedAt };
+    state.adminStandingsRecalculating = saving = true;
     syncControls();
-    setStatus(t("admin.tournament.autosave.saving"), "saving");
     try {
+      if (completed) {
+        body.replacePublished = true;
+        body.standingsRevision = detail.standingsRevision;
+        if (!await confirmAction({
+          message: t("dialog.admin.recalculatePublishedStandings"),
+          confirmLabel: button.textContent, danger: true
+        })) return;
+      }
+      setStatus(t("admin.tournament.autosave.saving"), "saving");
       const data = await api(`/api/admin/tournaments/${tournament.id}/standings/recalculate`, {
-        method: "POST", body: { tiebreakerOrder, expectedUpdatedAt: tournament.updatedAt }
+        method: "POST", body
       });
       if (state.adminTournamentDetail?.tournament?.id === tournament.id) {
-        state.adminTournamentDetail = data;
+        state.adminTournamentDetail = { ...state.adminTournamentDetail, ...data };
         state.adminTournamentPreview = null;
+        if (completed) {
+          if (form.isConnected) state.tournamentInfoTab = "standings";
+          renderTournaments();
+          setMessage(adminLabel("Итоговые места и медали пересчитаны", "Final places and medals recalculated"));
+          return;
+        }
         if (!form.isConnected && state.view === "tournaments" && state.tournamentsTab === "admin") renderTournaments();
       }
       if (tiebreakerOrder) {
@@ -1806,7 +1835,7 @@ function wireAdminTournamentTiebreakers() {
     } catch (err) {
       setStatus(err.message, "error");
     } finally {
-      state.adminStandingsRecalculating = button.disabled = false;
+      state.adminStandingsRecalculating = saving = false;
       syncControls();
     }
   });
