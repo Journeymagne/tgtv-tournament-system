@@ -225,6 +225,15 @@ async function update(client, id, patch) {
   return rowCount ? findById(client, id) : null;
 }
 
+async function updateRoundMissions(client, roundId, assignments) {
+  if (!assignments.length) return;
+  await client.query(`UPDATE tournament_matches AS m
+    SET mission = a.mission, updated_at = NOW()
+    FROM jsonb_to_recordset($2::jsonb) AS a(id int, mission jsonb)
+    WHERE m.round_id = $1 AND m.id = a.id AND m.mission IS DISTINCT FROM a.mission`,
+  [roundId, JSON.stringify(assignments)]);
+}
+
 async function remove(client, id) {
   const match = await lockById(client, id);
   if (match) await client.query('DELETE FROM tournament_matches WHERE id=$1', [id]);
@@ -241,5 +250,6 @@ module.exports = {
   ratingPoliciesByGameIds,
   syncEloFromLinkedGames,
   update,
+  updateRoundMissions,
   remove
 };

@@ -3559,7 +3559,13 @@ function matchPreviewMission(match) {
   const recorded = match.result?.killzone || match.pendingResult?.result?.killzone;
   if (mission.layout) return mission;
   const assignedLayout = table?.deployment || table?.layout;
-  if (assignedLayout) return { ...mission, killzone: table.killzone || mission.killzone, layout: assignedLayout };
+  if (assignedLayout && (!mission.killzone || table.killzone === mission.killzone)) {
+    return { ...mission, killzone: table.killzone || mission.killzone, layout: assignedLayout };
+  }
+  if (mission.killzone && recorded?.killzone && mission.killzone !== recorded.killzone &&
+      !TGTVMapCatalog.mapsFor(mission.killzone).some(map => map.set === TGTVMapCatalog.editionName(recorded.killzone))) {
+    return mission;
+  }
   return {
     killzone: (recorded?.layout && recorded.killzone) || mission.killzone || table?.killzone || recorded?.killzone,
     layout: recorded?.layout,
@@ -4514,7 +4520,7 @@ function loadAdminUi() {
   if (adminUiPromise) return adminUiPromise;
   adminUiPromise = new Promise((resolve) => {
     const script = document.createElement("script");
-    script.src = "/admin.js?v=tournaments-1.10.55";
+    script.src = "/admin.js?v=tournaments-1.10.56-proxy";
     // Resolves either way: a failed load leaves the placeholder below in
     // charge, so the rest of the page still renders for the administrator.
     script.onload = () => resolve(window.TGTV_ADMIN || null);
@@ -11565,8 +11571,9 @@ function renderRoundSetupModal(preview) {
           </div>
           <button class="ghost-button" type="button" data-round-setup-close>${t("common.cancel")}</button>
         </div>
-        <form class="round-setup-form" data-round-setup-form>
+        <form class="round-setup-form${preview.activePairings ? " active-pairings" : ""}" data-round-setup-form>
           ${tournament.venueMode === "tts" && !preview.tableOnly ? roundDeadlineField(round) : ""}
+          ${preview.activePairings ? roundMissionFields(tournament, round, true) : ""}
           ${!preview.tableOnly ? `<div class="round-setup-tools">
             ${preview.prepared ? '<strong data-round-setup-summary aria-live="polite"></strong>' : ""}
             <button class="small-button" type="button" data-round-setup-shuffle>${t("admin.roundSetup.shuffle")}</button>
@@ -11589,10 +11596,12 @@ function renderRoundSetupModal(preview) {
           </div>
           ${tournament.format === "swiss" && !preview.teamRound && !preview.tableOnly ? `<div><button class="small-button" type="button" data-round-setup-add-empty>${t("admin.roundSetup.addEmpty")}</button></div>` : ""}
           ${preview.activePairings ? "" : preview.tableOnly ? teamTableSetupFields(tables, tournament.venueMode, preview.lines === false && tournament.venueMode === "tts" && tournament.pairingType !== "sword_shield_classic") : preview.teamRound ? teamRoundMissionFields(tables, round, preview.reuseLines, tournament) : roundMissionFields(tournament, round)}
-          <div class="row-actions">
-            <button class="primary-button" type="submit">${t(preview.activePairings || preview.tableOnly ? "common.save" : preview.prepared ? "admin.roundSetup.prepareSubmit" : preview.restoredDraft ? "admin.roundSetup.regenerateSubmit" : "admin.roundSetup.submit")}</button>
+          <div class="round-setup-footer">
+            <div class="row-actions">
+              <button class="primary-button" type="submit">${t(preview.activePairings || preview.tableOnly ? "common.save" : preview.prepared ? "admin.roundSetup.prepareSubmit" : preview.restoredDraft ? "admin.roundSetup.regenerateSubmit" : "admin.roundSetup.submit")}</button>
+            </div>
+            <div class="message" data-round-setup-message role="status"></div>
           </div>
-          <div class="message" data-round-setup-message role="status"></div>
         </form>
       </section>
     </div>
@@ -11767,19 +11776,20 @@ function teamRoundSetupRosterSelect(name, selectedId = "") {
   return `<div class="field"><label>${name === "rosterAId" ? t("teams.tournament.rosterA") : t("teams.tournament.rosterB")}</label><team-picker><select name="${name}" ${allowBye ? "" : "required"}><option value="" ${!selectedId ? "selected" : ""}>${t(allowBye ? "teams.pairing.bye" : "games.result.notSelected")}</option>${rosters.map((roster) => `<option value="${roster.id}" ${Number(selectedId) === roster.id ? "selected" : ""}>${escapeHtml(roster.name)}</option>`).join("")}</select></team-picker></div>`;
 }
 
-function roundMissionFields(tournament, round) {
+function roundMissionFields(tournament, round, activePairings = false) {
   const mission = round.mission || {};
-  const killzoneField = tournament.venueMode === "tts" ? `
+  const useTables = tournament.venueMode === "irl";
+  const killzoneField = activePairings || tournament.venueMode === "tts" ? `
     <div class="field">
-      <label>${t("games.result.killzoneLabel")}</label>
-      <select name="roundKillzone">
-        <option value="">${t("games.result.notSelected")}</option>
+      <label for="round-killzone">${t("games.result.killzoneLabel")}</label>
+      <select id="round-killzone" name="roundKillzone">
+        <option value="">${t(useTables ? "admin.round.tableMaps" : "games.result.notSelected")}</option>
         ${killzoneOptionsHtml(mission.killzone)}
       </select>
     </div>
     <div class="field">
-      <label>${t("games.result.layoutLabel")}</label>
-      <select name="roundLayout">
+      <label for="round-layout">${t("games.result.layoutLabel")}</label>
+      <select id="round-layout" name="roundLayout" ${useTables && !mission.killzone ? "disabled" : ""}>
         <option value="">${t("games.result.notSelected")}</option>
         ${mapLayoutNumbers(mission.killzone).map(layout => `<option value="${layout}" ${Number(mission.layout) === layout ? "selected" : ""}>${layout}</option>`).join("")}
       </select>
@@ -11787,15 +11797,17 @@ function roundMissionFields(tournament, round) {
   ` : "";
   return `
     <section class="admin-subpanel">
-      <div class="grid-2">
-        ${killzoneField}
+      ${activePairings ? `<span class="field-help">${t("admin.round.missionHint")}</span>` : ""}
+      <div class="${activePairings ? "killzone-grid" : "grid-2"}">
+        ${activePairings ? "" : killzoneField}
         <div class="field">
-          <label>${t("op.crit")}</label>
-          <select name="roundCritOp">
+          <label for="round-crit-op">${t("op.crit")}</label>
+          <select id="round-crit-op" name="roundCritOp">
             <option value="">${t("games.result.notSelected")}</option>
             ${optionsHtml(opsForGame(tournament).critOpOptions, mission.critOp || "")}
           </select>
         </div>
+        ${activePairings ? killzoneField : ""}
       </div>
     </section>
   `;
@@ -11949,6 +11961,19 @@ function wireRoundSetupModal(tournament, tables, preview = {}) {
     help.textContent = unassigned.length ? t("admin.round.unassigned", { names: unassigned.map(p => p.displayName).join(", ") }) : t("admin.round.allAssigned");
   };
   wireTeamTableImages(document.querySelector("[data-round-setup-form]"));
+  function syncTableMaps() {
+    if (!preview.activePairings || tournament.venueMode !== "irl") return;
+    const { roundKillzone, roundLayout } = form.elements;
+    roundLayout.disabled = !roundKillzone.value;
+    if (roundLayout.disabled) roundLayout.value = "";
+    form.classList.toggle("has-round-map", Boolean(roundKillzone.value));
+    const tableNames = new Map(tables.map(table => [String(table.id), t("tournaments.match.table", { number: table.tableNumber })]));
+    for (const option of form.querySelectorAll('select[name="tableId"] option[data-killzone]')) {
+      option.label = roundKillzone.value ? tableNames.get(option.value) : option.text;
+    }
+  }
+  form.querySelector('[name="roundKillzone"]')?.addEventListener("change", syncTableMaps);
+  syncTableMaps();
   document.querySelector("[data-team-lines-edit]")?.addEventListener("click", () => {
     const editor = document.querySelector("[data-team-lines-editor]");
     if (!editor) return;
@@ -11982,6 +12007,7 @@ function wireRoundSetupModal(tournament, tables, preview = {}) {
       "beforeend",
       roundSetupMatchRow({}, tournament, tables, preview.participants, tournament.format === "swiss")
     );
+    syncTableMaps();
     updatePlayers();
   });
   document.querySelector("[data-round-setup-list]")?.addEventListener("click", (event) => {
@@ -12030,16 +12056,9 @@ function wireRoundSetupModal(tournament, tables, preview = {}) {
           ? `/api/admin/tournaments/${tournament.id}/rounds/${preview.round.id}/tables`
           : `/api/admin/tournaments/${tournament.id}/rounds/next`, {
           method: preview.activePairings || preview.tableOnly ? "PATCH" : "POST",
-          body: preview.activePairings
-            ? { expectedRevision: preview.revision, removedMatchIds: [...removedMatchIds], ...roundDeadlinePayload(event.currentTarget), matchups: [...event.currentTarget.querySelectorAll(".round-setup-match-row")].map(row => ({
-                matchId: row.dataset.roundMatchId || null,
-                participantAId: row.querySelector('[name="participantAId"]').value || null,
-                participantBId: row.querySelector('[name="participantBId"]').value || null,
-                tableId: row.querySelector('[name="tableId"]')?.value || null
-              })) }
-            : preview.tableOnly
+          body: preview.tableOnly
             ? { tables: teamTableSetupPayload(event.currentTarget), expectedUpdatedAt: preview.round.updatedAt }
-            : roundSetupPayload(event.currentTarget, tournament)
+            : roundSetupPayload(event.currentTarget, tournament, preview, removedMatchIds)
         });
         if (result === null) return;
       } finally { submit.disabled = false; }
@@ -12124,9 +12143,10 @@ function roundDeadlinePayload(form) {
   return form.elements.roundEndsAt ? { endsAt: datetimeLocalToIso(form.elements.roundEndsAt.value) || null } : {};
 }
 
-function roundSetupPayload(form, tournament) {
+function roundSetupPayload(form, tournament, preview = {}, removedMatchIds = []) {
   const rows = Array.from(form.querySelectorAll(".round-setup-match-row"));
-  const deadline = roundDeadlinePayload(form);
+  const endsAt = form.elements.roundEndsAt;
+  const deadline = preview.activePairings && endsAt && endsAt.value === endsAt.defaultValue ? {} : roundDeadlinePayload(form);
   if (tournament.participantMode === "team") {
     return {
       ...deadline,
@@ -12139,21 +12159,37 @@ function roundSetupPayload(form, tournament) {
       }))
     };
   }
-  const matchups = rows.map((row) => ({
-    participantAId: row.querySelector('[name="participantAId"]')?.value || "",
-    participantBId: row.querySelector('[name="participantBId"]')?.value || "",
-    tableId: tournament.venueMode === "irl" ? row.querySelector('[name="tableId"]')?.value || row.dataset.resolvedTableId || "" : ""
-  }));
+  const matchups = rows.map(row => {
+    const table = row.querySelector('[name="tableId"]')?.value || (preview.activePairings ? "" : row.dataset.resolvedTableId);
+    return {
+      ...(preview.activePairings ? { matchId: row.dataset.roundMatchId || null } : {}),
+      participantAId: row.querySelector('[name="participantAId"]')?.value || "",
+      participantBId: row.querySelector('[name="participantBId"]')?.value || "",
+      tableId: tournament.venueMode === "irl" ? table || "" : ""
+    };
+  });
+  const mission = {
+    killzone: form.elements.roundKillzone?.value || "",
+    ...(form.elements.roundLayout ? { layout: form.elements.roundLayout.value || "" } : {}),
+    critOp: form.elements.roundCritOp?.value || ""
+  };
+  if (preview.activePairings) {
+    const previous = preview.round.mission || {};
+    const changes = {};
+    if (mission.critOp !== (previous.critOp || "")) changes.critOp = mission.critOp;
+    if (mission.killzone !== TGTVMapCatalog.editionName(previous.killzone || "") || mission.layout !== String(previous.layout || "")) {
+      changes.killzone = mission.killzone;
+      changes.layout = mission.layout;
+    }
+    return { ...deadline, expectedRevision: preview.revision, removedMatchIds: [...removedMatchIds],
+      ...(Object.keys(changes).length ? { mission: changes } : {}), matchups };
+  }
   const byes = [...form.querySelectorAll("[data-round-bye-index]")];
   for (const bye of byes) matchups.splice(Number(bye.dataset.roundByeIndex), 0, {});
   return {
     ...deadline,
     ...(byes.length ? { byeParticipantId: Number(byes[0].value) } : {}),
-    mission: {
-      killzone: tournament.venueMode === "tts" ? form.elements.roundKillzone?.value || "" : "",
-      ...(tournament.venueMode === "tts" && form.elements.roundLayout ? { layout: form.elements.roundLayout.value || "" } : {}),
-      critOp: form.elements.roundCritOp?.value || ""
-    },
+    mission,
     matchups
   };
 }

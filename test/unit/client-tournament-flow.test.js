@@ -435,7 +435,8 @@ test("first-round shuffle in preparation and active pairing editors refreshes co
     let shuffleHandler, refreshes = 0, warnings = 0;
     const button = { disabled: false, addEventListener: (event, handler) => { if (event === "click") shuffleHandler = handler; } };
     const message = { textContent: "", classList: { remove() {} } };
-    const form = { querySelectorAll: () => fields, addEventListener() {},
+    const form = { querySelectorAll: () => fields, addEventListener() {}, classList: { toggle() {} },
+      elements: { roundKillzone: { value: "Gallowdark", addEventListener() {} }, roundLayout: { value: "3" } },
       querySelector: selector => selector === "[data-round-setup-shuffle]" ? button : selector === "[data-round-setup-message]" ? message : null };
     const document = { querySelector: selector => selector === "[data-round-setup-form]" ? form : null, querySelectorAll: () => [] };
     const wire = new Function("document", "wireTeamTableImages", "closeRoundSetupModal", "updateRoundSetupPlayerSelects",
@@ -448,6 +449,8 @@ test("first-round shuffle in preparation and active pairing editors refreshes co
     const previousRefreshes = refreshes, previousWarnings = warnings;
     await shuffleHandler();
     assert.deepEqual(fields.map(field => field.value), ["2", "3", "4", "1"]);
+    assert.equal(form.elements.roundKillzone.value, "Gallowdark");
+    assert.equal(form.elements.roundLayout.value, "3");
     assert.equal(refreshes, previousRefreshes + 1);
     assert.equal(warnings, previousWarnings + 1);
     assert.equal(message.textContent, "admin.roundSetup.shuffled");

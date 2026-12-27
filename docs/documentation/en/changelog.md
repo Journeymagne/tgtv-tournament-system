@@ -2,6 +2,11 @@
 
 KT Companion release history, newest first.
 
+## 1.10.56 - 28 December 2026
+
+- In individual Swiss tournaments, open “Edit active pairings” to change the Crit Op, killzone and layout for the whole round. The new assignments apply to all pairings, including completed matches and those awaiting confirmation. Scores, tournament points and ratings stay the same.
+- For in-person events, choose one map for the round or use each table’s own map.
+
 ## 1.10.55 - 28 December 2026
 
 - The Matches tab now shows the killzone and Crit Op below each round’s end time. If tables use different killzones, each appears once. Team tournaments show the round’s Crit Ops pool.

@@ -96,6 +96,7 @@ test("expanded match shows the assigned layout or the map recorded with the scor
   assert.ok(render({ ...match, result: null, pendingResult: { result } }).includes(map2));
   assert.ok(render({ ...match, mission: { ...mission, layout: 1 } }).includes('/maps/Volkus%202026/Map-01.png'));
   assert.ok(render({ ...match, mission: { ...mission, killzone: "Volkus Any" } }).includes(map2));
+  assert.ok(!render({ ...match, mission: { ...mission, killzone: "Gallowdark" } }).includes(map2));
   assert.ok(render({ ...match, table: { imageId: 7 } }).includes('src="/api/tournament-table-images/7"'));
   assert.doesNotMatch(render({ ...match, result: null }), /class="team-table-image"/);
   assert.doesNotMatch(render({ ...match, isBye: true }), /class="team-table-image"/);
