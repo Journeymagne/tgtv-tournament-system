@@ -7,6 +7,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "release": "node scripts/release.js",
     "assets:sync": "node scripts/sync-shared-assets.js",
     "assets:check": "node scripts/sync-shared-assets.js --check",
     "start": "node server.js",
