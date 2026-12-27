@@ -2,6 +2,12 @@
 
 KT Companion release history, newest first.
 
+## 1.10.49 - 27 December 2026
+
+- Sign in and open Game History on any player’s profile to see all tournament games, challenges and games added by hand, including older entries. Notes and personal kill team corrections stay private.
+- Filter history and analytics by ranked or unranked games. This filter is also available in the Telegram Mini App. Games added by hand still have no effect on Elo.
+- Game History now has a compact summary and a Filters button. Analytics shows results, monthly activity, average points and best operations at the top. Select a kill team to see its scoring and matchups.
+
 ## 1.10.48 - 26 December 2026
 
 - The calendar now searches event addresses. If an in-person event has no city set, the city filter uses the address when it identifies a single city in the directory.

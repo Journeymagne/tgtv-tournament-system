@@ -102,7 +102,7 @@ const state = {
   statisticsSort: { key: "winRate", dir: "desc" },
   statisticsSorts: {},
   statisticsTableViews: {},
-  gameFilters: { playerQuery: "", playerId: "", team: "" },
+  gameFilters: { playerQuery: "", playerId: "", team: "", rating: "" },
   leaderboardTab: "leaderboard",
   leaderboardVenue: "combined",
   leaderboardSeason: "",
@@ -1374,7 +1374,7 @@ async function boot() {
 }
 
 function publicAppRoute(route) {
-  if (!route || route.administrationContext) return false;
+  if (!route || route.administrationContext || route.profileHistory) return false;
   if (route.view === "gameDetail") return !route.gameDetailMode;
   if (route.view === "games") return route.gamesTab !== "analytics" && !route.gameLogAdd;
   if (route.view === "challenge") return Number(route.selectedChallengeUserId) > 0;
@@ -1616,8 +1616,8 @@ function appRouteFromHash(routeSegments = null) {
       statisticsVenue: ["tts", "irl"].includes(subroute) ? subroute : "combined"
     };
   }
-  if (section === "profile") return { view: "profile" };
-  if (section === "players") return { view: "player", selectedPlayerId: Number(subroute) };
+  if (section === "profile") return { view: "profile", ...(subroute === "history" && { profileHistory: true }) };
+  if (section === "players") return { view: "player", selectedPlayerId: Number(subroute), ...(id === "history" && { profileHistory: true }) };
   if (section === "challenge") {
     const selectedChallengeUserId = Number(subroute);
     return {
@@ -1648,6 +1648,10 @@ async function applyAppRoute(route) {
   if (route.adminPeopleTab) state.adminPeopleTab = route.adminPeopleTab;
   state.adminPasswordReset = null;
   state.view = route.view;
+  if (route.profileHistory) {
+    state.profileTabUserId = route.selectedPlayerId || state.me?.id;
+    state.profileTab = "history";
+  } else if (["player", "profile"].includes(route.view) && state.profileTab === "history") state.profileTab = "activity";
   if (route.view === "achievements") { state.achievementCategory = route.achievementCategory; state.selectedAchievementId = route.selectedAchievementId; }
   if (route.view === "documentation") state.documentationPage = route.documentationPage || "";
   state.playerProfile = null;
@@ -1812,8 +1816,9 @@ function appHashForState() {
     if (state.view === "statistics") {
       return state.statisticsVenue === "combined" ? "#/stats" : `#/stats/${state.statisticsVenue}`;
     }
-    if (state.view === "profile") return "#/profile";
-    if (state.view === "player" && state.playerProfile?.user?.id) return `#/players/${encodeURIComponent(state.playerProfile.user.id)}`;
+    const historySuffix = id => state.profileTab === "history" && state.profileTabUserId === id ? "/history" : "";
+    if (state.view === "profile") return "#/profile" + historySuffix(state.me?.id);
+    if (state.view === "player" && state.playerProfile?.user?.id) return `#/players/${encodeURIComponent(state.playerProfile.user.id)}` + historySuffix(state.playerProfile.user.id);
     if (state.view === "challenge") {
       return state.selectedChallengeUserId && state.selectedChallengeUserId !== state.me?.id
         ? `#/challenge/${encodeURIComponent(state.selectedChallengeUserId)}`
@@ -1854,7 +1859,7 @@ function currentNavigationEntry() {
 function navigationContextKeys() {
   return ["tournamentInfoTab", "tournamentSetupTab", "tournamentTableViews", "tournamentMatchViews", "teamTournamentStandingsTabs", "teamProfileTab", "teamProfileTabTeamId", "profileTab", "profileTabUserId", "profileStatistics", "statisticsTab",
     "teamsScope", "teamsQuery", "selectedStatisticsTeam", "selectedSeasonId", "statisticsApprovedOpsId", "statisticsTeamQuery", "statisticsFilters", "statisticsSort", "statisticsSorts", "statisticsTableViews",
-    "gameFilters", "gameLog", "leaderboardPage", "teamLeaderboardPage", "adminUsersPage",
+    "gameFilters", "gameLog", "profileLog", "leaderboardPage", "teamLeaderboardPage", "adminUsersPage",
     "adminUsersQuery", "adminTeamsPage", "adminTeamsQuery", "teamsQuery", "challengeTab"];
 }
 
@@ -4383,7 +4388,7 @@ async function loadTournamentArchive() {
   state.tournamentArchive = null;
   try {
     tournamentArchiveUiPromise ??= loadTournamentAssets(
-      ["history/history.css", "history/history.js"], "tournaments-1.10.48",
+      ["history/history.css", "history/history.js"], "tournaments-1.10.49",
       "KTArchive", adminLabel("Не удалось загрузить архив", "Could not load the archive")
     ).catch(error => { tournamentArchiveUiPromise = null; throw error; });
     archive.ui = await tournamentArchiveUiPromise;
@@ -4480,7 +4485,7 @@ function loadAdminUi() {
   if (adminUiPromise) return adminUiPromise;
   adminUiPromise = new Promise((resolve) => {
     const script = document.createElement("script");
-    script.src = "/admin.js?v=tournaments-1.10.48";
+    script.src = "/admin.js?v=tournaments-1.10.49";
     // Resolves either way: a failed load leaves the placeholder below in
     // charge, so the rest of the page still renders for the administrator.
     script.onload = () => resolve(window.TGTV_ADMIN || null);
@@ -5542,6 +5547,7 @@ function profileSectionsMarkup(user, { activity, settings }) {
     { id: "activity", label: t("profile.tab.activity"), content: activity },
     { id: "statistics", label: t("profile.tab.statistics"), content: `<div data-profile-statistics="${Number(user.id)}"></div>` }
   ];
+  if (state.me) tabs.push({ id: "history", label: t("nav.games"), content: `<div data-profile-log="${Number(user.id)}"></div>` });
   if (canViewSettings) tabs.push({ id: "settings", label: t("profile.tab.settings"), content: settings });
   if (state.profileTabUserId !== user.id || !tabs.some(tab => tab.id === state.profileTab)) state.profileTab = "activity";
   state.profileTabUserId = user.id;
@@ -5568,6 +5574,8 @@ function wireProfileTabs() {
     }
     for (const panel of panels) panel.hidden = panel.dataset.profilePanel !== state.profileTab;
     renderProfileStatistics();
+    void renderProfileLog();
+    syncAppHash({ replace: true });
     rememberNavigationContext();
   };
   buttons.forEach((button, index) => {
@@ -5585,6 +5593,29 @@ function wireProfileTabs() {
     });
   });
   renderProfileStatistics();
+  void renderProfileLog();
+}
+
+async function renderProfileLog() {
+  const panel = document.querySelector("[data-profile-log]");
+  if (!panel || !state.me || state.profileTab !== "history" || panel.hasChildNodes()) return;
+  const playerId = Number(panel.dataset.profileLog);
+  const userId = state.me.id;
+  panel.textContent = t("common.loading");
+  try {
+    const ui = await gameLogAssets();
+    if (!panel.isConnected || state.me?.id !== userId) return;
+    if (state.profileLog?.playerId !== playerId || state.profileLog.userId !== userId) {
+      state.profileLog = { playerId, userId, view: ui.emptyView() };
+    }
+    const context = { userId, profileId: playerId === userId ? null : playerId, tab: "history",
+      view: state.profileLog.view, locale: i18n.getLocale(), remember: rememberNavigationContext, confirm: confirmAction };
+    const current = await ui.load(context);
+    if (current && panel.isConnected && state.me?.id === userId) ui.mount(panel, context);
+  } catch {
+    panel.innerHTML = `<p role="alert">${t("games.log.loadError")}</p><button type="button" class="small-button">${t("providers.retry")}</button>`;
+    panel.querySelector("button").onclick = () => { panel.replaceChildren(); void renderProfileLog(); };
+  }
 }
 
 // Each request is kept for a minute, so a rerender of the profile, a filter tried
@@ -6371,15 +6402,17 @@ async function loadGamesSection() {
 
 let gameLogUiPromise;
 let gameLogError = "";
+function gameLogAssets() {
+  return gameLogUiPromise ??= loadTournamentAssets(
+    ["tournament-game-log.css", "tournament-game-log.js"], "tournaments-1.10.49",
+    "KTGameLog", t("games.log.loadError")
+  ).catch(error => { gameLogUiPromise = null; throw error; });
+}
 // Loaded before the render, like the tournament archive, so Back returns to the same place in the list.
 async function loadGameLog() {
   gameLogError = "";
   try {
-    gameLogUiPromise ??= loadTournamentAssets(
-      ["tournament-game-log.css", "tournament-game-log.js"], "tournaments-1.10.48",
-      "KTGameLog", t("games.log.loadError")
-    ).catch(error => { gameLogUiPromise = null; throw error; });
-    const ui = await gameLogUiPromise;
+    const ui = await gameLogAssets();
     if (state.me) await ui.load(gameLogContext(ui));
   } catch (error) { gameLogError = error.message; }
 }
@@ -6564,6 +6597,13 @@ function renderGames(live = false) {
             ${killTeamOptions.map((team) => `<option value="${escapeHtml(team)}" ${state.gameFilters.team === team ? "selected" : ""}>${escapeHtml(team)}</option>`).join("")}
           </select></team-picker>
         </div>
+        <div class="field compact-field">
+          <label for="games-rating">${t("tournaments.card.rating")}</label>
+          <select id="games-rating" data-games-rating-filter>
+            <option value="">${t("profile.statistics.allGames")}</option>
+            ${["ranked", "unranked"].map(key => `<option value="${key}" ${state.gameFilters.rating === key ? "selected" : ""}>${t("games.filter." + key)}</option>`).join("")}
+          </select>
+        </div>
       </div>
       <div class="filter-summary" data-games-filter-summary aria-live="polite">${gamesFilterSummary()}</div>
       ${statisticsListControls("games", gameStatisticsColumns(), "date", "desc")}
@@ -6707,8 +6747,8 @@ function wireGameFilters() {
     event.preventDefault();
     chooseGamePlayerSuggestion(button);
   });
-  document.querySelector("[data-games-team-filter]")?.addEventListener("change", (event) => {
-    state.gameFilters.team = event.target.value;
+  for (const key of ["team", "rating"]) document.querySelector(`[data-games-${key}-filter]`)?.addEventListener("change", (event) => {
+    state.gameFilters[key] = event.target.value;
     state.gamesPage = 1;
     reloadGamesPage();
   });

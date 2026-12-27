@@ -121,11 +121,19 @@ function playerSearchSql(query, values) {
   return `(${conditions.join(" OR ")})`;
 }
 
-async function listCompletedPage(client, { page, venue, playerId, playerQuery, factionKeys = [], sort, direction }) {
+// The public list has one row per game, so a rating for either side counts.
+function ratingFilterSql(rating) {
+  if (!rating) return "TRUE";
+  const rated = `COALESCE(g.elo @? '$.* ? (exists(@.after) && !(@.fixed == true))'
+    OR g.elo @? '$.combined.* ? (exists(@.after) && !(@.fixed == true))', false)`;
+  return rating === "ranked" ? rated : "NOT " + rated;
+}
+
+async function listCompletedPage(client, { page, venue, playerId, playerQuery, factionKeys = [], rating, sort, direction }) {
   const pageSize = 25;
   const values = [venue];
   const base = `g.status = 'completed' AND ($1::text IS NULL OR g.venue_mode = $1) AND ${publishedGameSql()}`;
-  const filters = [];
+  const filters = [ratingFilterSql(rating)];
   if (playerId || playerQuery) {
     let playerCondition;
     if (playerId) {
@@ -148,7 +156,7 @@ async function listCompletedPage(client, { page, venue, playerId, playerQuery, f
       )), chr(39), ''), chr(96), ''), '[^a-z0-9]+', ' ', 'g')) = ANY($${values.length}::text[])
     )`);
   }
-  const filter = filters.join(" AND ") || "TRUE";
+  const filter = filters.join(" AND ");
   const { rows: counts } = await client.query(
     `SELECT COUNT(*)::int AS total_completed, COUNT(*) FILTER (WHERE ${filter})::int AS total
      FROM games g WHERE ${base}`, values
@@ -170,7 +178,7 @@ async function listCompletedPage(client, { page, venue, playerId, playerQuery, f
   };
 }
 
-async function completedPlayerSuggestions(client, { venue, playerQuery }) {
+async function completedPlayerSuggestions(client, { venue, playerQuery, rating }) {
   const values = [venue];
   const search = playerSearchSql(playerQuery, values);
   values.push(String(playerQuery || "").trim().toLowerCase());
@@ -181,7 +189,7 @@ async function completedPlayerSuggestions(client, { venue, playerQuery }) {
      FROM games g JOIN game_participants gp ON gp.game_id = g.id
      LEFT JOIN users u ON u.id = gp.user_id
      WHERE g.status = 'completed' AND ($1::text IS NULL OR g.venue_mode = $1)
-       AND ${publishedGameSql()} AND gp.result_key > 0 AND ${search}
+       AND ${publishedGameSql()} AND ${ratingFilterSql(rating)} AND gp.result_key > 0 AND ${search}
      GROUP BY gp.result_key
      ORDER BY bool_or(strpos(lower(${PARTICIPANT_NAME}), $${values.length}) = 1) DESC,
        games DESC, name, id

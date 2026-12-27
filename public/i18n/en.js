@@ -419,6 +419,8 @@ const TGTV_I18N_EN = {
   "games.filter.playerLabel": "Player",
   "games.filter.playerPlaceholder": "Player name",
   "games.filter.teamLabel": "Kill Team",
+  "games.filter.ranked": "Ranked",
+  "games.filter.unranked": "Unranked",
   "games.filter.allTeams": "All Kill Teams",
   "games.filter.noPlayersFound": "No players found",
   "games.filter.playerFallback": "Player #{id}",

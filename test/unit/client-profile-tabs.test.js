@@ -22,6 +22,8 @@ test("only the profile owner and administrators can see the settings tab and its
     assert.equal(html.includes("PRIVATE_SETTINGS"), allowed);
     assert.ok(html.includes('data-profile-tab="statistics"'), "statistics are as public as the profile");
     assert.ok(html.includes('data-profile-statistics="1"'));
+    assert.equal(html.includes('data-profile-tab="history"'), Boolean(me));
+    assert.equal(html.includes('data-profile-log="1"'), Boolean(me));
     if (!allowed) assert.equal(state.profileTab, "activity");
   }
 });

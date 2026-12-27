@@ -248,6 +248,7 @@ test('scoped services share sessions, save prepared rounds and survive a tournam
       if (service === 'gamelog') {
         // The log reads published games through its view and nothing else.
         await db.query('SELECT game_id FROM tournaments.game_log_games');
+        await db.query('SELECT game_id, ranked FROM tournaments.game_log_with_rating');
         await db.query('SELECT id FROM gamelog.manual_games');
         for (const table of ['tournaments.games', 'tournaments.tournaments', 'studio.studio_projects', 'tierlists.tierlists']) {
           await assert.rejects(db.query('SELECT * FROM ' + table), { code: '42501' });

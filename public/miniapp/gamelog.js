@@ -6,7 +6,7 @@
   const LETTERS = { wins: "W", draws: "D", losses: "L" }, PAGE = 20;
 
   function create({ api, tr, esc, locale, icon, stat, heading, empty, websiteButton, done }) {
-    const view = { data: null, catalog: null, team: "", source: "", shown: PAGE };
+    const view = { data: null, catalog: null, team: "", source: "", rating: "", shown: PAGE };
     const number = value => value == null ? "—" : new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(value);
     // Days follow Yerevan time, like the seasons counted on the server.
     const day = game => !game.playedAt ? tr("Дата не указана") : new Date(game.playedAt).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Yerevan" });
@@ -33,13 +33,14 @@
       const { data } = view, stats = data.statistics;
       let html = heading(tr("История игр")) + `<a class="primary wide log-add" href="#log/new">${tr("Записать игру")}</a>`;
       if (!data.total) return html + empty(tr("В истории пока нет игр"), tr("Турнирные игры и челленджи появятся здесь сами. Остальные можно записать."), "", "log");
-      const games = data.games.filter(game => (!view.team || game.teamKey === view.team) && (!view.source || game.source === view.source));
+      const games = data.games.filter(game => (!view.team || game.teamKey === view.team) && (!view.source || game.source === view.source) && (!view.rating || game.rating === view.rating));
       const count = outcome => games.filter(game => game.outcome === outcome).length, wins = count("wins");
-      const whole = !view.team && !view.source;
+      const whole = !view.team && !view.source && !view.rating;
       html += `<div class="form-row"><label>${tr("Киллтим")}<select data-log-filter="team">${option("", tr("Все киллтимы"), view.team)}${data.options.teams.map(team => option(team.id, `${team.name} · ${team.games}`, view.team)).join("")}</select></label>
         <label>${tr("Источник")}<select data-log-filter="source">${[["", tr("Все игры")], ["tournament", tr("Турниры")], ["challenge", tr("Челленджи")], ["manual", tr("Записанные вручную")]].map(([id, label]) => option(id, label, view.source)).join("")}</select></label></div>
+        <label class="log-field">${tr("Рейтинг")}<select data-log-filter="rating">${[["", tr("Все игры")], ["ranked", tr("Рейтинговые")], ["unranked", tr("Без рейтинга")]].map(([id, label]) => option(id, label, view.rating)).join("")}</select></label>
         <dl class="kt-metric-strip log-strip">${stat(games.length, tr("Игры"))}${stat(`${wins}-${count("draws")}-${count("losses")}`, "W-D-L")}${stat(games.length ? Math.round(wins / games.length * 100) + "%" : "—", tr("Винрейт"), true)}${whole && stats.score.games ? stat(`${number(stats.score.own)} : ${number(stats.score.opponent)}`, tr("Средний счёт")) : ""}</dl>`;
-      if (!games.length) return html + empty(tr("Таких игр нет"), tr("Выберите другой киллтим или источник."), "", "log");
+      if (!games.length) return html + empty(tr("Таких игр нет"), tr("Измените фильтры."), "", "log");
       const rest = games.length - view.shown;
       html += games.slice(0, view.shown).map(game => `<a class="match-link" href="#log/${esc(game.id)}"><span><strong>${esc(title(game))}</strong><small>${esc([!teamless(game) && game.opponent.name, game.tournament?.name || sourceName(game), day(game)].filter(Boolean).join(" · "))}</small></span><span class="score log-score" data-outcome="${game.outcome}"><small>${LETTERS[game.outcome]}</small>${score(game)}</span></a>`).join("");
       if (rest > 0) html += `<button type="button" class="secondary wide" data-log-more>${tr("Показать ещё {count}", { count: Math.min(PAGE, rest) })}</button>`;
@@ -57,7 +58,7 @@
       const primary = side => cell(side.primary) + (side.primaryOp ? ` (${OP_NAMES[side.primaryOp]})` : "");
       const rows = [...(detailed ? [...OPS.map(key => [OP_NAMES[key], cell(game.own[key]), cell(game.other[key])]), ["Primary", primary(game.own), primary(game.other)]] : []),
         [tr("Итог"), cell(game.own.total), cell(game.other.total)]];
-      const facts = [[tr("Соперник"), game.opponent.name || tr("Без имени")], [tr("Дата"), day(game)], [tr("Источник"), sourceName(game)],
+      const facts = [[tr("Соперник"), game.opponent.name || tr("Без имени")], [tr("Дата"), day(game)], [tr("Источник"), sourceName(game)], [tr("Рейтинг"), game.rating === "ranked" ? tr("Рейтинговая игра") : tr("Без рейтинга")],
         game.venue && [tr("Площадка"), game.venue === "irl" ? tr("Вживую") : "TTS"],
         game.tournament && [tr("Турнир"), game.tournament.name + (game.tournament.round ? ` · ${tr("Раунд")} ${game.tournament.round}` : "")],
         game.killzone && [tr("Киллзона"), game.killzone], game.critOp && ["Crit Op", game.critOp],
@@ -88,7 +89,7 @@
       const points = (name, label, value, max) => `<div><label for="log-${name}">${label}</label><score-stepper><input id="log-${name}" name="${name}" type="number" inputmode="numeric" min="0" max="${max}" step="1" required value="${value ?? 0}"></score-stepper></div>`;
       const ops = (name, selected) => choose(selected) + pack[name + "Options"].map(item => option(item, item, selected)).join("");
       return heading(game ? tr("Изменить игру") : tr("Новая игра")) + `<form class="card" data-log-form="game" data-game="${esc(game?.id || "")}">
-        <p class="subtle">${tr("Записанные вручную игры видите только вы. На Elo они не влияют.")}</p>
+        <p class="subtle">${tr("Другие игроки увидят игру в вашем профиле. Заметка видна только вам. Игра не влияет на Elo.")}</p>
         <label class="log-field">${tr("Имя соперника")}<opponent-picker data-free="${esc(tr("Выберите игрока Companion или впишите любое имя."))}" data-linked="${esc(tr("Выбран игрок Companion."))}"><input name="opponentName" maxlength="80" autocomplete="off" required value="${esc(game?.opponent.name)}"><input type="hidden" name="opponentUserId" value="${esc(game?.opponent.userId)}"></opponent-picker></label>
         <div class="form-row"><label>Crit Op<select name="critOp" required>${ops("critOp", game?.critOp)}</select></label><label>Tac Op<select name="tacOp" required>${ops("tacOp", own.tacOp)}</select></label></div>
         <label class="log-field">${tr("Primary Op")}<select name="primary" required>${choose(own.primaryOp)}${OPS.map(key => option(key, OP_NAMES[key], own.primaryOp)).join("")}</select></label>
@@ -145,7 +146,7 @@
       return api("/gamelog/manual/" + game.manualId, { revision: game.revision }, "DELETE").then(() => done("#log", tr("Игра удалена")));
     }
     const describe = id => { const game = find(id); return `${title(game)}\n${score(game)}, ${day(game)}`; };
-    function reset() { Object.assign(view, { data: null, team: "", source: "", shown: PAGE }); }
+    function reset() { Object.assign(view, { data: null, team: "", source: "", rating: "", shown: PAGE }); }
 
     return { load, screen, isForm, refreshTotal, changed, more, request, remove, describe, reset };
   }

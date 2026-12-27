@@ -419,6 +419,8 @@ const TGTV_I18N_RU = {
   "games.filter.playerLabel": "Игрок",
   "games.filter.playerPlaceholder": "Имя игрока",
   "games.filter.teamLabel": "Киллтим",
+  "games.filter.ranked": "Рейтинговые",
+  "games.filter.unranked": "Без рейтинга",
   "games.filter.allTeams": "Все киллтимы",
   "games.filter.noPlayersFound": "Игроки не найдены",
   "games.filter.playerFallback": "Игрок #{id}",

@@ -569,6 +569,7 @@ input[type="file"]::file-selector-button {
 }
 
 .games-filter-row {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   scroll-margin-top: 90px;
 }
 
