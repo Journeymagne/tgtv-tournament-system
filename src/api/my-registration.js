@@ -5,7 +5,7 @@ const { requirePositiveIntId } = require("./params");
 const tournaments = require("../db/repositories/tournaments");
 const swaps = require("../db/repositories/tournament-swaps");
 const { registrationCatalog } = require("../db/repositories/approved-kill-teams");
-const { normalizeFactions, registeredFactions } = require("../domain/tournaments/factions");
+const { normalizeFactions, registeredFactions, canDeferFaction } = require("../domain/tournaments/factions");
 const customTeams = require("../../public/custom-kill-teams");
 const { registrationAnswerSnapshot } = require("../domain/tournaments/registration-fields");
 
@@ -49,8 +49,13 @@ async function load(ctx, operation) {
   const factions = selection?.factions ?? currentFactions;
   const version = createHash("sha256").update(JSON.stringify([entry.id, entry.member_id, fields,
     tournament.factionCount, tournament.customAllowed, factions, answers, entry.can_answer,
+    ...(beforeStart && tournament.factionDeadline ? [tournament.factionDeadline] : []),
     ...(selection ? [selection.swap, selection.history[0]?.id] : [])])).digest("hex");
   const form = { fields, answers, factions, canEditAnswers: !live && Boolean(entry.can_answer), version };
+  if (beforeStart && tournament.factionDeadline) {
+    form.factionDeadline = tournament.factionDeadline;
+    form.factionsLocked = !canDeferFaction(tournament);
+  }
   if (selection) form.swap = selection.swap;
   return { tournament, entry, visible, form, history: selection?.history };
 }
@@ -63,7 +68,11 @@ async function update(ctx) {
   const { client, body } = ctx;
   const { tournament, entry, visible, form } = await load(ctx, "edit");
   if (body.version !== form.version) throw new HttpError(409, "The registration changed. Reload the form.");
+  if (form.factionsLocked && !isDeepStrictEqual(body.factions, form.factions)) {
+    throw new HttpError(409, "The faction deadline has passed. Contact the organizer.");
+  }
   const factions = normalizeFactions(body, tournament, {
+    allowEmpty: Boolean(tournament.factionDeadline) && !form.factions.length,
     existing: form.factions, approved: await registrationCatalog(client, tournament, [body])
   });
   let answers;
@@ -80,7 +89,7 @@ async function update(ctx) {
       [entry.id, JSON.stringify(answers)]);
   } else {
     await client.query(`UPDATE tournament_participants SET faction=$2, factions=$3, registration_answers=$4, updated_at=NOW()
-      WHERE id=$1`, [entry.id, factions[0], factions, JSON.stringify(answers)]);
+      WHERE id=$1`, [entry.id, factions[0] || null, factions, JSON.stringify(answers)]);
   }
   return { saved: true };
 }

@@ -15,6 +15,7 @@ module.exports = [
   { method:'PATCH', path:'/api/admin/users/:id/quotas', handler:require('./resource-quotas').update, auth:'user', permission:'super', tx:true, maxBodyBytes:16384 },
   { method:'GET', path:'/api/admin/audit', handler:accessManagement.auditLog, auth:'admin' },
   { method:'POST', path:'/api/feedback', handler:feedback.create, auth:'user', tx:true },
+  { method:'GET', path:'/api/admin/feedback/:id/screenshots/:position', handler:feedback.screenshot, auth:'admin' },
   { method:'GET', path:'/api/admin/feedback', handler:feedback.list, auth:'admin' },
   { method:'PATCH', path:'/api/admin/feedback/:id', handler:feedback.updateStatus, auth:'admin', tx:true },
   { method:'DELETE', path:'/api/admin/feedback/:id', handler:feedback.remove, auth:'admin', tx:true },

@@ -1,4 +1,9 @@
 /* Calendar layout only. Shell, controls, cards and dialogs use the Companion UI kit. */
+.calendar-subscription { display:grid; gap:14px; min-width:0 }
+.calendar-subscription fieldset { min-width:0; margin:0; border:1px solid var(--border, #475569); border-radius:12px }
+.subscription-options { max-height:18vh; overflow:auto; display:grid; gap:6px; overflow-wrap:anywhere }
+.calendar-subscription .actions { display:flex; flex-wrap:wrap; gap:8px }
+.calendar-header .panel-header { flex-wrap:wrap }
 :root{--calendar-single:#65b7f2;--calendar-team:#c59aff;--calendar-mine:#73d8a1}
 :root[data-theme="light"]{--calendar-single:#216ba5;--calendar-team:#7944b2;--calendar-mine:#197647}
 .calendar-format-individual{--calendar-format:var(--calendar-single)}

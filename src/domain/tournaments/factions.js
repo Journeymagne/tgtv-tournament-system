@@ -19,6 +19,15 @@ function registeredFactions(participant = {}) {
   return faction ? [faction] : [];
 }
 
+function canDeferFaction(tournament) {
+  return tournament.participantMode !== "team" && Date.parse(tournament.factionDeadline) > Date.now();
+}
+
+function pendingFactionCount(tournament, participants) {
+  if (!tournament.factionDeadline || tournament.participantMode === "team") return 0;
+  return participants.filter(player => ["joined", "active"].includes(player.status) && !registeredFactions(player).length).length;
+}
+
 function normalizeFactions(body, tournament, { allowEmpty = false, approved = [], existing = [] } = {}) {
   const values = Object.hasOwn(body, "factions") ? body.factions : [body.faction || ""];
   if (!Array.isArray(values) || values.some(value => typeof value !== "string")) {
@@ -49,7 +58,13 @@ function scoringFactions(tournament, participants) {
 
 function calculateTournamentResult(body, tournament, participants) {
   const [a, b] = participants.map(participantResultKey);
-  return calculateSubmittedResult(body, a, b, opsForGame(tournament), scoringFactions(tournament, participants));
+  // Scoring consults this flag only after both totals (including Primary Op) are equal.
+  if (tournament.requireMatchTiebreakers) {
+    body = { ...body, tiebreakers: { ...body.tiebreakers, enabled: true } };
+  }
+  const result = calculateSubmittedResult(body, a, b, opsForGame(tournament), scoringFactions(tournament, participants));
+  if (tournament.requireMatchTiebreakers && result.tiebreakers) result.tiebreakers.required = true;
+  return result;
 }
 
 function calculateTournamentTechnicalResult(body, participants) {
@@ -88,4 +103,4 @@ function validateResultFactions(tournament, result, participants) {
   }
 }
 
-module.exports = { normalizeFactionCount, registeredFactions, normalizeFactions, playedSingleFaction, gameFactionChoices, scoringFactions, calculateTournamentResult, calculateTournamentTechnicalResult, validateResultFactions };
+module.exports = { normalizeFactionCount, registeredFactions, canDeferFaction, pendingFactionCount, normalizeFactions, playedSingleFaction, gameFactionChoices, scoringFactions, calculateTournamentResult, calculateTournamentTechnicalResult, validateResultFactions };

@@ -28,7 +28,7 @@ const { matchParticipant, participantIdentity, participantResultKey, winnerParti
 const { parseKillzone } = require("../domain/scoring");
 const { applyTournamentElo } = require("./tournament-elo");
 const { registrationCatalog, hasRegisteredCustomTeams } = require("../db/repositories/approved-kill-teams");
-const { normalizeFactions, registeredFactions, playedSingleFaction, calculateTournamentResult, calculateTournamentTechnicalResult, validateResultFactions } = require("../domain/tournaments/factions");
+const { normalizeFactions, registeredFactions, canDeferFaction, pendingFactionCount, playedSingleFaction, calculateTournamentResult, calculateTournamentTechnicalResult, validateResultFactions } = require("../domain/tournaments/factions");
 const { usesSharedTeamTables, teamSizeFor } = require("../domain/team-tournaments");
 const { tournamentSlug } = require("../domain/tournaments/slug");
 const { decodeDataUrl, contentVersion } = require("../domain/data-url");
@@ -514,7 +514,7 @@ async function updateAdmin({ client, user, params, body }) {
   const seasonOnly = user.isSuperAdmin && Object.keys(body).length > 0 && Object.keys(body).every(key => key === "seasonId");
   if (!seasonOnly) assertEditableSetup(tournament);
   if (tournament.status === TOURNAMENT_STATUSES.IN_PROGRESS) {
-    const allowed = new Set(["description", "rulesSummary", "rulesLink", "logoData", "startsAt", "tournamentRules", "venueAddress", "pairingMode", "tacOpChoice", "requireResultConfirmation", "checkInEnabled", "swapLimit", "swapRequiredLosses", ...(tournament.format === TOURNAMENT_FORMATS.SWISS ? ["swissRoundCount"] : []), ...(user.isSuperAdmin ? ["seasonId"] : []), ...(tournament.participantMode === "team" ? ["captainPairingEnabled", "teamTiebreakerOrder"] : [])]);
+    const allowed = new Set(["description", "rulesSummary", "rulesLink", "logoData", "startsAt", "tournamentRules", "venueAddress", "pairingMode", "tacOpChoice", "requireResultConfirmation", "checkInEnabled", "requireMatchTiebreakers", "swapLimit", "swapRequiredLosses", ...(tournament.format === TOURNAMENT_FORMATS.SWISS ? ["swissRoundCount"] : []), ...(user.isSuperAdmin ? ["seasonId"] : []), ...(tournament.participantMode === "team" ? ["captainPairingEnabled", "teamTiebreakerOrder"] : [])]);
     for (const key of Object.keys(body || {})) {
       if (!allowed.has(key)) throw new HttpError(409, "Tournament setup is locked after start");
     }
@@ -539,6 +539,10 @@ async function updateAdmin({ client, user, params, body }) {
   }
   if (patch.customAllowed === false && tournament.customAllowed && await hasRegisteredCustomTeams(client, tournament.id)) {
     throw new HttpError(409, "Change registered Studio teams before disabling custom teams");
+  }
+  if (patch.factionDeadline === null && tournament.factionDeadline &&
+      pendingFactionCount(tournament, await participantsRepo.listByTournament(client, tournament.id))) {
+    throw new HttpError(409, "Choose a faction for every TBD player before disabling TBD");
   }
   if (patch.factionCount && patch.factionCount < (tournament.factionCount || 1)) {
     const entries = tournament.participantMode === "team"
@@ -734,7 +738,8 @@ async function createParticipant(client, tournament, user, body, source, capacit
     : [];
   const linkedUser = await participantLinkedUser(client, user, body, source);
   const factions = normalizeFactions(body, tournament, {
-    allowEmpty: source !== "self_join", approved: await registrationCatalog(client, tournament, [body])
+    allowEmpty: source === "self_join" ? canDeferFaction(tournament) : !round || !tournament.factionDeadline,
+    approved: await registrationCatalog(client, tournament, [body])
   });
   const displayName = normalizeParticipantName(body.displayName || body.name || linkedUser?.name);
   if (await participantsRepo.findProxyOwner(client, tournament.id, linkedUser?.id, participantNameKey(displayName))) {
@@ -916,7 +921,8 @@ async function updateParticipant({ client, user, params, body }) {
   }
   if (Object.hasOwn(body, "faction") || Object.hasOwn(body, "factions")) {
     patch.factions = normalizeFactions(body, tournament, {
-      allowEmpty: true, existing: registeredFactions(participant), approved: await registrationCatalog(client, tournament, [body])
+      allowEmpty: !tournament.startedAt || !tournament.factionDeadline,
+      existing: registeredFactions(participant), approved: await registrationCatalog(client, tournament, [body])
     });
     patch.faction = patch.factions[0] || "";
     if (JSON.stringify(patch.factions) !== JSON.stringify(registeredFactions(participant))) {
@@ -2839,6 +2845,9 @@ async function confirmResult({ client, user, params, expectedMatchRevision, omit
   const { participantA, participantB } = await resolveTournamentResultSides(client, match, participants);
   if (!manager) assertMatchParticipantUser(match, participantA, participantB, user, "confirm the result");
   const input = await preMatchResultBody(client, tournament, match, match.pendingResult.result, [participantA, participantB]);
+  if (tournament.requireMatchTiebreakers && match.pendingResult.result.winnerId == null) {
+    throw new HttpError(409, "Tiebreaker rules changed. Resubmit the result");
+  }
   const confirmedResult = input === match.pendingResult.result ? input :
     calculateTournamentResult(input, tournament, [participantA, participantB]);
   if (tournament.swapLimit > 0) validateResultFactions(tournament, confirmedResult, [participantA, participantB]);

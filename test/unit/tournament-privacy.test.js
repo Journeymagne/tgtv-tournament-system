@@ -2,13 +2,20 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { tournamentFactionsHidden, rosterForViewer } = require("../../src/domain/tournaments/privacy");
 
-test("factions are revealed only for an active or completed first round", () => {
+test("by default factions are revealed only for an active or completed first round", () => {
   for (const rounds of [[], [{ roundNumber: 1, status: "not_ready" }], [{ roundNumber: 2, status: "active" }]]) {
     assert.equal(tournamentFactionsHidden(rounds), true);
   }
   for (const status of ["active", "completed"]) {
     assert.equal(tournamentFactionsHidden([{ roundNumber: 1, status }, { roundNumber: 2, status: "not_ready" }]), false);
   }
+});
+
+test("manual reveal is optional before the first round, which always reveals factions", () => {
+  const tournament = { factionRevealMode: "manual", status: "registration_closed", factionsRevealed: false };
+  assert.equal(tournamentFactionsHidden([], tournament), true);
+  assert.equal(tournamentFactionsHidden([{ roundNumber: 1, status: "active" }], tournament), false);
+  assert.equal(tournamentFactionsHidden([], { ...tournament, factionsRevealed: true }), false);
 });
 
 test("roster privacy preserves names and privileged access without mutating stored factions", () => {

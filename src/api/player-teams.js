@@ -90,6 +90,7 @@ async function profileData(client, team, user, query = new URLSearchParams()) {
   const firstRoundByTournamentId = new Map(firstRounds.map((round) => [round.tournamentId, round]));
   const { rows: tournamentRows } = await client.query(
     `SELECT t.id, t.slug, t.name, t.format, t.venue_mode, t.status, t.starts_at, t.faction_count, t.custom_allowed,
+       t.faction_reveal_mode, t.factions_revealed,
        t.history_key, entry->>'identityId' AS history_identity, entry->>'rank' AS history_rank
      FROM tournaments t
      LEFT JOIN history_events h ON h.tournament_id=t.id
@@ -105,6 +106,8 @@ async function profileData(client, team, user, query = new URLSearchParams()) {
     ...(row.history_key && { historyKey: row.history_key, historyIdentity: row.history_identity, historyRank: row.history_rank }),
     venueMode: row.venue_mode,
     factionCount: row.faction_count || 1,
+    factionRevealMode: row.faction_reveal_mode,
+    factionsRevealed: row.factions_revealed,
     customAllowed: row.custom_allowed === true,
     status: row.status,
     startsAt: row.starts_at instanceof Date ? row.starts_at.toISOString() : row.starts_at
@@ -161,6 +164,7 @@ async function profileData(client, team, user, query = new URLSearchParams()) {
     formerMembers: memberships.filter((item) => item.endedAt),
     rosters: rosters.map((roster) => ({
       ...rosterForViewer(roster, user, {
+        tournament: tournamentById.get(roster.tournamentId),
         rounds: firstRoundByTournamentId.has(roster.tournamentId) ? [firstRoundByTournamentId.get(roster.tournamentId)] : [],
         teamLeader: viewerMembership?.role === "leader"
       }),

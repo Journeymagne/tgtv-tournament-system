@@ -1305,6 +1305,8 @@ input[type="file"]::file-selector-button {
   margin: 0 auto;
 }
 
+.tournament-registration-form .field[hidden] { display: none; }
+
 .tournament-registration-form {
   display: grid;
   gap: 12px;
@@ -2433,6 +2435,12 @@ input[type="file"]::file-selector-button {
   font-size: 13px;
 }
 
+[data-tiebreaker-menu][hidden], [data-tiebreaker-menu] [hidden], .checkbox-line[hidden] { display:none; }
+.feedback-images { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+.feedback-images:empty { display:none; }
+.feedback-images img { width:104px; height:76px; object-fit:contain; border-radius:6px; background:var(--panel); }
+.feedback-images button { display:flex; gap:6px; align-items:flex-start; }
+.feedback-form input[type="file"] { max-width:100%; min-width:0; }
 .feedback-description {
   margin: 8px 0 0;
   color: var(--ink);

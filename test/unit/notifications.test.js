@@ -33,6 +33,7 @@ function fakeClient(options = {}) {
       if (sql.includes("FROM challenges c")) {
         return { rows: [{ id: 7, created_at: createdAt, actor_id: 2, actor_name: "Bravo", actor_avatar: null }] };
       }
+      if (sql.includes("g.result_change")) return { rows: [] };
       if (sql.includes("FROM player_team_invitations invitation")) {
         return { rows: [{
           id: 8,

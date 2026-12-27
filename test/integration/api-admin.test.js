@@ -41,6 +41,29 @@ test.beforeEach(async () => {
   });
 });
 
+test("feedback screenshots are admin-only, omitted from lists, included in retries and deleted with their ticket", async () => {
+  const id = require("node:crypto").randomUUID();
+  const route = require("../../src/api/routes-accounts").find(r => r.handler === feedbackApi.screenshot);
+  assert.equal(route.auth, "admin");
+  const frame = "data:image/jpeg;base64," + Buffer.from("ffd8ffc0000b080001000101011100ffda0008010100003f0001020304050607ffd9", "hex").toString("base64");
+  const body = { screen:"Calendar", description:"Layout", clientRequestId:id, screenshots:[frame] };
+  const create = screenshots => feedbackApi.create({client,user:player,body:{...body,screenshots}});
+  await assert.rejects(create([frame, frame, frame, frame]), {status:400});
+  await assert.rejects(create(["data:image/jpeg;base64,ZmFrZQ=="]), {status:400});
+  const item = (await create([frame])).body.feedback;
+  assert.equal((await create([frame])).body.feedback.id, item.id);
+  await assert.rejects(create([]), {status:409});
+  const list = await feedbackApi.list({client});
+  assert.equal(list.feedback[0].screenshotCount,1);
+  assert.equal(JSON.stringify(list).includes(frame),false);
+  const params = {id:item.id, position:"1"};
+  const file = await feedbackApi.screenshot({client,params,user:root});
+  assert.equal("data:image/jpeg;base64,"+file.buffer.toString("base64"),frame);
+  assert.equal(file.headers["Cache-Control"],"private, no-store");
+  await feedbackApi.remove({client,params,user:root});
+  await assert.rejects(feedbackApi.screenshot({client,params,user:root}),{status:404});
+});
+
 test.afterEach(() => {
   client.release();
 });

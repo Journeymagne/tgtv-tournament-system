@@ -100,6 +100,7 @@ module.exports = [
   { method: "GET", path: "/api/games/:id/pre-match", handler: require("./pre-match").get, auth: "none", loadUser: true },
   { method: "POST", path: "/api/games/:id/pre-match", handler: require("./pre-match").change, auth: "user", tx: true },
   { method: "POST", path: "/api/games/:id/result", handler: games.submitResult, auth: "user", tx: true },
+  { method: "POST", path: "/api/games/:id/result-change", handler: games.changeChallengeResult, auth: "user", tx: true },
   { method: "POST", path: "/api/games/:id/exit", handler: games.exitGame, auth: "user", tx: true },
   {
     method: "POST",
@@ -150,6 +151,8 @@ module.exports = [
     auth: "user",
     tx: true
   },
+  { method: 'GET', path: '/api/calendar-events/subscription.ics', handler: calendar.feed, auth: 'none' },
+  { method: 'GET', path: '/api/calendar-events/subscriptions', handler: calendar.subscriptions, auth: 'none' },
   { method: 'GET', path: '/api/calendar-events', handler: calendar.list, auth: 'none', loadUser: true },
   { method: 'GET', path: '/api/admin/calendar-events/:id', handler: calendar.getAdmin, auth: 'user', permission:'calendar.manage' },
   { method: 'POST', path: '/api/admin/calendar-events', handler: calendar.create, auth: 'user', permission:'calendar.manage', tx: true },

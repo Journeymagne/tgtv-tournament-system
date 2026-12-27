@@ -35,6 +35,10 @@
     return { ...values, winnerId: decided ? rollOffWinnerId : null, decidedBy: decided ? 'rollOff' : null };
   }
 
+  function needsApl(a, b) {
+    return a.primaryBonus === b.primaryBonus && a.crit + a.tac === b.crit + b.tac;
+  }
+
   function teamGamePermissions(game, rosterA, rosterB, userId, manager) {
     game = game || {};
     const rosters = [rosterA, rosterB];
@@ -67,5 +71,5 @@
     };
   }
 
-  return { primaryBonus, operationsScore, tieBreakers, teamGamePermissions };
+  return { primaryBonus, operationsScore, tieBreakers, needsApl, teamGamePermissions };
 });

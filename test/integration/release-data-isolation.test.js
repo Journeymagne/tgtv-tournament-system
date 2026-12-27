@@ -45,6 +45,7 @@ test("upgrade from 2.3.2 imports the achievement catalog without demo data or aw
     assert.deepEqual(await migrate(pool), MIGRATIONS.filter((item) => item.version > 21).map((item) => item.version));
     Object.assign(tournament, { registration_fields: [], registration_limit: null, captain_pairing_enabled: true, team_tiebreaker_order: null, faction_count: 1, venue_address: "", pairing_mode: "backet_random", provider_id: null,
       approved_ops_id: "approved-ops-2025", tac_op_choice: true, custom_allowed: false, require_result_confirmation: false,
+      require_match_tiebreakers: false, faction_reveal_mode: "first_round", factions_revealed: false, faction_deadline: null,
       swap_limit: 0, swap_required_losses: 1, history_key: null, team_rating_policy: null, check_in_enabled: null });
     // Migration 185 takes the comparison snapshot before the new season starts.
     assert.deepEqual((await pool.query("SELECT user_id,tts,irl,combined FROM history_before")).rows,
@@ -55,7 +56,7 @@ test("upgrade from 2.3.2 imports the achievement catalog without demo data or aw
     Object.assign(user, {can_create_tournaments:false, suspended_until:null, suspension_reason:"", is_faq_moderator:false, bcp_email:null});
     // Migration 206 initializes the new independent club rating; no matches exist in this fixture.
     Object.assign(team, { rating_combined: 1000 });
-    Object.assign(game, { source_slot: 0, approved_ops_id: "approved-ops-2025" });
+    Object.assign(game, { source_slot: 0, approved_ops_id: "approved-ops-2025", challenge_rating_policy: null, result_change: null });
     for (const [table, expected] of Object.entries(before)) {
       assert.deepEqual((await pool.query(`SELECT * FROM ${table} ORDER BY id`)).rows, expected, `${table} must be preserved without demo rows`);
     }

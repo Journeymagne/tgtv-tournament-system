@@ -23,6 +23,7 @@
     "Рейтинг": "Rating",
     "Рейтинговые": "Ranked",
     "Рейтинговая игра": "Ranked game",
+    "Изменение результата на сайте": "Review or request changes on the website",
     "Без рейтинга": "Unranked",
     "Измените фильтры.": "Try different filters.",
     "Показать ещё {count}": "Show {count} more",

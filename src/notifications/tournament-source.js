@@ -8,7 +8,7 @@ function person(id, name, avatarVersion = null) {
 
 async function listChallenges(client, userId) {
   const { rows } = await client.query(
-    `SELECT c.id, c.created_at, u.id AS actor_id, u.name AS actor_name,
+    `SELECT c.id, c.created_at, c.rating_policy, c.venue_mode, u.id AS actor_id, u.name AS actor_name,
             u.avatar_version AS actor_avatar
      FROM challenges c
      LEFT JOIN users u ON u.id = c.from_user_id
@@ -19,9 +19,28 @@ async function listChallenges(client, userId) {
     id: `game_challenge:${row.id}`,
     type: "game_challenge",
     sourceId: row.id,
+    venueMode: row.venue_mode,
+    ratingPolicy: row.rating_policy,
     createdAt: toIso(row.created_at),
     actor: person(row.actor_id, row.actor_name, row.actor_avatar),
     href: `#/mygames/challenge/${row.id}`
+  }));
+}
+
+async function listResultChanges(client, userId) {
+  const { rows } = await client.query(
+    `SELECT g.id, g.result_change, u.id AS actor_id, u.name AS actor_name, u.avatar_version AS actor_avatar
+     FROM games g JOIN users u ON u.id = (g.result_change->>'requestedBy')::integer
+     WHERE g.source_type = 'challenge' AND g.status = 'completed' AND g.result_change IS NOT NULL
+       AND g.player_ids @> ARRAY[$1::integer] AND u.id <> $1`,
+    [userId]
+  );
+  return rows.map(row => ({
+    id: `result_change:${row.id}-${Date.parse(row.result_change.requestedAt)}`,
+    type: "result_change", gameId: row.id, action: row.result_change.action,
+    createdAt: row.result_change.requestedAt,
+    actor: person(row.actor_id, row.actor_name, row.actor_avatar),
+    href: `#/games/game/${row.id}`
   }));
 }
 
@@ -196,6 +215,7 @@ async function listTournamentStarts(client, userId) {
 async function listActive(client, userId) {
   const groups = [
     await listChallenges(client, userId),
+    await listResultChanges(client, userId),
     await listTeamInvitations(client, userId),
     await listTournamentStarts(client, userId),
     await listTournamentPairings(client, userId),

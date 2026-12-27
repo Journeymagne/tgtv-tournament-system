@@ -55,6 +55,32 @@ async function personalGame(vpA = 15, vpB = 8, roundNumber = 1) {
     return { match, game };
   } catch (error) { await client.query('ROLLBACK'); throw error; }
 }
+test('team tables can opt in to a mandatory tiebreak without changing the VP margin', async () => {
+  const {game, match} = await personalGame();
+  const teamApi = require('../../src/api/team-tournaments');
+  const call = (user,action,body={}) => teamApi.handleGameRequest({client,user,params:{id:game.id},body},action);
+  const score = {crit:3,kill:2,tac:1,primary:'crit',faction:'Kommandos'};
+  const scores = {[a.id]:score,[b.id]:score};
+  await client.query('BEGIN');
+  try {
+    await games.clearResult(client,game.id);
+    await client.query('UPDATE tournaments SET require_match_tiebreakers=true, require_result_confirmation=true WHERE id=$1',[cup.id]);
+    const view = await require('../../src/api/games').getOne({client,user:a,params:{id:game.id}});
+    assert.equal(view.game.tournament.requireMatchTiebreakers,true);
+    await assert.rejects(call(a,'submit',{scores}),/APL/);
+    await call(a,'submit',{scores,tiebreakers:{enabled:false,apl:{[a.id]:1,[b.id]:4}}});
+    const pending = await games.findById(client,game.id);
+    assert.equal(pending.pendingResult.result.winnerId,b.id);
+    await call(b,'confirm');
+    const result = (await games.findById(client,game.id)).result;
+    assert.equal(result.winnerId,b.id);
+    assert.equal(result.tiebreakers.decidedBy,'apl');
+    const progress = require('../../src/domain/team-tournaments').teamMatchProgress(await matches.findById(client,match.id));
+    assert.equal(progress.winsB,1);
+    assert.equal(progress.gpA,progress.gpB);
+  } finally { await client.query('ROLLBACK'); }
+});
+
 const publicView = () => api.getPublic({ client, user: null, params: { slug: cup.slug }, query: new URLSearchParams() });
 const adminView = () => api.getAdmin({ client, user: { ...owner, isAdmin: true, isSuperAdmin: true }, params: { id: cup.id }, query: new URLSearchParams() });
 

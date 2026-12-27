@@ -270,7 +270,8 @@ async function listCompletedForRatingReplay(client, { since = null, legacy = tru
     byGame.get(p.game_id).push({ userId: p.user_id, resultKey: p.result_key, isProxy: Boolean(p.is_proxy) });
   }
   return rows.map((row) => ({ ...mapGame(row), ratingParticipants: byGame.get(row.id) || [],
-    historyKey: row.history_key, ratingPolicy: row.is_bye ? "unranked" : row.rating_policy }));
+    historyKey: row.history_key,
+    ...(row.source_type !== "challenge" && { ratingPolicy: row.is_bye ? "unranked" : row.rating_policy }) }));
 }
 
 // The accounts of the completed games from `since` on. Read without locks: the
@@ -348,13 +349,15 @@ async function findActiveBetween(client, userId, otherUserId) {
 
 async function insert(
   client,
-  { challengeId, playerIds, sourceType = "challenge", sourceId = null, sourceSlot = 0, venueMode = "tts", participants = null, approvedOpsId = DEFAULT_APPROVED_OPS }
+  { challengeId, playerIds, sourceType = "challenge", sourceId = null, sourceSlot = 0, venueMode = "tts",
+    ratingPolicy = "ranked", participants = null, approvedOpsId = DEFAULT_APPROVED_OPS }
 ) {
   const venue = venueMode === "irl" ? "irl" : "tts";
   const { rows } = await client.query(
-    `INSERT INTO games (challenge_id, player_ids, status, source_type, source_id, venue_mode, source_slot, approved_ops_id)
-     VALUES ($1, $2, 'open', $3, $4, $5, $6, $7) RETURNING ${COLUMNS}`,
-    [challengeId || null, playerIds, sourceType, sourceId ?? (sourceType === "challenge" ? challengeId || null : null), venue, sourceSlot, approvedOpsId]
+    `INSERT INTO games (challenge_id, player_ids, status, source_type, source_id, venue_mode, source_slot, approved_ops_id, challenge_rating_policy)
+     VALUES ($1, $2, 'open', $3, $4, $5, $6, $7, $8) RETURNING ${COLUMNS}`,
+    [challengeId || null, playerIds, sourceType, sourceId ?? (sourceType === "challenge" ? challengeId || null : null),
+      venue, sourceSlot, approvedOpsId, sourceType === "challenge" ? ratingPolicy : null]
   );
   const game = mapGame(rows[0]);
   if (Array.isArray(participants) && participants.length) {
@@ -401,10 +404,21 @@ async function saveFinalResult(client, id, { result, elo, submittedBy = null, ne
          result = $2::jsonb,
          elo = $3::jsonb,
          pending_result = NULL,
+         result_change = NULL,
          submitted_by = COALESCE($4, submitted_by),
-         submitted_at = CASE WHEN $5 THEN NOW() ELSE COALESCE(submitted_at, NOW()) END
+         submitted_at = CASE WHEN $5 THEN NOW()
+           WHEN status = 'completed' AND source_type = 'challenge' THEN COALESCE(submitted_at, created_at)
+           ELSE COALESCE(submitted_at, NOW()) END
      WHERE id = $1 RETURNING ${COLUMNS}`,
-    [id, JSON.stringify(result), JSON.stringify(elo), submittedBy, newSubmission]
+    [id, JSON.stringify(result), elo == null ? null : JSON.stringify(elo), submittedBy, newSubmission]
+  );
+  return mapGame(rows[0]);
+}
+
+async function setResultChange(client, id, change) {
+  const { rows } = await client.query(
+    `UPDATE games SET result_change = $2::jsonb WHERE id = $1 RETURNING ${COLUMNS}`,
+    [id, change]
   );
   return mapGame(rows[0]);
 }
@@ -421,7 +435,7 @@ async function cancel(client, id) {
   const { rows } = await client.query(
     `UPDATE games
      SET status = 'cancelled', submitted_by = NULL, submitted_at = NULL,
-         pending_result = NULL, result = NULL, elo = NULL
+         pending_result = NULL, result = NULL, elo = NULL, result_change = NULL
      WHERE id = $1 RETURNING ${COLUMNS}`,
     [id]
   );
@@ -476,6 +490,7 @@ module.exports = {
   savePendingResult,
   clearResult,
   saveFinalResult,
+  setResultChange,
   updateElo,
   cancel,
   removeBySourceIds

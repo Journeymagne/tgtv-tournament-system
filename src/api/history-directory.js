@@ -11,6 +11,7 @@ const { ratingSeasons, currentRatingSeason, seasons, isPreviousEdition } = requi
 const rankedSeasons = ratingSeasons.filter(s => s.startsAt && !isPreviousEdition(s.startsAt));
 const { scoreTeam } = require("../domain/kill-team-statistics");
 const { normalizeName } = require("../domain/validation");
+const { requirePositiveIntId } = require("./params");
 
 function fail(message, code=400) { throw new HttpError(code, message); }
 function ensureAdmin(user) { if (!user?.isAdmin) fail("Administrator rights required",403); }
@@ -62,6 +63,97 @@ function makeDirectory(events) {
     for(const entry of eventTeams(event)) add(entry,event,teams);
   }
   return {players,teams};
+}
+
+// One guest can cover several aliases, solo events and team rosters. A
+// request covers exactly these seats, even if the source is later reimported.
+function claimCandidates(events,requestedId) {
+  const candidates=new Map(), blocked=new Set();
+  for (const event of events) {
+    const rosters=new Map();
+    for (const team of eventTeams(event)) {
+      blocked.add(team.identityId);
+      for (const member of team.members || []) rosters.set(member,team.id);
+    }
+    const people=eventPeople(event);
+    const occupied=new Set(people.map(p=>p.userId).filter(Boolean));
+    for (const p of people) {
+      const id=p.identityId;
+      if (requestedId && id!==requestedId) continue;
+      if (!id || p.userId || p.placeholder || p.isProxy) { blocked.add(id); continue; }
+      if (!candidates.has(id)) candidates.set(id,{seats:[],publicSeats:[],occupied:[]});
+      const candidate=candidates.get(id);
+      const seat=JSON.stringify([event.key,event.tournamentId,event.start,rosters.get(p),p.id,p.name,p.bindingReviewed]);
+      candidate.seats.push(seat);
+      candidate.occupied.push(occupied);
+      if (event.tournamentId) {
+        candidate.name ||= p.name;
+        candidate.publicSeats.push(seat);
+      }
+    }
+  }
+  for (const [id,candidate] of candidates) {
+    if (blocked.has(id) || !candidate.publicSeats.length) { candidates.delete(id); continue; }
+    candidate.publicVersion=digest(JSON.stringify(candidate.publicSeats.sort()));
+    candidate.version=candidate.seats.length===candidate.publicSeats.length ? candidate.publicVersion
+      : digest(JSON.stringify(candidate.seats.sort()));
+  }
+  return candidates;
+}
+
+function canClaim(candidate,userId) {
+  return candidate && !candidate.occupied.some(ids=>ids.has(userId));
+}
+
+async function archiveClaims(client,user,events,players) {
+  const candidates=claimCandidates(events);
+  for (const [id,candidate] of candidates) {
+    if (canClaim(candidate,user.id)) players.get(id).claimVersion=candidate.publicVersion;
+  }
+  const {rows:mine}=await client.query(`SELECT DISTINCT ON (identity_id) identity_id AS "identityId",
+      guest_name AS "guestName",status FROM history_identity_claims
+    WHERE user_id=$1 ORDER BY identity_id,id DESC`,[user.id]);
+  if (!user.isAdmin) return {mine};
+  const {rows}=await client.query(`SELECT c.id,c.identity_id AS "identityId",c.guest_name AS "guestName",
+      c.user_id AS "userId",u.name AS "userName",c.note,c.created_at AS "createdAt",c.seat_version
+    FROM history_identity_claims c JOIN users u ON u.id=c.user_id
+    WHERE c.status='pending' ORDER BY c.id`);
+  return {mine,pending:rows.map(({seat_version,...claim})=>{
+    const candidate=candidates.get(claim.identityId);
+    return {...claim,canApprove:!!canClaim(candidate,claim.userId) && candidate.version===seat_version};
+  })};
+}
+
+async function requestClaim({client,user,body}) {
+  if (!user) fail("You need to sign in",401);
+  const {identityId,version,note=""}=body;
+  if (typeof identityId!=="string" || !identityId || typeof version!=="string" ||
+      typeof note!=="string" || note.length>500 || note.includes("\0")) fail("Invalid request");
+  await acquireRatingWriteLock(client);
+  const candidate=claimCandidates(await archiveRows(client,true),identityId).get(identityId);
+  if (!canClaim(candidate,user.id) || candidate.publicVersion!==version) fail("Guest record unavailable",409);
+  const result=await client.query(`INSERT INTO history_identity_claims(user_id,identity_id,guest_name,seat_version,note)
+    VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id`,
+    [user.id,identityId,candidate.name,candidate.version,note.trim()]);
+  if (!result.rowCount) fail("Request already pending",409);
+  return {id:result.rows[0].id,status:"pending"};
+}
+
+async function reviewClaim({client,user,params,body}) {
+  ensureAdmin(user);
+  const id=requirePositiveIntId(params.id,404,"Request not found");
+  if (id>2147483647) fail("Request not found",404);
+  if (!["approved","declined"].includes(body.status)) fail("Invalid decision");
+  await acquireRatingWriteLock(client);
+  const {rows:[claim]}=await client.query("SELECT * FROM history_identity_claims WHERE id=$1 FOR UPDATE",[id]);
+  if (!claim) fail("Request not found",404);
+  if (claim.status!=="pending") fail("Request already reviewed",409);
+  if (body.status==="approved") {
+    return editIdentity({client,user,body:{id:claim.identity_id,userId:claim.user_id},claim});
+  }
+  await client.query(`UPDATE history_identity_claims SET status='declined',reviewed_at=now(),reviewed_by=$2
+    WHERE id=$1`,[id,user.id]);
+  return {ok:true};
 }
 
 function uniqueSeats(event) {
@@ -202,7 +294,8 @@ async function archiveList({client,user,query}) {
   const archived=new Set((await client.query("SELECT id FROM player_teams WHERE archived_at IS NOT NULL")).rows.map(t=>t.id));
   for (const team of teams.values()) team.guest=archived.has(team.teamId);
   addPlaces(players,events);
-  return {events:events.map(summary),players:[...players.values()],teams:[...teams.values()]};
+  const claims=user && await archiveClaims(client,user,events,players);
+  return {events:events.map(summary),players:[...players.values()],teams:[...teams.values()],...(claims && {claims})};
 }
 function entryView(e) {
   const {id,name,identityId,teamId,userId,rank,faction,points,placeholder,isProxy}=e;
@@ -279,10 +372,14 @@ async function save(client,user,events,action,label,details) {
   return {ok:true};
 }
 
-async function editIdentity({client,user,body}) {
+async function editIdentity({client,user,body,claim}) {
   ensureAdmin(user);
   await acquireRatingWriteLock(client);
   const events=await archiveRows(client,true);
+  if (claim) {
+    const candidate=claimCandidates(events,claim.identity_id).get(claim.identity_id);
+    if (!canClaim(candidate,claim.user_id) || candidate.version!==claim.seat_version) fail("Guest record changed",409);
+  }
   const {players,teams}=makeDirectory(events);
   const isTeam=teams.has(body.id);
   const group=isTeam?teams:players, field=isTeam?"teamId":"userId";
@@ -306,8 +403,25 @@ async function editIdentity({client,user,body}) {
       item[field]=id || (isTeam?await historicalTeam(client,item):null);
     }
   }
-  return save(client,user,changed,target?"Объединение":id?"Привязка":"Отвязка",old.name,
-    {id:old.id,previous:old[field],next:id,mergedInto:target?.id});
+  // The archive replay rebuilds games with new IDs. Preserve private game
+  // notes by matching the same author, tournament and source fixture.
+  const tournamentIds=changed.map(e=>e.tournamentId).filter(Boolean);
+  const notes=tournamentIds.length ? (await client.query(`SELECT n.user_id,n.game_id,g.tournament_id,
+      g.result->>'historicalKey' AS fixture
+    FROM gamelog.game_notes n JOIN tournaments.game_log_games g USING(user_id,game_id)
+    WHERE g.tournament_id=ANY($1::int[]) FOR UPDATE OF n`,[tournamentIds])).rows : [];
+  const result=await save(client,user,changed,target?"Объединение":id?"Привязка":"Отвязка",old.name,
+    {id:old.id,previous:old[field],next:id,mergedInto:target?.id,claimId:claim?.id});
+  if (notes.length) await client.query(`UPDATE gamelog.game_notes n SET game_id=g.game_id
+    FROM jsonb_to_recordset($1::jsonb) AS prior(user_id int,game_id int,tournament_id int,fixture text)
+    JOIN tournaments.game_log_games g ON g.user_id=prior.user_id AND g.tournament_id=prior.tournament_id
+      AND g.result->>'historicalKey'=prior.fixture
+    WHERE n.user_id=prior.user_id AND n.game_id=prior.game_id`,[JSON.stringify(notes)]);
+  // Manual links and merges also invalidate any requests for the previous seats.
+  if (!isTeam) await client.query(`UPDATE history_identity_claims
+    SET status=CASE WHEN id=$1 THEN 'approved' ELSE 'declined' END,reviewed_at=now(),reviewed_by=$2
+    WHERE identity_id=ANY($3::text[]) AND status='pending'`,[claim?.id,user.id,[old.id,target?.id].filter(Boolean)]);
+  return result;
 }
 async function resolveMatch({client,user,body}) {
   ensureAdmin(user);
@@ -460,6 +574,8 @@ const routes=[
   {method:"GET",path:"/api/history/events/:key",auth:"none",loadUser:true,handler:archiveEvent},
   {method:"GET",path:"/api/history/ratings",auth:"none",loadUser:true,handler:ratings},
   {method:"GET",path:"/api/history/admin",auth:"admin",handler:admin},
+  {method:"POST",path:"/api/history/claims",auth:"user",tx:true,maxBodyBytes:4096,handler:requestClaim},
+  {method:"POST",path:"/api/history/claims/:id",auth:"admin",tx:true,ratingMutation:true,handler:reviewClaim},
   {method:"POST",path:"/api/history/identity",auth:"admin",tx:true,ratingMutation:true,handler:editIdentity},
   {method:"POST",path:"/api/history/resolve",auth:"admin",tx:true,ratingMutation:true,handler:resolveMatch}
 ];

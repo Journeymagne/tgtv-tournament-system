@@ -77,6 +77,7 @@ function gameResultRevision(game) {
     id: game.id, sourceType: game.sourceType, sourceId: game.sourceId,
     status: game.status, playerIds: game.playerIds,
     result: game.result, pendingResult: game.pendingResult,
+    resultChange: game.resultChange,
     submittedBy: game.submittedBy, submittedAt: game.submittedAt
   })).digest('hex');
 }
@@ -91,8 +92,9 @@ function tournamentMatchResultRevision(match) {
   })).digest('hex');
 }
 
-function gameView(game, people) {
+function gameView(game, people, viewerId) {
   game = { ...game, publicId: publicId('game', game.id), resultRevision: gameResultRevision(game) };
+  if (game.resultChange && !game.playerIds.includes(viewerId)) delete game.resultChange;
   if (game.status === "completed" && isTechnicalDraw(game.result)) game.technicalDraw = true;
   if (Array.isArray(game.players) && game.players.length) {
     return { ...game, players: game.players };
@@ -158,7 +160,7 @@ function userSummary({ user, hasAdmin, challenges, games, teamPairings = [], peo
       capabilities: user.capabilities || {}, managedTournamentIds: user.managedTournamentIds || [] },
     hasAdmin,
     challenges: challenges.map((challenge) => challengeView(challenge, people)),
-    games: games.map((game) => gameView(game, people)),
+    games: games.map((game) => gameView(game, people, user.id)),
     teamPairings,
     stats: playerStats(games.filter((game) => game.status === "completed"), user.id)
   };
@@ -303,10 +305,14 @@ function tournamentSummaryView(tournament) {
     startsAt: tournament.startsAt,
     registrationLimit: tournament.registrationLimit || null,
     factionCount: tournament.factionCount || 1,
+    factionRevealMode: tournament.factionRevealMode || "first_round",
+    factionsRevealed: tournament.factionsRevealed === true,
+    factionDeadline: tournament.factionDeadline || null,
     customAllowed: tournament.customAllowed === true,
     tacOpChoice: tournament.tacOpChoice === true,
     requireResultConfirmation: tournament.requireResultConfirmation === true,
     checkInEnabled: tournament.checkInEnabled === true,
+    requireMatchTiebreakers: tournament.requireMatchTiebreakers === true,
     swapLimit: tournament.swapLimit ?? 0,
     swapRequiredLosses: tournament.swapRequiredLosses ?? 1,
     rulesSummary: tournament.rulesSummary,
@@ -372,13 +378,14 @@ function tournamentDetailView({
   viewer = {},
   auditEvents = []
 }) {
-  const hideFactions = tournamentFactionsHidden(rounds) && !viewer.canAdmin;
+  const hideFactions = tournamentFactionsHidden(rounds, tournament) && !viewer.canAdmin;
   const participantView = (participant) => {
     const view = tournamentParticipantView(participant, people);
     if (viewer.canAdmin && !participant.isProxy) view.paid = Boolean(participant.paid);
     if (hideFactions && participant.id !== viewer.participantId) {
       return { ...view, faction: "", factions: [], factionRules: "", factionHidden: true };
     }
+    if (tournament.factionDeadline && !view.factions.length && !view.faction) view.tbd = true;
     return view;
   };
   // Past matches and standings use the same visibility rules for players who left.

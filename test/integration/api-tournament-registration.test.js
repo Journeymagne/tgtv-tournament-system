@@ -45,6 +45,98 @@ async function cup(overrides = {}) {
 const base = (tournament) => `/api/admin/tournaments/${tournament.id}`;
 const join = (player, tournament) => player.http.post(`/api/tournaments/${tournament.id}/join`, { faction: "Kommandos" });
 
+test("TBD reserves a seat until its owner supplies a faction, including after registration closes", async () => {
+  const player = await register("Deferred");
+  const guest = createClient(server.baseUrl);
+  const tournament = await cup({ registrationLimit: 4 });
+  const adminPath = base(tournament);
+  const path = `/api/tournaments/${tournament.id}`;
+  const view = () => expect(guest.get(`/api/tournaments/${tournament.slug}`));
+  const defer = () => player.http.post(path + "/join", { factions: [] });
+  assert.equal(tournament.factionDeadline, null);
+  assert.equal(tournament.factionRevealMode, "first_round");
+  assert.equal(tournament.requireMatchTiebreakers, false);
+  await expect(defer(), 400);
+  const factionDeadline = new Date(Date.now() + 86400000).toISOString();
+  await expect(player.http.patch(adminPath, { factionDeadline }), 403);
+  await expect(admin.http.patch(adminPath, { factionDeadline, requireMatchTiebreakers: true }));
+  assert.equal((await view()).tournament.factionDeadline, factionDeadline);
+  assert.equal((await view()).tournament.requireMatchTiebreakers, true);
+  const { participant } = await expect(defer());
+  assert.deepEqual(participant.factions, []);
+  for (const name of ["Amber", "Azure", "Blue"]) await expect(join(await register(name), tournament));
+  await expect(join(await register("Extra"), tournament), 409);
+  await expect(admin.http.post(adminPath + "/registration/close"));
+  const setup = await expect(admin.http.get(adminPath));
+  assert.deepEqual(setup.firstRoundEntryIssue, { reason: "pendingFactions", count: 1 });
+  assert.ok(setup.participants.find(p => p.id === participant.id).tbd);
+  assert.ok((await view()).participants.every(p => p.factionHidden && !p.tbd && !p.factions.length));
+  await expect(admin.http.patch(adminPath, { factionDeadline: null }), 409);
+  await expect(admin.http.get(adminPath + "/rounds/next/preview"), 409);
+  await expect(admin.http.post(adminPath + "/rounds/next"), 409);
+  await expect(admin.http.post(adminPath + "/start"), 409);
+  const form = await expect(player.http.get(path + "/my-registration"));
+  assert.equal(form.factionsLocked, false);
+  await expect(player.http.patch(path + "/my-registration", { version: form.version, factions: ["Kasrkin"], registrationAnswers: {} }));
+  const prepared = await expect(admin.http.post(adminPath + "/rounds/next"));
+  assert.equal(prepared.rounds.length, 1);
+  assert.ok((await view()).rounds[0].matches.every(m => m.participantA.factionHidden && m.participantB.factionHidden));
+  const started = await expect(admin.http.post(adminPath + "/start"));
+  assert.deepEqual((await view()).participants.find(p => p.id === participant.id).factions, ["Kasrkin"]);
+  const game = await expect(guest.get("/api/games/" + started.rounds[0].matches[0].gameId));
+  assert.equal(game.game.tournament.requireMatchTiebreakers, true);
+  await expect(admin.http.patch(adminPath, { factionRevealMode: "manual" }), 409);
+});
+
+test("expired TBD preserves the registration, requires a faction for new players and lets the organizer resolve it", async () => {
+  const tournament = await cup({ factionDeadline: new Date(Date.now() + 86400000).toISOString(), factionRevealMode: "registration_closed" });
+  const player = await register("Reserved");
+  const path = `/api/tournaments/${tournament.id}`;
+  const { participant } = await expect(player.http.post(path + "/join", { factions: [] }));
+  await getPool().query("UPDATE tournaments SET faction_deadline=NOW() - interval '1 minute' WHERE id=$1", [tournament.id]);
+  const newcomer = await register("Newcomer");
+  await expect(newcomer.http.post(path + "/join", {}), 400);
+  await expect(join(newcomer, tournament));
+  for (const name of ["Third", "Fourth"]) await expect(join(await register(name), tournament));
+  const form = await expect(player.http.get(path + "/my-registration"));
+  assert.equal(form.factionsLocked, true);
+  await expect(player.http.patch(path + "/my-registration", { version: form.version, factions: ["Kasrkin"], registrationAnswers: {} }), 409);
+  await expect(admin.http.post(base(tournament) + "/registration/close"));
+  await expect(admin.http.post(base(tournament) + "/rounds/next"), 409);
+  await expect(admin.http.patch(base(tournament) + "/participants/" + participant.id, { factions: ["Deathwatch"] }));
+  await expect(admin.http.post(base(tournament) + "/rounds/next"));
+  const view = await expect(createClient(server.baseUrl).get(`/api/tournaments/${tournament.slug}`));
+  assert.deepEqual(view.participants.find(p => p.id === participant.id).factions, ["Deathwatch"]);
+  assert.ok(view.rounds[0].matches.every(m => m.participantA.faction && m.participantB.faction));
+});
+
+test("manual reveal and registration closure apply to team, roster and tournament views", async () => {
+  const tournament = await cup({ participantMode: "team", factionRevealMode: "manual", requireMatchTiebreakers: true });
+  const squad = await team("Cobalt");
+  const captain = squad.people[0].http;
+  const { roster } = await expect(captain.post(`/api/tournaments/${tournament.id}/rosters`, squad.body), 201);
+  const guest = createClient(server.baseUrl);
+  const check = async hidden => {
+    const detail = await expect(guest.get(`/api/tournaments/${tournament.slug}`));
+    assert.equal(detail.tournament.requireMatchTiebreakers, true);
+    const profile = await expect(guest.get(`/api/teams/${squad.slug}`));
+    const single = await expect(guest.get(`/api/rosters/${roster.id}`));
+    for (const entry of [detail.rosters[0], profile.rosters[0], single.roster]) {
+      assert.ok(entry.members.every(m => Boolean(m.factionHidden) === hidden && m.factionSnapshot === (hidden ? "" : "Kommandos")));
+    }
+  };
+  await check(true);
+  await expect(captain.patch(base(tournament), { factionsRevealed: true }), 403);
+  await expect(admin.http.patch(base(tournament), { factionsRevealed: true }));
+  await check(false);
+  await expect(admin.http.patch(base(tournament), { factionRevealMode: "registration_closed" }));
+  await check(true);
+  await expect(admin.http.post(base(tournament) + "/registration/close"));
+  await check(false);
+  await expect(admin.http.post(base(tournament) + "/registration/reopen"));
+  await check(true);
+});
+
 test("optional registration limits are validated, published and editable without changing other settings", async () => {
   for (const registrationLimit of [0, -1, 2.5, "12", true, 2147483648]) {
     await expect(admin.http.post("/api/admin/tournaments", { format: "swiss", swissRoundCount: 3, registrationLimit }), 400);

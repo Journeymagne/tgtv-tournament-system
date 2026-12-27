@@ -1,6 +1,7 @@
 const { HttpError } = require("../http/io");
 const roundsRepo = require("../db/repositories/tournament-rounds");
 const { competitiveParticipants } = require("../domain/tournaments/seeding");
+const { pendingFactionCount } = require("../domain/tournaments/factions");
 const { SWISS_ENTRY_LIMITS } = require("../domain/tournaments/constants");
 
 function firstRoundEntryIssue({ tournament, participants, rosters }) {
@@ -14,6 +15,8 @@ function firstRoundEntryIssue({ tournament, participants, rosters }) {
   if (count < minimum) return { reason: team ? "missingRosters" : "missingPlayers", missing: minimum - count };
   if (count > maximum) return { reason: team ? "tooManyRosters" : "tooManyPlayers", maximum };
   if (team && count % 2) return { reason: "oddRosters" };
+  const pending = pendingFactionCount(tournament, participants);
+  if (pending) return { reason: "pendingFactions", count: pending };
   return null;
 }
 

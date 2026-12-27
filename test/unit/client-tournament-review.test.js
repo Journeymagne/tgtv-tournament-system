@@ -12,7 +12,7 @@ function sourceOf(name) {
 
 function adminMatchRenderer(state = {}) {
   return new Function("state", "t", "escapeHtml", "publicMatchScore", "TGTVMapCatalog", "tournamentParticipantProfileLink", "tournamentMatchStatusLabel", "pairingWarningsMarkup", "individualPairingWarnings",
-    `${["matchPreviewMission", "matchSetupMeta", "mapLayoutLabel", "teamTableImageMarkup", "publicMatchMarkup"].map(sourceOf).join("\n")}; ${sourceOf("tournamentGameDetailsLink")}; ${sourceOf("adminCompletedMatchEditable")}; ${sourceOf("adminTournamentMatchMarkup")}; return adminTournamentMatchMarkup;`
+    `${["matchPreviewMission", "matchSetupMeta", "mapLayoutLabel", "teamTableImageMarkup", "tournamentRegisteredFactions", "tournamentFactionsLabel", "publicMatchMarkup"].map(sourceOf).join("\n")}; ${sourceOf("tournamentGameDetailsLink")}; ${sourceOf("adminCompletedMatchEditable")}; ${sourceOf("adminTournamentMatchMarkup")}; return adminTournamentMatchMarkup;`
   )(state, (key, args) => args?.layout || key, String, () => "13:12", require("../../public/map-catalog"), player => player?.displayName || "", String, () => "", () => []);
 }
 
@@ -73,6 +73,24 @@ test("the participant menu offers only actions allowed by the current round and 
   data.tournament.status = "completed";
   assert.deepEqual(options(player, data), ["pay", "contacts"]);
   assert.deepEqual(options(removed, data), ["contacts"]);
+});
+
+test("individual match summaries use the played or registered faction and respect hidden lineups", () => {
+  const render = adminMatchRenderer();
+  const match = {
+    participantA: { id: 10, displayName: "Alpha", factions: ["Kasrkin", "Kommandos"] },
+    participantB: { id: 12, displayName: "Bravo", faction: "Deathwatch", factionHidden: true }
+  };
+  const before = render(match);
+  assert.match(before, /Alpha .*\(Kasrkin \/ Kommandos\).* vs Bravo/);
+  assert.doesNotMatch(before, /Deathwatch/);
+  match.result = { scoresByParticipantId: { 10: { faction: "Kommandos" }, 12: { faction: "Deathwatch" } } };
+  assert.match(render(match), /Alpha .*\(Kommandos\)/);
+  assert.doesNotMatch(render(match), /Kasrkin|Deathwatch/);
+  match.participantB.factionHidden = false;
+  match.participantB.resultKey = -22;
+  match.result = { scores: { "-22": { faction: "Pathfinders" } } };
+  assert.match(render(match), /Bravo .*\(Pathfinders\)/);
 });
 
 test("double forfeits show both crossed out names and individual returns instead of score editing", () => {

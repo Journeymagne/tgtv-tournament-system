@@ -10,12 +10,13 @@ const USER_COLUMNS = `
 `;
 
 const CHALLENGE_COLUMNS = `
-  id, from_user_id, to_user_id, status, game_id, share_token, approved_ops_id, created_at, updated_at
+  id, from_user_id, to_user_id, status, game_id, share_token, approved_ops_id, venue_mode, rating_policy, created_at, updated_at
 `;
 
 const GAME_COLUMNS = `
   id, challenge_id, player_ids, status, created_at,
-  submitted_by, submitted_at, pending_result, result, elo, source_type, source_id, venue_mode, approved_ops_id
+  submitted_by, submitted_at, pending_result, result, elo, source_type, source_id, venue_mode, approved_ops_id,
+  challenge_rating_policy, result_change
 `;
 
 const FEEDBACK_COLUMNS = `
@@ -28,7 +29,8 @@ const TOURNAMENT_COLUMNS = `
   single_elimination_size, tiebreaker_order, pairing_mode, rating_policy,
   challenge_credit_policy, season_id, approved_ops_id, venue_mode, venue_address, final_results, round_draft,
   participant_mode, team_size, pairing_type, team_tables_locked, registration_limit, captain_pairing_enabled, team_tiebreaker_order,
-  faction_count, custom_allowed, tac_op_choice, require_result_confirmation, check_in_enabled, swap_limit, swap_required_losses, published_at, started_at,
+  faction_count, faction_reveal_mode, factions_revealed, faction_deadline, custom_allowed, tac_op_choice,
+  require_result_confirmation, require_match_tiebreakers, check_in_enabled, swap_limit, swap_required_losses, published_at, started_at,
   completed_at, cancelled_at, created_at, updated_at
 `;
 
@@ -120,6 +122,8 @@ function mapChallenge(row) {
     status: row.status,
     gameId: row.game_id,
     approvedOpsId: row.approved_ops_id || LEGACY_APPROVED_OPS,
+    venueMode: row.venue_mode || "tts",
+    ratingPolicy: row.rating_policy || "ranked",
     shareToken: row.share_token || null,
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at)
@@ -138,6 +142,8 @@ function mapGame(row) {
     submittedBy: row.submitted_by,
     submittedAt: toIso(row.submitted_at),
     pendingResult: row.pending_result,
+    ...(row.result_change && { resultChange: row.result_change }),
+    ...(row.source_type === "challenge" && { ratingPolicy: row.challenge_rating_policy || "ranked" }),
     result: row.result,
     elo: row.elo,
     sourceType: row.source_type || "challenge",
@@ -200,10 +206,14 @@ function mapTournament(row) {
     registrationFields: row.registration_fields || [],
     registrationLimit: row.registration_limit || null,
     factionCount: row.faction_count || 1,
+    factionRevealMode: row.faction_reveal_mode || "first_round",
+    factionsRevealed: row.factions_revealed === true,
+    factionDeadline: toIso(row.faction_deadline),
     customAllowed: row.custom_allowed === true,
     tacOpChoice: row.tac_op_choice === true,
     requireResultConfirmation: row.require_result_confirmation === true,
     checkInEnabled: row.check_in_enabled ?? (row.venue_mode === "irl" && !row.history_key),
+    requireMatchTiebreakers: row.require_match_tiebreakers === true,
     swapLimit: row.swap_limit ?? 0,
     swapRequiredLosses: row.swap_required_losses ?? 1,
     participantCount: row.participant_count === undefined ? undefined : Number(row.participant_count || 0),

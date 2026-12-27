@@ -235,7 +235,11 @@ const MIGRATIONS = [
   require("./migrations/236_individual_proxy_seats"),
   require("./migrations/237_tournament_check_in"),
   require("./migrations/238_participant_management_release_notes"),
-  require("./migrations/239_removed_proxy_players")
+  require("./migrations/239_removed_proxy_players"),
+  require("./migrations/240_challenge_options"),
+  require("./migrations/241_tournament_faction_settings"),
+  require("./migrations/242_history_identity_claims"),
+  require("./migrations/243_feedback_screenshots")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `

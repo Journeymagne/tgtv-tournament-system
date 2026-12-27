@@ -2,6 +2,30 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { gameFixture, renderDetail } = require("../helpers/game-detail-harness");
 
+test("ordinary players can propose a correction or flag a duplicate only in their own completed challenge", () => {
+  const game = gameFixture({ sourceType: "challenge", status: "completed", tournament: null,
+    ratingPolicy: "unranked", venueMode: "irl", result: { scores: {} } });
+  const own = renderDetail({ game, administrationContext: false });
+  assert.match(own.html, /IRL · Unranked/);
+  assert.match(own.html, /data-change-annul/);
+  own.click("[data-change-correct]");
+  assert.deepEqual(own.calls, [["form", game.id]]);
+  assert.doesNotMatch(renderDetail({ game }).html, /data-admin-recalculate-rating/);
+  assert.doesNotMatch(renderDetail({ game, me: { id: 40 }, administrationContext: false }).html, /data-change-/);
+  assert.doesNotMatch(renderDetail({ game: { ...game, sourceType: "tournament_match" }, administrationContext: false }).html, /data-change-/);
+  for (const action of ["annul", "correct"]) {
+    game.resultChange = { action, requestedBy: 11, result: action === "correct" ? { scores: {} } : null };
+    const author = renderDetail({ game, administrationContext: false });
+    const opponent = renderDetail({ game, me: { id: 22 }, administrationContext: false, locale: "ru" });
+    assert.match(author.html, /data-change-withdraw/);
+    assert.doesNotMatch(author.html, /data-change-approve|data-change-reject/);
+    assert.match(opponent.html, /data-change-approve/);
+    assert.match(opponent.html, /data-change-reject/);
+    assert.match(opponent.html, action === "correct" ? /Принять исправление/ : /Отменить дубль/);
+    assert.doesNotMatch(opponent.html, /data-change-withdraw/);
+  }
+});
+
 test("public game details hide staff actions while preserving the admin's own player actions", () => {
   for (const sourceType of ["tournament_match", "team_match_game", "challenge"]) {
     for (const status of ["open", "pending_confirmation", "completed"]) {

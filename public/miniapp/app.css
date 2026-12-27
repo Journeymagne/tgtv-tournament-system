@@ -97,6 +97,7 @@ select { text-overflow: ellipsis; }
 details { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 16px; }
 summary { cursor: pointer; min-height: 32px; font-size: 14px; font-weight: 750; }
 details > p { margin: 12px 0; }
+[data-tie-required][hidden], [data-tie-required] [hidden] { display:none; }
 .check-row { display: flex; align-items: center; gap: 11px; min-height: 48px; padding: 8px 0; font-size: 14px; line-height: 1.4; }
 .check-row span { flex: 1; }
 .check-row + .check-row { border-top: 1px solid var(--line); }

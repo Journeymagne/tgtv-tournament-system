@@ -18,6 +18,36 @@ test.beforeEach(async () => {
   player = await users.insert(pool, { name: 'CalendarPlayer', passwordHash: 's:h', rating: 1000 });
 });
 
+test('public iCalendar filters city and organizer, folds UTF-8, updates in place and excludes drafts', async () => {
+  const date = new Date(Date.now()+86400000).toISOString().slice(0,10);
+  const body = { ...data, date, city:'Санкт-Петербург', name:'Турнир, ' + 'ф'.repeat(52), calendarTimeZone:'Europe/Moscow' };
+  const { event } = (await tx(client => calendar.create({client,user:admin,body}))).body;
+  await tx(client => calendar.create({client,user:admin,body:{...data,date,time:''}}));
+  await tx(client => tournaments.createAdmin({client,user:admin,body:{name:'Hidden draft',startsAt:date+'T12:00:00Z',format:'swiss',swissRoundCount:4}}));
+  const options = await calendar.subscriptions({client:pool});
+  assert.ok(options.cities.includes(body.city));
+  assert.ok(options.organizers.some(item => item.id==='user-'+admin.id));
+  const feed = async fields => {
+    const response = await calendar.feed({client:pool,user:admin,query:new URLSearchParams(fields)});
+    assert.match(response.contentType,/text\/calendar/);
+    const contents = response.buffer.toString();
+    assert.ok(contents.split('\r\n').every(line => Buffer.byteLength(line)<=75));
+    return contents.replaceAll('\r\n ','');
+  };
+  const all = await feed({});
+  assert.doesNotMatch(all, /Hidden draft/);
+  assert.match(all, /DTSTART;VALUE=DATE:/);
+  const selected = await feed({city:'спб',organizer:'user-'+admin.id});
+  assert.ok(selected.includes('SUMMARY:Турнир\\, ' + 'ф'.repeat(52)));
+  assert.ok(selected.includes('DTSTART:'+date.replaceAll('-','')+'T070000Z'));
+  assert.doesNotMatch(selected,/Calendar cup/);
+  assert.doesNotMatch(await feed({organizer:'user-'+player.id}),/BEGIN:VEVENT/);
+  await tx(client=>calendar.update({client,user:admin,params:{id:event.id},body:{...body,name:'Updated',expectedUpdatedAt:event.updatedAt}}));
+  const updated = await feed({city:'спб'});
+  assert.match(updated, /SUMMARY:Updated/);
+  assert.equal(updated.match(/UID:.+/)[0], selected.match(/UID:.+/)[0]);
+});
+
 test('manual pending conditions persist, can be filled, and can be cleared without affecting free entry', async () => {
   const saved = await tx(client=>calendar.create({client,user:admin,body:{...data,participantLimit:'',entryFee:''}}));
   const id=saved.body.event.id;

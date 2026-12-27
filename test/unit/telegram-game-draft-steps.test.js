@@ -112,6 +112,22 @@ test('ordinary ties explicitly allow a draw while elimination ties require APL a
   assert.equal(scoring.calculateSubmittedResult(body, 11, 22).tiebreakers.decidedBy, 'rollOff');
 });
 
+test('required Swiss tiebreakers skip the draw choice and apply only on equal VP, including team games', () => {
+  for (const sourceType of ['tournament_match', 'team_match_game']) {
+    const context = game({ sourceType, tournament: { format: 'swiss', requireMatchTiebreakers: true } });
+    const tie = start(context);
+    scores(tie, [1, 1, 1, 'crit'], [1, 1, 1, 'crit']);
+    assert.equal(view(tie).step.field, 'aplTens');
+    for (const value of [0, 2, 0, 4]) choose(tie, value);
+    const body = engine.resultBody(context, tie.state);
+    assert.equal(scoring.calculateSubmittedResult(body, 11, 22).winnerId, 22);
+    const unequal = start(context);
+    scores(unequal);
+    assert.equal(view(unequal).screen, 'summary');
+    assert.equal(scoring.calculateSubmittedResult(engine.resultBody(context, unequal.state), 11, 22).tiebreakers, null);
+  }
+});
+
 test('unequal earlier tie criteria avoid requesting irrelevant APL or roll-off', () => {
   const flow = start(game({ sourceType: 'tournament_match', tournament: { format: 'single_elimination', status: 'in_progress' } }));
   scores(flow, [4, 0, 0, 'crit'], [2, 0, 3, 'crit']);

@@ -160,7 +160,7 @@
     const list = filtered(), dayList = list.filter(e=>e.date===selectedDate);
     const visible = small() && scope==='day' ? dayList : list;
     const dates = [...new Set(visible.map(e=>e.date))];
-    host.innerHTML = `<section class="card panel calendar-header"><div class="panel-header"><div><h2>${tr('title')}</h2><p class="muted">${tr('intro')}</p></div>${calendarActions(viewer).create?`<button class="primary-button" type="button" data-calendar-add>${tr('add')}</button>`:''}</div><p class="message error" role="alert" data-calendar-main-error hidden></p><div class="calendar-search-row"><div class="field"><label for="calendar-search">${tr('search')}</label><input id="calendar-search" type="search" maxlength="120" value="${esc(filters.search)}" placeholder="${tr('searchPlaceholder')}"></div><button class="small-button calendar-filter-toggle" type="button" data-calendar-filters aria-expanded="${filtersOpen}" aria-controls="calendar-filter-fields">${tr('filters')}${filters.city||filters.type?' ·':''}</button></div><div id="calendar-filter-fields" class="calendar-filter-fields ${filtersOpen?'is-open':''}">${cityField('calendarCityFilter',filters.city,monthCatalog,events.map(e=>e.filterCity),true)}<div class="field"><label for="calendar-type">${tr('tournamentType')}</label><select id="calendar-type"><option value="">${tr('allTypes')}</option>${['individual','team'].map(value=>`<option value="${value}" ${filters.type===value?'selected':''}>${ctx.t('tournaments.participantMode.'+value)}</option>`).join('')}</select></div></div></section><div class="event-calendar-layout"><div class="calendar-month-column">${monthMarkup()}<p class="field-help calendar-desktop-hint">${tr('monthHint')}</p></div><section class="calendar-event-list" aria-label="${tr('events')}"><div class="calendar-list-header"><h3>${small()&&scope==='day'?esc(fmt(selectedDate,{day:'numeric',month:'long'})):tr('events')} <span class="muted">${visible.length}</span></h3><div class="tabs calendar-scope"><button type="button" class="tab ${scope==='day'?'active':''}" data-calendar-scope="day" aria-pressed="${scope==='day'}">${tr('day')}</button><button type="button" class="tab ${scope==='month'?'active':''}" data-calendar-scope="month" aria-pressed="${scope==='month'}">${tr('month')}</button></div></div>${loading?`<div class="card panel" role="status">${ctx.t('common.loading')}</div>`:error?`<div class="card panel"><p role="alert">${esc(error)}</p><button class="small-button" type="button" data-calendar-retry>${tr('retry')}</button></div>`:dates.map(date=>`<section class="calendar-date-group" id="calendar-day-${date}"><h4>${esc(fmt(date,{weekday:'long',day:'numeric',month:'long'}))}</h4>${visible.filter(e=>e.date===date).map(eventRow).join('')}</section>`).join('')||`<section class="card panel calendar-empty"><h3>${tr(small()&&scope==='day'?'emptyDay':'emptyMonth')}</h3><p class="muted">${tr('emptyHint')}</p>${small()&&scope==='day'?`<button type="button" class="small-button" data-calendar-scope="month">${tr('viewMonth')}</button>`:''}</section>`}</section><aside class="calendar-detail-column">${details(selected())}</aside></div><p class="field-help calendar-time-hint">${tr('localTime')}</p>`;
+    host.innerHTML = `<section class="card panel calendar-header"><div class="panel-header"><div><h2>${tr('title')}</h2><p class="muted">${tr('intro')}</p></div><button type="button" class="small-button" data-calendar-subscribe>${tr('subscribe')}</button>${calendarActions(viewer).create?`<button class="primary-button" type="button" data-calendar-add>${tr('add')}</button>`:''}</div><p class="message error" role="alert" data-calendar-main-error hidden></p><div class="calendar-search-row"><div class="field"><label for="calendar-search">${tr('search')}</label><input id="calendar-search" type="search" maxlength="120" value="${esc(filters.search)}" placeholder="${tr('searchPlaceholder')}"></div><button class="small-button calendar-filter-toggle" type="button" data-calendar-filters aria-expanded="${filtersOpen}" aria-controls="calendar-filter-fields">${tr('filters')}${filters.city||filters.type?' ·':''}</button></div><div id="calendar-filter-fields" class="calendar-filter-fields ${filtersOpen?'is-open':''}">${cityField('calendarCityFilter',filters.city,monthCatalog,events.map(e=>e.filterCity),true)}<div class="field"><label for="calendar-type">${tr('tournamentType')}</label><select id="calendar-type"><option value="">${tr('allTypes')}</option>${['individual','team'].map(value=>`<option value="${value}" ${filters.type===value?'selected':''}>${ctx.t('tournaments.participantMode.'+value)}</option>`).join('')}</select></div></div></section><div class="event-calendar-layout"><div class="calendar-month-column">${monthMarkup()}<p class="field-help calendar-desktop-hint">${tr('monthHint')}</p></div><section class="calendar-event-list" aria-label="${tr('events')}"><div class="calendar-list-header"><h3>${small()&&scope==='day'?esc(fmt(selectedDate,{day:'numeric',month:'long'})):tr('events')} <span class="muted">${visible.length}</span></h3><div class="tabs calendar-scope"><button type="button" class="tab ${scope==='day'?'active':''}" data-calendar-scope="day" aria-pressed="${scope==='day'}">${tr('day')}</button><button type="button" class="tab ${scope==='month'?'active':''}" data-calendar-scope="month" aria-pressed="${scope==='month'}">${tr('month')}</button></div></div>${loading?`<div class="card panel" role="status">${ctx.t('common.loading')}</div>`:error?`<div class="card panel"><p role="alert">${esc(error)}</p><button class="small-button" type="button" data-calendar-retry>${tr('retry')}</button></div>`:dates.map(date=>`<section class="calendar-date-group" id="calendar-day-${date}"><h4>${esc(fmt(date,{weekday:'long',day:'numeric',month:'long'}))}</h4>${visible.filter(e=>e.date===date).map(eventRow).join('')}</section>`).join('')||`<section class="card panel calendar-empty"><h3>${tr(small()&&scope==='day'?'emptyDay':'emptyMonth')}</h3><p class="muted">${tr('emptyHint')}</p>${small()&&scope==='day'?`<button type="button" class="small-button" data-calendar-scope="month">${tr('viewMonth')}</button>`:''}</section>`}</section><aside class="calendar-detail-column">${details(selected())}</aside></div><p class="field-help calendar-time-hint">${tr('localTime')}</p>`;
     wire(host);
   }
 
@@ -195,7 +195,57 @@
     wire(dialog);dialog.showModal();
   }
 
+  async function openSubscription() {
+    closeDialogs();
+    const dialog = document.createElement('dialog');
+    dialog.className = 'tiebreaker-help-dialog calendar-event-dialog';
+    dialog.dataset.calendarDialog = '';
+    dialog.setAttribute('aria-labelledby', 'calendar-subscription-title');
+    dialog.innerHTML = `<div class="tiebreaker-help-content">
+      <div class="panel-header"><h3 id="calendar-subscription-title">${tr('subscribe')}</h3>
+        <button type="button" class="small-button" data-close>${ctx.t('common.close')}</button></div>
+      <div data-content role="status">${ctx.t('common.loading')}</div></div>`;
+    dialog.querySelector('[data-close]').onclick = () => dialog.close();
+    dialog.addEventListener('close', () => dialog.remove(), {once:true});
+    document.body.appendChild(dialog);
+    dialog.showModal();
+    const content = dialog.querySelector('[data-content]');
+    try {
+      const {cities, organizers} = await ctx.api('/api/calendar-events/subscriptions');
+      if (!dialog.open) return;
+      const group = (name, title, options) => !options.length ? '' : `<fieldset>
+        <legend>${tr(title)}</legend><div class="subscription-options">${options.map(item => `<label class="checkbox-line">
+          <input type="checkbox" name="${name}" value="${esc(item.id)}" ${name==='city' && cityKey(item.id)===cityKey(filters.city)?'checked':''}>
+          <span>${esc(item.name)}</span></label>`).join('')}</div></fieldset>`;
+      content.removeAttribute('role');
+      content.innerHTML = `<form class="calendar-subscription">
+        <p class="muted">${tr('subscriptionHint')}</p>
+        ${group('city','cities',cities.map(name=>({name,id:name})))}
+        ${group('organizer','organizers',organizers)}
+        <div class="field"><label for="subscription-url">iCalendar</label><input id="subscription-url" readonly></div>
+        <div class="actions"><button type="button" class="primary-button" data-copy>${tr('copyLink')}</button>
+        <a class="ghost-button" data-apple>${tr('apple')}</a></div>
+        <p class="field-help">${tr('google')}</p></form>`;
+      const form = content.querySelector('form'), input = form.querySelector('#subscription-url'), copy = form.querySelector('[data-copy]');
+      const refresh = () => {
+        const url = new URL('/api/calendar-events/subscription.ics', location.origin);
+        url.search = new URLSearchParams(new FormData(form));
+        input.value = url.href;
+        form.querySelector('[data-apple]').href = url.href.replace(/^https?:/, 'webcal:');
+        copy.textContent = tr('copyLink');
+      };
+      form.onchange = refresh;
+      input.onclick = () => input.select();
+      copy.onclick = async () => {
+        try { await navigator.clipboard.writeText(input.value); copy.textContent = tr('linkCopied'); }
+        catch { input.focus(); input.select(); }
+      };
+      refresh();
+    } catch (error) { content.textContent = error.message; }
+  }
+
   function wire(root) {
+    root.querySelector('[data-calendar-subscribe]')?.addEventListener('click',openSubscription);
     root.querySelectorAll('[data-calendar-poster]').forEach(image => {
       image.onerror = () => {
         const fallback = image.dataset.calendarPoster;
@@ -379,6 +429,6 @@
     window.setInterval(()=>{if(active()&&editor&&!document.hidden)void load();},15000);
   }
   const api={mount,unmount,monthDays,filterEvents,cityItems,calendarActions};
-  root.TGTV_CALENDAR=api;
-  if(typeof module!=='undefined')module.exports=api;
+  if(typeof module!=='undefined')module.exports={...api,cityKey,indexMonth};
+  else root.TGTV_CALENDAR=api;
 })(typeof window==='undefined'?globalThis:window);
