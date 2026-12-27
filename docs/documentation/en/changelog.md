@@ -2,6 +2,17 @@
 
 KT Companion release history, newest first.
 
+## 1.10.58 - 28 December 2026
+
+- Choose TTS or IRL and ranked or unranked play when creating a challenge. Unranked games count towards your stats and leave Elo unchanged.
+- After a challenge game, you can propose a score correction or request that a duplicate be voided. Once your opponent confirms, game history and ratings are recalculated.
+- If the organiser allows late faction selection, choose TBD in the faction dropdown when signing up for a singles tournament. Pick your kill team under My registration before the deadline.
+- Organisers can reveal factions when registration closes, at the start of round one or manually at an earlier point. After the reveal, singles pairings show kill teams next to player names.
+- Organisers can require a tiebreaker for tied scores in singles and team tournaments. If points already decide the winner, you can skip the tiebreaker.
+- Request a link between a guest nickname in the archive and your profile. An administrator will review your request.
+- Subscribe to the tournament calendar via iCalendar and filter events by city and organiser.
+- Attach up to three screenshots to feedback, including images pasted from the clipboard. Only administrators can view attachments.
+
 ## 1.10.57 - 28 December 2026
 
 - On the Participants tab, open the “⋯” menu next to a player to mark payment, view contact details and registration answers, change their kill team, replace them, drop them or bring them back. On phones, the menu opens at the bottom of the screen.

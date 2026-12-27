@@ -239,7 +239,8 @@ const MIGRATIONS = [
   require("./migrations/240_challenge_options"),
   require("./migrations/241_tournament_faction_settings"),
   require("./migrations/242_history_identity_claims"),
-  require("./migrations/243_feedback_screenshots")
+  require("./migrations/243_feedback_screenshots"),
+  require("./migrations/244_release_notes_1_10_58")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `
