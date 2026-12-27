@@ -16,6 +16,46 @@ function adminMatchRenderer(state = {}) {
   )(state, (key, args) => args?.layout || key, String, () => "13:12", require("../../public/map-catalog"), player => player?.displayName || "", String, () => "", () => []);
 }
 
+test("individual participant rows keep the seed and identity visible and defer forms until the menu opens", () => {
+  const render = new Function("t", "tournamentFactionsLabel", "tournamentParticipantStatusLabel",
+    `${["escapeHtml", "playerProfileLink", "tournamentParticipantProfileLink", "participantContactMarkup",
+      "participantIcon", "participantFee", "adminTournamentParticipantAdminRow"].map(sourceOf).join("\n")}
+      return adminTournamentParticipantAdminRow;`
+  )((key, args) => args?.name || key, p => p.faction, String);
+  const player = { id: 8, seed: 12, displayName: "Mira <9>", status: "joined", faction: "Kasrkin",
+    user: { telegramContact: "@mira" }, paid: true };
+  const open = render(player, true);
+  assert.match(open, /data-participant-seed="8"/);
+  assert.match(open, /https:\/\/t.me\/mira/);
+  assert.match(open, /Kasrkin/);
+  assert.match(open, /admin.players.paid/);
+  assert.equal(open.match(/<button /g).length, 1);
+  assert.match(open, /aria-expanded="false" data-participant-menu="8"/);
+  assert.doesNotMatch(open, /<select|<form|<team-picker|data-registration-answers|<9>/);
+  const removed = render({ ...player, status: "removed" }, false);
+  assert.match(removed, /<s>Mira &lt;9&gt;<\/s>/);
+  assert.doesNotMatch(removed, /<input/);
+});
+
+test("the participant menu offers only actions allowed by the current round and player state", () => {
+  const options = new Function("canManageTournamentUi",
+    `${["tournamentParticipantHasMatch", "canRemoveTournamentParticipant", "participantMenuOptions"].map(sourceOf).join("\n")}
+      return participantMenuOptions;`
+  )(() => true);
+  const data = { tournament: { id: 3, status: "in_progress", format: "swiss" }, rounds: [] };
+  const player = { id: 8, status: "active", paid: false };
+  assert.deepEqual(options(player, data), ["pay", "contacts", "team", "swap", "remove"]);
+  data.rounds.push({ matches: [{ participantAId: 8, status: "pending_confirmation" }] });
+  assert.deepEqual(options({ ...player, paid: true }, data), ["unpay", "contacts", "team", "swap"]);
+  const removed = { ...player, status: "removed" };
+  assert.deepEqual(options(removed, data), ["contacts", "restore"]);
+  data.tournament.roundDraft = { roundNumber: 2 };
+  assert.deepEqual(options(removed, data), ["contacts"]);
+  data.tournament.status = "completed";
+  assert.deepEqual(options(player, data), ["pay", "contacts"]);
+  assert.deepEqual(options(removed, data), ["contacts"]);
+});
+
 test("double forfeits show both crossed out names and individual returns instead of score editing", () => {
   const render = adminMatchRenderer();
   const participantA = { id: 12, displayName: "Alpha", status: "removed" };

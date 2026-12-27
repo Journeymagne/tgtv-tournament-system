@@ -11332,9 +11332,9 @@ function wireTournamentInfoControls(data, options = {}) {
   if (document.querySelector("[data-admin-tournament-table-add]")) {
     adminUi().wireTournamentTableAdminControls();
   }
-  if (document.querySelector("[data-admin-tournament-add-participant]")) {
+  if (document.querySelector("[data-participant-list]")) {
     wireComboFields();
-    adminUi().wireTournamentParticipantAdminControls();
+    adminUi().wireTournamentParticipantAdminControls(data);
   }
   // Bind every row's profile links before restoring filters that hide some rows.
   wireTournamentDataTables(data);
