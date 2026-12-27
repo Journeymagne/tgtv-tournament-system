@@ -306,6 +306,7 @@ function tournamentSummaryView(tournament) {
     customAllowed: tournament.customAllowed === true,
     tacOpChoice: tournament.tacOpChoice === true,
     requireResultConfirmation: tournament.requireResultConfirmation === true,
+    checkInEnabled: tournament.checkInEnabled === true,
     swapLimit: tournament.swapLimit ?? 0,
     swapRequiredLosses: tournament.swapRequiredLosses ?? 1,
     rulesSummary: tournament.rulesSummary,

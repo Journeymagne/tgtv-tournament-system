@@ -1610,6 +1610,15 @@ input[type="file"]::file-selector-button {
   white-space: nowrap;
 }
 
+.tournament-card-actions:has(.tournament-check-in) { max-width: 100%; }
+.tournament-card-buttons:has(.tournament-check-in) { display: flex; flex-wrap: wrap; }
+.tournament-card-buttons > .tournament-check-in { width: auto; }
+.tournament-check-in[aria-pressed="true"] {
+  color: var(--good);
+  border-color: color-mix(in srgb, var(--good) 65%, var(--line));
+  background: color-mix(in srgb, var(--good) 10%, var(--panel));
+}
+
 @media (max-width: 1000px) {
   .tournament-card-facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3188,7 +3197,7 @@ tr:last-child td {
 .participant-line {
   --seed: 24px;
   display: grid;
-  grid-template-columns: var(--seed) minmax(0, 1fr) 58px var(--kt-control-size);
+  grid-template-columns: var(--seed) minmax(0, 1fr) 58px var(--check-in-column,) var(--kt-control-size);
   gap: 5px;
   align-items: center;
   min-height: 66px;
@@ -3196,6 +3205,22 @@ tr:last-child td {
   overflow-wrap: anywhere;
 }
 .can-seed .participant-line { --seed: 46px; }
+.participant-list.with-check-in { --check-in-column: 58px; }
+.participant-check-in-count { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.participant-check-in { display: grid; place-items: center; margin: 0; color: var(--muted); }
+.participant-head .participant-check-in { white-space: nowrap; letter-spacing: normal; }
+label.participant-check-in { min-width: 44px; min-height: 44px; cursor: pointer; }
+.participant-check-in input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--good);
+  cursor: inherit;
+}
+.participant-check-in:has(:disabled) { cursor: default; }
+.participant-check-in input:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 4px; }
 .participant-line + .participant-line { border-top: 1px solid var(--line); }
 @media (max-width: 360px) {
   /* Use the panel padding to keep the seed, fee and action targets intact. */
@@ -3270,25 +3295,34 @@ tr:last-child td {
     --seed: 20px;
     gap: 4px;
     padding-inline: 6px;
-    grid-template-columns: var(--seed) minmax(0, 1fr) 54px var(--kt-control-size);
+    grid-template-columns: var(--seed) minmax(0, 1fr) 54px var(--check-in-column,) var(--kt-control-size);
   }
   .participant-name { gap: 4px; font-size: 13px; }
   .can-seed .participant-line { --seed: 44px; }
 }
+@container players (width < 395px) {
+  .with-check-in .participant-line {
+    grid-template-columns: var(--seed) minmax(0, 1fr) 52px var(--kt-control-size);
+    row-gap: 3px;
+  }
+  .with-check-in .participant-head .participant-fee { display: none; }
+  .with-check-in .participant-admin-row :is(.participant-seed, .seed-input, .participant-check-in, .participant-more) { grid-row: 1 / 3; }
+  .with-check-in .participant-admin-row .participant-fee { grid-area: 2 / 2; flex-direction: row; gap: 4px; }
+}
 @container players (min-width: 395px) {
-  .participant-line { grid-template-columns: var(--seed) minmax(0, 1fr) 83px var(--kt-control-size); gap: 8px; }
+  .participant-line { grid-template-columns: var(--seed) minmax(0, 1fr) 83px var(--check-in-column,) var(--kt-control-size); gap: 8px; }
   .participant-fee { flex-direction: row; gap: 5px; text-align: left; }
   .participant-admin-row .participant-fee { font-size: 12px; }
 }
 @container players (min-width: 527px) {
-  .participant-line { grid-template-columns: var(--seed) minmax(0, 1fr) 94px 105px var(--kt-control-size); padding-inline: 12px; }
+  .participant-line { grid-template-columns: var(--seed) minmax(0, 1fr) 94px 105px var(--check-in-column,) var(--kt-control-size); padding-inline: 12px; }
   .participant-state { display: flex; align-items: center; gap: 6px; }
   .participant-admin-row .participant-name::before { display: none; }
 }
 @container players (min-width: 665px) {
   .participant-line {
     --seed: 48px;
-    grid-template-columns: var(--seed) minmax(0, 1.1fr) minmax(0, 1fr) 96px 108px var(--kt-control-size);
+    grid-template-columns: var(--seed) minmax(0, 1.1fr) minmax(0, 1fr) 96px 108px var(--check-in-column,) var(--kt-control-size);
     gap: 10px;
     padding-inline: 14px;
   }
@@ -3889,7 +3923,10 @@ body:has(.participant-menu[open]) { overflow: hidden; }
   gap: 10px;
 }
 
-.team-roster-members span,
+.team-roster-player { display: flex; align-items: center; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
+.team-roster-player .participant-check-in { display: flex; gap: 8px; flex: none; font-size: 13px; white-space: nowrap; }
+.team-roster-members > span,
+.team-roster-player,
 .team-match-game {
   padding: 8px 10px;
   border: 1px solid var(--line);
@@ -4560,6 +4597,16 @@ body:has(.participant-menu[open]) { overflow: hidden; }
     justify-items: start;
     margin-left: 0;
   }
+
+  .tournament-card-actions:has(.tournament-check-in + [data-tournament-edit]) { width: 100%; }
+  .tournament-card-buttons:has(.tournament-check-in + [data-tournament-edit]) {
+    display: grid;
+    width: 100%;
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tournament-card-buttons:has(.tournament-check-in + [data-tournament-edit]) > .primary-button { grid-column: 1 / -1; }
+  .tournament-card-buttons > .tournament-check-in { --button-padding: 0 6px; white-space: normal; }
 
   .admin-tournaments-panel > .panel-header {
     align-items: flex-start;
@@ -5233,6 +5280,7 @@ body:has(.participant-menu[open]) { overflow: hidden; }
 .tournament-toolbar {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   min-width: 0;
@@ -5285,6 +5333,8 @@ body:has(.participant-menu[open]) { overflow: hidden; }
 @container (max-width: 540px) {
   .tournament-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
   .tournament-toolbar > .primary-button { grid-column: 1 / -1; }
+  .tournament-toolbar:has(.tournament-check-in) > .primary-button { grid-column: auto; }
+  .tournament-toolbar > .tournament-check-in:nth-last-child(3) { grid-column: 1 / -1; }
   .tournament-toolbar [data-admin-tournament-copy], .tournament-settings-menu > summary {
     min-width: 0;
     min-height: 44px;

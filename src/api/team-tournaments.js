@@ -1467,7 +1467,7 @@ async function tournamentData(client, tournament, user, { includeAudit = false }
     auditEvents = pairingLog.auditForViewer(rows, rawMatches, rosters, user);
   }
   const standings = teamStandings(activeRosters, rawMatches, tournament.teamTiebreakerOrder ?? null, { ...tournament, historicalRosters: rosters });
-  return {
+  const detail = {
     standingsRevision: standingsRevision(tournament, standings),
     tournament: {
       ...tournamentSummaryView(tournament),
@@ -1494,6 +1494,8 @@ async function tournamentData(client, tournament, user, { includeAudit = false }
     finalResults: tournament.finalResults || null,
     auditEvents
   };
+  await require("./tournament-check-in").attach(client, user, [detail.tournament], detail);
+  return detail;
 }
 
 async function attachTeamGameDetails(client, games) {

@@ -177,6 +177,28 @@ test("oversized or unsupported logos never replace the current image", async () 
   }
 });
 
+test("venue changes set check-in defaults, preserve manual choices on later edits and respect read-only settings", () => {
+  const update = new Function(`${sourceOf("updateTournamentVenueAddressField")}; return updateTournamentVenueAddressField;`)();
+  const body = new Function("t", `${sourceOf("setFormValue")}; ${sourceOf("adminTournamentBodyFromForm")}; return adminTournamentBodyFromForm;`)(String);
+  const checkInEnabled = { dataset: { venue: "tts" }, checked: false };
+  const venueMode = { value: "tts" };
+  const form = { dataset: {}, elements: { venueMode, checkInEnabled }, querySelector: () => null, querySelectorAll: () => [] };
+  update(form);
+  assert.equal(body(form).checkInEnabled, false);
+  venueMode.value = "irl";
+  update(form);
+  assert.equal(body(form).checkInEnabled, true);
+  checkInEnabled.checked = false;
+  update(form);
+  assert.equal(body(form).checkInEnabled, false);
+  checkInEnabled.checked = true;
+  venueMode.value = "tts";
+  update(form);
+  assert.equal(body(form).checkInEnabled, false);
+  checkInEnabled.disabled = true;
+  assert.equal(Object.hasOwn(body(form), "checkInEnabled"), false);
+});
+
 test("IRL address fields follow venue changes, preserve read-only settings and participate in autosave", () => {
   const update = new Function(`${sourceOf("updateTournamentVenueAddressField")}; return updateTournamentVenueAddressField;`)();
   const bodyFromForm = new Function("t", `${sourceOf("setFormValue")}; ${sourceOf("adminTournamentBodyFromForm")}; return adminTournamentBodyFromForm;`)((key) => key);

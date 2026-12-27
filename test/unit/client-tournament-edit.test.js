@@ -37,7 +37,7 @@ test("public tournament Edit is limited to administrators and assigned tournamen
 test("public tournament cards offer Edit only to authorized users", () => {
   for (const isAdmin of [false, true]) {
     const render = new Function("state", "t", "escapeHtml", "tournamentFormatLabel", "tournamentStatusLabel", "tournamentStatusClass", "tournamentParticipantCountLabel", "tournamentRoundCountLabel", "fmtDate", "venueModeLabel", "tournamentPublicPath",
-      `${sourceOf("tournamentEditButton")}; ${sourceOf("tournamentCardFact")}; ${sourceOf("publicTournamentCard")}; return publicTournamentCard;`
+      `${sourceOf("tournamentEditButton")}; ${sourceOf("tournamentCheckInButton")}; ${sourceOf("tournamentCardFact")}; ${sourceOf("publicTournamentCard")}; return publicTournamentCard;`
     )({ me: { isAdmin } }, (key) => key, String, () => "Swiss", String, () => "open", () => "24", () => "4", String, () => "Tabletop Simulator", slug => `/tournaments/${slug}`);
     for (const participantMode of ["individual", "team"]) {
       for (const status of ["registration_open", "registration_closed", "in_progress", "completed", "cancelled"]) {
@@ -48,6 +48,14 @@ test("public tournament cards offer Edit only to authorized users", () => {
         assert.equal(buttons.includes('data-tournament-edit="6"'), isAdmin);
         assert.equal((buttons.match(/<a /g) || []).length, isAdmin ? 2 : 1);
         assert.doesNotMatch(buttons, /class="status/);
+        assert.doesNotMatch(buttons, /data-my-check-in/);
+        if (["registration_open", "registration_closed", "in_progress"].includes(status)) {
+          for (const myCheckIn of [false, true]) {
+            const card = render({ id: 6, slug: "test-cup", participantMode, status, checkInEnabled: true, myCheckIn });
+            assert.match(card, /data-my-check-in="6"/);
+            assert.ok(card.includes(`aria-pressed="${myCheckIn}"`));
+          }
+        }
       }
     }
   }

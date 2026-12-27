@@ -4,6 +4,7 @@ const { HttpError, ValidationError } = require("../http/io");
 const { canManageTournament, canFinishTournament, canDeleteTournament, canChangeCompletedTiebreakers, tournamentPermissions } = require("../domain/access");
 const tournamentsRepo = require("../db/repositories/tournaments");
 const participantsRepo = require("../db/repositories/tournament-participants");
+const checkIn = require("./tournament-check-in");
 const roundsRepo = require("../db/repositories/tournament-rounds");
 const swapRounds = require("../db/repositories/tournament-swap-rounds");
 const matchesRepo = require("../db/repositories/tournament-matches");
@@ -395,6 +396,7 @@ async function fullView(client, tournament, user, { includeAudit = false } = {})
     ? tournament.registrationFields : tournament.registrationFields.filter(field => field.visible);
   detail.standingsRevision = standingsRevision(tournament, standings);
   detail.tournament.leagues = await require("../db/repositories/leagues").forTournament(client, tournament.id);
+  await checkIn.attach(client, user, [detail.tournament], detail);
   return detail;
 }
 
@@ -402,10 +404,12 @@ async function listPublic({ client, user, query }) {
   const mine = query?.get("scope") === "mine";
   if (mine && !user) throw new HttpError(401, "You need to sign in");
   const result = await tournamentsRepo.listPage(client, query, mine ? user : null, { mine });
-  return { pagination: result.pagination, tournaments: result.tournaments.map(tournament => ({
+  const tournaments = result.tournaments.map(tournament => ({
     ...tournamentSummaryView(tournament),
     ...(mine ? { viewer: tournamentPermissions(user, tournament) } : {})
-  })) };
+  }));
+  await checkIn.attach(client, user, tournaments);
+  return { pagination: result.pagination, tournaments };
 }
 
 async function getPublic({ client, user, params, query }) {
@@ -438,7 +442,9 @@ async function getRules({ client, user, params, req }) {
 
 async function listAdmin({ client, user, query }) {
   const result=await tournamentsRepo.listPage(client,query,user);
-  return {pagination:result.pagination,tournaments:result.tournaments.map(tournament=>({...tournamentSummaryView(tournament),viewer:tournamentPermissions(user,tournament)}))};
+  const tournaments = result.tournaments.map(tournament => ({ ...tournamentSummaryView(tournament), viewer: tournamentPermissions(user, tournament) }));
+  await checkIn.attach(client, user, tournaments);
+  return { pagination: result.pagination, tournaments };
 }
 
 async function getAdmin({ client, user, params, query }) {
@@ -508,7 +514,7 @@ async function updateAdmin({ client, user, params, body }) {
   const seasonOnly = user.isSuperAdmin && Object.keys(body).length > 0 && Object.keys(body).every(key => key === "seasonId");
   if (!seasonOnly) assertEditableSetup(tournament);
   if (tournament.status === TOURNAMENT_STATUSES.IN_PROGRESS) {
-    const allowed = new Set(["description", "rulesSummary", "rulesLink", "logoData", "startsAt", "tournamentRules", "venueAddress", "pairingMode", "tacOpChoice", "requireResultConfirmation", "swapLimit", "swapRequiredLosses", ...(tournament.format === TOURNAMENT_FORMATS.SWISS ? ["swissRoundCount"] : []), ...(user.isSuperAdmin ? ["seasonId"] : []), ...(tournament.participantMode === "team" ? ["captainPairingEnabled", "teamTiebreakerOrder"] : [])]);
+    const allowed = new Set(["description", "rulesSummary", "rulesLink", "logoData", "startsAt", "tournamentRules", "venueAddress", "pairingMode", "tacOpChoice", "requireResultConfirmation", "checkInEnabled", "swapLimit", "swapRequiredLosses", ...(tournament.format === TOURNAMENT_FORMATS.SWISS ? ["swissRoundCount"] : []), ...(user.isSuperAdmin ? ["seasonId"] : []), ...(tournament.participantMode === "team" ? ["captainPairingEnabled", "teamTiebreakerOrder"] : [])]);
     for (const key of Object.keys(body || {})) {
       if (!allowed.has(key)) throw new HttpError(409, "Tournament setup is locked after start");
     }

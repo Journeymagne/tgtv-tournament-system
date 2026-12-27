@@ -232,7 +232,8 @@ const MIGRATIONS = [
   require("./migrations/233_swiss_return_release_notes"),
   require("./migrations/234_round_mission_release_notes"),
   require("./migrations/235_active_pairing_mission_release_notes"),
-  require("./migrations/236_individual_proxy_seats")
+  require("./migrations/236_individual_proxy_seats"),
+  require("./migrations/237_tournament_check_in")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `

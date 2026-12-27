@@ -78,6 +78,86 @@ test("the last individual place cannot be claimed twice; withdrawal frees it; ad
   assert.equal(data.participants.filter((entry) => !["withdrawn", "removed"].includes(entry.status)).length, 2);
 });
 
+test("check-in defaults to IRL and preserves an explicit opt-out", async () => {
+  const tts = await cup();
+  assert.equal(tts.checkInEnabled, false);
+  assert.equal((await expect(admin.http.patch(base(tts), { venueMode: "irl" }))).tournament.checkInEnabled, true);
+  const manual = await cup({ venueMode: "irl", checkInEnabled: false });
+  assert.equal(manual.checkInEnabled, false);
+  assert.equal((await expect(admin.http.patch(base(manual), { description: "Open doors" }))).tournament.checkInEnabled, false);
+  const cards = (await expect(admin.http.get("/api/tournaments"))).tournaments;
+  assert.equal(cards.find(t => t.id === manual.id).checkInEnabled, false);
+  assert.equal(cards.find(t => t.id === tts.id).checkInEnabled, true);
+});
+
+test("check-in lets only the entrant and organizers mark attendance without changing pairings", async () => {
+  const event = await cup({ venueMode: "irl" });
+  assert.equal(event.checkInEnabled, true);
+  const player = await register("Onsite"), spectator = await register("Outside");
+  const guest = createClient(server.baseUrl);
+  const { participant } = await expect(join(player, event));
+  const read = () => expect(admin.http.get(base(event)));
+  const self = `/api/tournaments/${event.id}/check-in`;
+  const path = `${base(event)}/participants/${participant.id}/check-in`;
+  const mark = { checkedIn: true };
+  assert.equal((await read()).participants[0].checkedIn, false);
+  await expect(guest.patch(self, mark), 401);
+  await expect(spectator.http.patch(self, mark), 403);
+  await expect(player.http.patch(path, mark), 403);
+  await expect(player.http.patch(self, { ...mark, userId: spectator.id }), 400);
+  await expect(player.http.patch(self, { checkedIn: "false" }), 400);
+  await expect(admin.http.patch(base(event), { checkInEnabled: 1 }), 400);
+  await expect(admin.http.patch(path, { ...mark, expectedUserId: spectator.id }), 409);
+  await expect(player.http.patch(self, mark));
+  await expect(player.http.patch(self, mark));
+  for (const url of ["/api/tournaments", "/api/tournaments?scope=mine"]) {
+    const { tournaments } = await expect(player.http.get(url));
+    assert.equal(tournaments.find(t => t.id === event.id).myCheckIn, true);
+  }
+  const publicPath = `/api/tournaments/${event.slug}`;
+  assert.equal((await expect(player.http.get(publicPath))).tournament.myCheckIn, true);
+  assert.doesNotMatch(JSON.stringify(await expect(spectator.http.get(publicPath))), /"checkedIn"|"myCheckIn"/);
+  assert.equal((await read()).participants[0].checkedIn, true);
+  const events = await getPool().query("SELECT actor_user_id FROM tournament_audit_events WHERE event_type='participant_check_in'");
+  assert.deepEqual(events.rows, [{ actor_user_id: player.id }]);
+  await expect(admin.http.patch(base(event), { checkInEnabled: false }));
+  assert.equal((await expect(player.http.get(publicPath))).tournament.myCheckIn, undefined);
+  await expect(player.http.patch(self, mark), 409);
+  await expect(admin.http.patch(path, mark), 409);
+  assert.equal((await read()).participants[0].checkedIn, undefined);
+  await expect(admin.http.patch(base(event), { checkInEnabled: true }));
+  assert.equal((await read()).participants[0].checkedIn, true);
+  await expect(admin.http.patch(path, { checkedIn: false }));
+  assert.equal((await expect(player.http.get(publicPath))).tournament.myCheckIn, false);
+  await expect(admin.http.post(`${base(event)}/participants/bulk`, { names: "First\nSecond\nThird" }), 201);
+  const guestEntry = (await read()).participants.find(p => p.displayName === "First");
+  await expect(admin.http.patch(`${base(event)}/participants/${guestEntry.id}/check-in`, { ...mark, expectedUserId: null }));
+  assert.equal((await read()).participants.find(p => p.id === guestEntry.id).checkedIn, true);
+  await expect(admin.http.post(`${base(event)}/registration/close`));
+  const prepared = await expect(admin.http.post(`${base(event)}/rounds/next`));
+  await expect(player.http.patch(self, mark));
+  const updated = await read();
+  assert.deepEqual(updated.rounds, prepared.rounds);
+  assert.equal(updated.participants.filter(p => p.checkedIn).length, 2);
+  await expect(admin.http.post(`${base(event)}/start`));
+  await expect(admin.http.patch(base(event), { checkInEnabled: false }));
+  await expect(admin.http.patch(base(event), { checkInEnabled: true }));
+  await expect(admin.http.patch(`${base(event)}/participants/${participant.id}`, { proxy: true }));
+  assert.equal((await read()).participants.find(p => p.isProxy).checkedIn, undefined);
+  await expect(player.http.patch(self, mark), 403);
+  await expect(admin.http.patch(path, mark), 409);
+  await expect(admin.http.patch(`${base(event)}/participants/${participant.id}`, { userId: player.id }));
+  assert.equal((await read()).participants.find(p => p.userId === player.id).checkedIn, true);
+  await expect(admin.http.patch(`${base(event)}/participants/${participant.id}`, { userId: spectator.id }));
+  assert.equal((await read()).participants.find(p => p.userId === spectator.id).checkedIn, false);
+  await expect(admin.http.patch(path, { ...mark, expectedUserId: player.id }), 409);
+  await getPool().query("UPDATE tournaments SET status='completed' WHERE id=$1", [event.id]);
+  assert.equal((await read()).participants.find(p => p.id === guestEntry.id).checkedIn, true);
+  assert.equal((await expect(spectator.http.get(publicPath))).tournament.myCheckIn, undefined);
+  await expect(spectator.http.patch(self, mark), 409);
+  await expect(admin.http.patch(path, mark), 409);
+});
+
 test("participant payments are admin-only, persist after completion and leave prepared rounds intact", async () => {
   const tournament = await cup({ registrationLimit: 4 });
   await expect(admin.http.post(`${base(tournament)}/participants/bulk`, { names: "One\nTwo\nThree\nFour" }), 201);
@@ -118,6 +198,29 @@ async function team(name) {
   }
   return { ...team, people, body: { teamId: team.id, captainUserId: people[0].id, members: people.map((person) => ({ userId: person.id, faction: "Kommandos" })) } };
 }
+
+test("team check-in is per person, never for an entire roster or a withdrawn team", async () => {
+  const tournament = await cup({ participantMode: "team", checkInEnabled: true });
+  const squad = await team("Arrivals");
+  const path = `/api/tournaments/${tournament.id}`;
+  const { roster } = await expect(squad.people[0].http.post(`${path}/rosters`, squad.body), 201);
+  const self = `${path}/check-in`, mark = { checkedIn: true };
+  const get = async () => (await expect(admin.http.get(base(tournament)))).rosters[0].members;
+  await expect(squad.people[1].http.patch(self, mark));
+  const member = (await get()).find(m => m.userId === squad.people[2].id);
+  const button = `${base(tournament)}/roster-members/${member.id}/check-in`;
+  await expect(squad.people[0].http.patch(button, mark), 403);
+  await expect(admin.http.patch(button, mark));
+  assert.deepEqual((await get()).map(m => m.checkedIn), [false, true, true]);
+  const publicView = await expect(squad.people[1].http.get(`/api/tournaments/${tournament.slug}`));
+  assert.equal(publicView.tournament.myCheckIn, true);
+  assert.doesNotMatch(JSON.stringify(publicView.rosters), /"checkedIn"/);
+  await expect(squad.people[1].http.patch(self, { checkedIn: false }));
+  assert.deepEqual((await get()).map(m => m.checkedIn), [false, false, true]);
+  await expect(squad.people[0].http.post(`${path}/rosters/${roster.id}/withdraw`));
+  await expect(squad.people[1].http.patch(self, mark), 403);
+  await expect(admin.http.patch(button, mark), 409);
+});
 
 test("team limits count rosters, serialize competing registrations and allow freed places to be used", async () => {
   const tournament = await cup({ participantMode: "team", registrationLimit: 1 });

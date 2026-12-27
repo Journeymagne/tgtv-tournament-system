@@ -120,8 +120,8 @@ async function update(client, id, patch, { clearRegistrationAnswers = false } = 
     values.push(patch[field] === undefined ? null : patch[field]);
     assignments.push(`${column} = $${values.length}`);
   }
-  // Registration answers belong to the person, not to the competitive seat.
-  if (clearRegistrationAnswers) assignments.push("registration_answers = '[]'::jsonb");
+  // Registration answers and attendance belong to the person.
+  if (clearRegistrationAnswers) assignments.push("registration_answers = '[]'::jsonb", "checked_in = FALSE");
   if (!assignments.length) {
     const locked = await lockById(client, id);
     return locked;
@@ -143,9 +143,9 @@ async function saveProxyOwner(client, seatId) {
   const { rows } = await client.query(
     `INSERT INTO tournament_participants
       (tournament_id, proxy_seat_id, user_id, display_name, display_name_key, faction, factions,
-       faction_rules, seed, status, source, paid, joined_at, placed_at, removed_at, registration_answers)
+       faction_rules, seed, status, source, paid, joined_at, placed_at, removed_at, registration_answers, checked_in)
      SELECT tournament_id, id, user_id, display_name, display_name_key, faction, factions,
-       faction_rules, seed, 'removed', source, paid, joined_at, placed_at, NOW(), registration_answers
+       faction_rules, seed, 'removed', source, paid, joined_at, placed_at, NOW(), registration_answers, checked_in
      FROM tournament_participants WHERE id = $1 AND NOT is_proxy
      RETURNING ${COLUMNS}`, [seatId]);
   return mapTournamentParticipant(rows[0]);
@@ -155,7 +155,7 @@ async function releaseProxyOwner(client, owner, returning) {
   if (returning) {
     await client.query(
       `UPDATE tournament_participants seat
-       SET registration_answers = original.registration_answers, paid = original.paid,
+       SET registration_answers = original.registration_answers, paid = original.paid, checked_in = original.checked_in,
            source = original.source, joined_at = original.joined_at
        FROM tournament_participants original
        WHERE original.id = $1 AND original.proxy_seat_id = seat.id AND seat.is_proxy`, [owner.id]);

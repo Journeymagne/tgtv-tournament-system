@@ -28,14 +28,14 @@ const TOURNAMENT_COLUMNS = `
   single_elimination_size, tiebreaker_order, pairing_mode, rating_policy,
   challenge_credit_policy, season_id, approved_ops_id, venue_mode, venue_address, final_results, round_draft,
   participant_mode, team_size, pairing_type, team_tables_locked, registration_limit, captain_pairing_enabled, team_tiebreaker_order,
-  faction_count, custom_allowed, tac_op_choice, require_result_confirmation, swap_limit, swap_required_losses, published_at, started_at,
+  faction_count, custom_allowed, tac_op_choice, require_result_confirmation, check_in_enabled, swap_limit, swap_required_losses, published_at, started_at,
   completed_at, cancelled_at, created_at, updated_at
 `;
 
 // Text-only game clients need rules/permissions metadata, not embedded uploads,
 // editorial content or tournament-wide result/draft documents over the wire.
 const COMPACT_TOURNAMENT_COLUMNS = TOURNAMENT_COLUMNS.split(',').map(column => column.trim())
-  .filter(column => column && !['logo_data', 'description', 'rules_summary', 'rules_link', 'final_results', 'round_draft'].includes(column)).join(', ');
+  .filter(column => column && !['logo_data', 'description', 'rules_summary', 'rules_link', 'final_results', 'round_draft', 'check_in_enabled'].includes(column)).join(', ');
 
 // Historical winner repairs also read entrants on schemas before proxy_seat_id.
 const TOURNAMENT_PARTICIPANT_COLUMNS = `
@@ -203,6 +203,7 @@ function mapTournament(row) {
     customAllowed: row.custom_allowed === true,
     tacOpChoice: row.tac_op_choice === true,
     requireResultConfirmation: row.require_result_confirmation === true,
+    checkInEnabled: row.check_in_enabled ?? (row.venue_mode === "irl" && !row.history_key),
     swapLimit: row.swap_limit ?? 0,
     swapRequiredLosses: row.swap_required_losses ?? 1,
     participantCount: row.participant_count === undefined ? undefined : Number(row.participant_count || 0),

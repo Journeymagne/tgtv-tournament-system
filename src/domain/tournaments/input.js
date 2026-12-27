@@ -305,6 +305,12 @@ function normalizeTournamentPatch(body = {}, current = {}) {
   if (Object.prototype.hasOwnProperty.call(body, "venueMode")) {
     patch.venueMode = normalizePolicy(body.venueMode, VENUE_MODES, "tts", "venue");
   }
+  if (Object.hasOwn(body, "checkInEnabled")) {
+    if (typeof body.checkInEnabled !== "boolean") throw new ValidationError("Check-in must be enabled or disabled");
+    patch.checkInEnabled = body.checkInEnabled;
+  } else if (patch.venueMode && patch.venueMode !== current.venueMode) {
+    patch.checkInEnabled = patch.venueMode === "irl";
+  }
   if (Object.hasOwn(body, "venueAddress")) {
     patch.venueAddress = optionalTournamentText(body.venueAddress, "Venue address", VENUE_ADDRESS_MAX);
   }
@@ -370,6 +376,7 @@ function normalizeNewTournament(body = {}, ownerUserId, slug) {
     tacOpChoice: patch.tacOpChoice === true,
     customAllowed: patch.customAllowed === true,
     requireResultConfirmation: patch.requireResultConfirmation === true,
+    checkInEnabled: patch.checkInEnabled ?? (patch.venueMode === "irl"),
     swapLimit: patch.swapLimit ?? 0,
     swapRequiredLosses: patch.swapRequiredLosses ?? 1,
     rulesSummary: patch.rulesSummary || "",

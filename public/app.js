@@ -187,6 +187,8 @@ function setLiveContent(element, html, live = false) {
 
 function liveTournamentInterval(data, tab) {
   if (tab === "my-registration") return 10000;
+  if (tab === "participants" && data?.tournament?.checkInEnabled && data.tournament.viewer?.canAdmin &&
+      ["registration_open", "registration_closed", "in_progress"].includes(data.tournament.status)) return 5000;
   if (data?.tournament?.status !== "in_progress") return 0;
   return tab === "matches" || tab === "stats" ? 5000 : tab === "standings" || tab === "preview" ? 15000 : 0;
 }
@@ -2234,7 +2236,8 @@ function renderPublicTournament(data, live = false, registrationSaved = false) {
   state.publicTournamentDetail = data;
   const container = publicTournamentContainer(data);
   const workflow = admin ? adminUi().adminTournamentWorkflow(data) : "";
-  const editButton = state.tournamentInfoTab === "settings" ? "" : tournamentEditButton(tournament, !workflow);
+  const editButton = tournamentCheckInButton(tournament) +
+    (state.tournamentInfoTab === "settings" ? "" : tournamentEditButton(tournament, !workflow));
   setLiveContent(container, `
     <div data-live-view="tournament" class="public-tournament-layout ${state.me ? "embedded-public-tournament" : ""}">
       ${tournamentInfoPanel(data, { publicRoute: true, admin, showBack: true, workflow,
@@ -2293,6 +2296,75 @@ function publicTournamentViewerActions(data) {
     return `<button class="danger-button" data-public-tournament-withdraw="${tournament.id}">${t("tournaments.action.withdraw")}</button>`;
   }
   return "";
+}
+
+function tournamentCheckInButton(tournament) {
+  if (!tournament?.checkInEnabled || typeof tournament.myCheckIn !== "boolean") return "";
+  const checked = tournament.myCheckIn;
+  return `<button type="button" class="small-button tournament-check-in" data-my-check-in="${tournament.id}"
+    aria-pressed="${checked}" title="${t(checked ? "tournaments.undoCheckIn" : "tournaments.checkIn")}">${t(checked ? "tournaments.checkedIn" : "tournaments.checkIn")}</button>`;
+}
+
+function tournamentCheckInPlayers(data) {
+  const entries = data.tournament.participantMode === "team"
+    ? (data.rosters || []).flatMap(activeRosterMembersForUi) : data.participants || [];
+  return entries.filter(player => typeof player.checkedIn === "boolean");
+}
+
+function tournamentCheckInCount(players) {
+  return t("admin.players.checkedInCount", { count: players.filter(p => p.checkedIn).length, total: players.length });
+}
+
+function wireTournamentCheckIns(root, data) {
+  const players = data ? tournamentCheckInPlayers(data) : [];
+  const controls = new Map(players.map(p => [p.id, p]));
+  async function save(id, checkedIn, player) {
+    const mine = !player || player.userId === state.me.id;
+    const member = player || players.find(p => p.userId === state.me.id);
+    const section = data?.tournament.participantMode === "team" ? "roster-members" : "participants";
+    const path = player ? `/api/admin/tournaments/${id}/${section}/${player.id}/check-in` : `/api/tournaments/${id}/check-in`;
+    const boxes = member ? root.querySelectorAll(`[data-check-in-entry="${member.id}"]`) : [];
+    const buttons = mine ? root.querySelectorAll(`[data-my-check-in="${id}"]`) : [];
+    const pending = [...boxes, ...buttons];
+    for (const control of pending) control.disabled = true;
+    try {
+      const body = player ? { checkedIn, expectedUserId: player.userId ?? null } : { checkedIn };
+      const result = await api(path, { method: "PATCH", body });
+      if (member && result.id === member.id) {
+        member.checkedIn = result.checkedIn;
+        const count = root.querySelector("[data-check-in-count]");
+        if (count) count.textContent = tournamentCheckInCount(players);
+      }
+      if (mine) {
+        // A tournament can appear both in My tournaments and the main list.
+        if (data) data.tournament.myCheckIn = result.checkedIn;
+        else if (state.publicTournamentDetail?.tournament?.id === id) state.publicTournamentDetail = null;
+        for (const list of [state.tournaments, state.myTournaments, state.adminTournaments]) {
+          const event = list?.find(item => item.id === id);
+          if (event) event.myCheckIn = result.checkedIn;
+        }
+        for (const button of buttons) {
+          button.setAttribute("aria-pressed", String(result.checkedIn));
+          button.title = t(result.checkedIn ? "tournaments.undoCheckIn" : "tournaments.checkIn");
+          button.textContent = t(result.checkedIn ? "tournaments.checkedIn" : "tournaments.checkIn");
+        }
+      }
+    } catch (err) {
+      window.alert(err.message);
+    } finally {
+      for (const box of boxes) box.checked = member.checkedIn;
+      for (const control of pending) control.disabled = false;
+    }
+  }
+  root.querySelectorAll("[data-my-check-in]").forEach(button => {
+    onLive(button, "click", () => save(Number(button.dataset.myCheckIn), button.getAttribute("aria-pressed") !== "true"));
+  });
+  root.querySelectorAll("[data-check-in-entry]").forEach(input => {
+    const player = controls.get(Number(input.dataset.checkInEntry));
+    if (!player) return;
+    input.checked = player.checkedIn;
+    onLive(input, "change", () => save(data.tournament.id, input.checked, player));
+  });
 }
 
 function tournamentEditButton(tournament, primary = false) {
@@ -3792,6 +3864,7 @@ function renderTournaments(live = false) {
 }
 
 function wireTournamentCards(container) {
+  wireTournamentCheckIns(container);
   container.querySelectorAll("[data-tournament-open]").forEach(button => {
     onLive(button, "click", () => navigateToPublicTournament(button.dataset.tournamentOpen));
   });
@@ -3879,7 +3952,7 @@ function publicTournamentCard(tournament) {
         <div class="tournament-card-buttons">
           ${tournament.historyKey ? historyTournamentLink(tournament) : `
             <a href="/tournaments/${escapeHtml(tournament.slug)}" data-app-link class="primary-button" data-tournament-open="${escapeHtml(tournament.slug)}">${t("tournaments.card.open")}</a>
-            ${tournamentEditButton(tournament)}`}
+            ${tournamentCheckInButton(tournament)}${tournamentEditButton(tournament)}`}
         </div>
       </div>
     </div>
@@ -4520,7 +4593,7 @@ function loadAdminUi() {
   if (adminUiPromise) return adminUiPromise;
   adminUiPromise = new Promise((resolve) => {
     const script = document.createElement("script");
-    script.src = "/admin.js?v=tournaments-1.10.56-proxy";
+    script.src = "/admin.js?v=tournaments-1.10.56-checkin";
     // Resolves either way: a failed load leaves the placeholder below in
     // charge, so the rest of the page still renders for the administrator.
     script.onload = () => resolve(window.TGTV_ADMIN || null);
@@ -11135,7 +11208,7 @@ async function fetchLiveRefresh(target) {
 
 document.addEventListener("input", event => {
   const form = event.target.closest?.("form, .tournament-participant-admin");
-  if (event.target.matches?.("[data-registration-paid]")) return;
+  if (event.target.matches?.("[data-registration-paid], [data-check-in-entry]")) return;
   if (form && (state.view === "tournaments" || tournamentSlugFromLocation())) form.dataset.liveDirty = "1";
 }, true);
 
@@ -11334,6 +11407,7 @@ async function refreshTournamentParticipantView(tournament) {
 }
 
 function wireTournamentInfoControls(data, options = {}) {
+  if (data?.tournament?.checkInEnabled) wireTournamentCheckIns(document, data);
   const pairingsButton = document.querySelector("[data-round-pairings-text]");
   onLive(pairingsButton, "click", async () => {
     const text = roundPairingsText(tournamentPreviewRound(data.rounds));

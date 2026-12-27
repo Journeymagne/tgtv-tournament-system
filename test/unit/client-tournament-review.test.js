@@ -19,7 +19,7 @@ function adminMatchRenderer(state = {}) {
 test("individual participant rows keep the seed and identity visible and defer forms until the menu opens", () => {
   const render = new Function("t", "tournamentFactionsLabel", "tournamentParticipantStatusLabel",
     `${["escapeHtml", "playerProfileLink", "tournamentParticipantProfileLink", "participantContactMarkup",
-      "participantIcon", "participantFee", "adminTournamentParticipantAdminRow"].map(sourceOf).join("\n")}
+      "participantIcon", "participantFee", "participantCheckIn", "adminTournamentParticipantAdminRow"].map(sourceOf).join("\n")}
       return adminTournamentParticipantAdminRow;`
   )((key, args) => args?.name || key, p => p.faction, String);
   const player = { id: 8, seed: 12, displayName: "Mira <9>", status: "joined", faction: "Kasrkin",
@@ -32,13 +32,19 @@ test("individual participant rows keep the seed and identity visible and defer f
   assert.equal(open.match(/<button /g).length, 1);
   assert.match(open, /aria-expanded="false" data-participant-menu="8"/);
   assert.doesNotMatch(open, /<select|<form|<team-picker|data-registration-answers|<9>/);
-  const removed = render({ ...player, status: "removed" }, false);
+  const options = { showCheckIn: true };
+  const arrived = render({ ...player, checkedIn: true }, false, null, options);
+  assert.match(arrived, /data-check-in-entry="8" aria-label="Mira &lt;9&gt;"\s+checked/);
+  assert.doesNotMatch(arrived, /disabled/);
+  const finished = render({ ...player, checkedIn: false }, false, null, { ...options, readOnly: true });
+  assert.match(finished, /data-check-in-entry="8"[^>]*disabled/);
+  const removed = render({ ...player, status: "removed" }, false, null, options);
   assert.match(removed, /<s>Mira &lt;9&gt;<\/s>/);
   assert.doesNotMatch(removed, /<input/);
-  const proxy = render({ id: 9, seed: 12, isProxy: true, status: "active", displayName: "Proxybot 1" }, false, player);
+  const proxy = render({ id: 9, seed: 12, isProxy: true, status: "active", displayName: "Proxybot 1" }, false, player, options);
   assert.match(proxy, /Proxybot 1/);
   assert.match(proxy, /Mira &lt;9&gt;/);
-  assert.doesNotMatch(proxy, /admin\.players\.(un)?paid|t\.me|<9>/);
+  assert.doesNotMatch(proxy, /admin\.players\.(un)?paid|t\.me|<9>|data-check-in-entry/);
 });
 
 test("the participant menu offers only actions allowed by the current round and player state", () => {

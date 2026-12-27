@@ -464,8 +464,8 @@ async function registrationAnswersMarkup(tournamentId, kind, entryId) {
 function wireAdminRegistrationAnswers(data) {
   const tournament = data?.tournament;
   const panel = document.querySelector(".tournament-participant-admin");
-  if (!panel || panel.dataset.answersWired || !tournament || tournament.viewer?.canAdmin === false || !canManageTournamentUi(tournament)) return;
-  panel.dataset.answersWired = "1";
+  if (!panel || panel.answersWired || !tournament || tournament.viewer?.canAdmin === false || !canManageTournamentUi(tournament)) return;
+  panel.answersWired = true;
   const requests = new WeakMap();
   panel.addEventListener("toggle", async event => {
     const details = event.target;
@@ -497,9 +497,7 @@ async function updateRegistrationPayment(data, kind, entryId, paid) {
 function wireRegistrationPayments(data) {
   if (!data?.tournament) return;
   document.querySelectorAll("[data-registration-paid]").forEach((input) => {
-    if (input.dataset.paymentWired) return;
-    input.dataset.paymentWired = "1";
-    input.addEventListener("change", async () => {
+    onLive(input, "change", async () => {
       const paid = input.checked;
       const kind = input.dataset.registrationKind;
       const status = input.closest(".registration-payment").querySelector("[data-payment-status]");
@@ -579,7 +577,7 @@ function adminTournamentDetailPanel(data) {
     <section class="card panel admin-tournament-detail" data-live-view="adminTournament">
       ${tournamentInfoPanel(data, {
         admin: true, showBack: true, workflow,
-        actions: adminTournamentMenu(data, editButton),
+        actions: adminTournamentMenu(data, tournamentCheckInButton(data.tournament) + editButton),
         tabActions: (tab) => adminTournamentActionButtons(data, tab)
       })}
       <div class="message" data-message></div>
@@ -723,13 +721,19 @@ function adminTournamentVenueAddressField(tournament = {}, disabledAttrs = "") {
 }
 
 function updateTournamentVenueAddressField(form) {
+  const venue = form.elements.venueMode?.value || "tts";
+  const checkIn = form.elements.checkInEnabled;
+  if (checkIn && !checkIn.disabled && checkIn.dataset.venue !== venue) {
+    checkIn.checked = venue === "irl";
+    checkIn.dataset.venue = venue;
+  }
   const field = form.querySelector("[data-tournament-venue-address-field]");
   const input = form.elements.venueAddress;
   if (!field || !input) return;
   if (input.dataset.venueBaseDisabled === undefined) {
     input.dataset.venueBaseDisabled = input.disabled ? "1" : "0";
   }
-  const isIrl = form.elements.venueMode?.value === "irl";
+  const isIrl = venue === "irl";
   field.hidden = !isIrl;
   input.disabled = !isIrl || input.dataset.venueBaseDisabled === "1";
 }
@@ -999,6 +1003,8 @@ function adminTournamentSetupForm(data, { active, creating, canApplyTiebreakers 
             tournament.tacOpChoice === true, `data-read-only="${readOnly}" ${textLockAttrs}`)}
           ${tournamentFormatCheckbox("requireResultConfirmation", "admin.tournament.field.requireResultConfirmation",
             tournament.requireResultConfirmation === true, textLockAttrs)}
+          ${tournamentFormatCheckbox("checkInEnabled", "admin.tournament.field.checkIn",
+            tournament.checkInEnabled ?? (tournament.venueMode === "irl"), `data-venue="${escapeHtml(tournament.venueMode || "tts")}" ${textLockAttrs}`)}
           ${tournamentFormatCheckbox("customAllowed", "tournaments.factions.customAllowed",
             tournament.customAllowed, tournament.startedAt ? "disabled" : lockAttrs)}
           ${tournamentFormatCheckbox("swapEnabled", "admin.tournament.field.swap", tournament.swapLimit > 0, textLockAttrs)}
@@ -1158,6 +1164,17 @@ function adminTournamentTableRow(table, readOnly, soloIrl) {
   `;
 }
 
+function participantCheckIn(player, readOnly, showLabel = false) {
+  if (typeof player.checkedIn !== "boolean") return `<span class="participant-check-in">—</span>`;
+  const name = player.displayName || player.displayNameSnapshot;
+  const label = escapeHtml(t("admin.players.checkInFor", { name }));
+  return `<label class="participant-check-in" title="${label}">
+    ${showLabel ? t("admin.tournament.field.checkIn") : ""}
+    <input type="checkbox" data-check-in-entry="${player.id}" aria-label="${label}"
+      ${player.checkedIn ? "checked" : ""} ${readOnly ? "disabled" : ""}>
+  </label>`;
+}
+
 function adminTournamentParticipantsContent(data) {
   const tournament = data.tournament || {};
   if (tournament.participantMode === "team") return adminTeamRostersContent(data);
@@ -1172,6 +1189,8 @@ function adminTournamentParticipantsContent(data) {
       Number(Boolean(b.proxySeatId)) - Number(Boolean(a.proxySeatId)));
   }
   const canSeed = !seedLocked && rows.some(p => ["joined", "active"].includes(p.status));
+  const checkIns = tournament.checkInEnabled ? tournamentCheckInPlayers(data) : [];
+  const showCheckIn = checkIns.length > 0;
   return `
     <div class="tournament-participant-admin" data-participant-list>
       ${readOnly ? "" : `<details class="participant-add" ${rows.length ? "" : "open"}>
@@ -1204,15 +1223,19 @@ function adminTournamentParticipantsContent(data) {
         </form>`}
       </details>
       <div class="message" data-participant-add-feedback role="status" hidden></div>`}
-      ${rows.length ? `<div class="participant-list ${canSeed ? "can-seed" : ""}">
+      ${showCheckIn ? `<div class="participant-check-in-count" role="status" data-check-in-count>${tournamentCheckInCount(checkIns)}</div>` : ""}
+      ${rows.length ? `<div class="participant-list ${canSeed ? "can-seed" : ""} ${showCheckIn ? "with-check-in" : ""}">
         <div class="participant-line participant-head" aria-hidden="true">
           <span class="participant-seeding">${t("admin.players.seed")}</span><span class="participant-number">№</span>
           <span>${t("admin.players.player")}</span>
           <span class="participant-team">${t("admin.players.team")}</span>
           <span class="participant-fee">${t("admin.players.fee")}</span>
           <span class="participant-state">${t("admin.players.status")}</span>
+          ${showCheckIn ? `<span class="participant-check-in">${t("admin.tournament.field.checkIn")}</span>` : ""}
         </div>
-        ${rows.map(p => adminTournamentParticipantAdminRow(p, canSeed, owners.get(p.id), !p.isProxy || participantMenuOptions(p, data).length > 0)).join("")}
+        ${rows.map(p => adminTournamentParticipantAdminRow(p, canSeed, owners.get(p.id), {
+          hasActions: !p.isProxy || participantMenuOptions(p, data).length > 0, showCheckIn, readOnly
+        })).join("")}
       </div>` : `<div class="empty">${t("tournaments.participants.empty")}</div>`}
       ${canSeed ? `<div class="row-actions">
         <button class="small-button" data-admin-tournament-regenerate-seeds>${t("admin.tournament.participants.regenerateSeeds")}</button>
@@ -1257,7 +1280,7 @@ function participantFee(paid) {
   return `${participantIcon(paid ? "paid" : "unpaid")}${t(paid ? "admin.players.paid" : "admin.players.unpaid")}`;
 }
 
-function adminTournamentParticipantAdminRow(player, canSeed, owner, hasActions = true) {
+function adminTournamentParticipantAdminRow(player, canSeed, owner, { hasActions = true, showCheckIn, readOnly } = {}) {
   const removed = player.status === "removed";
   const state = removed ? "removed" : ["active", "joined"].includes(player.status) ? "active" : "other";
   const status = escapeHtml(tournamentParticipantStatusLabel(player.status));
@@ -1266,7 +1289,7 @@ function adminTournamentParticipantAdminRow(player, canSeed, owner, hasActions =
   const proxyFor = owner && escapeHtml(t("admin.players.proxyFor", { name: owner.displayName }));
   const contact = proxyFor || participantContactMarkup(player.user, false);
   const label = escapeHtml(t("admin.players.actions", { name: player.displayName }));
-  return `<div class="participant-line participant-admin-row is-${state}" role="group" aria-label="${escapeHtml(player.displayName)}, ${status}">
+  return `<div class="participant-line participant-admin-row is-${state}" data-live-key="participant-${player.id}" role="group" aria-label="${escapeHtml(player.displayName)}, ${status}">
     ${canSeed && ["joined", "active"].includes(player.status)
       ? `<input class="seed-input" aria-label="${escapeHtml(t("admin.players.seedFor", { name: player.displayName }))}" type="number" inputmode="numeric" min="1" value="${player.seed || 1}" data-participant-seed="${player.id}">`
       : `<span class="participant-seed">${player.seed || "—"}</span>`}
@@ -1278,6 +1301,7 @@ function adminTournamentParticipantAdminRow(player, canSeed, owner, hasActions =
     <span class="participant-team">${team}</span>
     <span class="participant-fee" role="status">${player.isProxy ? "—" : participantFee(player.paid)}</span>
     <span class="participant-state">${status}</span>
+    ${showCheckIn ? participantCheckIn(player, readOnly) : ""}
     ${hasActions ? `<button type="button" class="participant-more" aria-label="${label}" aria-haspopup="dialog"
       aria-expanded="false" data-participant-menu="${player.id}">${participantIcon("more")}</button>` : ""}
   </div>`;
@@ -1483,10 +1507,12 @@ function adminTeamRostersContent(data) {
   const seedLocked = ["in_progress", "completed", "cancelled"].includes(tournament.status);
   const canAddRoster = !["in_progress", "completed", "cancelled"].includes(tournament.status);
   const active = rosters.filter((roster) => roster.status !== "withdrawn");
+  const checkIns = tournament.checkInEnabled ? tournamentCheckInPlayers(data) : [];
   return `<div class="tournament-participant-admin">
     <div class="panel-header">
       <div class="row-actions"><button class="primary-button" data-admin-team-roster-add ${canAddRoster ? "" : "disabled"}>${t("teams.tournament.add")}</button><button class="small-button" data-admin-team-roster-reserve ${canAddRoster ? "" : "disabled"}>${t("teams.reserve.add")}</button></div>
     </div>
+    ${checkIns.length ? `<div class="participant-check-in-count" role="status" data-check-in-count>${tournamentCheckInCount(checkIns)}</div>` : ""}
     <div class="list">${rosters.length ? rosters.map((roster) => `
       <div class="row-card team-roster-admin-row ${roster.status === "withdrawn" ? "is-muted" : ""}">
         <div class="row-main">
@@ -1494,7 +1520,11 @@ function adminTeamRostersContent(data) {
             <div class="row-title">${teamRosterLabel(roster)}</div>
             <div class="row-meta">${t("teams.roster.seed", { seed: roster.seed || "-" })} · ${rosterTeamLinkMarkup(roster)} · ${escapeHtml(teamRosterStatusLabel(roster.status))}</div>
           </div></div>
-          <div class="team-roster-members">${activeRosterMembersForUi(roster).map((member) => `<span>${escapeHtml(member.displayNameSnapshot)}${participantContactMarkup(member.user)} · ${escapeHtml(tournamentFactionsLabel(member))}${member.userId && member.userId === roster.captainUserId ? ` · ${t("teams.role.captain")}` : ""}</span>`).join("")}</div>
+          <div class="team-roster-members">${activeRosterMembersForUi(roster).map((member) => `
+            <div class="team-roster-player">
+              <div>${escapeHtml(member.displayNameSnapshot)}${participantContactMarkup(member.user)} · ${escapeHtml(tournamentFactionsLabel(member))}${member.userId && member.userId === roster.captainUserId ? ` · ${t("teams.role.captain")}` : ""}</div>
+              ${tournament.checkInEnabled && typeof member.checkedIn === "boolean" ? participantCheckIn(member, ["completed", "cancelled"].includes(tournament.status), true) : ""}
+            </div>`).join("")}</div>
           ${adminRegistrationAnswerDetails(roster, "rosters", tournament)}
         </div>
         <div class="row-actions">
@@ -2302,22 +2332,22 @@ function wireTournamentParticipantAdminControls(data) {
   document.querySelectorAll("[data-participant-menu]").forEach(button => {
     onLive(button, "click", () => openParticipantMenu(button, data));
   });
-  document.querySelector("[data-admin-tournament-add-participant]")?.addEventListener("submit", async (event) => {
+  onLive(document.querySelector("[data-admin-tournament-add-participant]"), "submit", async (event) => {
     event.preventDefault();
     await submitAdminTournamentParticipant(event.currentTarget);
   });
 
-  document.querySelector("[data-admin-tournament-bulk]")?.addEventListener("submit", async (event) => {
+  onLive(document.querySelector("[data-admin-tournament-bulk]"), "submit", async (event) => {
     event.preventDefault();
     await submitAdminTournamentBulk(event.currentTarget);
   });
 
-  document.querySelector("[data-admin-tournament-save-seeds]")?.addEventListener("click", async (event) => {
+  onLive(document.querySelector("[data-admin-tournament-save-seeds]"), "click", async (event) => {
     event.preventDefault();
     await saveAdminTournamentSeeds();
   });
 
-  document.querySelector("[data-admin-tournament-regenerate-seeds]")?.addEventListener("click", async (event) => {
+  onLive(document.querySelector("[data-admin-tournament-regenerate-seeds]"), "click", async (event) => {
     event.preventDefault();
     await regenerateAdminTournamentSeeds();
   });
@@ -2544,6 +2574,7 @@ function wireAdminTournamentControls(options = {}) {
 async function saveAdminTournamentUpdate(form, options = {}) {
   const { renderAfterSave = true } = options;
   const id = state.adminTournamentDetail?.tournament?.id;
+  const previousCheckIn = state.adminTournamentDetail?.tournament?.checkInEnabled;
   const data = await api(`/api/admin/tournaments/${id}`, {
     method: "PATCH",
     body: { ...adminTournamentBodyFromForm(form), expectedUpdatedAt: state.adminTournamentDetail?.tournament?.updatedAt }
@@ -2566,15 +2597,24 @@ async function saveAdminTournamentUpdate(form, options = {}) {
   if (renderAfterSave) {
     await loadTournamentAdmin();
     renderTournaments();
-  } else if (data.preparationChanged && form.isConnected && form.closest(".tournament-compact-page")?.querySelector(".tournament-workflow")) {
-    // A format change can invalidate saved pairs. Update the next action without replacing the editor mid-typing.
+  } else if (form.isConnected && (data.preparationChanged || previousCheckIn !== data.tournament.checkInEnabled)) {
+    // Refresh the participant list and header without replacing an editor in use.
     const detail = await api(`/api/admin/tournaments/${id}`);
     if (form.isConnected && state.adminTournamentDetail?.tournament?.id === id) {
       Object.assign(state.adminTournamentDetail, detail);
-      const header = form.closest(".tournament-compact-page").querySelector(".tournament-compact-header");
-      header.querySelector(".tournament-workflow").outerHTML = adminTournamentWorkflow(detail);
-      wireAdminTournamentActions(header);
-      wireTournamentTabButtons(header, state.adminTournamentDetail, { admin: true, publicRoute: Boolean(tournamentSlugFromLocation()) });
+      const header = form.closest(".tournament-compact-page")?.querySelector(".tournament-compact-header");
+      const workflow = header?.querySelector(".tournament-workflow");
+      if (data.preparationChanged && workflow) {
+        workflow.outerHTML = adminTournamentWorkflow(detail);
+        wireAdminTournamentActions(header);
+        wireTournamentTabButtons(header, state.adminTournamentDetail, { admin: true, publicRoute: Boolean(tournamentSlugFromLocation()) });
+      }
+      const toolbar = header?.querySelector(".tournament-toolbar");
+      if (toolbar && previousCheckIn !== detail.tournament.checkInEnabled) {
+        toolbar.querySelector("[data-my-check-in]")?.remove();
+        toolbar.insertAdjacentHTML("afterbegin", tournamentCheckInButton(detail.tournament));
+        wireTournamentCheckIns(toolbar, state.adminTournamentDetail);
+      }
     }
   }
   return data;
@@ -2631,6 +2671,8 @@ function adminTournamentBodyFromForm(form, options = {}) {
   setFormValue(body, form, "ratingPolicy");
   const confirmation = form.elements.requireResultConfirmation;
   if (confirmation && !confirmation.disabled) body.requireResultConfirmation = confirmation.checked;
+  const checkIn = form.elements.checkInEnabled;
+  if (checkIn && !checkIn.disabled) body.checkInEnabled = checkIn.checked;
   if (form.elements.tacOpChoice && !form.elements.tacOpChoice.disabled) body.tacOpChoice = form.elements.tacOpChoice.checked;
   setFormValue(body, form, "challengeCreditPolicy");
   setFormValue(body, form, "seasonId");
@@ -3166,9 +3208,9 @@ async function adminPatch(id, body) {
 
 function wireAdminTeamRosterControls(data) {
   wireAdminRegistrationAnswers(data);
-  document.querySelector("[data-admin-team-roster-reserve]")?.addEventListener("click", () => openReservedRosterCreator(data));
+  onLive(document.querySelector("[data-admin-team-roster-reserve]"), "click", () => openReservedRosterCreator(data));
   wireRegistrationPayments(data);
-  document.querySelector("[data-admin-team-roster-add]")?.addEventListener("click", async (event) => {
+  onLive(document.querySelector("[data-admin-team-roster-add]"), "click", async (event) => {
     const button = event.currentTarget;
     button.disabled = true;
     try {
@@ -3180,12 +3222,12 @@ function wireAdminTeamRosterControls(data) {
     }
   });
   document.querySelectorAll("[data-admin-team-roster-edit]").forEach((button) => {
-    button.addEventListener("click", async () => {
+    onLive(button, "click", async () => {
       const roster = (data.rosters || []).find((item) => item.id === Number(button.dataset.adminTeamRosterEdit));
       try { if (roster) await openAdminTeamRosterEditor(data, roster); } catch (error) { setMessage(error.message, true); }
     });
   });
-  document.querySelector("[data-admin-team-roster-save-seeds]")?.addEventListener("click", async () => {
+  onLive(document.querySelector("[data-admin-team-roster-save-seeds]"), "click", async () => {
     const inputs = Array.from(document.querySelectorAll("[data-team-roster-seed]"));
     const rosterIds = inputs
       .map((input) => ({ id: Number(input.dataset.teamRosterSeed), seed: Number(input.value) }))
@@ -3197,7 +3239,7 @@ function wireAdminTeamRosterControls(data) {
     } catch (err) { setMessage(err.message, true); }
   });
   document.querySelectorAll("[data-admin-team-roster-withdraw]").forEach((button) => {
-    button.addEventListener("click", async () => {
+    onLive(button, "click", async () => {
       if (!await confirmAction({ message: t("teams.tournament.withdrawConfirm"), confirmLabel: t("teams.tournament.withdraw") })) return;
       try {
         await api(`/api/tournaments/${data.tournament.id}/rosters/${button.dataset.adminTeamRosterWithdraw}/withdraw`, { method: "POST" });
@@ -3206,7 +3248,7 @@ function wireAdminTeamRosterControls(data) {
     });
   });
   document.querySelectorAll("[data-admin-team-roster-delete]").forEach((button) => {
-    button.addEventListener("click", async () => {
+    onLive(button, "click", async () => {
       const roster = (data.rosters || []).find((item) => item.id === Number(button.dataset.adminTeamRosterDelete));
       const started = Boolean(data.tournament.startedAt) || ["in_progress", "completed"].includes(data.tournament.status);
       if (!await confirmDelete(t(started ? (data.tournament.pairingType === "doubles" ? "doubles.removeAfterStartConfirm" : data.tournament.pairingType === "sword_shield_classic" ? "classic.removeAfterStartConfirm" : "teams.tournament.removeAfterStartConfirm") : "teams.tournament.deleteConfirm", { name: roster?.name || roster?.teamNameSnapshot || "" }))) return;
