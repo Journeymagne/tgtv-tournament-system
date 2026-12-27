@@ -2,6 +2,12 @@
 
 KT Companion release history, newest first.
 
+## 1.10.53 - 28 December 2026
+
+- My teams in KT Studio brings drafts and published teams together. Each card shows versions, dates, ratings and comments. You can search, filter and duplicate teams or enter them in a contest.
+- Use the “•••” menu to unpublish a team and restore it later at the same link. Your draft, last published version, ratings, reviews and discussion are preserved.
+- Choose “Share for playtesting” to try new rules while keeping the current version in the library. Anyone with the link can view and export the test version without signing in. You can update the playtest at the same link or revoke access at any time.
+
 ## 1.10.52 - 27 December 2026
 
 - The Services tab on the home page now has two groups. Select Create for KT Studio and Dice Generator, or Tools for KT Calculator and Initiative Calculator.
