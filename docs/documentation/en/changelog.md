@@ -2,6 +2,11 @@
 
 KT Companion release history, newest first.
 
+## 1.10.52 - 27 December 2026
+
+- The Services tab on the home page now has two groups. Select Create for KT Studio and Dice Generator, or Tools for KT Calculator and Initiative Calculator.
+- Each group expands in place to show both links. To close it, select the ×, press Esc or click outside the group. Menu labels follow the language you select for the site.
+
 ## 1.10.51 - 27 December 2026
 
 - Super admins can change the tiebreaker order in a completed singles or team tournament. Go to Settings → Tiebreakers, select “Recalculate places and medals” and confirm the replacement of published places. Match scores and Elo ratings stay the same.

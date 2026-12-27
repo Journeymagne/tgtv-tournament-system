@@ -11,6 +11,8 @@
   const changelog = '/tournament#/documentation/changelog';
   register('home', { pairs: [
     ['Навигация по сайту', 'Site navigation'], ['Разделы сайта', 'Sections'], ['Сервисы', 'Services'],
+    ['Инструменты', 'Tools'], ['Твори', 'Create'], ['Генератор кубов', 'Dice Generator'],
+    ['Челлендж', 'Challenge'], ['Кодекс поведения', 'Code of Conduct'], ['История изменений', 'Changelog'],
     ['Все турниры', 'All tournaments'], ['Турниры', 'Tournaments'],
     ['Игрокам', 'Players'], ['Материалы', 'Resources'], ['Проект', 'Project'],
     ['Календарь', 'Calendar'], ['Таблица лидеров', 'Leaderboard'], ['Архив турниров', 'Tournament archive'],
@@ -61,6 +63,18 @@
     }
   }
   for (const tab of tabs) tab.addEventListener('click', () => select(tab));
+
+  document.addEventListener('click', event => {
+    const group = document.querySelector('.home-group[open]');
+    if (group && !group.contains(event.target)) group.open = false;
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    const group = document.querySelector('.home-group[open]');
+    if (!group) return;
+    group.open = false;
+    if (group.contains(event.target)) group.querySelector('summary').focus();
+  });
 
   async function json(url) {
     const r = await fetch(url, { signal: AbortSignal.timeout(12000) });
@@ -228,7 +242,7 @@
         return item;
       }));
     } catch {
-      if (language === locale()) empty(updates, t('Открыть Changelog', 'View Changelog'), changelog);
+      if (language === locale()) empty(updates, t('Открыть историю изменений', 'View Changelog'), changelog);
     }
   }
 
