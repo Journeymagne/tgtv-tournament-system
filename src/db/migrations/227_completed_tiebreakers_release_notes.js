@@ -1,8 +1,8 @@
 const { defaultPages } = require("../../domain/documentation");
 
 const releaseNotes = {
-  "ru": "## 1.10.51 - 27 декабря 2026\n\n- Суперадминистратор может изменить порядок тайбрейкеров в завершённом личном или командном турнире. В разделе «Настройки» → «Тайбрейки» нажмите «Пересчитать места и медали» и подтвердите замену опубликованных мест. Счёт матчей и рейтинг Elo сохраняются.",
-  "en": "## 1.10.51 - 27 December 2026\n\n- Super admins can change the tiebreaker order in a completed singles or team tournament. Go to Settings → Tiebreakers, select “Recalculate places and medals” and confirm the replacement of published places. Match scores and Elo ratings stay the same."
+  "ru": "## 1.10.51 - 27 декабря 2026\n\n- Суперадминистратор может изменить порядок тайбрейкеров в завершённом личном или командном турнире. В разделе «Настройки» → «Тайбрейки» нажмите «Пересчитать места и медали» и подтвердите замену опубликованных мест. Счёт матчей и рейтинг Elo сохраняются.\n- В личных турнирах с одним киллтимом и выключенным Swap команда из протокола переходит в следующие паринги после подтверждения результата или его сохранения администратором. В сыгранных раундах видна команда из протокола каждого матча.",
+  "en": "## 1.10.51 - 27 December 2026\n\n- Super admins can change the tiebreaker order in a completed singles or team tournament. Go to Settings → Tiebreakers, select “Recalculate places and medals” and confirm the replacement of published places. Match scores and Elo ratings stay the same.\n- In singles tournaments with one kill team and Swap disabled, the team recorded in a match carries over to the next pairings once the result is confirmed or saved by an admin. Past rounds show the team played in each match."
 };
 
 module.exports = {

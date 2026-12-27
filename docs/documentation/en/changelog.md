@@ -5,6 +5,7 @@ KT Companion release history, newest first.
 ## 1.10.51 - 27 December 2026
 
 - Super admins can change the tiebreaker order in a completed singles or team tournament. Go to Settings → Tiebreakers, select “Recalculate places and medals” and confirm the replacement of published places. Match scores and Elo ratings stay the same.
+- In singles tournaments with one kill team and Swap disabled, the team recorded in a match carries over to the next pairings once the result is confirmed or saved by an admin. Past rounds show the team played in each match.
 
 ## 1.10.50 - 27 December 2026
 

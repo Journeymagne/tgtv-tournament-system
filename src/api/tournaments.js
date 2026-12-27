@@ -27,7 +27,7 @@ const { matchParticipant, participantResultKey, winnerParticipantIdFromResult, a
 const { parseKillzone } = require("../domain/scoring");
 const { applyTournamentElo } = require("./tournament-elo");
 const { registrationCatalog, hasRegisteredCustomTeams } = require("../db/repositories/approved-kill-teams");
-const { normalizeFactions, registeredFactions, calculateTournamentResult, calculateTournamentTechnicalResult, validateResultFactions } = require("../domain/tournaments/factions");
+const { normalizeFactions, registeredFactions, playedSingleFaction, calculateTournamentResult, calculateTournamentTechnicalResult, validateResultFactions } = require("../domain/tournaments/factions");
 const { usesSharedTeamTables, teamSizeFor } = require("../domain/team-tournaments");
 const { tournamentSlug } = require("../domain/tournaments/slug");
 const { decodeDataUrl, contentVersion } = require("../domain/data-url");
@@ -2542,6 +2542,26 @@ async function reverseMatchElo(client, tournament, match) {
   }
 }
 
+async function carryResultFactions(client, tournament, match, participants, sides, result, user) {
+  for (const side of sides) {
+    const current = participantById(participants, side.id);
+    // A submitted game may still belong to the previous occupant of this seat.
+    if (!current || current.userId !== side.userId || participantResultKey(current) !== participantResultKey(side) ||
+        (!current.userId && current.displayName !== side.displayName)) continue;
+    const faction = playedSingleFaction(tournament, result, current);
+    if (!faction || current.faction === faction) continue;
+    const previous = playedSingleFaction(tournament, match.result, current) || side.faction;
+    // A score-only edit must not undo a later roster correction.
+    if (current.faction !== side.faction && previous === faction) continue;
+    await swapRounds.freezeEarlierPairings(client, current, match.roundNumber);
+    const updated = await participantsRepo.update(client, current.id, { faction, factions: [faction] });
+    await audit(client, tournament, user, "participant_update", {
+      entityType: "participant", entityId: current.id, before: current, after: updated,
+      metadata: { matchId: match.id, source: "match_result" }
+    });
+  }
+}
+
 async function completeMatch(
   client,
   tournament,
@@ -2584,6 +2604,10 @@ async function completeMatch(
     completedAt: replaceCompleted ? match.completedAt || nowIso() : nowIso()
   });
 
+  // A player submitting without opponent review cannot change another entrant's registration.
+  if (options.adminSave || match.status === MATCH_STATUSES.PENDING_CONFIRMATION) {
+    await carryResultFactions(client, tournament, match, participants, [participantA, participantB], finalResult, user);
+  }
   if (tournament.format === TOURNAMENT_FORMATS.SINGLE_ELIMINATION) {
     await syncSingleElimination(client, tournament, user, completed, winnerParticipantId);
   } else {

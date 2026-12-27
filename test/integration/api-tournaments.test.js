@@ -543,6 +543,94 @@ test("solo confirmation uses the opposing player and keeps a submitted score pen
   const immediate = await gamesApi.submitResult({ client, user: { id: immediateMatch.participantA.userId },
     params: { id: String(immediateMatch.gameId) }, body: { scores: scores(immediateMatch.participantA.userId, immediateMatch.participantB.userId) } });
   assert.equal(immediate.game.status, "completed");
+  const roster = (await tournamentsApi.getAdmin({ client, user: root, params: { id: tournament.id } })).participants;
+  assert.deepEqual(roster.find(p => p.id === immediateMatch.participantBId).factions, []);
+});
+
+test("confirmed and judge-saved kill teams follow the player into the next Swiss pairing and game", async () => {
+  const { started, params } = await reviewSoloCup(4, { requireResultConfirmation: true }, ["Deathwatch"]);
+  const ctx = { client, params, user: root };
+  const [first, other] = started.rounds[0].matches;
+  const a = first.participantA.userId, b = first.participantB.userId;
+  const report = { scores: scores(a, b) };
+  report.scores[a].faction = "Scout Squad";
+  const pending = await gamesApi.submitResult({ client, user: { id: b }, params: { id: String(first.gameId) }, body: report });
+  assert.equal(pending.game.status, "pending_confirmation");
+  const detail = () => tournamentsApi.getAdmin(ctx);
+  const registration = (view, id) => view.participants.find(p => p.userId === id).factions;
+  assert.deepEqual(registration(await detail(), a), ["Deathwatch"]);
+  const confirmed = await gamesApi.respondToResult({ client, user: { id: a }, params: { id: String(first.gameId), action: "confirm-result" } });
+  assert.equal(confirmed.game.players.find(p => p.id === a).faction, "Scout Squad");
+  assert.deepEqual(registration(await detail(), a), ["Scout Squad"]);
+  const save = (match, body) => tournamentsApi.saveMatchResultAdmin({ ...ctx, params: { ...params, matchId: String(match.id) }, body });
+  await save(other, { scores: scores(other.participantA.userId, other.participantB.userId) });
+  const next = await tournamentsApi.generateNextRoundAdmin(ctx);
+  const pairing = (round, id) => round.matches.find(m => [m.participantA.userId, m.participantB.userId].includes(id));
+  const side = (round, id) => {
+    const match = pairing(round, id);
+    return [match.participantA, match.participantB].find(p => p.userId === id);
+  };
+  for (const [id, faction] of [[a, "Scout Squad"], [b, "Legionaries"], [other.participantA.userId, "Kasrkin"]]) {
+    const round = next.rounds[1];
+    assert.deepEqual(side(round, id).factions, [faction]);
+    const { game } = await gamesApi.getOne({ client, user: { id }, params: { id: String(pairing(round, id).gameId) } });
+    assert.equal(game.players.find(p => p.id === id).faction, faction);
+  }
+  for (const match of next.rounds[1].matches) {
+    const body = { scores: scores(match.participantA.userId, match.participantB.userId) };
+    if (body.scores[a]) body.scores[a].faction = "Deathwatch";
+    await save(match, body);
+  }
+  const third = await tournamentsApi.generateNextRoundAdmin(ctx);
+  assert.deepEqual(third.rounds.map(round => side(round, a).faction), ["Scout Squad", "Deathwatch", "Deathwatch"]);
+  assert.equal(pairing(third.rounds[0], a).result.scores[a].faction, "Scout Squad");
+});
+
+test("judge corrections follow the winner into the bracket, while a score edit preserves a newer registration", async () => {
+  const { started, params } = await reviewSoloCup(8, { format: "single_elimination", singleEliminationSize: 8 }, ["Deathwatch"]);
+  const [first, second] = started.rounds[0].matches;
+  const save = (m, body) => tournamentsApi.saveMatchResultAdmin({ client, user: root, params: { ...params, matchId: String(m.id) }, body });
+  const winner = first.participantA;
+  const body = { scores: scores(winner.userId, first.participantB.userId) };
+  await save(first, body);
+  body.scores[winner.userId].faction = "Scout Squad";
+  await save(first, body);
+  await tournamentsApi.updateParticipant({ client, user: root, params: { ...params, participantId: String(first.participantBId) },
+    body: { factions: ["Kommandos"] } });
+  body.scores[winner.userId].kill = 5;
+  const edited = await save(first, body);
+  assert.equal(edited.participants.find(p => p.id === first.participantBId).faction, "Kommandos");
+  const next = await save(second, { scores: scores(second.participantA.userId, second.participantB.userId) });
+  const child = next.rounds[1].matches.find(m => [m.participantAId, m.participantBId].includes(winner.id));
+  const { game } = await gamesApi.getOne({ client, user: root, params: { id: String(child.gameId) } });
+  assert.equal(game.players.find(p => p.id === winner.userId).faction, "Scout Squad");
+});
+
+test("result factions do not overwrite replacement players, registered choices or Swap restrictions", async () => {
+  const { started, params } = await reviewSoloCup(4, { requireResultConfirmation: true }, ["Deathwatch"]);
+  const [match, other] = started.rounds[0].matches;
+  const ctx = { client, params: { ...params, matchId: String(match.id) } };
+  const a = match.participantA, b = match.participantB;
+  await tournamentsApi.submitResult({ ...ctx, user: { id: a.userId }, body: { scores: scores(a.userId, b.userId) } });
+  const replacement = await createUser("Next player");
+  await tournamentsApi.updateParticipant({ client, user: root, params: { ...params, participantId: String(a.id) },
+    body: { userId: replacement.id, factions: ["Kommandos"] } });
+  const confirmed = await tournamentsApi.confirmResult({ ...ctx, user: { id: b.userId } });
+  assert.deepEqual(confirmed.participants.find(p => p.id === a.id).factions, ["Kommandos"]);
+  assert.deepEqual(confirmed.participants.find(p => p.id === b.id).factions, ["Legionaries"]);
+  assert.equal(confirmed.rounds[0].matches.find(m => m.id === match.id).participantA.faction, "Kasrkin");
+  const technical = await tournamentsApi.saveMatchResultAdmin({ client, user: root, params: { ...params, matchId: String(other.id) },
+    body: { technicalWinnerId: other.participantA.userId } });
+  assert.deepEqual(technical.participants.find(p => p.id === other.participantAId).factions, ["Deathwatch"]);
+  for (const options of [{ factionCount: 2 }, { swapLimit: 1 }]) {
+    const factions = options.swapLimit ? ["Deathwatch"] : ["Kasrkin", "Legionaries"];
+    const cup = await reviewSoloCup(4, options, factions);
+    const game = cup.started.rounds[0].matches[0];
+    const save = tournamentsApi.saveMatchResultAdmin({ client, user: root, params: { ...cup.params, matchId: String(game.id) },
+      body: { scores: scores(game.participantA.userId, game.participantB.userId) } });
+    if (options.swapLimit) await assert.rejects(save, { status: 400 });
+    else for (const p of (await save).participants) assert.deepEqual(p.factions, factions);
+  }
 });
 
 test("tournament match routes confirm, reject, judge save and publish only the reviewed revision", async () => {

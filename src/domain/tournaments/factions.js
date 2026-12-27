@@ -3,7 +3,7 @@ const { requireKillTeam } = require("../kill-teams");
 const customTeams = require("../../../public/custom-kill-teams");
 const { calculateSubmittedResult, calculateTechnicalResult } = require("../scoring");
 const { opsForGame } = require("../../../public/game-data");
-const { participantResultKey } = require("./results");
+const { participantResultKey, participantScore } = require("./results");
 
 function normalizeFactionCount(value) {
   const count = Number(value);
@@ -64,6 +64,14 @@ function restrictsResultFactions(tournament, factions = []) {
     Boolean(tournament.customAllowed && factions.some(customTeams.parse));
 }
 
+// Only an unrestricted single-team result can correct a player's entry.
+function playedSingleFaction(tournament, result, participant) {
+  if (!tournament || tournament.historyKey || !result || result.technical || !participant || participant.factionHidden ||
+      restrictsResultFactions(tournament, registeredFactions(participant))) return "";
+  const faction = participantScore(result, participant).faction || "";
+  return customTeams.parse(faction) ? "" : faction;
+}
+
 function gameFactionChoices(tournament, factions = [], snapshot) {
   if (restrictsResultFactions(tournament, factions)) return { factions };
   // An organizer may switch a live seat from a custom team back to an official one.
@@ -80,4 +88,4 @@ function validateResultFactions(tournament, result, participants) {
   }
 }
 
-module.exports = { normalizeFactionCount, registeredFactions, normalizeFactions, gameFactionChoices, scoringFactions, calculateTournamentResult, calculateTournamentTechnicalResult, validateResultFactions };
+module.exports = { normalizeFactionCount, registeredFactions, normalizeFactions, playedSingleFaction, gameFactionChoices, scoringFactions, calculateTournamentResult, calculateTournamentTechnicalResult, validateResultFactions };

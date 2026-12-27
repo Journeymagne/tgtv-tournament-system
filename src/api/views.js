@@ -2,6 +2,7 @@ const { contentVersion } = require("../domain/data-url");
 const { isTechnicalDraw, currentRatingSeason } = require("../../public/game-data");
 const { publicId } = require("../domain/entity-id");
 const { winnerParticipantIdFromResult, matchParticipant } = require("../domain/tournaments/results");
+const { playedSingleFaction } = require("../domain/tournaments/factions");
 const { buildChallengeTracks } = require("../domain/challenge-progress");
 const { tournamentFactionsHidden } = require("../domain/tournaments/privacy");
 
@@ -209,9 +210,14 @@ function tournamentParticipantView(participant, people = []) {
   };
 }
 
-function tournamentMatchView(match, participantById = new Map()) {
-  const participantA = matchParticipant(match, participantById.get(match.participantAId));
-  const participantB = matchParticipant(match, participantById.get(match.participantBId));
+function tournamentMatchView(match, participantById = new Map(), tournament) {
+  const side = id => {
+    const participant = matchParticipant(match, participantById.get(id));
+    const faction = playedSingleFaction(tournament, match.result, participant);
+    return faction ? { ...participant, faction, factions: [faction] } : participant;
+  };
+  const participantA = side(match.participantAId);
+  const participantB = side(match.participantBId);
   // Map the submitted game winner to its tournament seat for the score preview.
   const pendingResult = match.pendingResult?.result && participantA && participantB
     ? { ...match.pendingResult, winnerParticipantId: winnerParticipantIdFromResult(
@@ -248,7 +254,7 @@ function tournamentMatchView(match, participantById = new Map()) {
   };
 }
 
-function tournamentRoundView(round, matches, participantById) {
+function tournamentRoundView(round, matches, participantById, tournament) {
   return {
     id: round.id,
     tournamentId: round.tournamentId,
@@ -259,7 +265,7 @@ function tournamentRoundView(round, matches, participantById) {
     completedAt: round.completedAt,
     matches: matches
       .filter((match) => match.roundId === round.id)
-      .map((match) => tournamentMatchView(match, participantById))
+      .map((match) => tournamentMatchView(match, participantById, tournament))
   };
 }
 
@@ -386,7 +392,7 @@ function tournamentDetailView({
     tournament: { ...tournamentSummaryView(tournament), viewer },
     participants: participantViews,
     tables: tableViews,
-    rounds: rounds.map((round) => tournamentRoundView(round, matchesWithTables, participantById)),
+    rounds: rounds.map((round) => tournamentRoundView(round, matchesWithTables, participantById, tournament)),
     tournamentGames,
     standings: standings.map((row) => ({
       rank: row.rank,
