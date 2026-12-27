@@ -49,6 +49,36 @@ test('a failed rename does not change the local name or revision and allows retr
  h.server.failRename=false;await h.cloud.rename('team','New name',1);assert.equal(h.project.team.name,'New name');
 });
 
+test('publishing a saved card uses only its confirmed revision and keeps the active editor in sync', async()=>{
+ const h=harness();await h.cloud.connect();
+ await h.cloud.manage('team',1,'publish',true);
+ const change=h.calls.find(call=>call.method==='PATCH');
+ assert.equal(change.url,'/api/drafts/team/publication');
+ assert.deepEqual(JSON.parse(change.body),{revision:1,action:'publish',contestEntry:true});
+ assert.equal(h.cloud.state('team').revision,2);
+ h.project.team.version='1.1';h.cloud.track(h.project);
+ await assert.rejects(h.cloud.manage('team',2,'playtest'),/сохранения/);
+ await h.cloud.flush();
+ assert.equal(JSON.parse(h.calls.find(call=>call.method==='PUT').body).revision,2);
+});
+
+test('refresh updates visibility and version data without advancing an older editor past unseen edits', async()=>{
+ const h=harness();await h.cloud.connect();
+ Object.assign(h.server.teams[0],{revision:3,listed:true,publicationId:'release',version:'2',publishedVersion:'1',hasChanges:true});
+ await h.cloud.connect(true);
+ const team=h.cloud.state('team');
+ assert.equal(team.version,'2');
+ assert.equal(team.hasChanges,true);
+ assert.equal(team.revision,1);
+ assert.equal(team.remoteRevision,3);
+ await h.cloud.manage('team',team.remoteRevision,'withdraw');
+ assert.equal(h.cloud.state('team').remoteRevision,4);
+ assert.equal(h.cloud.state('team').revision,1);
+ h.project.team.subtitle='Change from older tab';
+ h.cloud.track(h.project);await h.cloud.flush();
+ assert.equal(JSON.parse(h.calls.find(call=>call.method==='PUT').body).revision,1);
+});
+
 test('renaming from a newer listing never advances an old editor past content it has not loaded', async()=>{
  const h=harness();await h.cloud.connect();h.server.teams[0].revision=3;await h.cloud.connect(true);
  await h.cloud.rename('team','New name',3);

@@ -155,6 +155,16 @@ test('scoped services share sessions, save prepared rounds and survive a tournam
     await ok(admin.post(`/api/admin/tournaments/${tournament.id}/publish`));
     const join = `/api/tournaments/${tournament.id}/join`;
     await ok(players[0].post(join, registration));
+    const visibility = `/api/studio/drafts/${project.team.id}/publication`;
+    const link = await ok(admin.patch(visibility, { action: 'playtest', revision: published.revision }));
+    assert.equal(await getTeam(), undefined);
+    await ok(guest.get('/api/studio/library/' + id), 404);
+    await ok(players[1].post(join, registration), 400);
+    const tester = createClient(origin, { 'X-Studio-Playtest': link.playtestId });
+    assert.equal((await ok(tester.get('/api/studio/playtest'))).project.team.name, project.team.name);
+    await ok(admin.patch(visibility, { action: 'restore', revision: link.revision }));
+    await ok(tester.get('/api/studio/playtest'), 404);
+    assert.equal((await getTeam()).value, selected.value);
     await ok(admin.patch(approval, { approved: false, revision: 1, publicationRevision: 1 }));
     assert.equal(await getTeam(), undefined);
     await ok(players[1].post(join, registration), 400);

@@ -20,7 +20,7 @@ function status(){
  $('#cloud-status').dataset.state=entry?.error?'error':'';
  $('#cloud-status').title=entry?.error||'';
  $('#publish-team').disabled=busy;
- statusText($('#publish-team'),busy&&busyAction==='publish'?'Публикую…':entry?.publicationId?'Обновить публикацию':'Опубликовать');
+ statusText($('#publish-team'),busy&&busyAction==='publish'?'Публикую…':entry?.listed?'Обновить публикацию':'Опубликовать');
  $('#save-json').disabled=busy;
  statusText($('#save-json'),busy&&busyAction==='save'?'Сохраняю…':'Сохранить команду');
  $('#retry-cloud').hidden=!entry?.error&&!!cloud?.isReady()||guest;
@@ -38,19 +38,118 @@ function approvalBadge(team){
  return team.approval?.granted?'<img class="team-approval-seal" src="/studio/'+KTCards.APPROVAL_ASSET+'" alt="Seal Of Approval" title="Seal Of Approval" width="64" height="64" loading="lazy">':'';
 }
 function approvalText(approved){return root.KTUI?.locale()==='en'?(approved?'Revoke Seal Of Approval':'Grant Seal Of Approval'):(approved?'Отозвать Seal Of Approval':'Выдать Seal Of Approval')}
-function card(team,draft=false){
- const logo=KTModel.isLogo(team.logo)?'<img class="team-tile-logo" src="'+esc(team.logo)+'" alt="" width="96" height="96" loading="lazy">':'';
- const rename=draft||team.canRename?'<button data-rename-'+(draft?'draft':'publication')+'="'+esc(team.id)+'" '+(busy?'disabled':'')+'>Переименовать</button>':'';
- return '<article class="team-tile"><div class="team-tile-top"><span class="team-state">'+(draft?'ЧЕРНОВИК':'ОПУБЛИКОВАНО')+'</span>'+(!draft&&team.contestEntry?'<span class="team-state">На конкурс</span>':'')+'<span>v. '+esc(team.version||'1.0')+'</span></div>'+(logo||team.approval?.granted?'<div class="team-tile-brand">'+logo+approvalBadge(team)+'</div>':'')+'<h2>'+esc(team.name||'Без названия')+'</h2><p>'+esc(team.subtitle||'Авторская команда Kill Team')+'</p>'+(!draft?'<p class="team-author">'+authorLink(team)+'</p>'+root.KTReviews.summary(team.ratingSummary,team.id)+root.KTDiscussion.countButton(team.commentCount,team.id):'')+'<div class="team-tile-meta"><span>'+esc(date(team.updatedAt))+'</span></div>'+(draft?'<p class="draft-note">'+(team.error?'Правки ещё не сохранены в аккаунте. Повторите попытку.':team.publishedAt?'Есть публикация · '+esc(date(team.publishedAt)):'Доступен только вам')+'</p>':'')+'<div class="team-tile-actions"><button class="'+(draft?'':'primary')+'" data-'+(draft?'open-draft':'open-publication')+'="'+esc(team.id)+'">'+(draft?'Продолжить редактирование':'Смотреть команду')+'</button>'+rename+(!draft&&team.canDeletePublication?'<button class="danger" data-delete-publication="'+esc(team.id)+'" '+(busy?'disabled':'')+'>Удалить команду</button>':'')+(draft?'<button class="danger" data-delete-draft="'+esc(team.id)+'" '+(busy?'disabled':'')+'>Удалить</button>':'')+'</div></article>';
+const tr=(ru,en)=>root.KTUI?.locale()==='en'?en:ru;
+let teamFilter='all',teamQuery='';
+function logoImage(team){
+ return KTModel.isLogo(team.logo)?'<img class="team-tile-logo" src="'+esc(team.logo)+'" alt="" width="96" height="96" loading="lazy">':'';
+}
+function card(team){
+ const logo=logoImage(team);
+ return `<article class="team-tile">
+  <div class="team-tile-top"><span class="team-state">ОПУБЛИКОВАНО</span>${team.contestEntry?'<span class="team-state">На конкурс</span>':''}<span>v. ${esc(team.version||'1.0')}</span></div>
+  ${logo||team.approval?.granted?'<div class="team-tile-brand">'+logo+approvalBadge(team)+'</div>':''}
+  <h2>${esc(team.name||'Без названия')}</h2><p>${esc(team.subtitle||tr('Авторская команда Kill Team','Custom Kill Team'))}</p>
+  <p class="team-author">${authorLink(team)}</p>${root.KTReviews.summary(team.ratingSummary,team.id)}${root.KTDiscussion.countButton(team.commentCount,team.id)}
+  <div class="team-tile-meta"><span>${esc(date(team.updatedAt))}</span></div>
+  <div class="team-tile-actions">
+   <button class="primary" data-open-publication="${esc(team.id)}">Смотреть команду</button>
+   ${team.canRename?`<button data-rename-publication="${esc(team.id)}" ${busy?'disabled':''}>Переименовать</button>`:''}
+   ${team.canDeletePublication?`<button class="danger" data-delete-publication="${esc(team.id)}" ${busy?'disabled':''}>Удалить команду</button>`:''}
+  </div></article>`;
+}
+function teamFilters(){
+ return [
+  ['all',tr('Все','All'),()=>true],
+  ['draft',tr('Черновики','Drafts'),t=>!t.publicationId&&!t.playtestId],
+  ['listed',tr('Опубликованные','Published'),t=>t.listed],
+  ['changed',tr('С изменениями','With changes'),t=>t.listed&&t.hasChanges||t.playtestId&&t.playtestChanges],
+  ['withdrawn',tr('Снятые','Withdrawn'),t=>t.publicationId&&!t.listed&&!t.playtestId],
+  ['link',tr('По ссылке','Link only'),t=>t.playtestId]
+ ];
+}
+function teamFeedback(team){
+ const id=esc(team.publicationId),value=team.ratingSummary;
+ const score=value?.overallAverage!=null?'★ '+value.overallAverage.toFixed(1)+' · ':'';
+ return `<div class="my-team-feedback">
+  <button data-open-reviews="${id}">${score}${tr('Обзоры','Reviews')} · ${value?.count||0}</button>
+  <button data-open-discussion="${id}">${tr('Комментарии','Comments')} · ${team.commentCount||0}</button>
+ </div>`;
+}
+function teamCard(team){
+ const id=esc(team.id),listed=team.listed,link=team.playtestId,withdrawn=team.publicationId&&!listed;
+ const changed=listed?team.hasChanges:link&&team.playtestChanges;
+ const [state,label]=link?['link',tr('По ссылке','Link only')]:
+  withdrawn?['withdrawn',tr('Снято с публикации','Withdrawn')]:
+  !listed?['draft',tr('Черновик','Draft')]:
+  changed?['changed',tr('Есть изменения','Unpublished changes')]:['listed',tr('Опубликовано','Published')];
+ const action=(key,title,css='')=>`<button class="${css}" data-team-action="${key}" ${busy?'disabled':''}>${title}</button>`;
+ const name=team.name||tr('Без названия','Untitled');
+ const edition=(text,version,stamp)=>`<div><span>${text} <b>v. ${esc(version||'1.0')}</b></span><time>${esc(date(stamp))}</time></div>`;
+ const publish=tr('Опубликовать черновик','Publish draft'),restore=tr('Вернуть публикацию','Restore publication');
+ const preview=link?tr('Плейтест','Playtest'):tr('Публикация','Publication');
+ const copy=link?tr('Копировать ссылку на плейтест','Copy playtest link'):tr('Копировать ссылку','Copy link');
+ const logo=logoImage(team);
+ let next='';
+ if(link&&changed)next=action('playtest',tr('Обновить плейтест','Update playtest'));
+ else if(link)next=action('revoke',tr('Закрыть доступ по ссылке','Disable link'));
+ else if(withdrawn)next=action('restore',restore);
+ else if(!listed)next=action('publish',tr('Опубликовать','Publish'));
+ else if(changed)next=action('publish',tr('Обновить публикацию','Update publication'));
+ return `<article class="team-tile my-team" data-team-id="${id}" data-ui-skip>
+  <div class="my-team-head">
+   <span class="my-team-state is-${state}">${label}</span>
+   ${listed&&team.contestEntry?`<span class="my-team-contest">${tr('На конкурс','Contest')}</span>`:''}
+   <details class="my-team-menu">
+    <summary aria-label="${tr('Действия','Actions')} · ${esc(name)}">•••</summary>
+    <div>
+     <button data-rename-draft="${id}">${tr('Переименовать','Rename')}</button>
+     ${action('duplicate',tr('Дублировать','Duplicate'))}
+     ${listed?action('contest',team.contestEntry?tr('Снять с конкурса','Leave contest'):tr('На конкурс','Enter contest')):''}
+     ${withdrawn&&link?action('previous',tr('Смотреть снятую версию','View withdrawn version'))+action('restore',restore):''}
+     ${link||withdrawn?action('publish',publish):''}
+     ${link?action('revoke',tr('Отозвать ссылку','Revoke link')):team.publicationId?action('playtest',tr('Плейтест по ссылке','Share for playtesting')):''}
+     ${listed?action('withdraw',tr('Снять с публикации','Unpublish')):''}
+     <button class="danger" data-delete-draft="${id}">${tr('Удалить команду','Delete team')}</button>
+    </div>
+   </details>
+  </div>
+  ${logo||team.approval?.granted?`<div class="team-tile-brand">${logo}${approvalBadge(team)}</div>`:''}
+  <h2>${esc(name)}</h2><p>${esc(team.subtitle||tr('Авторская команда Kill Team','Custom Kill Team'))}</p>
+  <div class="my-team-info">
+   ${team.error?`<div class="my-team-error">${tr('Правки не сохранены','Edits not saved')}${action('retry',tr('Повторить','Retry'))}</div>`:team.dirty||team.saving?`<small>${tr('Сохраняю…','Saving…')}</small>`:''}
+   ${link&&changed?`<small>${tr('Есть правки для плейтеста','Playtest update available')}</small>`:''}
+   ${listed?teamFeedback(team):''}
+   ${team.publicationId?edition(listed?tr('В библиотеке','Library'):tr('Публикация','Last release'),team.publishedVersion,team.publishedAt):''}
+   ${link?edition(tr('Плейтест','Playtest'),team.playtestVersion,team.playtestedAt):''}
+   ${edition(tr('Черновик','Draft'),team.version,team.updatedAt)}
+  </div>
+  <div class="my-team-actions">
+   <button class="primary" data-open-draft="${id}">${tr('Редактировать','Edit')}</button>
+   ${listed||link?`<button data-team-action="view" aria-label="${link?tr('Смотреть плейтест','View playtest'):tr('Смотреть публикацию','View publication')}">${preview}</button>
+    <button data-team-action="copy" title="${copy}" aria-label="${copy}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 .5l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7-.5l-3 3a5 5 0 0 0 7 7l2-2"/></svg></button>`:
+    withdrawn?action('previous',tr('Смотреть версию','View version')):action('playtest',tr('Плейтест по ссылке','Share for playtesting'))}
+  </div>
+  <div class="my-team-next">${next}</div>
+ </article>`;
 }
 function syncViewLocation(){
  const hash='#/'+view;
  if(root.location.hash!==hash)root.history.replaceState(root.history.state,'',root.location.pathname+root.location.search+hash);
 }
-function showEditor(){++requestVersion;view='editor';$('.workspace').hidden=false;$('#community-panel').hidden=true;updateTabs();syncViewLocation()}
+function showEditor(){++requestVersion;view='editor';$('.workspace').hidden=false;$('#studio-workspace').classList.remove('my-teams-view');$('#community-panel').hidden=true;updateTabs();syncViewLocation()}
 function renderDrafts(){
  const teams=cloud.list().sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||''));
- $('#community-list').innerHTML=teams.length?teams.map(team=>card(team,true)).join(''):'<p class="community-empty">Пока нет черновиков. Создайте пустую команду и начните её заполнять — сохранение включится автоматически.</p>';
+ const matches=teams.filter(team=>[team.name,team.subtitle,team.publishedName].some(value=>(value||'').toLowerCase().includes(teamQuery)));
+ const filters=teamFilters(),filtered=matches.filter(filters.find(([key])=>key===teamFilter)[2]);
+ const buttons=filters.map(([key,label,include])=>`<button data-team-filter="${key}" aria-pressed="${key===teamFilter}" data-ui-skip>${label} <span>${matches.filter(include).length}</span></button>`).join('');
+ const controls=$('#my-teams-filters');
+ if(controls.innerHTML!==buttons)controls.innerHTML=buttons;
+ const list=$('#community-list');
+ const openId=list.querySelector('.my-team-menu[open]')?.closest('[data-team-id]').dataset.teamId;
+ const empty=teams.length?tr('Команды не найдены. Измените фильтр или запрос.','No teams found. Try a different filter or search.'):tr('Создайте первую команду. Черновик сохранится автоматически.','Create your first team. Your draft will save automatically.');
+ list.innerHTML=filtered.length?filtered.map(teamCard).join(''):`<p class="community-empty" data-ui-skip>${empty}</p>`;
+ // A save or refresh can finish while the author is choosing another action.
+ if(openId)list.querySelector('[data-team-id="'+CSS.escape(openId)+'"] .my-team-menu')?.setAttribute('open','');
 }
 function updateTabs(){for(const tab of document.querySelectorAll('[data-studio-view]')){const active=tab.dataset.studioView===view;tab.classList.toggle('active',active);tab.setAttribute('aria-pressed',String(active))}}
 async function show(next){
@@ -61,11 +160,11 @@ async function show(next){
   void (async()=>{try{await root.KTAccount.requireLogin('drafts')}catch(error){adapter.toast(error.message)}finally{syncViewLocation()}})();
   return;
  }
- view=next;$('.workspace').hidden=true;$('#community-panel').hidden=false;updateTabs();
+ view=next;$('#studio-workspace').classList.toggle('my-teams-view',next==='drafts');$('.workspace').hidden=true;$('#community-panel').hidden=false;updateTabs();
  syncViewLocation();
- $('#community-title').textContent=next==='drafts'?'Мои черновики':'Библиотека команд';
- $('#community-description').textContent=next==='drafts'?'Личные команды вашего аккаунта. Продолжайте редактирование с любого устройства.':'Все команды, опубликованные на сайте. Откройте команду, чтобы посмотреть состав, правила и карточки.';
- $('#library-controls').hidden=next!=='library';$('#community-new').hidden=next!=='drafts';
+ $('#community-title').textContent=next==='drafts'?'Мои команды':'Библиотека команд';
+ $('#community-description').textContent=next==='drafts'?'Управляйте черновиками, публикациями и ссылками на плейтесты.':'Все команды, опубликованные на сайте. Откройте команду, чтобы посмотреть состав, правила и карточки.';
+ $('#library-controls').hidden=next!=='library';$('#my-teams-controls').hidden=next!=='drafts';$('#community-new').hidden=next!=='drafts';
  const version=++requestVersion;
  $('#community-list').innerHTML='<p class="community-empty">Загружаю команды…</p>';$('#library-pages').innerHTML='';
  try{
@@ -112,9 +211,11 @@ async function beginRename(id,draft){
   if(!team||(!draft&&!team.canRename))return;
   if(draft&&!team.revision){await cloud.save(id);team=cloud.state(id)}
   if(!team?.revision)throw Error('Сначала сохраните команду в аккаунте.');
-  renameTarget={id:draft?team.id:team.projectId,revision:team.remoteRevision??team.revision,publicationId:draft?team.publicationId:team.id};
+  renameTarget={id:draft?team.id:team.projectId,revision:team.remoteRevision??team.revision,publicationId:draft?(team.listed?team.publicationId:null):team.id};
   $('#rename-project-name').value=team.name||'';
-  $('#rename-project-description').textContent=renameTarget.publicationId?'Новое название появится в черновике и опубликованной команде. Остальные правки черновика останутся личными.':'Новое название появится в ваших черновиках и редакторе.';
+  $('#rename-project-description').textContent=renameTarget.publicationId?
+   tr('Название изменится в черновике и в библиотеке. Остальные правки останутся личными.','The name will change in your draft and the library. Other edits will stay private.'):
+   tr('Новое название появится только в черновике.','Only your draft will be renamed.');
   $('#rename-project-error').textContent='';$('#review-rename-project').hidden=true;
   $('#rename-project-dialog').showModal();$('#rename-project-name').focus();$('#rename-project-name').select();
  }catch(error){adapter.toast(error.message)}finally{busy=false;busyAction='';status()}
@@ -137,7 +238,7 @@ function confirmDelete(id){
  if(busy)return;
  const team=cloud?.state(id);if(!team)return;
  deleteTarget={id,name:team.name||'Без названия',revision:team.remoteRevision??team.revision??0};
- $('#delete-project-description').textContent='Команда «'+(team.name||'Без названия')+'» будет удалена из ваших черновиков'+(team.publicationId?' и из публичной библиотеки':'')+'. Локальные копии этой команды будут удалены при подключении к аккаунту. Отменить удаление нельзя.';
+ $('#delete-project-description').textContent=tr('Команда «'+deleteTarget.name+'» будет удалена вместе с черновиком, публикацией, ссылками на плейтест и TTS, обзорами и обсуждением. Отменить удаление нельзя.','Deleting “'+deleteTarget.name+'” removes its draft, publication, playtest and TTS links, reviews and comments. This cannot be undone.');
  $('#delete-project-error').textContent='';$('#review-delete-project').hidden=true;$('#delete-project-dialog').showModal();
 }
 function confirmDeletePublication(id){
@@ -168,9 +269,13 @@ async function deleteProject(){
 }
 function renderPublication(){
  const project=publication.project;
+ const mode=publication.mode,playtest=mode==='playtest';
+ $('#publication-source').textContent=playtest?tr('Плейтест','Playtest'):mode?tr('Сохранённая публикация','Saved publication'):tr('КОМАНДА ИЗ БИБЛИОТЕКИ','LIBRARY TEAM');
+ $('#publication-link').hidden=mode==='previous';
  let diceButton=$('#publication-dice');
  if(!diceButton){diceButton=document.createElement('button');diceButton.id='publication-dice';diceButton.textContent='Кубик с логотипом';$('.publication-actions').append(diceButton)}
- diceButton.disabled=!KTModel.isLogo(project.team.logo);
+ diceButton.hidden=!!mode;
+ diceButton.disabled=!!mode||!KTModel.isLogo(project.team.logo);
  let deleteButton=$('#publication-delete');
  if(!deleteButton){deleteButton=document.createElement('button');deleteButton.id='publication-delete';deleteButton.className='danger';deleteButton.textContent='Удалить команду';$('.publication-actions').append(deleteButton)}
  deleteButton.hidden=!publication.canDeletePublication;deleteButton.dataset.deletePublication=publication.id;deleteButton.disabled=busy;
@@ -179,9 +284,10 @@ function renderPublication(){
  approvalButton.hidden=!publication.canManageApproval;approvalButton.disabled=busy;approvalButton.textContent=approvalText(publication.approval?.granted);
  approvalButton.classList.toggle('danger',!!publication.approval?.granted);
  $('#publication-title').textContent=project.team.name;
- $('#publication-info').textContent='Версия '+(project.team.version||'1.0')+' · опубликовано '+date(publication.updatedAt);
+ $('#publication-info').textContent=tr('Версия ','Version ')+(project.team.version||'1.0')+' · '+(playtest?'':tr('опубликовано ','published '))+date(publication.updatedAt);
  $('#publication-author').innerHTML=authorLink(publication);
- $('#publication-nav').innerHTML=Object.entries({...labels,reviews:(root.KTUI?.text('Обзоры')||'Обзоры')+' · '+(publication.ratingSummary?.count||0),discussion:(root.KTUI?.text('Обсуждение')||'Обсуждение')+' · '+(publication.commentCount||0)}).map(([key,label])=>'<button data-publication-section="'+key+'" class="'+(key===publicationSection?'active':'')+'">'+label+'</button>').join('');
+ const sections=mode?labels:{...labels,reviews:(root.KTUI?.text('Обзоры')||'Обзоры')+' · '+(publication.ratingSummary?.count||0),discussion:(root.KTUI?.text('Обсуждение')||'Обсуждение')+' · '+(publication.commentCount||0)};
+ $('#publication-nav').innerHTML=Object.entries(sections).map(([key,label])=>'<button data-publication-section="'+key+'" class="'+(key===publicationSection?'active':'')+'">'+label+'</button>').join('');
  let reviewPanel=$('#publication-reviews');
  if(!reviewPanel){reviewPanel=document.createElement('section');reviewPanel.id='publication-reviews';$('#publication-cards').after(reviewPanel)}
  let discussionPanel=$('#publication-discussion');
@@ -196,11 +302,24 @@ function renderPublication(){
   return '<section class="published-card"><h3>'+esc(item.name||'Пустая карточка')+'</h3>'+rendered.map((side,sideIndex)=>'<div class="physical-card '+(publicationSection==='lorePages'?'lore-page':item.kind==='operative'?'landscape':'portrait')+'">'+KTCards.inlineSVG(side.svg,'publication-'+publicationSection+'-'+index+'-'+sideIndex)+'</div>').join('')+'</section>';
  }).join(''):'<p class="community-empty">В этом разделе нет карточек.</p>';
 }
-async function openPublication(id,section='selectionCards',focusId=null){
+function openSnapshot(mode,id){
+ return openPublication(id,'selectionCards',null,mode);
+}
+async function openPublication(id,section='selectionCards',focusId=null,mode=null){
  if(!canLeavePublication())return;
  resetPublicationPanels();
- try{const result=await api('/api/library/'+encodeURIComponent(id));publication={...result,project:KTModel.validate(KTModel.migrate(result.project))};publicationSection=section;$('#publication-export-status').textContent='';renderPublication();if(!$('#publication-dialog').open)$('#publication-dialog').showModal();if(section==='reviews')openReviews(focusId);if(section==='discussion')openDiscussion(focusId)}
- catch(error){adapter.toast('Не удалось открыть команду: '+error.message)}
+ const key=encodeURIComponent(id),version=++requestVersion;
+ try{
+  const result=mode==='playtest'?await api('/api/playtest',{headers:{'X-Studio-Playtest':id}}):
+   await api(mode==='previous'?'/api/drafts/'+key+'/publication':'/api/library/'+key);
+  if(version!==requestVersion)return;
+  publication={...result,id,mode,project:KTModel.validate(KTModel.migrate(result.project))};
+  publicationSection=section;
+  $('#publication-export-status').textContent='';renderPublication();
+  if(!$('#publication-dialog').open)$('#publication-dialog').showModal();
+  if(section==='reviews')openReviews(focusId);
+  if(section==='discussion')openDiscussion(focusId);
+ }catch(error){adapter.toast(mode==='playtest'?tr('Ссылка на плейтест недоступна.','This playtest link is unavailable.'):tr('Не удалось открыть команду. ','Could not open team. ')+error.message)}
 }
 async function changeApproval(){
  if(busy||!cloud||!publication?.canManageApproval)return;
@@ -229,6 +348,7 @@ function openDiscussion(focusId=null){
   if(publication?.id!==id)return;publication.commentCount=count;
   const button=$('[data-publication-section="discussion"]');if(button)button.textContent=(root.KTUI?.text('Обсуждение')||'Обсуждение')+' · '+count;
   const team=libraryTeams.find(item=>item.id===id);if(team)team.commentCount=count;
+  if(view==='drafts'){const draft=cloud.state(publication.projectId);if(draft){draft.commentCount=count;renderDrafts()}return}
   const tile=$('#community-list [data-open-discussion="'+id+'"]');if(tile)tile.outerHTML=root.KTDiscussion.countButton(count,id);
  },focusId);
 }
@@ -241,6 +361,7 @@ function openReviews(focusId=null){
   publication.ratingSummary=value;
   const button=$('[data-publication-section="reviews"]');if(button)button.textContent=(root.KTUI?.text('Обзоры')||'Обзоры')+' · '+value.count;
   const team=libraryTeams.find(item=>item.id===id);if(team)team.ratingSummary=value;
+  if(view==='drafts'){const draft=cloud.state(publication.projectId);if(draft){draft.ratingSummary=value;renderDrafts()}return}
   const tile=$('#community-list [data-open-reviews="'+id+'"]');if(tile)tile.outerHTML=root.KTReviews.summary(value,id);
  },focusId);
 }
@@ -255,17 +376,110 @@ async function exportPublication(button){
   if(publication===current)$('#publication-export-status').textContent='Файл опубликованной команды готов.';
  }catch(error){if(publication===current)$('#publication-export-status').textContent='Не удалось экспортировать: '+error.message}
 }
-async function publicationOptions(entry){
+function shareUrl(id,playtest=false){
+ return new URL('/studio#/'+(playtest?'playtest/':'library/')+encodeURIComponent(id),root.location.origin).href;
+}
+function showLink(url,playtest){
+ const dialog=$('#team-link-dialog'),field=$('#team-link-value');
+ $('#team-link-title').textContent=playtest?tr('Ссылка на плейтест','Playtest link'):tr('Ссылка на команду','Team link');
+ $('#team-link-description').textContent=playtest?
+  tr('Каждый, у кого есть ссылка, может посмотреть эту версию и экспортировать её. Новые правки останутся в черновике до обновления плейтеста.','Anyone with the link can view and export this version. Later edits stay private until you update the playtest.'):
+  tr('Команда доступна всем в библиотеке.','Anyone can view this team in the library.');
+ field.value=url;
+ if(!dialog.open)dialog.showModal();
+ field.focus();field.select();
+}
+async function copyLink(url,playtest=false){
+ try{
+  await navigator.clipboard.writeText(url);
+  if($('#team-link-dialog').open)$('#team-link-dialog').close();
+  adapter.toast(tr('Ссылка скопирована.','Link copied.'));
+ }catch{
+  showLink(url,playtest);
+  $('#team-link-description').textContent=tr('Скопируйте выделенную ссылку.','Copy the selected link.');
+ }
+}
+function actionInfo(action,team){
+ const closeLink=team?.playtestId?tr(' Ссылка на плейтест перестанет работать.',' The playtest link will stop working.'):'';
+ switch(action){
+  case 'publish': return [
+   team?.listed?tr('Обновить публикацию','Update publication'):tr('Опубликовать','Publish'),
+   (team?.publicationId?tr('Черновик заменит последнюю публикацию по прежнему адресу.','The draft will replace the last published version at its original address.'):
+    tr('Команда появится в общей библиотеке.','The team will appear in the public library.'))+closeLink,
+   tr('Команда опубликована.','Team published.')];
+  case 'withdraw':return [
+   tr('Снять с публикации','Unpublish'),
+   tr('Команда исчезнет из библиотеки. Её нельзя будет открыть по старой ссылке или выбрать при регистрации на турнир. Черновик, оценки, обзоры, обсуждение, печать и ссылки TTS сохранятся.','The team will leave the library and new tournament registration lists. Its public link will stop working. Your draft, ratings, reviews, discussion, seal and TTS links will be kept.'),
+   tr('Команда снята с публикации.','Team unpublished.')];
+  case 'restore':return [
+   tr('Вернуть публикацию','Restore publication'),
+   tr('По прежней ссылке снова откроется последняя опубликованная версия. Правки черновика останутся личными.','The original link will show the last published version again. Draft edits stay private.')+closeLink,
+   tr('Публикация восстановлена.','Publication restored.')];
+  case 'contest':return [
+   team.contestEntry?tr('Снять с конкурса','Leave contest'):tr('На конкурс','Enter contest'),
+   tr('Изменится только отметка в библиотеке. Правки черновика останутся личными.','Only the contest label will change. Draft edits stay private.'),
+   tr('Участие в конкурсе изменено.','Contest status updated.')];
+  case 'playtest':return [
+   team.playtestId?tr('Обновить плейтест','Update playtest'):tr('Создать ссылку на плейтест','Create playtest link'),
+   (team.listed?tr('Команда будет снята с публикации. Старая публичная ссылка закроется. ','The team will be unpublished and the old public link will stop working. '):'')+
+   tr('Все, у кого есть ссылка на плейтест, смогут посмотреть и экспортировать текущий черновик. Дальнейшие правки останутся личными до обновления плейтеста.','Anyone with the playtest link can view and export the current draft. Later edits remain private until you update the playtest.'),
+   tr('Плейтест обновлён.','Playtest updated.')];
+  case 'revoke':return [
+   tr('Отозвать ссылку','Revoke link'),
+   tr('Ссылка на плейтест перестанет работать. Черновик сохранится.','The playtest link will stop working. Your draft will be kept.'),
+   tr('Ссылка отозвана.','Link revoked.')];
+  case 'duplicate':return [null,null,tr('Создана личная копия команды.','Private copy created.')];
+ }
+}
+async function publicationOptions(entry,action='publish',team=entry){
  const dialog=$('#publish-options'),checkbox=$('#publish-contest-entry');
+ const [title,note]=actionInfo(action,entry);
  checkbox.checked=entry?.contestEntry===true;
- statusText($('#confirm-publication'),entry?.publicationId?'Обновить публикацию':'Опубликовать');
+ $('#publication-contest').hidden=action!=='publish';
+ $('#publish-options-title').textContent=title;
+ const archived=action==='restore'||action==='withdraw'||action==='contest';
+ const name=archived?entry.publishedName:team?.name;
+ const version=archived?entry.publishedVersion:team?.version;
+ $('#publication-target').textContent=(name||team?.name||'')+' · v. '+(version||'1.0');
+ $('#publication-description').textContent=note;
+ $('#confirm-publication').textContent=title;
  dialog.returnValue='';
  const closed=new Promise(resolve=>dialog.addEventListener('close',resolve,{once:true}));
  dialog.showModal();
  await closed;
  return dialog.returnValue==='publish'?checkbox.checked:null;
 }
-
+async function teamAction(id,action){
+ if(busy||!cloud)return;
+ let team=cloud.state(id);
+ if(!team)return;
+ if(action==='copy')return copyLink(shareUrl(team.playtestId||team.publicationId,!!team.playtestId),!!team.playtestId);
+ if(action==='view')return team.playtestId?openSnapshot('playtest',team.playtestId):openPublication(team.publicationId);
+ if(action==='previous')return openSnapshot('previous',id);
+ busy=true;busyAction='manage';status();
+ try{
+  if(team.dirty||team.saving||!team.revision){
+   const saved=await cloud.save(id);
+   if(saved?.recoveredFrom)throw Error(tr('Правки сохранены отдельной копией. Проверьте её перед публикацией.','Your edits were saved as a separate copy. Review it before publishing.'));
+   team=cloud.state(id);
+  }
+  if(action==='retry')return;
+  const revision=team.remoteRevision??team.revision;
+  const choice=action==='duplicate'?false:await publicationOptions(team,action);
+  if(choice===null)return;
+  const result=await cloud.manage(id,revision,action,action==='contest'?!team.contestEntry:action==='publish'?choice:undefined);
+  if(action==='playtest')showLink(shareUrl(result.playtestId,true),true);
+  else adapter.toast(actionInfo(action,team)[2]);
+  if(action==='duplicate'||!teamFilters().find(([key])=>key===teamFilter)[2](result)){
+   teamFilter='all';
+   if(action==='duplicate'){teamQuery='';$('#my-teams-search').value=''}
+  }
+  await cloud.connect(true);
+ }catch(error){
+  adapter.toast(error.status===409&&!error.quota?tr('Команда изменилась. Проверьте версию и повторите действие.','Team changed. Review its version and try again.'):error.message);
+  if(error.status===409||error.status===410)await cloud.connect(true).catch(()=>{});
+ }finally{busy=false;busyAction='';status()}
+}
 async function publish(){
  if(busy)return;
  busy=true;busyAction='publish';status();
@@ -273,8 +487,8 @@ async function publish(){
   if(!await root.KTAccount.requireLogin('publish'))return;
   const snapshot=adapter.getData();if(!snapshot.team.name.trim())throw Error('Укажите название команды перед публикацией.');
   await cloud.connect();
-  const entry=cloud.state(snapshot.team.id),updating=!!entry?.publicationId;
-  const contestEntry=await publicationOptions(entry);
+  const entry=cloud.state(snapshot.team.id),updating=!!entry?.listed;
+  const contestEntry=await publicationOptions(entry,'publish',snapshot.team);
   if(contestEntry===null)return;
   if(!await adapter.persist())throw Error('Не удалось подготовить команду к сохранению.');
   const result=await cloud.publish(snapshot.team.id,contestEntry);
@@ -287,9 +501,9 @@ async function publish(){
   }
  }catch(error){adapter.toast('Не удалось опубликовать: '+error.message)}finally{busy=false;status()}
 }
-async function api(url){
- if(cloud)return cloud.api(url);
- const response=await root.KTAccount.request(url),value=await response.json().catch(()=>({}));
+async function api(url,options){
+ if(cloud)return cloud.api(url,options);
+ const response=await root.KTAccount.request(url,options),value=await response.json().catch(()=>({}));
  if(!response.ok)throw Error(value.error||'Не удалось загрузить команды.');
  return value;
 }
@@ -360,10 +574,21 @@ async function init(options){
  }
  status();
  document.addEventListener('click',async event=>{
+  const menu=event.target.closest('.my-team-menu');
+  for(const other of document.querySelectorAll('.my-team-menu[open]'))if(other!==menu)other.open=false;
   if(event.target.closest('.companion-service-link')&&event.button===0&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey){
    event.preventDefault();query='';offset=0;$('#library-search').value='';void show('library');return;
   }
   const button=event.target.closest('button');if(!button)return;
+  if(menu)menu.open=false;
+  if(button.dataset.teamFilter){
+   teamFilter=button.dataset.teamFilter;renderDrafts();
+   $('#my-teams-filters [data-team-filter="'+teamFilter+'"]').focus({preventScroll:true});
+  }
+  if(button.dataset.teamAction)void teamAction(button.closest('[data-team-id]').dataset.teamId,button.dataset.teamAction);
+  if(button.id==='publication-link'&&publication&&publication.mode!=='previous')void copyLink(shareUrl(publication.id,!!publication.mode),!!publication.mode);
+  if(button.id==='close-team-link')$('#team-link-dialog').close();
+  if(button.id==='copy-team-link')void copyLink($('#team-link-value').value);
   if(button.dataset.studioView){offset=0;void show(button.dataset.studioView)}
   if(button.id==='publish-team')void publish();
   if(button.id==='retry-cloud')void cloud.connect(true).then(()=>cloud.flush()).catch(error=>adapter.toast(error.message));
@@ -391,10 +616,16 @@ async function init(options){
   if(button.id==='publication-approval')void changeApproval();
   if(button.id==='publication-dice'&&publication)root.location.href=(root.KTCompanion?.serviceUrl('dice')||'/dice')+'?team='+encodeURIComponent(publication.id);
   if(button.id==='close-publication'&&canLeavePublication())$('#publication-dialog').close();
-  if(button.dataset.publicationSection&&canLeavePublication()){resetPublicationPanels();publicationSection=button.dataset.publicationSection;renderPublication();if(publicationSection==='reviews')openReviews();else if(publicationSection==='discussion')openDiscussion();else syncViewLocation()}
+  if(button.dataset.publicationSection&&canLeavePublication()){resetPublicationPanels();publicationSection=button.dataset.publicationSection;renderPublication();if(publicationSection==='reviews')openReviews();else if(publicationSection==='discussion')openDiscussion();else if(!publication.mode)syncViewLocation()}
   if(button.id==='library-prev'||button.id==='library-next'){offset=Math.max(0,offset+(button.id==='library-next'?32:-32));void show('library')}
  });
  let searchTimer;
+ $('#my-teams-search').addEventListener('input',event=>{teamQuery=event.target.value.trim().toLowerCase();renderDrafts()});
+ document.addEventListener('keydown',event=>{
+  if(event.key!=='Escape')return;
+  const menu=$('.my-team-menu[open]');
+  if(menu){menu.open=false;menu.querySelector('summary').focus()}
+ });
  $('#cancel-publication').addEventListener('click',()=>$('#publish-options').close('cancel'));
  for(const selector of ['#library-contest','#library-approved']){
   $(selector).addEventListener('change',()=>{clearTimeout(searchTimer);offset=0;void show('library')});
@@ -404,16 +635,19 @@ async function init(options){
  $('#rename-project-dialog').addEventListener('cancel',event=>{if(busy)event.preventDefault()});
  $('#rename-project-form').addEventListener('submit',renameProject);
  $('#publication-dialog').addEventListener('cancel',event=>{if(!canLeavePublication())event.preventDefault()});
- $('#publication-dialog').addEventListener('close',()=>{resetPublicationPanels();if(/^#\/library\//.test(location.hash))syncViewLocation()});
+ $('#publication-dialog').addEventListener('close',()=>{resetPublicationPanels();if(/^#\/(library|playtest)\//.test(location.hash))syncViewLocation()});
  const openLocation=async()=>{
   const requestedHash=location.hash;
+  const link=/^#\/playtest\/([0-9a-f-]{36})$/.exec(requestedHash);
   const match=/^#\/library\/([0-9a-f-]{36})(?:\/(reviews|discussion))?(?:\?(.*))?$/.exec(requestedHash);
   if(!canLeavePublication()){if(publication)history.replaceState(history.state,'',location.pathname+location.search+'#/library/'+publication.id+'/'+publicationSection);return}
   resetPublicationPanels();if($('#publication-dialog').open)$('#publication-dialog').close();
   await show(match?'library':/^#\/?(editor|drafts|library)$/.exec(root.location.hash)?.[1]||'library');
-  if(match){history.replaceState(history.state,'',location.pathname+location.search+requestedHash);await openPublication(match[1],match[2],new URLSearchParams(match[3]||'').get(match[2]==='reviews'?'review':'comment'))}
+  if(match||link)history.replaceState(history.state,'',location.pathname+location.search+requestedHash);
+  if(link)await openSnapshot('playtest',link[1]);
+  if(match)await openPublication(match[1],match[2],new URLSearchParams(match[3]||'').get(match[2]==='reviews'?'review':'comment'));
  };
- root.addEventListener('kt:locale',()=>{if(view==='library')for(const team of libraryTeams){const tile=$('#community-list [data-open-reviews="'+team.id+'"]');if(tile)tile.outerHTML=root.KTReviews.summary(team.ratingSummary,team.id)}});
+ root.addEventListener('kt:locale',()=>{if(view==='drafts')renderDrafts();if(view==='library')for(const team of libraryTeams){const tile=$('#community-list [data-open-reviews="'+team.id+'"]');if(tile)tile.outerHTML=root.KTReviews.summary(team.ratingSummary,team.id)}});
  root.addEventListener('hashchange',()=>void openLocation());
  if(!new URLSearchParams(root.location.search).has('resume'))await openLocation();
  await resume();

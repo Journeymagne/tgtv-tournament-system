@@ -29,7 +29,7 @@ function close(success=false){
 function open(action){
  if(pending)return pending;
  form.reset();setBusy(false);selectMode('login');
- document.getElementById('studio-login-description').textContent=action==='drafts'?'Войдите, чтобы открыть свои черновики.':action==='publish'?'Войдите, чтобы опубликовать команду.':action==='save'||action==='download'?'Войдите, чтобы сохранить команду.':'Войдите в свой аккаунт KT Companion.';
+ document.getElementById('studio-login-description').textContent=action==='drafts'?'Войдите, чтобы открыть свои команды.':action==='publish'?'Войдите, чтобы опубликовать команду.':action==='save'||action==='download'?'Войдите, чтобы сохранить команду.':'Войдите в свой аккаунт KT Companion.';
  pending=new Promise(resolve=>finish=resolve);dialog.showModal();form.elements.name.focus();return pending;
 }
 dialog.addEventListener('click',event=>{

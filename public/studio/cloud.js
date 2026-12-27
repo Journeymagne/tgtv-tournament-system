@@ -88,7 +88,7 @@ function create({request,storage,journal,loadProject,onChange=()=>{},onRemove=()
  async function api(url,options={}){
   const response=await request(url,{credentials:'same-origin',...options,headers:{'Content-Type':'application/json',...(csrf?{'X-CSRF-Token':csrf}:{}),...options.headers}});
   let value;try{value=await response.json()}catch{throw Error('Хранилище недоступно. Правки ещё не сохранены в аккаунте; повторите попытку.')}
-  if(!response.ok)throw Object.assign(Error(value.error||'Не удалось связаться с хранилищем.'),{status:response.status});
+  if(!response.ok)throw Object.assign(Error(value.error||'Не удалось связаться с хранилищем.'),{status:response.status,quota:value.quota});
   return value;
  }
  async function connect(refresh=false){
@@ -106,8 +106,9 @@ function create({request,storage,journal,loadProject,onChange=()=>{},onRemove=()
     // Never adopt a newer revision for an edited local copy: the server must detect a conflict.
     // Even a clean editor may still display an older project. Advance its
     // revision only through accept(), after that project's content is loaded.
-    entries.set(remote.id,{...remote,...local,name:local?.dirty?local.name:remote.name,logo:local?.dirty?local.logo:remote.logo,revision:local?(local.revision??0):remote.revision,remoteRevision:remote.revision,
-     publicationId:remote.publicationId,publishedAt:remote.publishedAt,contestEntry:remote.contestEntry,approval:remote.approval,dirty:!!local?.dirty});
+    const pendingInfo=local?.dirty?{name:local.name,subtitle:local.subtitle,logo:local.logo,version:local.version,operativeCount:local.operativeCount}:{};
+    entries.set(remote.id,{...local,...remote,...pendingInfo,revision:local?(local.revision??0):remote.revision,
+     remoteRevision:remote.revision,dirty:!!local?.dirty});
    }
    ready=true;notify();
   })().finally(()=>connection=null);
@@ -214,6 +215,7 @@ function create({request,storage,journal,loadProject,onChange=()=>{},onRemove=()
    await onRename(id,result.name);
    const local=entries.get(id),sameRevision=!local||local.revision===revision;
    entries.set(id,{...result,...local,name:result.name,updatedAt:result.updatedAt,
+    publishedName:result.publishedName,listed:result.listed,hasChanges:result.hasChanges,playtestChanges:result.playtestChanges,
     publicationId:result.publicationId,publishedAt:result.publishedAt,contestEntry:result.contestEntry,remoteRevision:result.revision,
     revision:sameRevision?result.revision:local.revision,dirty:!!local?.dirty,
     conflict:!sameRevision||!!local?.conflict,
@@ -228,11 +230,29 @@ function create({request,storage,journal,loadProject,onChange=()=>{},onRemove=()
   }).catch(async error=>{if(error.status===410)await forget(id);if(error.status===401||error.status===403)ready=false;throw error});
   queue=job.then(()=>{},()=>{});return job;
  }
+ function manage(id,revision,action,contestEntry){
+  const job=queue.then(async()=>{
+   await connect();
+   const entry=entries.get(id);
+   if(!entry||isDeleted(id))throw Error('Команда удалена.');
+   if(entry.dirty||entry.saving)throw Error('Дождитесь сохранения правок в аккаунте.');
+   const copy=action==='duplicate';
+   const result=await api('/api/drafts/'+encodeURIComponent(id)+(copy?'/duplicate':'/publication'),{
+    method:copy?'POST':'PATCH',body:JSON.stringify(copy?{revision}:{revision,action,contestEntry})
+   });
+   const local=entries.get(result.id);
+   // A stale editor keeps its base revision until it actually loads that draft.
+   const current=!local||(!local.dirty&&local.revision===revision);
+   entries.set(result.id,{...local,...result,remoteRevision:result.revision,revision:current?result.revision:local.revision});
+   notify();return result;
+  });
+  queue=job.then(()=>{},()=>{});return job;
+ }
  function accept(remote){if(isDeleted(remote.id))return;if(remote.project){snapshots.set(remote.id,JSON.stringify(remote.project));recoveries.delete(remote.id)}entries.set(remote.id,{...remote,project:undefined,remoteRevision:remote.revision,dirty:false,error:'',conflict:false});notify()}
  function pendingProject(id){const record=pending.get(active.get(id));return !isDeleted(id)&&record?{key:record.key,project:JSON.parse(JSON.stringify(record.project))}:null}
  function adoptPending(id,key){if(!isDeleted(id)&&active.get(id)===key)detached.delete(key)}
  if(schedule)schedule(flush,15000);
- return {connect,track,save,publish:(id,contestEntry)=>save(id,true,undefined,contestEntry),remove,rename,syncRemoved,isDeleted,flush,api,accept,pendingProject,adoptPending,state:id=>entries.get(id),list:()=>[...entries.values()].filter(entry=>!isDeleted(entry.id)),isReady:()=>ready};
+ return {connect,track,save,publish:(id,contestEntry)=>save(id,true,undefined,contestEntry),manage,remove,rename,syncRemoved,isDeleted,flush,api,accept,pendingProject,adoptPending,state:id=>entries.get(id),list:()=>[...entries.values()].filter(entry=>!isDeleted(entry.id)),isReady:()=>ready};
 }
 root.KTCloud={create};
 if(typeof module!=='undefined')module.exports=root.KTCloud;
