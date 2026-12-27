@@ -47,8 +47,11 @@ function trimmedBuchholz(values) {
 
 function soloContributions(bundle, bindings, rule, output, base) {
   const { tournament, participants = [], matches = [] } = bundle;
-  const official = new Map(tournament.finalResults.map(row => [row.participantId, row]));
   const slots = new Map(participants.map(p => [p.id, p]));
+  // A crossed-out player and their live proxy share a single match history.
+  const official = new Map(tournament.finalResults.map(row => [
+    slots.get(row.participantId)?.proxySeatId || row.participantId, row
+  ]));
   const played = new Map(participants.map(p => [p.id, []]));
   const ambiguous = new Set(bundle.replacedParticipantIds || []);
   const firstOccupant = new Map();
@@ -126,12 +129,16 @@ function soloContributions(bundle, bindings, rule, output, base) {
     if (ambiguous.has(slot) && !completeHistory.get(slot)) {
       output.missing("participantSnapshots", { participantId: slot });
     }
+    // A placeholder has no personal appearance. Keep the opponent's score
+    // and allow an explicit league identity correction for the recorded game.
+    const personalGames = entries.filter(entry => !entry.side.isProxy || entry.identity.identityStatus !== "guest");
     const groups = new Map();
-    for (const entry of entries) {
+    for (const entry of personalGames) {
       if (!groups.has(entry.identity.subjectKey)) groups.set(entry.identity.subjectKey, []);
       groups.get(entry.identity.subjectKey).push(entry);
     }
     if (!groups.size) {
+      if (entries.length || participant.isProxy) continue;
       const identity = identify(participant, slot);
       groups.set(identity.subjectKey, [{ identity, side: participant }]);
     }
@@ -140,7 +147,7 @@ function soloContributions(bundle, bindings, rule, output, base) {
     const selected = candidateKeys.length === 1 ? candidateKeys[0] : candidateKeys.find(key => key === "person:" + recipient);
     if (!selected && rule.primary === "place") output.issues.push({ code: "place_recipient", field: "participantId",
       tournamentId: tournament.id, participantId: slot, candidateKeys, action: "confirm_place_recipient" });
-    const split = groups.size > 1;
+    const split = groups.size > 1 || personalGames.length !== entries.length;
     if (split && rule.primary === "tp" && Number.isFinite(result.matchPoints)) {
       const earned = entries.reduce((total, entry) => total + earnedPoints(entry.match, slot), 0);
       if (earned !== result.matchPoints) output.missing("matchPoints", { participantId: slot });

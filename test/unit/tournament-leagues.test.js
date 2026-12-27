@@ -107,6 +107,19 @@ test("shared solo slot awards match points and actual opponents to each player a
     [["Two", 10, 1], ["One", 0, 1]]);
 });
 
+test("a live proxy is not a second league player and the original retains their own games", () => {
+  const bundle = solo(8, [[11, 101, "Original", 1, 6, 18, 0], [20, 200, "B", 2, 0, 7, 6]]);
+  Object.assign(bundle.participants[0], { proxySeatId: 10, status: "removed" });
+  bundle.participants.push({ id: 10, userId: null, displayName: "Proxybot", isProxy: true, status: "finished" });
+  bundle.replacedParticipantIds = [10];
+  bundle.matches = [soloGame(1, 10, 20, 10, 8, 3, { userId: 101, displayName: "Original", isProxy: false }),
+    soloGame(2, 10, 20, 10, 10, 4, { userId: null, displayName: "Proxybot", isProxy: true })];
+  const event = buildEventContributions(bundle);
+  assert.equal(event.status, "counted");
+  assert.deepEqual(event.contributions.map(row => [row.name, row.rawTp, row.metrics.total_vp]),
+    [["Original", 3, 8], ["B", 0, 7]]);
+});
+
 test("a deleted account retains official points even when the archive contains only one of its three matches", () => {
   const bundle = solo(18, [[10, null, "Archived player", 1, 6, 30, 3], [20, 200, "Opponent", 2, 3, 28, 6]]);
   Object.assign(bundle.tournament, { format: "swiss", swissRoundCount: 3 });
