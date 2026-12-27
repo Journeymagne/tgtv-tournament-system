@@ -34,10 +34,12 @@ test.before(async () => {
   pool = new Pool(require("../helpers/schema").poolOptions);
   await require("../helpers/schema").resetSchemas(pool); await migrate(pool);
 });
-test.after(() => pool.end());
+const clean = () => pool.query(`TRUNCATE accounts.users, tournaments.table_games, tournaments.games, tournaments.tournaments,
+  tournaments.notification_messages, tournaments.notification_outbox, resource_budgets RESTART IDENTITY CASCADE`);
+test.after(async () => { await clean(); await pool.end(); });
 test.beforeEach(async () => {
   client = await pool.connect();
-  await client.query("TRUNCATE accounts.users, tournaments.table_games, resource_budgets RESTART IDENTITY CASCADE");
+  await clean();
   alpha = await user("Alpha"); beta = await user("Beta"); stranger = await user("Stranger");
 });
 test.afterEach(() => client.release());
