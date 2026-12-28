@@ -99,16 +99,17 @@ test('nested tab clicks rerender public and admin views and survive a refreshed 
 });
 
 test('personal table enhances every column with correct numeric, text and W-D-L sorting and independent saved state', () => {
-  const state = { tournamentTableViews: { '42:teamStandings': { column: 2, direction: 'desc', query: 'Team' } } };
+  const state = { me: { id: 7 }, tournamentTableViews: { '42:teamStandings': { column: 2, direction: 'desc', query: 'Team' } } };
   const calls = [], table = {};
   const wire = new Function('state', 'document', 'TGTVTournamentTables', 't', 'scopeAdministrationLinks', 'rememberNavigationContext',
-    `${sourceOf('wireTournamentDataTables')}; return wireTournamentDataTables;`
+    `${sourceOf('viewerStanding')}; ${sourceOf('wireTournamentDataTables')}; return wireTournamentDataTables;`
   )(state, {
     querySelector: selector => selector === '.team-individual-standings-table' ? table : null,
     querySelectorAll: selector => selector === '.team-individual-standings-table' ? [table] : []
   }, { enhance: (node, options) => { assert.equal(node, table); calls.push(options); } }, key => key, () => {}, () => {});
   wire(fixture());
   const options = calls[0];
+  assert.equal(options.viewerIndex, 0);
   assert.equal(options.view, state.tournamentTableViews['42:teamIndividualStandings']);
   assert.notEqual(options.view, state.tournamentTableViews['42:teamStandings']);
   assert.deepEqual(options.defaultSort, { column: 0, direction: 'asc' });
@@ -125,6 +126,9 @@ test('personal table enhances every column with correct numeric, text and W-D-L 
   wire(fixture());
   assert.equal(calls[1].view, options.view);
   assert.equal(calls[1].view.query, 'Alex');
+  state.me.id = 99;
+  wire(fixture());
+  assert.equal(calls[2].viewerIndex, -1, 'a proxy is not the signed-in player’s own row');
   assert.deepEqual(state.tournamentTableViews['42:teamStandings'], { column: 2, direction: 'desc', query: 'Team' });
 });
 

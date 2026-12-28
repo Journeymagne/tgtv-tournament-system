@@ -104,6 +104,7 @@ const FORBIDDEN = [
 // the reason. Anything not listed here and not made purely of protected terms
 // fails check 7.
 const SAME_IN_BOTH = {
+  "tournaments.standings.column.tp": "Tournament points use the same TP abbreviation as the results and exported standings.",
   "tournaments.standings.column.wdl": "W, D and L in both languages: «П» reads as both a win and a loss.",
   "profile.statistics.win": "W, D and L in both languages: «П» reads as both a win and a loss.",
   "profile.statistics.draw": "W, D and L in both languages: «П» reads as both a win and a loss.",
