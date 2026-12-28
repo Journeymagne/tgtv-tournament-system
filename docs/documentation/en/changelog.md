@@ -2,6 +2,10 @@
 
 KT Companion release history, newest first.
 
+## 1.10.62 - 28 December 2026
+
+- Organizers can now find their own account by nickname when adding or replacing a tournament participant. Players who already have a spot stay out of the results when the search updates.
+
 ## 1.10.61 - 28 December 2026
 
 - Signing in or creating an account from a tournament page brings you back to that tournament. You can then join it with a separate button.

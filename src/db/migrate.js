@@ -244,7 +244,8 @@ const MIGRATIONS = [
   require("./migrations/245_table_games"),
   require("./migrations/246_release_notes_1_10_59"),
   require("./migrations/247_release_notes_1_10_60"),
-  require("./migrations/248_release_notes_1_10_61")
+  require("./migrations/248_release_notes_1_10_61"),
+  require("./migrations/249_release_notes_1_10_62")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `
