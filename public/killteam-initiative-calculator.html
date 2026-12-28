@@ -34,13 +34,16 @@
   <div class="page-shell">
 
     <main>
-    <header class="hero">
+    <header class="hero tool-heading">
       <h1>Initiative Calculator</h1>
-      <p class="subtitle">Рассчитайте шанс получить инициативу с учётом карт и способностей.</p><details class="tool-help"><summary>Как это работает</summary><p class="subtitle">Simulates initiative rolls with Re-roll cards, +1/-1, +2/-2, +3/-3 modifiers, and team abilities. Abilities are applied before Re-roll; +1d3 is revealed before card Re-roll decisions, and card Re-roll results are not known before both players decide.</p></details>
+      <details class="tool-help">
+        <summary>Как это работает</summary>
+        <p class="subtitle">Simulates initiative rolls with Re-roll cards, +1/-1, +2/-2, +3/-3 modifiers, and team abilities. Abilities are applied before Re-roll; +1d3 is revealed before card Re-roll decisions, and card Re-roll results are not known before both players decide.</p>
+      </details>
     </header>
 
     <div class="layout">
-      <section>
+      <section class="panel">
         <h2>Player Cards</h2>
         <div class="players">
           <div class="player">
@@ -81,16 +84,16 @@
         <div class="controls initiative-controls">
           <label class="field">
             <span>Simulation Count</span>
-            <input id="simCount" type="number" min="1" max="250000" step="1000" value="10000">
+            <input id="simCount" type="number" inputmode="numeric" min="1" max="250000" step="1000" value="10000">
           </label>
           <button id="run" type="button">Calculate</button>
         </div>
-        <div id="error" class="error"></div>
+        <div id="error" class="error" role="alert"></div>
       </section>
 
       <aside class="result-box">
         <h2>Result</h2>
-        <dl class="kt-metric-strip">
+        <dl class="kt-metric-strip" aria-live="polite">
           <div>
             <dt>Player 1</dt>
             <dd id="p1Chance">—</dd>

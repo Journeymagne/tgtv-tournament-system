@@ -519,17 +519,46 @@ body[data-companion-section="studio"] .workspace {
     margin-bottom: 14px;
   }
 
+  .page-shell .tool-heading {
+    margin: 0 0 6px;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  /* The phone header already names the tool. Keep the main heading for navigation. */
+  .tool-heading h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .tool-heading .tool-help { margin: 0; }
+  .tool-heading .tool-help[open] { margin-bottom: 14px; }
+  :is([data-companion-section="initiative"],[data-companion-section="tracker"]) .page-shell { padding-top: 0; }
+
   .page-shell .players {
     grid-template-columns: repeat(2,minmax(0,1fr));
+    margin-bottom: 10px;
     gap: 8px;
   }
 
   .page-shell .player {
-    padding: 10px;
+    padding: 10px 8px;
   }
 
+  .page-shell .player .tie { margin-top: 4px; padding-top: 4px; }
+  .page-shell .player input { margin-inline: 0; }
+  .page-shell .layout { gap: 10px; }
+  .page-shell .layout h2 { margin-bottom: 8px; font-size: 17px; }
+  .page-shell .result-box .kt-metric-strip { padding-top: 0; }
+
   body[data-companion-section="initiative"] .panel {
-    padding: 14px;
+    padding: 10px;
   }
 
   body[data-companion-section="initiative"] .hero p {
@@ -537,29 +566,34 @@ body[data-companion-section="studio"] .workspace {
   }
 
   .page-shell .player .group-title {
-    margin-top: 12px;
-    margin-bottom: 6px;
+    margin: 4px 0 0;
   }
 
   .page-shell .player h3 {
+    margin: 0;
     font-size: 15px;
   }
 
   .page-shell .player label {
     gap: 6px;
     font-size: 14px;
-    min-height: 32px;
+    min-height: 44px;
+    line-height: 1.25;
   }
 
   .page-shell .check-list,
   .page-shell .ability-list {
-    gap: 6px;
+    gap: 0;
     min-height: 0;
   }
 
   .page-shell .initiative-controls {
+    margin-top: 0;
     grid-template-columns: minmax(0,1fr) auto;
   }
+
+  .page-shell .initiative-controls .field { padding: 0; gap: 4px; }
+  .page-shell .initiative-controls input { min-height: 44px; padding-block: 6px; }
 
   .page-shell .initiative-controls button {
     min-height: 44px;
@@ -571,6 +605,8 @@ body[data-companion-section="studio"] .workspace {
   }
 
   .page-shell .tracker-layout {
+    grid-template-columns: minmax(0,1fr);
+    gap: 10px;
     border: 0;
     padding: 0;
     background: none;
@@ -579,39 +615,27 @@ body[data-companion-section="studio"] .workspace {
 
   .page-shell .tracker-controls {
     position: static;
-    padding: 14px;
-    gap: 12px;
-    grid-template-columns: 1fr 1fr;
+    padding: 12px;
+    gap: 8px;
+    grid-template-columns: repeat(2,minmax(0,1fr));
   }
 
   .tracker-controls>h2,
-  .tracker-controls>.field:nth-of-type(3),
-  .tracker-controls>.tool-help {
+  .tracker-controls>.first-player {
     grid-column: 1/-1;
   }
 
-  .tracker-controls h2 {
-    margin: 0;
-  }
-
-  .page-shell .summary:has(.stat) {
-    grid-template-columns: repeat(3,minmax(0,1fr));
-    gap: 6px;
-    padding: 8px;
-  }
-
-  .page-shell .stat {
-    padding: 10px 6px;
-  }
-
-  .page-shell .stat b {
-    font-size: 24px;
-    overflow-wrap: anywhere;
-  }
-
-  .page-shell .stat span {
-    font-size: 11px;
-  }
+  .tracker-controls h2 { margin: 0; font-size: 17px; }
+  .tracker-controls .field { gap: 4px; grid-template-rows: 1fr auto; }
+  .tracker-controls .field > label { min-height: 0; padding: 0; }
+  .tracker-controls input[type="number"] { min-height: 44px; padding-block: 6px; }
+  .tracker-controls .segmented span { min-height: 44px; }
+  .board-wrap { gap: 10px; }
+  .board-wrap .kt-metric-strip { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding-block: 8px; }
+  .board-wrap .kt-metric-strip > div { display: grid; grid-template-rows: 1fr auto; padding-inline: 6px; }
+  .board-wrap .kt-metric-strip dt { font-size: 12px; }
+  .board-wrap .kt-metric-strip dd { font-size: 16px; }
+  .board-wrap .legend { padding: 8px 10px; gap: 4px 12px; font-size: 12px; }
 
   .page-shell .track {
     grid-template-columns: repeat(2,minmax(0,1fr));

@@ -37,7 +37,9 @@
   function syncSource() {
     $('#selected-logo').hidden = !state.logo;
     if (state.logo) $('#selected-logo').src = state.logo; else $('#selected-logo').removeAttribute('src');
-    $('#logo-name').textContent = state.logoName || 'Логотип не выбран';
+    const logoName = $('#logo-name');
+    logoName.toggleAttribute('data-ui-skip', Boolean(state.logoName));
+    logoName.textContent = state.logoName || 'Логотип не выбран';
     const url = new URL(location.href);
     if (state.sourceId) url.searchParams.set('team',state.sourceId); else url.searchParams.delete('team');
     history.replaceState(null,'',url.pathname+url.search+url.hash);

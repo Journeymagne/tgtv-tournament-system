@@ -59,7 +59,7 @@
     const name = document.createElement("span"); name.className = "companion-service-name";
     name.textContent = "KT COMPANION";
     title.append(name);
-    const label = ({ account: "Почта и доступ", maps: "Каталог расстановок", tournament: "Турнирная система", initiative: "Калькулятор инициативы", tracker: "Трекер активаций", studio: "КТ Студия", killzoneStudio: "Killzone Studio", dice: "Dice Generator", faq: "TTS Community FAQ", combat: "КТ Калькулятор", training: "Know Thy Kill Team", tierlist: "Тирлист" })[active];
+    const label = ({ account: path === "/account-email.html" ? "Почта и доступ" : "Единый аккаунт", maps: "Каталог расстановок", tournament: "Турнирная система", initiative: "Калькулятор инициативы", tracker: "Трекер активаций", studio: "КТ Студия", killzoneStudio: "Killzone Studio", dice: "Генератор кубов", faq: "TTS Community FAQ", combat: "КТ Калькулятор", training: "Know Thy Kill Team", tierlist: "Тирлисты" })[active];
     if (label) {
       const tool = document.createElement("small"); tool.className = "companion-service-tool";
       tool.textContent = label; title.append(tool);
@@ -221,9 +221,9 @@
       ["faq", "FAQ", "FAQ", "TTS Community FAQ", "TTS Community FAQ", '<path d="M3 5q5-1 9 2 4-3 9-2v14q-5-1-9 2-4-3-9-2zM12 7v14"/>'],
       ["studio", "Студия", "Studio", "КТ Студия", "KT Studio", '<path d="m4 20 1-5L16 4l4 4L9 19zM14 6l4 4"/>'],
       ["killzoneStudio", "Карты", "Maps", "Killzone Studio", "Killzone Studio", '<path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>'],
-      ["dice", "Кубики", "Dice", "Dice Generator", "Dice Generator", '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>'],
+      ["dice", "Кубики", "Dice", "Генератор кубов", "Dice Generator", '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>'],
       ["training", "Тренажёр", "Training", "Know Thy Kill Team", "Know Thy Kill Team", '<path d="m2 9 10-5 10 5-10 5zM6 11v5q6 4 12 0v-5"/>'],
-      ["tierlist", "Тирлист", "Tier list", "Тирлист", "Tier List", '<path d="M4 6h16M4 12h11M4 18h6"/>']
+      ["tierlist", "Тирлисты", "Tier lists", "Тирлисты", "Tier lists", '<path d="M4 6h16M4 12h11M4 18h6"/>']
     ].filter(([name]) => !sites.hidden?.includes(name));
     const icon = body => '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
     const english = () => window.KTAppearance?.locale === "en";

@@ -74,6 +74,19 @@ test('nodes removed before the pass and a text restored to its source are handle
   assert.equal(kept.data, 'Команд: 2', 'the original text returns with the original language');
 });
 
+test('service names, page titles and the empty logo prompt round-trip between languages', () => {
+  const ru = page('ru').window.KTUI, en = page('en').window.KTUI;
+  for (const [source, translated] of [
+    ['Единый аккаунт', 'Companion account'], ['Единый аккаунт · KT Companion', 'Companion account · KT Companion'],
+    ['Почта и доступ', 'Email & access'], ['Генератор кубов', 'Dice Generator'], ['Тирлисты', 'Tier lists'],
+    ['Генератор кубов для Tabletop Simulator — KT Companion', 'Dice Generator for Tabletop Simulator — KT Companion'],
+    ['Логотип не выбран', 'No logo selected']
+  ]) {
+    assert.equal(en.text(source), translated);
+    assert.equal(ru.text(translated), source);
+  }
+});
+
 test('dates look the same on every page and drop the year only next to a time of this year', () => {
   const ru = page('ru').window.KTUI, en = page('en').window.KTUI;
   assert.equal(ru.date('2024-12-24T12:30:00'), '24 дек. 2024');

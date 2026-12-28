@@ -34,9 +34,13 @@
   <div class="page-shell">
 
     <main>
-    <header class="hero">
+    <header class="hero tool-heading">
       <h1>Activation Tracker</h1>
-      <p class="subtitle">Задайте число оперативников и инициативу — получите порядок активаций.</p><details class="tool-help"><summary>Как это работает</summary><p class="subtitle">Enter your activations, your opponent's activations, and who has initiative. The tracker builds the Firefight phase order: activations alternate, and once one side runs out, counteract windows appear.</p></details>
+      <details class="tool-help">
+        <summary>Как это работает</summary>
+        <p class="subtitle">Enter your activations, your opponent's activations, and who has initiative. The tracker builds the Firefight phase order: activations alternate, and once one side runs out, counteract windows appear.</p>
+        <p class="hint">Counteract is shown as a separate step for the side that has no ready operatives left. In-game it is optional and only available to an expended operative with an Engage order, once per turning point.</p>
+      </details>
     </header>
 
     <section class="tracker-layout" aria-label="Kill Team activation tracker">
@@ -53,9 +57,9 @@
           <input id="oppCount" name="oppCount" type="number" min="0" max="40" value="10" inputmode="numeric">
         </div>
 
-        <div class="field">
-          <div class="field-title">Who goes first</div>
-          <div class="segmented" role="radiogroup" aria-label="First player">
+        <div class="field first-player">
+          <div class="field-title" id="first-player-label">Who goes first</div>
+          <div class="segmented" role="radiogroup" aria-labelledby="first-player-label">
             <label>
               <input type="radio" name="first" value="me" checked>
               <span>Me</span>
@@ -66,8 +70,6 @@
             </label>
           </div>
         </div>
-
-        <details class="tool-help"><summary>О Counteract</summary><p class="hint">Counteract is shown as a separate step for the side that has no ready operatives left. In-game it is optional and only available to an expended operative with an Engage order, once per turning point.</p></details>
       </form>
 
       <div class="board-wrap">

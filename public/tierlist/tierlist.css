@@ -64,7 +64,7 @@ body[data-companion-section="tierlist"]{margin:0;min-width:320px}
 .tl-count{color:var(--accent-text);font-size:12px;white-space:nowrap}.tl-search{min-width:200px;max-width:320px;width:30%}
 .tl-pool{min-height:160px}
 .tl-help,.tl-draft-note{font-size:12px;color:var(--muted);margin:12px 0 0}
-.tl-draft-note{color:var(--quiet)}#restore-guest{margin-top:12px}
+#restore-guest{margin-top:12px}
 .tl-empty{padding:16px;color:var(--muted);border:1px dashed var(--line);border-radius:7px}
 .tl-dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line-strong);border-radius:12px;padding:24px;max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);font:14px/1.5 var(--font-ui)}
 .tl-dialog::backdrop{background:var(--overlay)}

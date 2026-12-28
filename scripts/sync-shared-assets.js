@@ -10,7 +10,7 @@ const assets = [
   'companion-i18n.js', 'companion-auth.js', 'companion-notifications.js',
   'companion-notifications.css', 'companion/css/common.css', 'companion/css/base.css', 'companion/css/home.css', 'home.js',
   'companion/css/components.css', 'companion/css/nav.css', 'training/journey-shared.css',
-  'exodite-runner.css', 'styles.css', 'dice/dice.css', 'miniapp/app.css',
+  'exodite-runner.css', 'styles.css', 'dice/dice.css', 'dice/dice.js', 'miniapp/app.css',
   'score-stepper.js', 'match-rules.js', 'team-totals.js', 'score-stepper.css', 'custom-kill-teams.js', 'team-picker.js', 'team-picker.css', 'opponent-picker.js', 'opponent-picker.css', 'account-email.css', 'faq/faq.css', 'studio/style.css', 'account/account.js', 'account/account.css',
   'studio/community.js', 'studio/cloud.js', 'studio/login.js', 'studio/account.js', 'i18n/ru.js', 'i18n/en.js',
   'approved-ops-2026/match.css', 'approved-ops-2026/match.js', 'approved-ops-2026/manifest.js', 'approved-ops-2026/archetypes.js',

@@ -153,7 +153,13 @@ function renderDrafts(){
  // A save or refresh can finish while the author is choosing another action.
  if(openId)list.querySelector('[data-team-id="'+CSS.escape(openId)+'"] .my-team-menu')?.setAttribute('open','');
 }
-function updateTabs(){for(const tab of document.querySelectorAll('[data-studio-view]')){const active=tab.dataset.studioView===view;tab.classList.toggle('active',active);tab.setAttribute('aria-pressed',String(active))}}
+function updateTabs(){
+ $('#studio-workspace > header').hidden=view!=='editor';
+ for(const tab of document.querySelectorAll('[data-studio-view]')){
+  const active=tab.dataset.studioView===view;
+  tab.classList.toggle('active',active);tab.setAttribute('aria-pressed',String(active));
+ }
+}
 async function show(next){
  if(next==='editor'){showEditor();return}
  if(next==='drafts'&&!root.KTAccount.id){
@@ -166,7 +172,10 @@ async function show(next){
  syncViewLocation();
  $('#community-title').textContent=next==='drafts'?'Мои команды':'Библиотека команд';
  $('#community-description').textContent=next==='drafts'?'Управляйте черновиками, публикациями и ссылками на плейтесты.':'Все команды, опубликованные на сайте. Откройте команду, чтобы посмотреть состав, правила и карточки.';
- $('#library-controls').hidden=next!=='library';$('#my-teams-controls').hidden=next!=='drafts';$('#community-new').hidden=next!=='drafts';
+ $('#library-controls').hidden=next!=='library';$('#my-teams-controls').hidden=next!=='drafts';
+ const create=$('#community-new'),actions=$(next==='library'?'#library-controls':'.community-heading');
+ create.classList.toggle('primary',next==='drafts');
+ if(create.parentElement!==actions)actions.append(create);
  const version=++requestVersion;
  $('#community-list').innerHTML='<p class="community-empty">Загружаю команды…</p>';$('#library-pages').innerHTML='';
  try{
@@ -636,7 +645,7 @@ async function init(options){
  for(const selector of ['#library-contest','#library-approved']){
   $(selector).addEventListener('change',()=>{clearTimeout(searchTimer);offset=0;void show('library')});
  }
- $('#library-search').addEventListener('input',event=>{query=event.target.value;offset=0;++requestVersion;clearTimeout(searchTimer);searchTimer=setTimeout(()=>show('library'),250)});
+ $('#library-search').addEventListener('input',event=>{query=event.target.value;offset=0;++requestVersion;clearTimeout(searchTimer);searchTimer=setTimeout(()=>{if(view==='library')void show('library')},250)});
  $('#delete-project-dialog').addEventListener('cancel',event=>{if(busy)event.preventDefault()});
  $('#rename-project-dialog').addEventListener('cancel',event=>{if(busy)event.preventDefault()});
  $('#rename-project-form').addEventListener('submit',renameProject);
