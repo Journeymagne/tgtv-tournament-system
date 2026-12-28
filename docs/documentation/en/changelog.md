@@ -2,6 +2,13 @@
 
 KT Companion release history, newest first.
 
+## 1.10.61 - 28 December 2026
+
+- Signing in or creating an account from a tournament page brings you back to that tournament. You can then join it with a separate button.
+- In-person tournaments show the venue time and time zone. TTS games show your local time. The entry fee from the calendar appears alongside the date and address. The home page shows whether registration is open and spots are available.
+- On phones, calendar search and filters cover the entire selected month. When you change months with the keyboard, focus stays on the button.
+- We completed the English translation of the sign-in form and updated browser tab titles. Section names fit on narrow screens. Calendar dates, spot counts and FAQ counters have more contrast, and the selected sign-in or account creation tab is easier to see.
+
 ## 1.10.60 - 28 December 2026
 
 - One player can send an unrated game from the KT24 Fork table, and the opponent no longer has to confirm it. Load the updated KT24 Fork table from the Steam Workshop to use this.
