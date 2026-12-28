@@ -60,15 +60,26 @@ function inlinePages(container,pagination,load) {
   }catch(error){button.disabled=false;setMessage(error.message,true);}});
 }
 
-function wireRemoteAccountCombos(root) {
-  root?.querySelectorAll('[data-combo-options="users"]').forEach(combo=>{
-    if(combo.dataset.remoteAccounts)return;combo.dataset.remoteAccounts='true';
-    const input=combo.querySelector('[data-combo-input]');let timer,sequence=0;
-    input.addEventListener('input',()=>{clearTimeout(timer);const current=++sequence,query=input.value;
-      timer=setTimeout(async()=>{try{const data=await api('/api/users/search?q='+encodeURIComponent(query));
-        if(current!==sequence||!input.isConnected)return;
-        combo.dataset.comboItems=JSON.stringify(userComboItems(data.users));combo.dispatchEvent(new Event('combo-options-change'));
-      }catch(error){setMessage(error.message,true);}},220);
+function wireRemoteAccountCombos(root, participants, seatUserId) {
+  root?.querySelectorAll('[data-combo-options="users"]').forEach(combo => {
+    if (combo.dataset.remoteAccounts) return;
+    combo.dataset.remoteAccounts = 'true';
+    const input = combo.querySelector('[data-combo-input]');
+    let timer, sequence = 0;
+    input.addEventListener('input', () => {
+      clearTimeout(timer);
+      const current = ++sequence, query = input.value;
+      timer = setTimeout(async () => {
+        try {
+          const data = await api('/api/users/search?q=' + encodeURIComponent(query));
+          if (current !== sequence || !input.isConnected || input.value !== query) return;
+          const users = availableTournamentUsers(participants, { users: data.users, query, seatUserId });
+          combo.dataset.comboItems = JSON.stringify(userComboItems(users));
+          combo.dispatchEvent(new Event('combo-options-change'));
+        } catch (error) {
+          setMessage(error.message, true);
+        }
+      }, 220);
     });
   });
 }

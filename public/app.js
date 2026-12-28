@@ -10253,14 +10253,19 @@ function canRemoveTournamentParticipant(data, participant) {
   return participant.status === "pending_placement" && !tournamentParticipantHasMatch(data, participant.id);
 }
 
-function availableTournamentUsers(participants, exceptParticipantId = null) {
+function availableTournamentUsers(participants = [], { users = state.adminUsers || [], query = "", seatUserId } = {}) {
   const linkedUserIds = new Set(
     participants
-      .filter((participant) => participant.id !== exceptParticipantId)
       .filter((participant) => participant.userId && !["withdrawn", "removed"].includes(participant.status))
       .map((participant) => participant.userId)
   );
-  return (state.adminUsers || []).filter((user) => !linkedUserIds.has(user.id));
+  if (seatUserId) linkedUserIds.add(seatUserId);
+  // Opponent search omits the signed-in user, but organizers can also play.
+  const me = state.me;
+  if (me && userSearchMatches(me.name, query) && !users.some(user => user.id === me.id)) {
+    users = [me, ...users];
+  }
+  return users.filter(user => !linkedUserIds.has(user.id));
 }
 
 function participantUserLabel(participant) {

@@ -1401,7 +1401,7 @@ function participantContacts(player) {
 }
 
 function participantAccountForm(player, data) {
-  const users = availableTournamentUsers(data.participants, player.id).filter(user => user.id !== player.userId);
+  const users = availableTournamentUsers(data.participants, { seatUserId: player.userId });
   const replace = player.userId || player.isProxy;
   const placeholder = t(replace ? "admin.tournament.participants.replacePlaceholder" : "admin.tournament.participants.linkPlaceholder");
   return `<form class="participant-replace-control">
@@ -2276,7 +2276,7 @@ function openParticipantMenu(trigger, data) {
     dialog.scrollTop = 0;
     if (page === "account") {
       wireComboFields(dialog);
-      wireRemoteAccountCombos(dialog);
+      wireRemoteAccountCombos(dialog, data.participants, player.userId);
     }
     if (page === "contacts") {
       const content = dialog.querySelector("[data-answer-content]");
@@ -2361,7 +2361,7 @@ function openParticipantMenu(trigger, data) {
 }
 
 function wireTournamentParticipantAdminControls(data) {
-  wireRemoteAccountCombos(document.querySelector("[data-admin-tournament-add-participant]"));
+  wireRemoteAccountCombos(document.querySelector("[data-admin-tournament-add-participant]"), data.participants);
   document.querySelectorAll("[data-participant-menu]").forEach(button => {
     onLive(button, "click", () => openParticipantMenu(button, data));
   });
