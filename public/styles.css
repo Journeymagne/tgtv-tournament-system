@@ -2505,6 +2505,7 @@ body:has(dialog[data-round-setup-modal][open]) { overflow: hidden; }
   background: var(--gold);
 }
 
+:root[data-theme="light"] .participant-line.is-active .participant-state,
 :root[data-theme="light"] .tournament-check-in[aria-pressed="true"] {
   color: color-mix(in srgb, var(--good) 80%, var(--ink));
 }
