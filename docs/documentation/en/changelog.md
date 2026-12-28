@@ -2,6 +2,13 @@
 
 KT Companion release history, newest first.
 
+## 1.10.63 - 28 December 2026
+
+- Your contact details are saved with your tournament entry. You can also choose to update your public profile after registration succeeds. The tournament page shows your registration status, faction and controls to check in, edit your entry or withdraw.
+- Your match appears first on the home page, in active games and in the tournament overview. Open the score entry or review form directly from the match card. Both forms open at the top. We removed the random score button.
+- Organizers can set the entry fee in tournament settings and edit in-person start times in the local time zone of the venue. Automatic calendar listings reflect changes to the name, address, schedule, format, round count and capacity.
+- Organizers can see how many players have checked in before the start. Tournament settings and additional actions are separate. Creating a round opens its pairings. We improved keyboard navigation in the pairing editor and label contrast in the light theme.
+
 ## 1.10.62 - 28 December 2026
 
 - Organizers can now find their own account by nickname when adding or replacing a tournament participant. Players who already have a spot stay out of the results when the search updates.
