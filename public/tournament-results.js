@@ -45,10 +45,12 @@
     const ranked = all.filter((row, index) => index < 10 || number(row.rank) <= 3).map(row => {
       const id = Number(team ? row.rosterId : row.participantId), entity = entities.get(id) || {};
       const teamName = entity.team?.name || entity.teamNameSnapshot || entity.name || '';
-      const logo = team && (entity.team && Object.hasOwn(entity.team, 'logoData') ? entity.team.logoData : entity.teamLogoSnapshot);
+      const logo = team
+        ? logoSource(entity.team && Object.hasOwn(entity.team, 'logoData') ? entity.team.logoData : entity.teamLogoSnapshot)
+        : /^\/api\/users\/\d+\/avatar(?:\?v=[a-z0-9_-]+)?$/i.test(entity.user?.avatarUrl) ? entity.user.avatarUrl : null;
       return { id, rank: number(row.rank), removed: !team && entity.status === 'removed',
         name: entity.name || entity.displayName || entity.displayNameSnapshot || entity.teamNameSnapshot || '',
-        logo: logoSource(logo), initials: team ? teamName.slice(0, 2).toUpperCase() || '?' : initial(entity.displayName || entity.displayNameSnapshot || entity.name),
+        logo, initials: team ? teamName.slice(0, 2).toUpperCase() || '?' : initial(entity.displayName || entity.displayNameSnapshot || entity.name),
         members: team ? (entity.members || []).filter(member => !member.endedAt).map(member => member.displayNameSnapshot || member.name).filter(Boolean) : [],
         tp: number(team ? row.teamTournamentPoints : row.matchPoints), gp: number(team ? row.teamGamePoints : row.totalVp),
         showGp: !team || tournament.pairingType !== 'sword_shield_classic',
@@ -94,7 +96,7 @@
       ${row.rank === 1 && row.members.length ? `<p class="tournament-result-members">${row.members.map(escape).join(' · ')}</p>` : ''}
       <div class="tournament-result-card-footer"><span>${record(row)}</span>${row.showGp ? `<strong>${row.gp} ${gpLabel}</strong>` : ''}</div>
     </section>`;
-    const table = rows => `<div class="tournament-result-table-wrap" data-table-viewport><table class="tournament-result-table"><caption class="visually-hidden">${escape(t(model.team ? 'results.topTeams' : 'results.topPlayers'))}</caption><thead><tr><th scope="col">#</th><th scope="col">${escape(t(model.team ? 'results.roster' : 'results.player'))}</th><th scope="col">TP</th>${model.showGp ? `<th scope="col">${gpLabel}</th>` : ''}<th scope="col">${escape(t('results.wdl'))}</th></tr></thead><tbody>${rows.map(row => `<tr data-result-entry="${row.id}" class="${row.rank === 1 ? 'is-champion' : ''}"><td>${String(row.rank).padStart(2, '0')}</td><th scope="row">${name(row)}</th><td>${row.tp}</td>${model.showGp ? `<td>${row.gp}</td>` : ''}<td>${record(row)}</td></tr>`).join('')}</tbody></table></div>`;
+    const table = rows => `<div class="tournament-result-table-wrap" data-table-viewport><table class="tournament-result-table"><caption class="visually-hidden">${escape(t(model.team ? 'results.topTeams' : 'results.topPlayers'))}</caption><thead><tr><th scope="col">#</th><th scope="col">${escape(t(model.team ? 'results.roster' : 'results.player'))}</th><th scope="col">TP</th>${model.showGp ? `<th scope="col">${gpLabel}</th>` : ''}<th scope="col">${escape(t('results.wdl'))}</th></tr></thead><tbody>${rows.map(row => `<tr data-result-entry="${row.id}" class="${row.rank === 1 ? 'is-champion' : ''}"><td>${String(row.rank).padStart(2, '0')}</td><th scope="row">${model.team ? "" : avatar(row)}${name(row)}</th><td>${row.tp}</td>${model.showGp ? `<td>${row.gp}</td>` : ''}<td>${record(row)}</td></tr>`).join('')}</tbody></table></div>`;
     const podium = model.sharedPodium
       ? model.podium.map(group => `<div class="tournament-result-place">${group.map(card).join('')}</div>`).join('')
       : `${card(model.entries[0])}<div class="tournament-result-runners">${model.podium.flat().slice(1).map(card).join('')}</div>`;
@@ -156,7 +158,7 @@
     const personalHeight = model.personalWinners.length ? Math.max(90, 52 + lines(winnerName, 690, 25, 700).length * 31 + lines([...new Set(model.personalWinners.map(row => row.rosters))].join(' · '), 690, 12).length * 17) : 0;
     const columns = [model.entries.slice(0, 5), model.entries.slice(5)].filter(rows => rows.length);
     const columnWidth = columns.length > 1 ? 520 : 1066;
-    const rowHeights = columns.map(rows => rows.map(row => Math.max(40, 14 + lines(label(row, t), columnWidth - 246, 14, 600).length * 19)));
+    const rowHeights = columns.map(rows => rows.map(row => Math.max(40, 14 + lines(label(row, t), columnWidth - (model.team ? 246 : 276), 14, 600).length * 19)));
     const tableHeight = 95 + Math.max(...rowHeights.map(heights => heights.reduce((sum, height) => sum + height, 0)));
     canvas.height = Math.max(1120, headHeight + podiumHeight + personalHeight + tableHeight + 150);
     // Changing canvas dimensions resets its context state.
@@ -246,7 +248,8 @@
       line(x, rowY - 8, columnWidth);
       rows.forEach((row, i) => {
         text(String(row.rank).padStart(2, '0'), x + 8, rowY + 4, 12, row.rank === 1 ? palette.accent : palette.muted);
-        text(label(row, t), x + 40, rowY + 3, 14, row.rank === 1 ? palette.accent : palette.ink, 600, columnWidth - 246, 19, row.removed);
+        if (!model.team) circle(row, x + 38, rowY - 1, 24);
+        text(label(row, t), x + (model.team ? 40 : 70), rowY + 3, 14, row.rank === 1 ? palette.accent : palette.ink, 600, columnWidth - (model.team ? 246 : 276), 19, row.removed);
         text(row.tp, x + columnWidth - 180, rowY + 3, 14, palette.ink, 700);
         if (model.showGp) text(row.gp, x + columnWidth - 120, rowY + 3, 13);
         text(record(row), x + columnWidth - 70, rowY + 5, 10, palette.muted);
@@ -263,7 +266,7 @@
   async function download(data, options = {}) {
     const model = buildModel(data), doc = options.document || document;
     const logos = new Map();
-    const sources = [...new Set((model?.podium || []).flat().map(row => row.logo).filter(Boolean))];
+    const sources = [...new Set([...(model?.podium || []).flat(), ...(model && !model.team ? model.entries : [])].map(row => row.logo).filter(Boolean))];
     await Promise.all(sources.map(src => new Promise(resolve => {
       const image = doc.createElement('img');
       const finish = () => { clearTimeout(timer); image.onload = image.onerror = null; resolve(); };

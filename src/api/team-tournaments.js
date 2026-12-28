@@ -227,7 +227,18 @@ async function updateRoster({ client, user, params, body }) {
   if (roster.isReserve) return require("./roster-reservations").fill(client, tournament, roster, user, body);
   const membership = await teamsRepo.activeMembership(client, roster.teamId, user.id);
   if (!canEditRoster(user, roster, membership)) throw new HttpError(403, "Captain, team leader, or administrator rights required");
-  const nameOnly = Object.keys(body).length === 1 && Object.hasOwn(body, "name");
+  const expected = body.expectedRoster;
+  if (expected) {
+    const members = activeRosterMembers(roster).sort((a, b) => a.slot - b.slot);
+    const changed = Object.hasOwn(body, "name") && expected.name !== roster.name
+      || Object.hasOwn(body, "captainUserId") && expected.captainUserId !== roster.captainUserId
+      || (body.members || body.memberFactions) && (!Array.isArray(expected.members)
+        || expected.members.length !== members.length || members.some((member, i) =>
+          member.id !== expected.members[i]?.id ||
+          JSON.stringify(registeredFactions(member)) !== JSON.stringify(expected.members[i].factions)));
+    if (changed) throw new HttpError(409, "Roster changed. Reload before editing it again");
+  }
+  const nameOnly = Object.hasOwn(body, "name") && Object.keys(body).every(k => k === "name" || k === "expectedRoster");
   if (tournament.status === "in_progress" && !canManageTournament(user, tournament) && !nameOnly) {
     throw new HttpError(403, "Only an administrator can change a roster after tournament start");
   }

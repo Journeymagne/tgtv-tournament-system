@@ -55,7 +55,7 @@ test("an organizer who plays records a technical win from the player form", asyn
   const ordinary = openForm("renderResultForm", [game.id], { me: organizer, game });
   await ordinary.handlers.submit(submit);
   assert.equal(ordinary.calls[0][0], "/api/games/1236/result");
-  assert.equal(Object.hasOwn(ordinary.calls[0][1], "expectedResultRevision"), false);
+  assert.equal(ordinary.calls[0][1].expectedResultRevision, game.resultRevision);
 });
 
 test("players and games outside tournaments get no technical win panel", () => {

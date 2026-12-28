@@ -445,7 +445,8 @@
         const data = await api("/summary");
         if (sequence !== state.sequence) return;
         state.data = data; state.user = data.user;
-        state.slug ||= data.teamPairings?.find(p => p.phase !== "in_progress")?.tournament?.slug || defaultTournament();
+        const pending = (data.teamPairings || []).filter(p => p.phase !== "in_progress");
+        state.slug ||= (pending.find(p => p.isCaptain) || pending[0])?.tournament?.slug || defaultTournament();
       }
       const current = route();
       let game = null;
@@ -468,7 +469,7 @@
         try { detail = await api(`/tournaments/${encodeURIComponent(state.slug)}`); }
         catch (err) {
           if (sequence !== state.sequence) return;
-          if (listed || err.status !== 404 || current.id) throw err;
+          if (listed || err.status !== 404 || game?.tournament?.slug) throw err;
           state.slug = defaultTournament();
           if (state.slug) return loadScreen({ silent });
         }

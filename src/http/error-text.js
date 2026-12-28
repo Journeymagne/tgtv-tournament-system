@@ -5,6 +5,8 @@
 // refusal; this file only translates it on the way out.
 const RUSSIAN = {
   // Accounts and access
+  "Profile changed. Reload before editing this field again": "Это поле профиля уже изменено. Обновите страницу и проверьте новое значение.",
+  "Roster changed. Reload before editing it again": "Состав уже изменён. Обновите страницу и проверьте актуальные данные.",
   "Password must contain 6 to 256 characters": "Пароль должен содержать от 6 до 256 символов.",
   "Passwords do not match": "Пароли не совпадают.",
   "This name is already taken": "Это имя уже занято.",

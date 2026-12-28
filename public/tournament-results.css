@@ -101,3 +101,7 @@
   .tournament-result-table th:last-child,
   .tournament-result-table td:last-child { font-size: 11px; }
 }
+
+.tournament-result-table .tournament-result-avatar { float: left; margin: -4px 6px 0 0; width: 24px; height: 24px; font-size: 11px; border-width: 1px; }
+.tournament-result-avatar:has(img[src^="/api/users/"]) { overflow: hidden; }
+.tournament-result-avatar img[src^="/api/users/"] { width: 100%; height: 100%; object-fit: cover; }

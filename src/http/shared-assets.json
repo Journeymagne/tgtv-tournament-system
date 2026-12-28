@@ -1,5 +1,5 @@
 {
-  "version": "shared-ab238cf52de0",
+  "version": "shared-e77dc0f181a0",
   "assets": [
     "miniapp/app.js",
     "training/app.js",
@@ -23,6 +23,8 @@
     "exodite-runner.css",
     "styles.css",
     "dice/dice.css",
+    "dice/dice.js",
+    "companion/js/initiative/initiative-calculator.js",
     "miniapp/app.css",
     "score-stepper.js",
     "match-rules.js",

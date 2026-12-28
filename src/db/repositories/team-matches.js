@@ -149,6 +149,7 @@ async function listActivePairingsForCaptain(client, userId) {
             t.slug AS tournament_slug, t.name AS tournament_name, t.venue_mode,
             ra.id AS roster_a_id, ra.name AS roster_a_name, ra.team_name_snapshot AS team_a_name,
             rb.id AS roster_b_id, rb.name AS roster_b_name, rb.team_name_snapshot AS team_b_name,
+            ($1 IN (ra.captain_user_id, rb.captain_user_id)) IS TRUE AS is_captain,
             CASE WHEN ra.captain_user_id = $1 OR EXISTS (SELECT 1 FROM tournament_team_roster_members m WHERE m.roster_id = ra.id AND m.user_id = $1 AND m.ended_at IS NULL) THEN 'a' ELSE 'b' END AS captain_side
      FROM tournament_team_matches tm
      JOIN tournaments t ON t.id = tm.tournament_id
@@ -175,6 +176,7 @@ async function listActivePairingsForCaptain(client, userId) {
       roundNumber: row.round_number,
       phase: row.phase,
       captainSide: row.captain_side,
+      isCaptain: row.is_captain,
       progress,
       pairingType: row.pairing_type,
       lineNumber: row.line_number,

@@ -40,10 +40,10 @@ test("rename dialog is limited to authorized viewers and escapes the existing na
   assert.match(ui.dialog.innerHTML, /minlength="2" maxlength="80"/);
 });
 
-test("saving sends only the trimmed name, then refreshes the same roster without navigating", async () => {
+test("saving sends the trimmed name with its original value, then refreshes the same roster without navigating", async () => {
   const ui = harness();
   await ui.submit();
-  assert.deepEqual(ui.calls, ["append", "show", { url: "/api/tournaments/5/rosters/9", method: "PATCH", body: { name: "New roster" } }, "close", "remove", { refresh: [9, { navigate: false }] }]);
+  assert.deepEqual(ui.calls, ["append", "show", { url: "/api/tournaments/5/rosters/9", method: "PATCH", body: { name: "New roster", expectedRoster: { name: 'Roster "one" <test>' } } }, "close", "remove", { refresh: [9, { navigate: false }] }]);
   assert.equal(ui.state.publicTournamentDetail, null);
   assert.equal(ui.state.teamProfile, null);
 });

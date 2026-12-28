@@ -225,3 +225,15 @@ test('the results model uses TP without manufacturing team GP for Classic events
   assert.equal(results.buildModel(data).showGp, false);
   assert.doesNotMatch(results.render(data, { t: key => key }), /<th scope="col">GP<\/th>/);
 });
+
+test('individual podium and top ten use local avatars only', () => {
+  const data = ready(false);
+  data.participants = [1,2,3,4].map(id => ({ id, displayName:'Player '+id,
+    user:{ avatarUrl: id===2 ? 'https://example.com/remote' : '/api/users/'+id+'/avatar?v=983aac' } }));
+  Object.assign(data.tournament, { status:'completed', finalResults:data.participants.map(p => ({rank:p.id,participantId:p.id})) });
+  const html = results.render(data, {t:key=>key});
+  assert.equal(html.match(/\/api\/users\/1\/avatar/g).length, 2);
+  assert.equal(html.match(/\/api\/users\/4\/avatar/g).length, 1);
+  assert.doesNotMatch(html,/example\.com/);
+  assert.equal(results.buildModel(data).entries[1].initials, 'P');
+});

@@ -465,3 +465,15 @@ test("a player deletes the account with the password, once nothing depends on it
   const { rows } = await client.query("SELECT display_name_snapshot AS name FROM game_participants WHERE game_id=$1 ORDER BY slot", [game.id]);
   assert.deepEqual(rows.map(row => row.name), ["Deleted player", "Rival"], "the opponent keeps the match");
 });
+
+test("profile edits merge unrelated fields and reject a stale edit of the same field", async () => {
+  await auth.register({ client, body: body("Alpha") });
+  const user = await users.findByNameKey(client, "alpha");
+  const edit = patch => withTx(client, () => auth.updateMe({ client, user, body: patch }));
+  await edit({ telegramContact: "@fresh", expectedProfile: { telegramContact: "@alpha" } });
+  await edit({ registerNickname: "New", expectedProfile: { registerNickname: "Alpha" } });
+  await assert.rejects(edit({ telegramContact: "@stale", expectedProfile: { telegramContact: "@alpha" } }), { status: 409 });
+  const fresh = await users.findById(client, user.id);
+  assert.equal(fresh.registerNickname, "New");
+  assert.equal(fresh.telegramContact, "@fresh");
+});

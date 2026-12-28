@@ -3,6 +3,15 @@
 // Keys are flat and dotted, grouped by screen with comment separators.
 
 const TGTV_I18N_EN = {
+  "games.result.draftRestored": "Score draft restored on this device",
+  "games.result.sendForReview": "Send for confirmation",
+  "games.result.required": "required",
+  "games.result.optional": "optional",
+  "admin.players.searchRoster": "Nickname or faction",
+  "admin.players.allAttendance": "All check-ins",
+  "admin.players.present": "Checked in",
+  "admin.players.absent": "Not checked in",
+  "tournaments.table.onlyMine": "Only my row",
   "calendar.feePending": "Fee to be confirmed",
   "calendar.capacityPending": "Capacity to be confirmed",
   "calendar.pendingHint": "Leave the fee or capacity blank if it is to be confirmed. A fee of 0 means free entry.",
@@ -1097,7 +1106,7 @@ const TGTV_I18N_EN = {
   "admin.roundSetup.prepareSubmit": "Save pairings",
   "admin.roundSetup.awaitingStart": "Waiting for tournament start",
   "notifications.tournamentStarted.title": "Tournament started: {tournament}",
-  "admin.tournament.action.closeTournament": "Finish tournament",
+  "admin.tournament.action.closeTournament": "Review and publish results",
   "admin.tournament.action.recalculateStandings": "Recalculate standings",
   "admin.tournament.standingsRecalculated": "Standings recalculated. Matches repaired: {count}. Points, tiebreakers and places updated.",
   "dialog.admin.recalculateStandings": "Recalculate wins, points and tiebreakers from completed matches? The standings will be sorted again.",
@@ -1584,7 +1593,7 @@ const TGTV_I18N_EN = {
   "results.readyHint": "Results from every round are confirmed. Check the standings and finish the tournament when you are ready to publish the final places.",
   "results.exportFailed": "Could not create the results image. Please try downloading again.",
   "providers.title": "Organizations",
-  "providers.tournamentTab": "Events",
+  "providers.tournamentTab": "Tournaments",
   "providers.create": "Create organization",
   "providers.search": "Search by name",
   "providers.searchButton": "Search",

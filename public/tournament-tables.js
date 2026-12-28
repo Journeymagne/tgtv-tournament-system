@@ -40,7 +40,7 @@
     const { t, view, key } = options;
     const headings = [...table.tHead.rows[0].cells];
     const types = headings.map((_, index) => options.types?.[index] || "number");
-    const defaults = { query: "", team: "", classification: "all", minGames: "",
+    const defaults = { query: "", team: "", classification: "all", minGames: "", onlyMine: false,
       column: options.defaultSort?.column ?? null, direction: options.defaultSort?.direction || "desc" };
     for (const [name, value] of Object.entries(defaults)) if (view[name] === undefined) view[name] = value;
     if (view.column !== null && (!Number.isInteger(view.column) || !headings[view.column])) view.column = defaults.column;
@@ -106,12 +106,29 @@
         .sort((a, b) => a[1].localeCompare(b[1]))
     ]);
     if (options.minimumGames) field("minGames", t("tournaments.table.minGames"));
+    let onlyMine;
+    if (options.viewerIndex >= 0 && originalRows[options.viewerIndex]) {
+      originalRows[options.viewerIndex].node.classList.add("is-viewer");
+      const label = doc.createElement("label");
+      label.className = "checkbox-line";
+      onlyMine = doc.createElement("input");
+      onlyMine.type = "checkbox";
+      onlyMine.checked = Boolean(view.onlyMine);
+      onlyMine.addEventListener("change", () => {
+        view.onlyMine = onlyMine.checked;
+        render();
+        options.onChange?.();
+      });
+      label.append(onlyMine, t("tournaments.table.onlyMine"));
+      controls.append(label);
+    }
     const reset = doc.createElement("button");
     reset.type = "button";
     reset.className = "small-button tournament-table-reset";
     reset.textContent = t("tournaments.table.reset");
     reset.addEventListener("click", () => {
       Object.assign(view, defaults);
+      if (onlyMine) onlyMine.checked = view.onlyMine = false;
       for (const [name, input] of fields) {
         input.value = String(view[name]);
         if (name === "team") input.closest("team-picker")?.sync?.();
@@ -147,7 +164,7 @@
         rows = readRows(template.content.querySelector("table"));
       }
       const query = String(view.query).trim().toLocaleLowerCase();
-      rows = rows.filter(row => (!query || row.search.includes(query)) && row.games >= Number(view.minGames || 0) &&
+      rows = rows.filter(row => (!onlyMine?.checked || row.index === options.viewerIndex) && (!query || row.search.includes(query)) && row.games >= Number(view.minGames || 0) &&
         (!options.matches || options.matches(row, view)));
       rows = sortRows(rows, view.column, view.direction);
       const body = table.tBodies[0];

@@ -240,7 +240,7 @@ test("start notification opens freshly loaded tournament matches", async () => {
   assert.deepEqual(rendered, [["cup", { tab: "matches", force: true }]]);
 });
 
-test("completed rounds replace Generate next round with Close tournament", () => {
+test("completed rounds leave publishing to the completion banner", () => {
   assert.ok(actionButtonsSource, "could not find adminTournamentActionButtons in public/app.js");
   const translatedKeys = [];
   const factory = new Function(
@@ -269,9 +269,9 @@ test("completed rounds replace Generate next round with Close tournament", () =>
     rounds: [{ matches: [{ status: "completed" }] }]
   });
 
-  assert.match(markup, /data-admin-tournament-action="close-tournament"/);
+  assert.doesNotMatch(markup, /data-admin-tournament-action="close-tournament"/);
   assert.doesNotMatch(markup, /generate-next-round/);
-  assert.deepEqual(translatedKeys, ["admin.tournament.action.closeTournament", "admin.tournament.action.recalculateStandings"]);
+  assert.deepEqual(translatedKeys, ["admin.tournament.action.recalculateStandings"]);
 });
 
 test("the admin standings tab reuses the existing standings table only", () => {

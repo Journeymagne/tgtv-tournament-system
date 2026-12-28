@@ -16,7 +16,13 @@
   async function refresh(){
     const session=await KTCompanion.session();$('#account-login').hidden=!!session.user;$('#account-profile').hidden=!session.user;
     if(session.user){const {user}=await request('/api/account');$('#account-name').textContent=user.name;
-      for(const key of ['name','telegramContact','registerNickname'])$('#account-profile-form').elements[key].value=user[key]||'';}
+      const form=$('#account-profile-form');
+      form.dataset.accountId=user.id;
+      for(const key of ['name','telegramContact','registerNickname']){
+        const field=form.elements[key];
+        field.value=field.defaultValue=user[key]||'';
+      }
+    }
     $('#account-status').textContent='';
   }
   for(const button of document.querySelectorAll('[data-auth-mode]'))button.addEventListener('click',()=>{
@@ -40,7 +46,16 @@
   });
   $('#account-profile-form').addEventListener('submit',async event=>{
     event.preventDefault();const button=event.target.querySelector('button');button.disabled=true;
-    try{await request('/api/account',{method:'PATCH',body:JSON.stringify(Object.fromEntries(new FormData(event.target)))});await refresh();KTCompanion.changed();$('#account-status').textContent='Сохранено';}
+    try{
+      const form=event.target, patch={}, expectedProfile={};
+      for(const [key,value] of new FormData(form)){
+        const original=form.elements[key].defaultValue;
+        if(value!==original){patch[key]=value;expectedProfile[key]=original;}
+      }
+      if(Object.keys(patch).length)await request('/api/account',{method:'PATCH',
+        headers:{'X-KT-Account':form.dataset.accountId},body:JSON.stringify({...patch,expectedProfile})});
+      await refresh();KTCompanion.changed();$('#account-status').textContent='Сохранено';
+    }
     catch(error){$('#account-status').textContent=error.message;}finally{button.disabled=false;}
   });
   Promise.all([refresh(),request('/api/auth/email-config').then(config=>{$('#account-email-label').hidden=!config.enabled;$('#account-auth-form').elements.email.required=!!config.enabled;})])

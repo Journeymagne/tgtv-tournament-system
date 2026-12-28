@@ -187,6 +187,15 @@ async function updateMe({ client, user, body, req }) {
     catch { throw new ValidationError("Enter a valid BCP email address"); }
   }
 
+  // lockedUser holds the account row until the patch commits. Compare only
+  // fields the editor changed, so unrelated updates from another tab survive.
+  for (const key of ["name", "telegramContact", "registerNickname", "bcpEmail"]) {
+    if (Object.hasOwn(patch, key) && Object.hasOwn(body.expectedProfile || {}, key)
+        && body.expectedProfile[key] !== (user[key] || "")) {
+      throw new HttpError(409, "Profile changed. Reload before editing this field again");
+    }
+  }
+
   // Validate the password change (if any) before any write happens below,
   // so a wrong currentPassword can never leave a partially-applied patch.
   let newPasswordHash = null;

@@ -2386,7 +2386,10 @@ function wireTournamentCheckIns(root, data) {
     } catch (err) {
       window.alert(err.message);
     } finally {
-      for (const box of boxes) box.checked = member.checkedIn;
+      for (const box of boxes) {
+        box.checked = member.checkedIn;
+        box.closest("[data-participant-list]")?.dispatchEvent(new Event("attendance-updated"));
+      }
       for (const control of pending) control.disabled = false;
     }
   }
@@ -2636,6 +2639,7 @@ function renderTournamentJoinForm(data) {
     renderTeamRosterRegistration(data);
     return;
   }
+  const registrationUserId = state.me?.id;
   const telegramContact = state.me?.telegramContact || "";
   const canDefer = Date.parse(tournament.factionDeadline) > Date.now();
   const hint = canDefer ? t("tournaments.registration.tbdHint", { deadline: fmtDate(tournament.factionDeadline) })
@@ -2712,13 +2716,22 @@ function renderTournamentJoinForm(data) {
           registrationAnswers: tournamentRegistrationAnswersFromForm(form) }
       });
     } catch (err) {
-      submit.disabled = false;
-      setMessage(err.message, true);
-      return;
+      // The last seat may already be ours if the POST committed but the
+      // response was lost. Reconcile against the authenticated registration.
+      const fresh = (!err.status || err.status === 409 || err.status >= 500)
+        ? await api(`/api/tournaments/${encodeURIComponent(tournament.slug)}`, { cache: "no-store" }).catch(() => null)
+        : null;
+      if (form.isConnected === false) return;
+      const seat = fresh?.participants?.find(p => p.id === fresh.tournament?.viewer?.participantId);
+      if (!registrationUserId || fresh?.tournament?.id !== tournament.id || seat?.userId !== registrationUserId) {
+        submit.disabled = false;
+        setMessage(err.message, true);
+        return;
+      }
     }
     if (formData.has("saveContact") && telegram !== telegramContact) {
       try {
-        const profile = await api("/api/me", { method: "PATCH", body: { telegramContact: telegram } });
+        const profile = await api("/api/me", { method: "PATCH", body: { telegramContact: telegram, expectedProfile: { telegramContact } } });
         state.me = profile.user || state.me;
       } catch {
         window.alert(t("tournaments.registration.profileSaveFailed"));
@@ -2841,6 +2854,24 @@ function teamRosterMembersFromForm(form) {
   });
 }
 
+function rosterEditPatch(roster, values) {
+  const members = activeRosterMembersForUi(roster).sort((a, b) => a.slot - b.slot);
+  const expectedRoster = { name: roster.name, captainUserId: roster.captainUserId,
+    members: members.map(member => ({ id: member.id, factions: tournamentRegisteredFactions(member) })) };
+  const patch = { expectedRoster };
+  if (values.name !== undefined && values.name !== roster.name) patch.name = values.name;
+  if (values.captainUserId !== undefined && values.captainUserId !== roster.captainUserId) patch.captainUserId = values.captainUserId;
+  if (values.members && (members.length !== values.members.length || values.members.some((m, i) =>
+    m.userId !== members[i].userId || Boolean(m.proxy) !== Boolean(members[i].isProxy) ||
+    JSON.stringify(m.factions) !== JSON.stringify(expectedRoster.members[i].factions)))) patch.members = values.members;
+  if (values.memberFactions) {
+    const changed = values.memberFactions.filter(m => JSON.stringify(m.factions) !==
+      JSON.stringify(expectedRoster.members.find(entry => entry.id === m.memberId)?.factions));
+    if (changed.length) patch.memberFactions = changed;
+  }
+  return patch;
+}
+
 function teamRosterPlayersAreUnique(members) {
   const users = members.filter((member) => !member.proxy).map((member) => member.userId);
   return new Set(users).size === users.length;
@@ -2947,15 +2978,18 @@ function renderTeamRosterRegistration(data, editingRoster = null) {
       return;
     }
     try {
-      await api(editingRoster
-        ? `/api/tournaments/${tournament.id}/rosters/${editingRoster.id}`
-        : `/api/tournaments/${tournament.id}/rosters`, { method: editingRoster ? "PATCH" : "POST", body: {
-        teamId: Number(form.elements.teamId.value),
+      const values = {
         name: rosterNameFromForm(form, Boolean(editingRoster)),
-        ...(editingRoster ? {} : { registrationAnswers: tournamentRegistrationAnswersFromForm(form) }),
         captainUserId: form.elements.captainUserId.value ? Number(form.elements.captainUserId.value) : null,
         members: selected
-      } });
+      };
+      const path = `/api/tournaments/${tournament.id}/rosters`;
+      if (editingRoster) {
+        await api(`${path}/${editingRoster.id}`, { method: "PATCH", body: rosterEditPatch(editingRoster, values) });
+      } else {
+        await api(path, { method: "POST", body: { ...values, teamId: Number(form.elements.teamId.value),
+          registrationAnswers: tournamentRegistrationAnswersFromForm(form) } });
+      }
       await renderPublicTournamentRoute(tournament.slug, { force: true });
     } catch (err) {
       setMessage(err.message, true);
@@ -3412,7 +3446,9 @@ function tournamentInfoPanel(data, options = {}) {
   };
   return `
     <${wrapperTag} class="${wrapperClass}">
-      ${tournamentCompactHeaderMarkup(data, options)}
+      ${tournament.status === "completed" && ["results", "standings"].includes(activeTab)
+        ? `<details class="finished-tournament-info"><summary>${escapeHtml(tournament.name)} · ${adminLabel("О турнире", "Tournament details")}</summary>${tournamentCompactHeaderMarkup(data, options)}</details>`
+        : tournamentCompactHeaderMarkup(data, options)}
       ${tournamentInfoTabs(activeTab, data, options)}
       ${!["preview", "settings", "results"].includes(activeTab) ? `<div class="panel-header tournament-tab-heading">
         <div>
@@ -3422,6 +3458,7 @@ function tournamentInfoPanel(data, options = {}) {
       </div>` : ""}
       ${tabActions ? `<div class="row-actions tournament-admin-tab-actions${activeTab === "matches" ? " tournament-round-actions" : ""}">${tabActions}</div>` : ""}
       ${tournamentCompletionBannerMarkup(data, options)}
+      ${["results", "standings"].includes(activeTab) ? personalStandingMarkup(data, activeTab) : ""}
       ${tournamentInfoTabContent(activeTab, data, options)}
       ${canManage ? `<div class="message" data-message></div>` : ""}
     </${wrapperTag}>
@@ -3502,6 +3539,32 @@ function tournamentMatchesContent(data, options = {}) {
 function displayedStandings(data) {
   const finalResults = data.tournament?.finalResults;
   return Array.isArray(finalResults) && finalResults.length ? finalResults : data.standings || [];
+}
+
+function viewerStanding(data, individual = false) {
+  if (!state.me) return null;
+  if (individual) return data.individualStandings?.find(row => !row.isProxy && row.userId === state.me.id);
+  const tournament = data.tournament;
+  const rows = displayedStandings(data);
+  if (tournament.participantMode === "team") {
+    const roster = data.rosters?.find(r => r.status !== "withdrawn" &&
+      activeRosterMembersForUi(r).some(m => m.userId === state.me.id));
+    return roster && rows.find(r => (r.rosterId ?? r.roster?.id) === roster.id);
+  }
+  const id = tournament.viewer?.participantId || data.participants?.find(p => p.userId === state.me.id)?.id;
+  return id && rows.find(r => r.participantId === id);
+}
+
+function personalStandingMarkup(data, tab) {
+  const individual = tab === "standings" && data.tournament.participantMode === "team" &&
+    state.teamTournamentStandingsTabs?.[data.tournament.id] === "individual";
+  const row = viewerStanding(data, individual);
+  if (!row?.rank) return "";
+  return `<dl class="kt-metric-strip personal-standing">
+    ${metricCard(adminLabel("Ваше место", "Your rank"), row.rank)}
+    ${metricCard(t("tournaments.standings.column.tp"), row.teamTournamentPoints ?? row.matchPoints ?? 0)}
+    ${metricCard(t("results.wdl"), [row.wins, row.draws, row.losses].map(n => n ?? 0).join(" / "))}
+  </dl>`;
 }
 
 function publicStandingsTable(data) {
@@ -4925,6 +4988,8 @@ async function logout() {
 function renderPlay(live = false) {
   const content = document.querySelector("[data-content]");
   const teamPairings = state.teamPairings || [];
+  const pairingFirst = teamPairings.some(p => p.isCaptain && p.phase !== "in_progress");
+  const captainPanel = `<div data-captain-pairings>${teamPairingsPanelMarkup(teamPairings)}</div>`;
   const incoming = state.challenges.filter((item) => item.status === "pending" && item.toUserId === state.me?.id);
   const outgoing = state.challenges.filter((item) => item.status === "pending" && item.fromUserId === state.me?.id);
   const current = KTMatchRules.currentTournamentMatch(state.games, state.me?.id);
@@ -4933,7 +4998,9 @@ function renderPlay(live = false) {
   const completedGames = state.games.filter(game => game.status === "completed" && !game.resultChange).slice(0, 8);
 
   setLiveContent(content, `
+    ${pairingFirst ? captainPanel : ""}
     ${current ? currentMatchMarkup(current, state.games.find(game => game.id === current.gameId)) : ""}
+    ${pairingFirst ? "" : captainPanel}
     <section class="card panel" data-live-key="play-search" data-live-view="play" data-live-preserve>
       <div class="panel-header">
         <div>
@@ -4949,8 +5016,6 @@ function renderPlay(live = false) {
       </div>
       <div class="list search-results" data-search-results style="margin-top:14px"></div>
     </section>
-
-    <div data-captain-pairings>${teamPairingsPanelMarkup(teamPairings)}</div>
 
     ${changes.length ? `<section class="card panel">
       <div class="panel-header"><h2>${t("games.change.title")}</h2></div>
@@ -6492,22 +6557,27 @@ function wireProfileSettings() {
   nameForm?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = new FormData(nameForm);
-    await updateProfile({ name: form.get("name") }, t("profile.settings.nicknameUpdated"));
+    await updateProfile({ name: form.get("name"), expectedProfile: { name: nameForm.elements.name.defaultValue } }, t("profile.settings.nicknameUpdated"));
   });
 
   contactForm?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = new FormData(contactForm);
-    await updateProfile({
-      registerNickname: form.get("registerNickname"),
-      telegramContact: form.get("telegramContact")
-    }, t("profile.settings.contactsUpdated"));
+    const patch = {}, expectedProfile = {};
+    for (const key of ["registerNickname", "telegramContact"]) {
+      const original = contactForm.elements[key].defaultValue;
+      if (form.get(key) !== original) {
+        patch[key] = form.get(key);
+        expectedProfile[key] = original;
+      }
+    }
+    await updateProfile({ ...patch, expectedProfile }, t("profile.settings.contactsUpdated"));
   });
 
   bcpForm?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = new FormData(bcpForm);
-    await updateProfile({ bcpEmail: form.get("bcpEmail") }, t("profile.settings.bcpEmailUpdated"));
+    await updateProfile({ bcpEmail: form.get("bcpEmail"), expectedProfile: { bcpEmail: bcpForm.elements.bcpEmail.defaultValue } }, t("profile.settings.bcpEmailUpdated"));
   });
 
   passwordForm?.addEventListener("submit", async (event) => {
@@ -8133,10 +8203,11 @@ function challengeChangePanel(game) {
     </section>`;
 }
 
-async function submitChallengeChange(game, action, result = {}) {
+async function submitChallengeChange(game, action, result = {}, onSaved) {
   try {
     await api(`/api/games/${game.id}/result-change`, { method: "POST",
       body: { ...result, action, expectedResultRevision: game.resultRevision } });
+    onSaved?.();
     await refresh();
     if (action === "approve") {
       await loadTop();
@@ -8518,6 +8589,95 @@ function attachApprovedOpsMatch(form, game, refresh, allowManualResult = false) 
     read: () => api(path), write: body => api(path, { method: "POST", body }) });
 }
 
+// Keep a tab's unsent score through history navigation and reloads. Never
+// replay it over a newer score, a different line-up or a different account.
+function wireScoreDraft(form, game, scope, revision) {
+  const key = `kt-score:${state.me.id}:${scope}`;
+  const context = JSON.stringify([revision, game.players.map(p => p.id), opsForGame(game).id]);
+  const clear = () => { try { sessionStorage.removeItem(key); } catch {} };
+  const fields = Array.from(form.querySelectorAll("input[name], select[name], [data-tiebreaker-enabled]"))
+    .filter(field => !field.disabled && (field.matches("[data-tiebreaker-enabled]") ||
+      /^(?:(?:faction|tac-op|crit|kill|tac|primary|apl)--?\d+|rollOffWinnerId|killzone|killzoneLayout|critOp)$/.test(field.name)));
+  const snapshot = () => Object.fromEntries(fields.filter(el => el.type !== "radio" || el.checked)
+    .map(el => [el.name || "tiebreakers", el.type === "checkbox" ? el.checked : el.value]));
+  const original = snapshot();
+  let draft;
+  try { draft = JSON.parse(sessionStorage.getItem(key)); } catch {}
+  if (draft?.context === context && draft.values && Date.now() - draft.time < 86400000) {
+    for (const field of fields) {
+      const name = field.name || "tiebreakers";
+      const value = draft.values[name];
+      if (value === undefined || draft.original?.[name] !== original[name]) continue;
+      if (name === "killzoneLayout" && draft.original?.killzone !== original.killzone) continue;
+      if (field.type === "radio") field.checked = field.value === value;
+      else if (field.type === "checkbox") field.checked = value === true;
+      else if (field.tagName === "SELECT") {
+        if (field.name === "killzoneLayout") {
+          window.TGTVBindMapLayoutControls?.(form.elements.killzone, field);
+        }
+        if (![...field.options].some(opt => opt.value === value)) continue;
+        field.value = value;
+        // A newly mounted team-picker will read this value in connectedCallback.
+        if (field.hasAttribute("data-user-search")) syncUserSelect(field, true);
+      } else field.value = value;
+    }
+    for (const field of fields) {
+      if (field.type === "number") field.dispatchEvent(new Event("input"));
+      if (field.name === "killzoneLayout") field.dispatchEvent(new Event("change"));
+    }
+    const note = document.createElement("p");
+    note.className = "field-help";
+    note.textContent = t("games.result.draftRestored");
+    form.prepend(note);
+  } else clear();
+  const save = () => {
+    const values = Object.fromEntries(Object.entries(snapshot()).filter(([name, value]) => original[name] !== value));
+    if (!Object.keys(values).length) return clear();
+    try { sessionStorage.setItem(key, JSON.stringify({ context, time: Date.now(), values, original })); } catch {}
+  };
+  form.addEventListener("input", save);
+  form.addEventListener("change", save);
+  return clear;
+}
+
+// On touch screens each operation takes a single tap. Keep one source of
+// truth for validation, scoring, accessible keyboard input and form payloads.
+function wireScoreChoices(form) {
+  for (const input of form.querySelectorAll("[data-score-input]")) {
+    const group = document.createElement("div");
+    group.className = "score-choices";
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", input.labels[0].textContent);
+    for (let value = 0; value <= 6; value++) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = String(value);
+      button.addEventListener("click", () => {
+        input.value = button.textContent;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      group.append(button);
+    }
+    const sync = () => {
+      for (const button of group.children) button.setAttribute("aria-pressed", String(button.textContent === input.value));
+    };
+    input.addEventListener("input", sync);
+    input.addEventListener("change", sync);
+    sync();
+    input.closest("score-stepper").after(group);
+  }
+}
+
+function resultSubmitLabel(game) {
+  const needsReview = game.status === "pending_confirmation" || game.tournament?.requireResultConfirmation;
+  if (game.sourceType === "team_match_game") {
+    const permissions = teamGameResultPermissions(game);
+    if (game.status !== "pending_confirmation" && (permissions.canFinalizeAsCaptain ||
+      (!permissions.submitsAsCaptain && (game.venueMode || game.tournament?.venueMode) === "irl"))) return t("games.result.submitAction");
+  }
+  return t(needsReview || game.sourceType === "challenge" ? "games.result.sendForReview" : "games.result.submitAction");
+}
+
 function focusScorePage(container) {
   const heading = container.querySelector("h2");
   if (heading) {
@@ -8572,7 +8732,7 @@ function renderResultForm(gameId, options = {}) {
           ${game.players.map((player) => scoreCard(player, existingResult?.scores?.[player.id], pack, manualTournamentResult)).join("")}
         </div>
         <section class="killzone-panel">
-          <h3>${t("games.result.missionTitle")}</h3>
+          <h3>${t("games.result.missionTitle")}${missionLocked ? "" : " · " + t("games.result.optional")}</h3>
           <div class="killzone-grid">
             <div class="field">
               <label for="result-killzone">${t("games.result.killzoneLabel")}</label>
@@ -8633,7 +8793,8 @@ function renderResultForm(gameId, options = {}) {
           ` : `<p class="muted">${t("teams.results.noTiebreakers")}</p>`}
           <div class="tiebreaker-live" data-result-preview></div>
         </section>
-        <button class="primary-button" type="submit">${correction ? t("games.change.send") : adminEdit ? t("games.result.saveAction") : t("games.result.submitAction")}</button>
+        <div class="score-summary" data-live-score role="status"></div>
+        <button class="primary-button" type="submit">${correction ? t("games.change.send") : adminEdit ? t("games.result.saveAction") : resultSubmitLabel(game)}</button>
       </form>
       <div class="message" data-message></div>
     </section>
@@ -8656,16 +8817,19 @@ function renderResultForm(gameId, options = {}) {
   wireComboFields();
   focusScorePage(content);
   const resultForm = document.querySelector("[data-result-form]");
+  const clearDraft = wireScoreDraft(resultForm, game, `game:${game.id}:${adminEdit ? "edit" : correction ? "correct" : "score"}`, game.resultRevision);
+  wireScoreChoices(resultForm);
   attachApprovedOpsMatch(resultForm, game, refreshResultPreview, manualTournamentResult);
   wireLeaderboardProfiles();
   const saveResult = async (result, asManager = adminEdit) => {
-    if (correction) return submitChallengeChange(game, "correct", result);
+    if (correction) return submitChallengeChange(game, "correct", result, clearDraft);
     try {
       const path = asManager ? `/api/admin/games/${game.id}/result` : `/api/games/${game.id}/result`;
       const submitted = await api(path, { method: "POST", body: {
         ...result,
-        ...(asManager ? { expectedResultRevision: game.resultRevision } : {})
+        expectedResultRevision: game.resultRevision
       } });
+      clearDraft();
       if (!asManager) {
         window.alert(gameResultSubmissionMessage(submitted.game));
       }
@@ -8877,7 +9041,7 @@ function renderTournamentResultForm(data, match, options = {}) {
           ${game.players.map((player) => scoreCard(player, tournamentScoreForPlayer(existingResult, player), pack, admin)).join("")}
         </div>
         <section class="killzone-panel">
-          <h3>${t("games.result.missionTitle")}</h3>
+          <h3>${t("games.result.missionTitle")} · ${t("games.result.optional")}</h3>
           <div class="killzone-grid">
             <div class="field">
               <label for="result-killzone">${t("games.result.killzoneLabel")}</label>
@@ -8937,7 +9101,8 @@ function renderTournamentResultForm(data, match, options = {}) {
           </div>
           <div class="tiebreaker-live" data-result-preview></div>
         </section>
-        <button class="primary-button" type="submit">${admin ? t("tournaments.result.completeMatch") : t("games.result.submitAction")}</button>
+        <div class="score-summary" data-live-score role="status"></div>
+        <button class="primary-button" type="submit">${admin ? t("tournaments.result.completeMatch") : resultSubmitLabel(game)}</button>
       </form>
       <div class="message" data-message></div>
     </section>
@@ -8958,6 +9123,8 @@ function renderTournamentResultForm(data, match, options = {}) {
   document.querySelector("[data-tiebreaker-enabled]").addEventListener("change", refreshResultPreview);
   wireComboFields();
   const resultForm = document.querySelector("[data-tournament-result-form]");
+  const clearDraft = wireScoreDraft(resultForm, game, `match:${tournament.id}:${match.id}:${admin}`, match.resultRevision);
+  wireScoreChoices(resultForm);
   attachApprovedOpsMatch(resultForm, { ...game, id: match.gameId, tournament, mission: match.mission }, refreshResultPreview, admin);
   wireLeaderboardProfiles();
   const saveResult = async (result, asManager = admin) => {
@@ -8968,6 +9135,7 @@ function renderTournamentResultForm(data, match, options = {}) {
       const saved = await api(path, { method: "POST", body: {
         ...result, expectedGameId: match.gameId, expectedMatchRevision: match.resultRevision
       } });
+      clearDraft();
       const pending = findTournamentMatch(saved, match.id)?.status === "pending_confirmation";
       window.alert(t(pending ? "message.games.resultSubmittedPending" : "message.games.matchResultSaved"));
       await refresh();
@@ -9205,7 +9373,7 @@ function scoreCard(player, score = {}, pack, manualTournamentResult = false) {
         ${factionPicker(t("games.filter.teamLabel"), `faction-${player.id}`, player.factions?.length ? player.factions : killTeamOptions,
           player.factions?.length ? (player.factions.includes(score.faction) ? score.faction : player.factions[0]) : score.faction || player.faction,
           t("tournaments.score.searchKillTeam"))}
-        ${comboField(t("op.tac"), `tac-op-${player.id}`, "tacOp", score.tacOp, t("tournaments.score.searchTacOp"), { items: pack.tacOpOptions, valueMode: "label", optional: manualTournamentResult && pack.id === "approved-ops-2026" })}
+        ${comboField(t("op.tac") + " · " + t(manualTournamentResult && pack.id === "approved-ops-2026" ? "games.result.optional" : "games.result.required"), `tac-op-${player.id}`, "tacOp", score.tacOp, t("tournaments.score.searchTacOp"), { items: pack.tacOpOptions, valueMode: "label", optional: manualTournamentResult && pack.id === "approved-ops-2026" })}
       </div>
       <div class="score-fields">
         ${["crit", "tac", "kill"].map((op) => `
@@ -9645,8 +9813,11 @@ function updateResultPreview(game) {
     return;
   }
 
+  const summary = el.closest("form").querySelector("[data-live-score]");
+  const [left, right] = game.players;
+  summary.innerHTML = `<span>${escapeHtml(left.name)}</span><strong>${scoreFromForm(left.id).total} : ${scoreFromForm(right.id).total}</strong><span>${escapeHtml(right.name)}</span>`;
   el.innerHTML = `
-    <div class="preview-summary">${escapeHtml(preview.headline)}</div>
+    <div class="preview-summary">${preview.steps.length ? escapeHtml(preview.headline) : ""}</div>
     ${preview.steps.length ? `
       <div class="preview-steps">
         ${preview.steps.map((step) => `
@@ -10528,7 +10699,7 @@ function openRosterNameEditor(data) {
     submit.disabled = true;
     message.hidden = true;
     try {
-      await api(`/api/tournaments/${tournament.id}/rosters/${roster.id}`, { method: "PATCH", body: { name: form.elements.name.value.trim() } });
+      await api(`/api/tournaments/${tournament.id}/rosters/${roster.id}`, { method: "PATCH", body: { name: form.elements.name.value.trim(), expectedRoster: { name: roster.name } } });
       if (state.publicTournamentDetail?.tournament?.id === tournament.id) state.publicTournamentDetail = null;
       if (state.teamProfile?.team?.id === roster.teamId) state.teamProfile = null;
       close();
@@ -10630,10 +10801,10 @@ function openTeamRosterDetailsEditor(data, roster, options = {}) {
     submit.disabled = true;
     message.hidden = true;
     try {
-      await api(`/api/tournaments/${data.tournament.id}/rosters/${roster.id}`, { method: "PATCH", body: {
+      await api(`/api/tournaments/${data.tournament.id}/rosters/${roster.id}`, { method: "PATCH", body: rosterEditPatch(roster, {
         ...(canAppoint && form.elements.captainUserId.value ? { captainUserId: Number(form.elements.captainUserId.value) } : {}),
         memberFactions: members.map(member => ({ memberId: member.id, factions: factionsFromForm(form, `roster-details-faction-${member.id}`) }))
-      } });
+      }) });
       if (state.publicTournamentDetail?.tournament?.id === data.tournament.id) state.publicTournamentDetail = null;
       if (state.teamProfile?.team?.id === roster.teamId) state.teamProfile = null;
       close();
@@ -11508,7 +11679,7 @@ async function fetchLiveRefresh(target) {
 
 document.addEventListener("input", event => {
   const form = event.target.closest?.("form, .tournament-participant-admin");
-  if (event.target.matches?.("[data-registration-paid], [data-check-in-entry]")) return;
+  if (event.target.matches?.("[data-registration-paid], [data-check-in-entry], [data-participant-search], [data-attendance-filter]")) return;
   if (form && (state.view === "tournaments" || tournamentSlugFromLocation())) form.dataset.liveDirty = "1";
 }, true);
 
@@ -11798,7 +11969,10 @@ function wireTournamentDataTables(data) {
   const enhance = (selector, key, options) => document.querySelectorAll(selector).forEach(table => {
     const id = `${data.tournament.id}:${key}`;
     scopeAdministrationLinks(table);
-    TGTVTournamentTables.enhance(table, { t, key, view: views[id] ||= {},
+    const individual = key === "teamIndividualStandings";
+    const mine = individual || key === "individualStandings" || key === "teamStandings" ? viewerStanding(data, individual) : null;
+    const viewerIndex = mine ? (individual ? data.individualStandings : displayedStandings(data)).indexOf(mine) : -1;
+    TGTVTournamentTables.enhance(table, { t, key, viewerIndex, view: views[id] ||= {},
       onChange: rememberNavigationContext, ...options,
       factionLabel: team => KTCustomKillTeams.display(team),
       factions: options.factions?.map(team => KTCustomKillTeams.parse(team) ? team : canonicalKillTeamName(team)).filter(Boolean) });

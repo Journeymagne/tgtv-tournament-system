@@ -692,9 +692,7 @@ function adminTournamentActionButtons(data, tab) {
       buttons.push(`<button class="danger-button" data-admin-tournament-action="rollback-latest-round" ${rollbackState.canRollback ? "" : "disabled"}>${t("admin.tournament.action.rollbackLatestRound")}</button>`);
       if (!rollbackState.canRollback) buttons.push(`<span class="field-help">${t("admin.round.resultsLocked")}</span>`);
     }
-    if (tournamentFinalStandingsReady(data) && canFinishTournamentUi(data)) {
-      buttons.push(`<button class="primary-button" data-admin-tournament-action="close-tournament">${t("admin.tournament.action.closeTournament")}</button>`);
-    } else {
+    if (!tournamentFinalStandingsReady(data)) {
       const nextRoundState = nextRoundActionState(data);
       if (nextRoundState.canGenerate) {
         const label = tournament.roundDraft ? t("admin.round.resumeDraft") : (data.rounds || []).length ? t("admin.tournament.action.generateNext") : t("admin.tournament.action.generateFirst");
@@ -1256,7 +1254,15 @@ function adminTournamentParticipantsContent(data) {
       </details>
       <div class="message" data-participant-add-feedback role="status" hidden></div>`}
       ${showCheckIn ? `<div class="participant-check-in-count" role="status" data-check-in-count>${tournamentCheckInCount(checkIns)}</div>` : ""}
-      ${rows.length ? `<div class="participant-list ${canSeed ? "can-seed" : ""} ${showCheckIn ? "with-check-in" : ""}">
+      ${rows.length ? `<div class="field participant-filters">
+        <input type="search" data-participant-search autocomplete="off" aria-label="${t("admin.players.searchRoster")}" placeholder="${t("admin.players.searchRoster")}">
+        ${showCheckIn ? `<select data-attendance-filter aria-label="${t("admin.tournament.field.checkIn")}">
+          <option value="">${t("admin.players.allAttendance")}</option>
+          <option value="present">${t("admin.players.present")}</option>
+          <option value="absent">${t("admin.players.absent")}</option>
+        </select>` : ""}
+      </div><div class="empty" data-participant-no-results hidden>${t("tournaments.table.noResults")}</div>
+      <div class="participant-list ${canSeed ? "can-seed" : ""} ${showCheckIn ? "with-check-in" : ""}">
         <div class="participant-line participant-head" aria-hidden="true">
           <span class="participant-seeding">${t("admin.players.seed")}</span><span class="participant-number">№</span>
           <span>${t("admin.players.player")}</span>
@@ -1715,11 +1721,11 @@ async function openAdminTeamRosterEditor(data, roster) {
       return;
     }
     try {
-      await api(`/api/tournaments/${data.tournament.id}/rosters/${roster.id}`, { method: "PATCH", body: {
-        name: form.elements.name.value,
+      await api(`/api/tournaments/${data.tournament.id}/rosters/${roster.id}`, { method: "PATCH", body: rosterEditPatch(roster, {
+        name: form.elements.name.value.trim(),
         captainUserId: form.elements.captainUserId.value ? Number(form.elements.captainUserId.value) : null,
         members: selected
-      } });
+      }) });
       close();
       await refreshTeamTournamentUi(data, { admin: true });
     } catch (err) { setMessage(err.message, true); }
@@ -2371,6 +2377,7 @@ function openParticipantMenu(trigger, data) {
 }
 
 function wireTournamentParticipantAdminControls(data) {
+  wireParticipantFilters();
   wireRemoteAccountCombos(document.querySelector("[data-admin-tournament-add-participant]"), data.participants);
   document.querySelectorAll("[data-participant-menu]").forEach(button => {
     onLive(button, "click", () => openParticipantMenu(button, data));
@@ -2466,6 +2473,29 @@ function wireAdminTournamentActions(root) {
       }
     });
   });
+}
+
+function wireParticipantFilters() {
+  const list = document.querySelector("[data-participant-list]");
+  const search = list?.querySelector("[data-participant-search]");
+  if (!search) return;
+  const attendance = list.querySelector("[data-attendance-filter]");
+  const filter = () => {
+    const needle = search.value.trim().toLocaleLowerCase();
+    let count = 0;
+    for (const row of list.querySelectorAll(".participant-admin-row")) {
+      const box = row.querySelector("[data-check-in-entry]");
+      const present = box ? (box.checked ? "present" : "absent") : "";
+      const text = row.querySelector(".participant-name").textContent + " " + row.querySelector(".participant-team").textContent;
+      row.hidden = (attendance?.value && attendance.value !== present) || !text.toLocaleLowerCase().includes(needle);
+      if (!row.hidden) count++;
+    }
+    list.querySelector("[data-participant-no-results]").hidden = count > 0;
+  };
+  onLive(search, "input", filter);
+  if (attendance) onLive(attendance, "change", filter);
+  onLive(list, "attendance-updated", filter);
+  filter();
 }
 
 function wireAdminTournamentControls(options = {}) {
@@ -2999,6 +3029,7 @@ async function runAdminTournamentAction(action) {
           return;
         }
         state.tournamentInfoTab = "results";
+        if (isCurrentPublicTournamentRoute(tournament.slug)) pushAppLocation(tournamentPublicPath(tournament.slug), { replace: true });
         await loadTournamentAdmin();
         renderTournaments();
       } finally {

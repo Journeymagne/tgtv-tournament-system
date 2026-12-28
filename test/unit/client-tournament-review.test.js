@@ -96,9 +96,9 @@ test("individual registration saves the profile only after joining and only with
   }
   const join = { method: "POST", path: "/api/tournaments/5/join",
     body: { registrationContact: "@private", factions: ["Kasrkin"], registrationAnswers: {} } };
-  const patch = { method: "PATCH", path: "/api/me", body: { telegramContact: "@private" } };
+  const patch = { method: "PATCH", path: "/api/me", body: { telegramContact: "@private", expectedProfile: { telegramContact: "@public" } } };
   assert.deepEqual(await register(false), { calls: [join], messages: ["refresh"], contact: "@public", disabled: true });
-  assert.deepEqual(await register(true, "POST"), { calls: [join], messages: ["failed"], contact: "@public", disabled: false });
+  assert.deepEqual(await register(true, "POST"), { calls: [join, { path: "/api/tournaments/cup", method: undefined, body: undefined }], messages: ["failed"], contact: "@public", disabled: false });
   assert.deepEqual(await register(true), { calls: [join, patch], messages: ["refresh"], contact: "@private", disabled: true });
   assert.deepEqual(await register(true, "PATCH"), { calls: [join, patch],
     messages: ["tournaments.registration.profileSaveFailed", "refresh"], contact: "@public", disabled: true });
@@ -291,4 +291,46 @@ test("admin match buttons match what the server accepts", () => {
   const own = adminMatchRenderer({ me: { id: 4 } })(pending, data());
   assert.doesNotMatch(own, /data-admin-tournament-match-review/);
   assert.match(own, result);
+});
+
+test("score drafts restore only local changes for the same account, game and revision", () => {
+  const cache = new Map(), state = { me: { id: 7 } };
+  const storage = { getItem: k => cache.get(k), setItem: (k, v) => cache.set(k, v), removeItem: k => cache.delete(k) };
+  const wire = new Function("state", "sessionStorage", "opsForGame", "document", "t",
+    sourceOf("wireScoreDraft") + ";return wireScoreDraft;")(state, storage, () => ({id:"ops"}), {createElement:()=>({})}, String);
+  function open(scope = "game:1", revision = "r1", mission = "A") {
+    const event = {}, field = (name, value) => ({ name, value, matches: () => false });
+    const points = field("crit-7", "0"), critOp = field("critOp", mission);
+    const form = { querySelectorAll: () => [points, critOp], prepend() {}, addEventListener: (k, fn) => event[k] = fn };
+    const saved = wire(form, { players: [{id:7},{id:8}] }, scope, revision);
+    return { points, critOp, event, saved };
+  }
+  const first = open();
+  first.points.value = "4";
+  first.event.input();
+  assert.equal(open("game:2").points.value, "0");
+  state.me.id = 8;
+  assert.equal(open().points.value, "0");
+  state.me.id = 7;
+  const restored = open("game:1", "r1", "B");
+  assert.equal(restored.points.value, "4");
+  assert.equal(restored.critOp.value, "B");
+  assert.equal(open("game:1", "r2").points.value, "0");
+  first.event.change();
+  restored.saved();
+  assert.equal(cache.size, 0);
+});
+
+test("a captain rename leaves player slots untouched, team and personal positions stay separate", () => {
+  const run = new Function("state", ["activeRosterMembersForUi","tournamentRegisteredFactions","rosterEditPatch",
+    "displayedStandings","viewerStanding"].map(sourceOf).join("\n") + ";return {rosterEditPatch,viewerStanding};")({me:{id:7}});
+  const roster = {id:1,name:"Old",captainUserId:7,members:[{id:10,userId:7,slot:1,factions:["Kasrkin"]}]};
+  const patch = run.rosterEditPatch(roster, {name:"New",captainUserId:7,members:[{userId:7,factions:["Kasrkin"]}]});
+  assert.equal(patch.name,"New");
+  assert.equal(patch.members,undefined);
+  assert.equal(patch.captainUserId,undefined);
+  const data = {tournament:{participantMode:"team"},rosters:[roster],standings:[{rosterId:1,rank:1}],
+    individualStandings:[{userId:7,rank:8}]};
+  assert.equal(run.viewerStanding(data).rank,1);
+  assert.equal(run.viewerStanding(data,true).rank,8);
 });

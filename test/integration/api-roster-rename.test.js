@@ -262,3 +262,16 @@ test("migration clears captains who left their team and preserves completed and 
     assert.equal(row.captain_user_id, status === "in_progress" ? null : players[0].id);
   }
 });
+
+test("renaming keeps a newer faction but stale member edits conflict", async () => {
+  const first = (await profile(leader)).roster;
+  const expectedRoster = { name: first.name, members: first.members.map(m => ({ id: m.id, factions: m.factions })) };
+  const memberId = first.members[0].id;
+  await expect(admin.http.patch(url(), { expectedRoster, memberFactions: [{ memberId, factions: ["Kasrkin"] }] }));
+  await expect(leader.http.patch(url(), { expectedRoster, name: "New roster" }));
+  await expect(leader.http.patch(url(), { expectedRoster, members: first.members.map(m => ({ userId: m.userId, factions: m.factions })) }), 409);
+  await expect(leader.http.patch(url(), { expectedRoster, name: "Stale" }), 409);
+  const fresh = (await profile(leader)).roster;
+  assert.equal(fresh.name, "New roster");
+  assert.deepEqual(fresh.members.find(m => m.id === memberId).factions, ["Kasrkin"]);
+});

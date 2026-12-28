@@ -355,3 +355,21 @@ test('inline linking has approved Russian labels and natural English translation
     assert.equal(i18n.text(ru, 'en'), en);
   }
 });
+
+test('a captain task has priority over membership in another pairing', async () => {
+  const data = summary();
+  data.teamPairings = [{ ...pairing, id: 5, tournament: cup, isCaptain: false }, { ...pairing, isCaptain: true }];
+  const h = appHarness(launch(data, teamDetail));
+  await settleApp();
+  assert.equal(h.location.search, '?tournament=teams-live');
+  assert.match(h.element('content').innerHTML, /Roll a D6/);
+});
+
+test('a challenge remains accessible after a previously selected tournament disappears', async () => {
+  const game = { id: 14, sourceType: 'challenge', players: [{ id: 42, name: 'Gamma' }], status: 'open', resultPermissions: {} };
+  const data = { ...summary(), tournaments: [cup], teamPairings: [] };
+  const h = appHarness([...launch(data, { game }), response({}, 404), response({ game }), response({ tournament: cup })],
+    'https://example.test/miniapp/?tournament=gone#match/14');
+  await settleApp();
+  assert.match(h.element('content').innerHTML, /Gamma/);
+});

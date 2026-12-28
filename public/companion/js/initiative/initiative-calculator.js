@@ -225,7 +225,7 @@ function runSimulation() {
   try {
     if (!validateExclusiveCards()) return;
 
-    const count = Math.max(1, Math.min(250000, Number(document.getElementById("simCount").value) || 10000));
+    const count = Math.max(1, Math.min(250000, Math.round(Number(document.getElementById("simCount").value) || 10000)));
     document.getElementById("simCount").value = count;
     const result = simulate(count);
     latestLog = result.log;
