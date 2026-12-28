@@ -36,10 +36,23 @@ async function replace(client, id, sent) {
       sent_at = NOW(), expires_at = NOW() + INTERVAL '${LIFETIME}'
     WHERE id = $1 RETURNING ${FIELDS}`, [id, ...values(sent)])).rows[0];
 }
-async function finish(client, id, { redId, blueId, result, gameId, tournament }) {
-  return (await client.query(`UPDATE tournaments.table_games SET status = 'confirmed', red_user_id = $2, blue_user_id = $3, red_key = $2, blue_key = $3,
+async function finish(client, id, { redId, blueId, redKey, blueKey, result, gameId, tournament }) {
+  return (await client.query(`UPDATE tournaments.table_games SET status = 'confirmed', red_user_id = $2, blue_user_id = $3, red_key = $7, blue_key = $8,
       result = $4::JSONB, game_id = $5, tournament = $6, saved_at = NOW()
-    WHERE id = $1 RETURNING ${FIELDS}`, [id, redId, blueId, JSON.stringify(result), gameId, tournament])).rows[0];
+    WHERE id = $1 RETURNING ${FIELDS}`, [id, redId, blueId, JSON.stringify(result), gameId, tournament, redKey, blueKey])).rows[0];
+}
+// Games saved without this Steam profile's account get it when the profile is
+// linked within the week. The day to take a game back starts again, because this
+// player sees it for the first time. A negative key marks a side saved without an
+// account, so games of a deleted account are never handed over.
+async function join(client, steamId, userId) {
+  return (await client.query(`UPDATE tournaments.table_games SET revision = revision + 1, saved_at = NOW(),
+      red_user_id = CASE WHEN red_steam_id = $1 THEN $2 ELSE red_user_id END,
+      blue_user_id = CASE WHEN blue_steam_id = $1 THEN $2 ELSE blue_user_id END
+    WHERE status = 'confirmed' AND expires_at > NOW()
+      AND (red_steam_id = $1 AND red_user_id IS NULL AND red_key < 0 AND blue_user_id IS DISTINCT FROM $2
+        OR blue_steam_id = $1 AND blue_user_id IS NULL AND blue_key < 0 AND red_user_id IS DISTINCT FROM $2)
+    RETURNING ${FIELDS}`, [steamId, userId])).rows;
 }
 async function reject(client, id) {
   await client.query("UPDATE tournaments.table_games SET status = 'rejected' WHERE id = $1", [id]);
@@ -92,4 +105,4 @@ async function removeLink(client, userId) {
   await client.query("DELETE FROM tournaments.steam_links WHERE user_id = $1", [userId]);
   await client.query("DELETE FROM tournaments.steam_link_codes WHERE user_id = $1", [userId]);
 }
-module.exports = { saveCode, useCode, saveLink, removeLink, link, linkedUsers, findByKey, lock, pendingCount, insert, replace, finish, reject, undoableFor, openMatches, pendingFor };
+module.exports = { saveCode, useCode, saveLink, removeLink, link, linkedUsers, findByKey, lock, pendingCount, insert, replace, finish, join, reject, undoableFor, openMatches, pendingFor };

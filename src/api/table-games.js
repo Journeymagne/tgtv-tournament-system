@@ -36,14 +36,21 @@ async function saveRated(client, row, result, redId, blueId) {
   return (await games.finalizeResult(client, pending, blueId)).id;
 }
 
-// Both players agreed at the table, so nothing else has to be confirmed.
+// Ratings and tournaments need both accounts. Any other game needs only one, and
+// the side without an account is named by a key that no account has.
+const MISSING_KEY = { red: -1, blue: -2 };
+const canSave = (linked, needsBoth) => linked.size >= (needsBoth ? 2 : 1);
+const rowNeedsBoth = row => row.rated || Boolean(row.payload.match);
+
+// Whatever had to be agreed was agreed at the table, so nothing is confirmed here.
 async function save(client, row, linked) {
-  const redId = linked.get(row.red_steam_id), blueId = linked.get(row.blue_steam_id), tournament = Boolean(row.payload.match);
-  let result = domain.tableResult(row.payload, redId, blueId), gameId = null;
+  const redId = linked.get(row.red_steam_id) || null, blueId = linked.get(row.blue_steam_id) || null, tournament = Boolean(row.payload.match);
+  const redKey = redId || MISSING_KEY.red, blueKey = blueId || MISSING_KEY.blue;
+  let result = domain.tableResult(row.payload, redKey, blueKey), gameId = null;
   if (tournament) ({ gameId, result } = await saveMatch(client, row.payload, redId, blueId));
   else if (row.rated) gameId = await saveRated(client, row, result, redId, blueId);
-  const saved = await store.finish(client, row.id, { redId, blueId, result, gameId, tournament });
-  for (const userId of [redId, blueId]) await notify(client, saved, userId, "saved");
+  const saved = await store.finish(client, row.id, { redId, blueId, redKey, blueKey, result, gameId, tournament });
+  for (const userId of [redId, blueId]) if (userId) await notify(client, saved, userId, "saved");
   return saved;
 }
 
@@ -79,8 +86,9 @@ async function check({ client, req, body }) {
       problem: shown.problem || (complete ? null : "score") } : null });
 }
 
-// The table has no account. It sends a game only after both seated players
-// agreed to it, and either of them can take the saved game back for a day.
+// The table has no account. It sends a rated or tournament game after both seated
+// players agreed to it and any other game when one of them did. Either player can
+// take the saved game back for a day.
 async function receive({ client, req, body }) {
   const key = domain.tableKey(body.key), sent = domain.tablePayload(body), steamIds = steamIdsOf(sent);
   await spendRate(client, "tableGame", clientKey(req, TRUST_PROXY) || "unknown", "Too many games were sent. Try again later.");
@@ -97,7 +105,7 @@ async function receive({ client, req, body }) {
     if (!row.undoable) throw new HttpError(409, "This game was saved more than a day ago. Reset the scoreboard to start a new one.");
     await undo(client, row);
   }
-  const linked = await store.linkedUsers(client, steamIds), ready = steamIds.every(id => linked.has(id));
+  const linked = await store.linkedUsers(client, steamIds), ready = canSave(linked, sent.rated || Boolean(sent.game.match));
   if (sent.game.match && !ready) throw new HttpError(409, "Both players must link Steam before a result can go to a tournament.");
   if (!row) {
     for (const id of steamIds) {
@@ -120,7 +128,7 @@ function view(row, steamId) {
     own: player(color), other: player(other), opponent: { name: row.opponent_account || row[other + "_name"] }
   };
 }
-// `waiting`: games that need the opponent's Steam link. `undoable`: saved games
+// `waiting`: rated games that need the opponent's Steam link. `undoable`: saved games
 // the player can still take back, by their id in the game history.
 async function list({ client, user }) {
   const link = await store.link(client, user.id);
@@ -163,14 +171,16 @@ async function unlink({ client, user }) {
   await store.removeLink(client, user.id);
   return noStore({ link: null });
 }
-// Games that waited for this profile are saved as soon as both sides are linked.
-async function saveWaiting(client, steamId) {
+// Games that waited for this profile are saved as soon as they have the accounts
+// they need. Games saved without this player join their history as well.
+async function saveWaiting(client, steamId, userId) {
+  for (const row of await store.join(client, steamId, userId)) await notify(client, row, userId, "saved");
   const rows = await store.pendingFor(client, steamId);
   if (!rows.length) return;
   await acquireRatingWriteLock(client);
   for (const { id } of rows.reverse()) {
     const row = await store.lock(client, id), linked = await store.linkedUsers(client, [row.red_steam_id, row.blue_steam_id]);
-    if (row.status === "pending" && linked.size === 2) await save(client, row, linked);
+    if (row.status === "pending" && canSave(linked, rowNeedsBoth(row))) await save(client, row, linked);
   }
 }
 async function linkFromTable({ client, req, body }) {
@@ -180,7 +190,7 @@ async function linkFromTable({ client, req, body }) {
   // Returned, not thrown: a thrown error would roll back the counted attempt.
   if (!userId) return noStore({ error: "This code is wrong or has expired. Get a new one in your Companion profile." }, 404);
   await store.saveLink(client, userId, steamId, domain.text(body.name, 80));
-  await saveWaiting(client, steamId);
+  await saveWaiting(client, steamId, userId);
   const { rows: [account] } = await client.query("SELECT name FROM accounts.users WHERE id = $1", [userId]);
   return noStore({ linked: true, account: account.name });
 }

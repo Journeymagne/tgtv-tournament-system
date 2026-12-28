@@ -163,11 +163,68 @@ test("sending again: the same game changes nothing, a corrected one takes its pl
   await require("../helpers/rating-history").assertRatingHistorySettled(client, "replace");
 });
 
-test("a game waits for the missing Steam link and is saved when it appears", async () => {
-  const claim = async (person, steamId) => tx(async () => {
-    const { code } = (await api.createCode({ client, user: person })).body;
-    return api.linkFromTable({ client, req: { headers: {}, socket: { remoteAddress: "203.0.113.8" } }, body: { code, steamId, name: "Steam" } });
+const claim = async (person, steamId) => tx(async () => {
+  const { code } = (await api.createCode({ client, user: person })).body;
+  return api.linkFromTable({ client, req: { headers: {}, socket: { remoteAddress: "203.0.113.8" } }, body: { code, steamId, name: "Steam" } });
+});
+
+for (const [color, steamId, outcome, own, other] of [["red", RED, "wins", 18, 8], ["blue", BLUE, "losses", 8, 18]]) {
+  test(`an unrated game is saved when only ${color} has linked Steam`, async () => {
+    await link(alpha, steamId);
+    const body = sent(), answer = (await send(body)).body;
+    assert.deepEqual([answer.status, answer.red.linked, answer.blue.linked], ["saved", color === "red", color === "blue"]);
+    const entry = (await history(alpha)).games[0];
+    assert.deepEqual([entry.outcome, entry.own.total, entry.other.total, entry.opponent.name, entry.opponent.userId],
+      [outcome, own, other, color === "red" ? "Blue Steam" : "Red Steam", null]);
+    assert.deepEqual([(await list(alpha)).waiting, await notice(alpha), (await send(body)).body.updated], [[], ["saved"], false]);
+    await send({ ...body, red: { ...body.red, crit: 0 }, blue: { ...body.blue, crit: 6, tac: 6 }, force: true });
+    assert.deepEqual([(await history(alpha)).total, (await history(alpha)).games[0].outcome === outcome], [1, false]);
+    const [item] = await undoable(alpha);
+    await act("reject", alpha, item.id, item.revision);
+    assert.equal((await history(alpha)).total, 0);
   });
+}
+
+test("the opponent who links Steam within the week gets the unrated game and can take it back", async () => {
+  await link(alpha, RED);
+  await send(sent());
+  await client.query("UPDATE tournaments.table_games SET saved_at=NOW()-INTERVAL '25 hours'");
+  await claim(beta, BLUE);
+  const [mine] = (await history(alpha)).games, [theirs] = (await history(beta)).games;
+  assert.deepEqual([mine.outcome, mine.opponent.userId, mine.opponent.name, theirs.outcome, theirs.own.total, theirs.opponent.userId],
+    ["wins", beta.id, "Beta", "losses", 8, alpha.id]);
+  assert.deepEqual([await notice(alpha), await notice(beta)], [["saved"], ["saved"]]);
+  const [item] = await undoable(beta);
+  await act("reject", beta, item.id, item.revision);
+  assert.deepEqual([(await history(alpha)).total, (await history(beta)).total], [0, 0]);
+});
+
+test("a late Steam link does not take over old games or games of a deleted account", async () => {
+  await link(alpha, RED);
+  await send(sent());
+  await client.query("UPDATE tournaments.table_games SET expires_at=NOW()-INTERVAL '1 minute'");
+  await claim(beta, BLUE);
+  assert.equal((await history(beta)).total, 0);
+  await send(sent());
+  assert.equal((await history(beta)).total, 1);
+  await client.query("DELETE FROM accounts.users WHERE id=$1", [beta.id]);
+  await claim(stranger, BLUE);
+  assert.deepEqual([(await history(stranger)).total, (await history(alpha)).total], [0, 2]);
+});
+
+test("an unrated game without any linked player waits for the first of them", async () => {
+  assert.equal((await send(sent())).body.status, "waiting");
+  await claim(beta, BLUE);
+  assert.deepEqual([(await history(beta)).total, (await list(beta)).waiting.length], [1, 0]);
+});
+
+test("a rated game with one linked player still waits for the other", async () => {
+  await link(alpha, RED);
+  assert.equal((await send(sent({ rated: true }))).body.status, "waiting");
+  assert.deepEqual([(await history(alpha)).total, (await list(alpha)).waiting.length], [0, 1]);
+});
+
+test("a game waits for the missing Steam link and is saved when it appears", async () => {
   const answer = (await send(sent({ rated: true }))).body;
   assert.deepEqual([answer.status, answer.red.linked, answer.blue.linked], ["waiting", false, false]);
   assert.deepEqual(await list(alpha), { linked: false, waiting: [], undoable: [] });
@@ -183,11 +240,11 @@ test("a game waits for the missing Steam link and is saved when it appears", asy
 
 test("a waiting game can be removed, and an expired one is never saved", async () => {
   await link(alpha, RED);
-  await send(sent());
+  await send(sent({ rated: true }));
   const [game] = (await list(alpha)).waiting;
   await act("reject", alpha, game.id, game.revision);
   assert.equal((await list(alpha)).waiting.length, 0);
-  await send(sent());
+  await send(sent({ rated: true }));
   await client.query("UPDATE tournaments.table_games SET expires_at=NOW()-INTERVAL '1 minute'");
   assert.equal((await list(alpha)).waiting.length, 0);
 });
@@ -350,7 +407,7 @@ test("choices revealed on the site before the game must match the ones on the ta
 test("a one-time code links Steam, the latest code wins, and a code works once", async () => {
   const claim = (code, steamId) => tx(() => api.linkFromTable({ client, req: { headers: {}, socket: { remoteAddress: "203.0.113.7" } }, body: { code, steamId, name: "Red Steam" } }));
   const code = person => tx(() => api.createCode({ client, user: person })).then(result => result.body.code);
-  await send(sent());
+  await send(sent({ rated: true }));
   const first = await code(alpha);
   assert.match(first, /^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
   assert.deepEqual((await claim(first.toLowerCase().replace("-", " "), RED)).body, { linked: true, account: "Alpha" });
