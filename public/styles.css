@@ -1535,7 +1535,7 @@ input[type="file"]::file-selector-button {
 .tournament-list-heading h3 {
   flex: 1;
   margin: 0;
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 15px;
   text-transform: uppercase;
 }
@@ -1702,7 +1702,7 @@ input[type="file"]::file-selector-button {
 
 .profile-label {
   margin: 0 0 4px;
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 12px;
   font-weight: 950;
   text-transform: uppercase;
@@ -2269,7 +2269,7 @@ input[type="file"]::file-selector-button {
 }
 
 .panel h3 {
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 16px;
 }
 
@@ -2489,6 +2489,10 @@ input[type="file"]::file-selector-button {
 .status.open {
   color: var(--on-accent);
   background: var(--gold);
+}
+
+:root[data-theme="light"] .status.open {
+  color: var(--surface);
 }
 
 .status.pending {

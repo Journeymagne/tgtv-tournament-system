@@ -18,7 +18,7 @@
 .calendar-month h3{margin:0;font-size:15px;text-transform:capitalize}.calendar-month .row-actions{gap:5px}
 .calendar-month .small-button{padding:0;width:36px;min-height:40px;font-size:22px}
 .calendar-weekdays,.calendar-dates{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0}
-.calendar-weekdays span{text-align:center;font-size:10px;font-weight:700;padding:5px 0;color:var(--quiet)}
+.calendar-weekdays span{text-align:center;font-size:10px;font-weight:700;padding:5px 0;color:var(--muted)}
 .calendar-date{padding:0;position:relative;border:0;background:transparent;color:var(--ink);min-width:0;min-height:36px;border-radius:6px;font-size:12px}
 .calendar-date.outside{color:var(--muted);font-weight:400}.calendar-date.today{box-shadow:inset 0 0 0 1px var(--line-strong);color:var(--accent-text)}
 .calendar-date.active{background:var(--accent);color:var(--on-accent)}.calendar-date:hover{box-shadow:inset 0 0 0 1px var(--accent)}
