@@ -194,8 +194,10 @@ function syncBackup(sha) {
   if (!backupComplete(backupRoot, sha)) {
     const script = path.join(backupRoot, "Sync-Backups.ps1");
     check(process.platform === "win32" && fs.existsSync(script), "Server backup ready. Resume on the backup PC with npm run release.");
+    // When Node inherits PowerShell 7's module path, Windows PowerShell can lose Get-FileHash.
+    const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => key.toLowerCase() !== "psmodulepath"));
     execFileSync("powershell.exe", ["-NoProfile", "-File", script, "-BackupRoot", backupRoot],
-      { windowsHide: true, stdio: "pipe", timeout: 1800000 });
+      { env, windowsHide: true, stdio: "pipe", timeout: 1800000 });
     check(backupComplete(backupRoot, sha), "Verify last-sync.json and local backups");
   }
   console.log("OK verified local backup " + sha);
