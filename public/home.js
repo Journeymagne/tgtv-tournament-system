@@ -115,13 +115,9 @@
     return count + ' ' + noun;
   }
   function schedule(event, details, showTime = false) {
-    const language = locale() === 'ru' ? 'ru-RU' : 'en-GB';
-    const timeZone = details?.timeZone || 'Europe/Moscow';
-    const date = new Date(event.startsAt);
-    const day = date.toLocaleDateString(language, { day: 'numeric', month: 'long', timeZone });
-    if (!showTime) return day;
-    const clock = date.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone, timeZoneName: 'short' });
-    return day + ' · ' + (timeZone === 'Europe/Moscow' ? clock.replace('GMT+3', t('МСК', 'MSK')) : clock);
+    return window.KTUI.tournamentDate({
+      ...event, calendarTimeZone: event.calendarTimeZone || details?.timeZone
+    }, { poster: true, time: showTime });
   }
   function place(event, details) {
     if (event.venueMode === 'tts') return 'TTS';
@@ -156,6 +152,12 @@
       const line = el('div');
       line.append(icon(key), value);
       text.append(line);
+    }
+    if (upcoming) {
+      const closed = event.status === 'registration_closed';
+      const full = event.registrationLimit && event.participantCount >= event.registrationLimit;
+      text.append(el('div', closed ? t('Регистрация закрыта', 'Registration closed')
+        : full ? t('Мест нет', 'Full') : t('Регистрация открыта', 'Registration open'), 'home-registration'));
     }
     const cta = el('span', t('Открыть турнир', 'View tournament'), 'home-cta');
     cta.append(icon('arrow'));

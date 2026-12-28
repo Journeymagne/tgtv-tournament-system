@@ -99,7 +99,7 @@ function tournamentDescription(tournament, locale, format, starts, status) {
   const copy = textFromMarkdown(tournament.description) || textFromMarkdown(tournament.rulesSummary);
   if (copy) return metaDescription(copy);
   const date = starts && Number.isFinite(starts.getTime())
-    ? starts.toLocaleDateString(locale, { dateStyle: "long", timeZone: "UTC" }) : "";
+    ? starts.toLocaleDateString(locale, { dateStyle: "long", timeZone: tournament.calendarTimeZone || "UTC" }) : "";
   const venue = tournament.venueMode === "irl" ? tournament.venueAddress : "Tabletop Simulator";
   return metaDescription([tournament.name, format, date, status, venue].filter(Boolean).join(" · "));
 }
@@ -276,8 +276,12 @@ function tournamentHtml(origin, tournament, locale) {
   if (starts && Number.isFinite(starts.getTime())) {
     facts.splice(2, 0, [labels["tournaments.card.starts"], starts.toLocaleString(locale, {
       year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
-      hourCycle: "h23", timeZone: "UTC", timeZoneName: "short"
+      hourCycle: "h23", timeZone: tournament.calendarTimeZone || "UTC", timeZoneName: "short"
     })]);
+  }
+  if (tournament.entryFee != null) {
+    facts.push([labels["calendar.entryFee"], tournament.entryFee === 0 ? labels["calendar.free"]
+      : new Intl.NumberFormat(locale, { style: "currency", currency: "RUB", minimumFractionDigits: 0 }).format(tournament.entryFee)]);
   }
   if (tournament.registrationLimit) facts.push([labels[team ? "tournaments.rosterLimit" : "calendar.participantLimit"], tournament.registrationLimit]);
   return `<!doctype html>

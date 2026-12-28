@@ -86,7 +86,7 @@
       }
       function syncAppearance() {
         language.textContent = window.KTAppearance.locale.toUpperCase();
-        language.setAttribute("aria-label", window.KTAppearance.locale === "ru" ? "Switch to English" : "Переключить на русский");
+        language.setAttribute("aria-label", window.KTAppearance.locale === "ru" ? "RU · Переключить на английский" : "EN · Switch to Russian");
         language.title = language.getAttribute("aria-label");
         theme.setAttribute("aria-label", window.KTAppearance.locale === "ru" ? "Тема оформления" : "Color theme");
         for (const button of themeButtons) {
@@ -155,7 +155,7 @@
     const languages = document.createElement("div"); languages.className = "companion-language-switch"; languages.setAttribute("role", "group");
     for (const locale of appearance ? ["ru", "en"] : []) {
       const button = document.createElement("button"); button.type = "button"; button.dataset.localeChoice = locale;
-      button.textContent = locale.toUpperCase(); button.setAttribute("aria-label", locale === "ru" ? "Русский" : "English");
+      button.textContent = locale.toUpperCase(); button.setAttribute("aria-label", locale === "ru" ? "RU · Русский" : "EN · English");
       button.addEventListener("click", () => appearance.setLocale(locale));
       languages.append(button);
     }
@@ -475,7 +475,7 @@
   });
   window.KTCompanion = { ready, session, setUser, changed, loginUrl, accountReturnUrl, returnAfterLogin, serviceUrl, setTournamentHeader, brandLogoUrl, swipeToClose };
   if (active !== 'tournament' && mounts[0]) {
-    const script = document.createElement('script'); script.src='/companion-notifications.js?v=shared-ab04cd96f269'; document.head.append(script);
+    const script = document.createElement('script'); script.src='/companion-notifications.js?v=shared-135101421c4a'; document.head.append(script);
   }
   const exports = document.querySelector(".studio-export-menu");
   if (exports) {

@@ -1,5 +1,13 @@
 (function(){
   'use strict';
+  KTUI.register('account', { pairs: [
+    ['← Главное меню', '← Home'], ['Единый аккаунт', 'Companion account'],
+    ['Один вход для всех разделов KT Companion.', 'One sign-in for all KT Companion services.'],
+    ['Проверяем вход…', 'Checking your session…'], ['Забыли пароль?', 'Forgot password?'],
+    ['Регистрационное имя', 'Registration name'], ['Почта и восстановление доступа', 'Email and account recovery'],
+    ['Турнирный профиль и статистика', 'Tournament profile and stats'],
+    ['Не удалось выполнить запрос', 'Request failed'], ['Сохранено', 'Saved'], ['Сохранить', 'Save']
+  ] });
   const $=selector=>document.querySelector(selector);let mode='login';
   async function request(path, options={}) {
     const response=await fetch(path,{credentials:'same-origin',...options,headers:{'Content-Type':'application/json',...options.headers}});
@@ -18,6 +26,9 @@
     KTAuthForm.setMode($('#account-auth-form'),mode);
     for(const field of $('#account-registration').querySelectorAll('input'))field.disabled=mode!=='register';
   });
+  if (new URLSearchParams(location.search).get('mode') === 'register') {
+    $('[data-auth-mode="register"]').click();
+  }
   $('#account-auth-form').addEventListener('submit',async event=>{
     event.preventDefault();const button=$('#account-submit');button.disabled=true;$('#account-status').textContent='';
     try {const body=Object.fromEntries(new FormData(event.target));body.locale=KTUI?.locale()||'ru';

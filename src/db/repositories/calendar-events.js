@@ -27,7 +27,7 @@ function view(row, user = null) {
   const viewer = { canEdit, canCreateTournament: canEdit && !row.provider_archived_at && !row.tournament_id };
   return { id: row.id, providerId:row.provider_id ?? null, provider:row.provider || null, viewer, name: row.name, date: row.date, time: row.time, timeZone:row.time_zone, city: row.city, venue: row.venue,
     organizer: row.organizer ?? null,
-    ...(row.provider_id != null ? { startsAt:row.starts_at } : {}),
+    ...(row.provider_id != null || (visibleTournament && row.venue_mode === 'tts') ? { startsAt:row.starts_at } : {}),
     address: row.address, tournamentType: row.tournament_type, participantMode:row.tournament_type==='solo'?'individual':'team',
     teamSize:row.team_size,swissRoundCount:row.swiss_round_count,participantLimit: row.participant_limit==null?null:Number(row.participant_limit),
     entryFee: row.entry_fee==null?null:Number(row.entry_fee), autoCreated:row.auto_created, venueMode:visibleTournament ? row.venue_mode : null,

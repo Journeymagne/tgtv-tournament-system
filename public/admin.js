@@ -555,7 +555,7 @@ function adminTournamentRow(tournament) {
         <div>
         <a href="/tournament#/administration/tournaments/admin/${tournament.id}" data-app-link class="text-button row-title" data-admin-tournament-open="${tournament.id}">${escapeHtml(tournament.name || t("tournaments.list.untitled"))}</a>
         ${tournament.provider ? eventProviderLink(tournament.provider) : ""}
-        <div class="row-meta">${escapeHtml(tournamentFormatLabel(tournament))} / ${escapeHtml(tournament.slug)} / ${tournament.startsAt ? fmtDate(tournament.startsAt) : t("tournaments.date.none")}</div>
+        <div class="row-meta">${escapeHtml(tournamentFormatLabel(tournament))} / ${escapeHtml(tournament.slug)} / ${tournamentDateLabel(tournament)}</div>
         </div>
       </div>
       <div class="tournament-card-actions">

@@ -82,7 +82,7 @@
   const tr = (key, params) => ctx.t(`calendar.${key}`,params);
   const esc = value => ctx.escapeHtml(String(value??''));
   const fmt = (value, options) => new Intl.DateTimeFormat(ctx.locale(),options).format(parseDate(value));
-  const fee = event => event.entryFee==null ? tr('feePending') : Number(event.entryFee) === 0 ? tr('free') : new Intl.NumberFormat(ctx.locale(),{ style:'currency',currency:'RUB',maximumFractionDigits:2 }).format(event.entryFee);
+  const fee = event => event.entryFee==null ? tr('feePending') : Number(event.entryFee) === 0 ? tr('free') : new Intl.NumberFormat(ctx.locale(),{ style:'currency',currency:'RUB',minimumFractionDigits:0 }).format(event.entryFee);
   const capacity = event => event.participantLimit==null ? tr('capacityPending') : tr('players',{count:event.participantLimit});
   const title = event => event.name || ctx.t('tournaments.list.untitled');
   const place = event => [event.city,event.venue].filter(Boolean).join(' · ') || event.address || tr(event.venueMode==='tts'?'online':'locationPending');
@@ -119,10 +119,16 @@
     return `<a class="text-link-button" href="/tournament#/players/${organizer.id}" data-app-link data-app-route>${esc(organizer.name)}</a>`;
   }
 
+  function eventClock(event) {
+    if (!event.time) return tr('timePending');
+    const zone = event.timeZone === 'Europe/Moscow' ? (ctx.locale() === 'ru' ? 'МСК' : 'MSK') : event.timeZone;
+    return [event.time, zone].filter(Boolean).join(' ');
+  }
+
   function eventRow(event) {
     const organizer = organizerLink(event);
     return `<article class="row-card calendar-event-row ${eventClass(event)} ${event.id===selectedId?'active':''}">
-      <span class="calendar-event-line">${eventBadges(event)}<span class="muted">${event.time||tr('timePending')}</span></span>
+      <span class="calendar-event-line">${eventBadges(event)}<span class="muted">${esc(eventClock(event))}</span></span>
       <button type="button" class="calendar-event-title" data-calendar-event="${event.id}" aria-pressed="${event.id===selectedId}">${esc(title(event))}</button>
       <div class="calendar-event-meta">
         <span class="calendar-event-location">${esc(place(event))}</span>
@@ -142,7 +148,8 @@
       action = `<a href="${href}" class="primary-button">${tr('openTournament')}</a>`;
     } else if (event.tournamentCreated) action = `<p class="muted">${tr('tournamentPending')}</p>`;
     else if (actions.createTournament) action = `<a class="primary-button" target="_blank" rel="noopener" href="/tournament?calendarEvent=${event.id}#/administration/tournaments/admin/create">${tr('createTournament')} ↗</a>`;
-    return `<article class="${dialog?'calendar-dialog-details':'card panel calendar-details'} ${eventClass(event)}">${poster(event)}<div class="panel-header"><div><p class="profile-label">${tr('event')}</p><h3 ${dialog?'id="calendar-event-dialog-title"':''}>${esc(title(event))}</h3></div>${dialog?`<button class="dialog-close-button" type="button" data-calendar-close aria-label="${ctx.t('common.close')}">&times;</button>`:''}</div>${eventBadges(event)}<dl class="calendar-event-fields"><div><dt>${tr('date')}</dt><dd>${esc(fmt(event.date,{day:'numeric',month:'long',year:'numeric'}))}${event.time?' · '+event.time:''}</dd></div><div><dt>${tr('city')}</dt><dd>${esc(event.filterCity||event.city||tr('notSpecified'))}</dd></div><div><dt>${tr('venue')}</dt><dd>${esc(event.venue||(!event.address?tr(event.venueMode==='tts'?'online':'locationPending'):''))}${event.address?`<span class="muted">${esc(event.address)}</span>`:''}</dd></div><div><dt>${tr('tournamentType')}</dt><dd>${type(event)}</dd></div>${formatDetails(event)}<div><dt>${tr('participantLimit')}</dt><dd>${capacity(event)}</dd></div><div><dt>${tr('entryFee')}</dt><dd>${esc(fee(event))}</dd></div>
+    return `<article class="${dialog?'calendar-dialog-details':'card panel calendar-details'} ${eventClass(event)}">${poster(event)}<div class="panel-header"><div><p class="profile-label">${tr('event')}</p><h3 ${dialog?'id="calendar-event-dialog-title"':''}>${esc(title(event))}</h3></div>${dialog?`<button class="dialog-close-button" type="button" data-calendar-close aria-label="${ctx.t('common.close')}">&times;</button>`:''}</div>${eventBadges(event)}<dl class="calendar-event-fields"><div><dt>${tr('date')}</dt><dd>${esc(fmt(event.date,{day:'numeric',month:'long',year:'numeric'}))}${event.time?' · '+esc(eventClock(event)):''}${event.venueMode==='tts' && event.time && event.startsAt
+      ? `<span class="muted">${esc(window.KTUI.tournamentDate(event))}</span>` : ''}</dd></div><div><dt>${tr('city')}</dt><dd>${esc(event.filterCity||event.city||tr('notSpecified'))}</dd></div><div><dt>${tr('venue')}</dt><dd>${esc(event.venue||(!event.address?tr(event.venueMode==='tts'?'online':'locationPending'):''))}${event.address?`<span class="muted">${esc(event.address)}</span>`:''}</dd></div><div><dt>${tr('tournamentType')}</dt><dd>${type(event)}</dd></div>${formatDetails(event)}<div><dt>${tr('participantLimit')}</dt><dd>${capacity(event)}</dd></div><div><dt>${tr('entryFee')}</dt><dd>${esc(fee(event))}</dd></div>
       ${organizer ? `<div><dt>${ctx.t('providers.role.organizer')}</dt><dd class="calendar-organizer">${organizer}</dd></div>` : ''}
     </dl><div class="row-actions calendar-detail-actions">${action}</div>${actions.edit?`<div class="row-actions calendar-admin-actions"><button class="small-button" data-calendar-edit="${event.id}" type="button">${ctx.t('common.edit')}</button><button class="danger-button" data-calendar-delete="${event.id}" type="button">${ctx.t('common.delete')}</button></div>`:''}</article>`;
   }
@@ -157,11 +164,16 @@
 
   function render() {
     if (!active()) return;
+    // Keep keyboard focus through both the loading and loaded renders.
+    const focused = document.activeElement;
+    const control = focused && host.contains(focused) && ['month','date','today','scope','filters','event']
+      .map(key => 'data-calendar-' + key).find(attr => focused.hasAttribute(attr));
     const list = filtered(), dayList = list.filter(e=>e.date===selectedDate);
     const visible = small() && scope==='day' ? dayList : list;
     const dates = [...new Set(visible.map(e=>e.date))];
     host.innerHTML = `<section class="card panel calendar-header"><div class="panel-header"><div><h2>${tr('title')}</h2><p class="muted">${tr('intro')}</p></div><button type="button" class="small-button" data-calendar-subscribe>${tr('subscribe')}</button>${calendarActions(viewer).create?`<button class="primary-button" type="button" data-calendar-add>${tr('add')}</button>`:''}</div><p class="message error" role="alert" data-calendar-main-error hidden></p><div class="calendar-search-row"><div class="field"><label for="calendar-search">${tr('search')}</label><input id="calendar-search" type="search" maxlength="120" value="${esc(filters.search)}" placeholder="${tr('searchPlaceholder')}"></div><button class="small-button calendar-filter-toggle" type="button" data-calendar-filters aria-expanded="${filtersOpen}" aria-controls="calendar-filter-fields">${tr('filters')}${filters.city||filters.type?' ·':''}</button></div><div id="calendar-filter-fields" class="calendar-filter-fields ${filtersOpen?'is-open':''}">${cityField('calendarCityFilter',filters.city,monthCatalog,events.map(e=>e.filterCity),true)}<div class="field"><label for="calendar-type">${tr('tournamentType')}</label><select id="calendar-type"><option value="">${tr('allTypes')}</option>${['individual','team'].map(value=>`<option value="${value}" ${filters.type===value?'selected':''}>${ctx.t('tournaments.participantMode.'+value)}</option>`).join('')}</select></div></div></section><div class="event-calendar-layout"><div class="calendar-month-column">${monthMarkup()}<p class="field-help calendar-desktop-hint">${tr('monthHint')}</p></div><section class="calendar-event-list" aria-label="${tr('events')}"><div class="calendar-list-header"><h3>${small()&&scope==='day'?esc(fmt(selectedDate,{day:'numeric',month:'long'})):tr('events')} <span class="muted">${visible.length}</span></h3><div class="tabs calendar-scope"><button type="button" class="tab ${scope==='day'?'active':''}" data-calendar-scope="day" aria-pressed="${scope==='day'}">${tr('day')}</button><button type="button" class="tab ${scope==='month'?'active':''}" data-calendar-scope="month" aria-pressed="${scope==='month'}">${tr('month')}</button></div></div>${loading?`<div class="card panel" role="status">${ctx.t('common.loading')}</div>`:error?`<div class="card panel"><p role="alert">${esc(error)}</p><button class="small-button" type="button" data-calendar-retry>${tr('retry')}</button></div>`:dates.map(date=>`<section class="calendar-date-group" id="calendar-day-${date}"><h4>${esc(fmt(date,{weekday:'long',day:'numeric',month:'long'}))}</h4>${visible.filter(e=>e.date===date).map(eventRow).join('')}</section>`).join('')||`<section class="card panel calendar-empty"><h3>${tr(small()&&scope==='day'?'emptyDay':'emptyMonth')}</h3><p class="muted">${tr('emptyHint')}</p>${small()&&scope==='day'?`<button type="button" class="small-button" data-calendar-scope="month">${tr('viewMonth')}</button>`:''}</section>`}</section><aside class="calendar-detail-column">${details(selected())}</aside></div><p class="field-help calendar-time-hint">${tr('localTime')}</p>`;
     wire(host);
+    if (control) host.querySelector(`[${control}="${focused.getAttribute(control)}"]`)?.focus({preventScroll:true});
   }
 
   async function load() {
@@ -244,6 +256,11 @@
     } catch (error) { content.textContent = error.message; }
   }
 
+  function applyFilters() {
+    if (filters.search.trim() || filters.city || filters.type) scope='month';
+    render();
+  }
+
   function wire(root) {
     root.querySelector('[data-calendar-subscribe]')?.addEventListener('click',openSubscription);
     root.querySelectorAll('[data-calendar-poster]').forEach(image => {
@@ -259,7 +276,7 @@
     ctx.wireComboFields(root);
     root.querySelectorAll('[data-combo-options="calendarCities"] [data-combo-input]').forEach(input=>input.maxLength=80);
     const cityFilter=root.querySelector('[name="calendarCityFilter"]');
-    if(cityFilter)cityFilter.addEventListener('change',()=>{filters.city=cityFilter.value.trim();render();});
+    if(cityFilter)cityFilter.addEventListener('change',()=>{filters.city=cityFilter.value.trim();applyFilters();});
     root.querySelectorAll('[data-calendar-month]').forEach(b=>b.onclick=()=>{
       const d=parseDate(month+'-01');d.setMonth(d.getMonth()+Number(b.dataset.calendarMonth));
       if(d.getFullYear()<2000||d.getFullYear()>2099)return;
@@ -281,8 +298,8 @@
     root.querySelector('[data-calendar-filters]')?.addEventListener('click',()=>{filtersOpen=!filtersOpen;render();});
     root.querySelector('[data-calendar-retry]')?.addEventListener('click',load);
     const input=root.querySelector('#calendar-search');
-    if(input)input.oninput=e=>{const pos=e.target.selectionStart;filters.search=e.target.value;render();const field=host.querySelector('#calendar-search');field.focus();field.setSelectionRange(pos,pos);};
-    ['city','type'].forEach(name=>{const input=root.querySelector('#calendar-'+name);if(input)input.onchange=e=>{filters[name]=e.target.value;render();};});
+    if(input)input.oninput=e=>{const pos=e.target.selectionStart;filters.search=e.target.value;applyFilters();const field=host.querySelector('#calendar-search');field.focus();field.setSelectionRange(pos,pos);};
+    ['city','type'].forEach(name=>{const input=root.querySelector('#calendar-'+name);if(input)input.onchange=e=>{filters[name]=e.target.value;applyFilters();};});
     root.querySelectorAll('[data-calendar-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
     root.querySelector('[data-calendar-add]')?.addEventListener('click',event=>editEvent(null,'',event.currentTarget));
     root.querySelectorAll('[data-calendar-edit]').forEach(b=>{const event=events.find(e=>e.id===Number(b.dataset.calendarEdit));b.onclick=()=>{if(event)editEvent(event,'',b);};});

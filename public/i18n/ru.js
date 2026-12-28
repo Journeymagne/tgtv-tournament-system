@@ -31,7 +31,7 @@ const TGTV_I18N_RU = {
   "calendar.intro": "Ближайшие события и турниры Kill Team.",
   "calendar.add": "Добавить событие",
   "calendar.search": "Поиск событий",
-  "calendar.searchPlaceholder": "Название, город или клуб",
+  "calendar.searchPlaceholder": "Турнир, город, клуб",
   "calendar.filters": "Фильтры",
   "calendar.allCities": "Все города",
   "calendar.allTypes": "Все типы",

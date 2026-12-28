@@ -181,6 +181,7 @@ function mapTournament(row) {
     description: row.description || "",
     gameSystem: row.game_system || "",
     startsAt: toIso(row.starts_at),
+    ...(row.calendar_info && { calendarTimeZone: row.calendar_info.timeZone, entryFee: row.calendar_info.entryFee }),
     rulesSummary: row.rules_summary || "",
     rulesLink: row.rules_link || "",
     status: row.status,

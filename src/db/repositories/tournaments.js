@@ -16,6 +16,10 @@ function providerSummarySql(providerIdColumn) {
     FROM tournament_providers p WHERE p.id=${providerIdColumn}) AS provider`;
 }
 
+// One linked event per tournament. Keep the page and its event facts in the same snapshot.
+const CALENDAR_SUMMARY = `(SELECT jsonb_build_object('timeZone', e.time_zone, 'entryFee', e.entry_fee)
+  FROM tournaments.calendar_events e WHERE e.tournament_id=t.id) AS calendar_info`;
+
 // Data migrations 034, 047 and 106 also use the single-row methods below.
 // Their tournament rows predate providers and have no provider_id.
 async function mapWithProvider(client,row) {
@@ -145,8 +149,9 @@ async function insert(client, tournament) {
   return mapTournament(rows[0]);
 }
 
-async function findById(client, id, { compactTournament = false } = {}) {
-  const { rows } = await client.query(`SELECT ${compactTournament ? COMPACT_TOURNAMENT_COLUMNS : '*'} FROM tournaments WHERE id = $1`, [id]);
+async function findById(client, id, { compactTournament = false, includeCalendar = false } = {}) {
+  const columns = compactTournament ? COMPACT_TOURNAMENT_COLUMNS : 't.*';
+  const { rows } = await client.query(`SELECT ${columns}${includeCalendar ? ', ' + CALENDAR_SUMMARY : ''} FROM tournaments t WHERE t.id = $1`, [id]);
   return mapWithProvider(client,rows[0]);
 }
 
@@ -169,7 +174,7 @@ async function lockById(client, id) {
 }
 
 async function findBySlug(client, slug) {
-  const { rows } = await client.query(`SELECT * FROM tournaments WHERE slug = $1`, [
+  const { rows } = await client.query(`SELECT t.*, ${CALENDAR_SUMMARY} FROM tournaments t WHERE t.slug = $1`, [
     slug
   ]);
   return mapWithProvider(client,rows[0]);
@@ -244,6 +249,7 @@ async function remove(client, id) {
 
 module.exports = {
   PUBLISHED_STATUSES,
+  CALENDAR_SUMMARY,
   providerSummarySql,
   isSlugTaken,
   lockProviderForTournament,
@@ -262,7 +268,7 @@ async function listPage(client, query, user = null, { mine = false } = {}) {
   const upcoming = "t.status IN ('registration_open', 'registration_closed', 'draft')";
   const sectionOrder = mine ? "" : `CASE WHEN t.status = 'in_progress' THEN 0 WHEN ${upcoming} THEN 1 ELSE 2 END,
     CASE WHEN ${upcoming} THEN t.starts_at END ASC NULLS LAST, `;
-  const result=await require('../../resources/pages').select(client, `SELECT ${columns}, ${providerSummarySql('t.provider_id')},
+  const result=await require('../../resources/pages').select(client, `SELECT ${columns}, ${CALENDAR_SUMMARY}, ${providerSummarySql('t.provider_id')},
     CASE WHEN t.logo_data IS NOT NULL THEN '/api/tournament-logos/'||t.id||'?v='||left(encode(sha256(convert_to(t.logo_data,'UTF8')),'hex'),16) END AS logo_data,
     CASE WHEN t.rules_link LIKE 'data:%' THEN '/api/tournaments/'||t.slug||'/rules?v='||left(encode(sha256(convert_to(t.rules_link,'UTF8')),'hex'),16) ELSE t.rules_link END AS rules_link,
     CASE WHEN t.participant_mode='team' THEN (SELECT count(*) FROM tournament_team_rosters WHERE tournament_id=t.id AND status<>'withdrawn')

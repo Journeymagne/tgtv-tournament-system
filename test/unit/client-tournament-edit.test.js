@@ -36,7 +36,7 @@ test("public tournament Edit is limited to administrators and assigned tournamen
 
 test("public tournament cards offer Edit only to authorized users", () => {
   for (const isAdmin of [false, true]) {
-    const render = new Function("state", "t", "escapeHtml", "tournamentFormatLabel", "tournamentStatusLabel", "tournamentStatusClass", "tournamentParticipantCountLabel", "tournamentRoundCountLabel", "fmtDate", "venueModeLabel", "tournamentPublicPath",
+    const render = new Function("state", "t", "escapeHtml", "tournamentFormatLabel", "tournamentStatusLabel", "tournamentStatusClass", "tournamentParticipantCountLabel", "tournamentRoundCountLabel", "tournamentDateLabel", "venueModeLabel", "tournamentPublicPath",
       `${sourceOf("tournamentEditButton")}; ${sourceOf("tournamentCheckInButton")}; ${sourceOf("tournamentCardFact")}; ${sourceOf("publicTournamentCard")}; return publicTournamentCard;`
     )({ me: { isAdmin } }, (key) => key, String, () => "Swiss", String, () => "open", () => "24", () => "4", String, () => "Tabletop Simulator", slug => `/tournaments/${slug}`);
     for (const participantMode of ["individual", "team"]) {
@@ -62,7 +62,7 @@ test("public tournament cards offer Edit only to authorized users", () => {
 });
 
 test("admin tournament rows share the same card button layout for every status", () => {
-  const render = new Function("t", "escapeHtml", "tournamentFormatLabel", "tournamentStatusLabel", "tournamentStatusClass", "fmtDate",
+  const render = new Function("t", "escapeHtml", "tournamentFormatLabel", "tournamentStatusLabel", "tournamentStatusClass", "tournamentDateLabel",
     `${sourceOf("adminTournamentRow")}; return adminTournamentRow;`
   )((key) => key, String, () => "Swiss", String, () => "open", String);
   for (const status of ["draft", "registration_open", "registration_closed", "in_progress", "completed", "cancelled"]) {

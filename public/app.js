@@ -2141,11 +2141,6 @@ function clearSharedChallengeHash() {
   window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
 }
 
-function clearTournamentRoute() {
-  if (!tournamentSlugFromLocation()) return;
-  window.history.replaceState(null, "", `/tournament${window.location.search}`);
-}
-
 function getKnownPublicTournament(slug) {
   const data = state.publicTournamentDetail;
   if (data?.tournament?.slug !== String(slug || "")) return null;
@@ -2262,7 +2257,7 @@ function renderPublicTournament(data, live = false, registrationSaved = false) {
         tabActions: admin ? (tab) => adminUi().adminTournamentActionButtons(data, tab) : null,
         extraActions: state.me ? publicTournamentViewerActions(data) : `
           <button class="small-button" data-public-login>${t("auth.tab.signIn")}</button>
-          <button class="primary-button" data-public-register>${t("auth.tab.register")}</button>`
+          <button class="primary-button" data-public-register>${t("auth.action.register")}</button>`
       })}
     </div>
   `, live);
@@ -2944,14 +2939,12 @@ function wirePublicTournamentNav(data, options = {}) {
   if (options.admin) adminUi().wireAdminTournamentControls({ publicRoute: true });
   else wireTournamentInfoControls(data, { publicRoute: true });
   onLive(document.querySelector("[data-public-login]"), "click", () => {
-    state.authMode = "login";
-    clearTournamentRoute();
-    render();
+    window.location.assign(window.KTCompanion.loginUrl());
   });
   onLive(document.querySelector("[data-public-register]"), "click", () => {
-    state.authMode = "register";
-    clearTournamentRoute();
-    render();
+    const destination = new URL(window.KTCompanion.loginUrl());
+    destination.searchParams.set("mode", "register");
+    window.location.assign(destination.href);
   });
   onLive(document.querySelector("[data-public-back]"), "click", () => {
     navigateBack("/tournaments");
@@ -3101,7 +3094,7 @@ function venueModeLabel(mode) {
 }
 
 function tournamentDateLabel(tournament = {}) {
-  return tournament.startsAt ? fmtDate(tournament.startsAt) : t("tournaments.date.none");
+  return tournament.startsAt ? window.KTUI.tournamentDate(tournament) : t("tournaments.date.none");
 }
 
 function tournamentRoundsLabel(tournament = {}, data = {}) {
@@ -3234,19 +3227,21 @@ function tournamentCompactHeaderMarkup(data, options = {}) {
       ${tournament.historyKey ? historyTournamentLink(tournament) : options.actions || ""}
     </div>
     <dl class="kt-metric-strip tournament-metrics kt-metric-strip--text">
-      ${metricCard(t("tournaments.field.date"), tournamentDateLabel(tournament))}
-      ${metricCard(t("tournaments.field.format"), tournament.historyKey ? tournamentFormatLabel(tournament) : formatLabel(tournament.format))}
+      ${metricCard(t("tournaments.field.date"), tournamentDateLabel(tournament), true)}
+      ${tournament.entryFee != null ? metricCard(t("calendar.entryFee"), window.KTUI.entryFee(tournament.entryFee))
+        : tournament.venueMode === "irl" && tournament.calendarTimeZone ? metricCard(t("calendar.entryFee"), t("calendar.feePending")) : ""}
       ${metricCard(t(isTeam ? "teams.tournament.rosters" : "tournaments.field.participants"), tournamentParticipantCountLabel({ ...tournament, participantCount: count }))}
-      ${metricCard(t("tournaments.field.rounds"), tournamentRoundsLabel(tournament, data))}
       ${metricCard(t("tournaments.field.venue"), venueModeLabel(tournament.venueMode))}
-      ${metricCard(t("tournaments.field.season"), seasonLabel(tournament.seasonId))}
-      ${metricCard(t("games.field.approvedOpsPack"), opsForGame(tournament).name)}
-    </dl>
-    <dl class="tournament-format-details">
-      ${(tournament.historyKey ? formatDetails.slice(0, isTeam ? 2 : 1) : formatDetails).map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join("")}
     </dl>
     ${tournament.venueMode === "irl" && tournament.venueAddress ? `<p class="muted tournament-compact-address">${escapeHtml(tournament.venueAddress)}</p>` : ""}
     ${options.extraActions ? `<div class="row-actions tournament-extra-actions">${options.extraActions}</div>` : ""}
+    <dl class="tournament-format-details">
+      ${metricCard(t("tournaments.field.format"), tournament.historyKey ? tournamentFormatLabel(tournament) : formatLabel(tournament.format))}
+      ${metricCard(t("tournaments.field.rounds"), tournamentRoundsLabel(tournament, data))}
+      ${metricCard(t("tournaments.field.season"), seasonLabel(tournament.seasonId))}
+      ${metricCard(t("games.field.approvedOpsPack"), opsForGame(tournament).name)}
+      ${(tournament.historyKey ? formatDetails.slice(0, isTeam ? 2 : 1) : formatDetails).map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join("")}
+    </dl>
   </header>`;
 }
 
@@ -4022,7 +4017,7 @@ function publicTournamentCard(tournament) {
           ${tournamentCardFact(t(tournament.participantMode === "team" ? "teams.tournament.rosters" : "tournaments.field.participants"), tournamentParticipantCountLabel(tournament))}
           ${tournamentCardFact(t("tournaments.card.rating"), tournament.ratingPolicy === "ranked" ? t("tournaments.card.ranked") : t("tournaments.card.unranked"))}
           ${tournamentCardFact(t("tournaments.field.venue"), venueModeLabel(tournament.venueMode))}
-          ${tournamentCardFact(t("tournaments.card.starts"), tournament.startsAt ? fmtDate(tournament.startsAt) : t("tournaments.date.none"))}
+          ${tournamentCardFact(t("tournaments.card.starts"), tournamentDateLabel(tournament))}
           ${tournamentCardFact(t("tournaments.field.rounds"), tournamentRoundCountLabel(tournament))}
           ${tournament.venueMode === "irl" && tournament.venueAddress ? `
             <div class="tournament-card-address">
@@ -12601,7 +12596,7 @@ function applyLocale(locale) {
   // The label states the CURRENT language; the tooltip states the action.
   button.textContent = selected === "ru" ? "RU" : "EN";
   const label = t("common.langToggle");
-  button.setAttribute("aria-label", label);
+  button.setAttribute("aria-label", `${button.textContent} · ${label}`);
   button.setAttribute("title", label);
 }
 

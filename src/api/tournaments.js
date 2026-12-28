@@ -96,11 +96,11 @@ async function audit(client, tournament, user, eventType, details = {}) {
   });
 }
 
-async function requireTournament(client, id, { forUpdate = false } = {}) {
+async function requireTournament(client, id, { forUpdate = false, includeCalendar = false } = {}) {
   const tournamentId = requirePositiveIntId(id, 404, "Tournament not found");
   const tournament = forUpdate
     ? await tournamentsRepo.lockById(client, tournamentId)
-    : await tournamentsRepo.findById(client, tournamentId);
+    : await tournamentsRepo.findById(client, tournamentId, { includeCalendar });
   if (!tournament) throw new HttpError(404, "Tournament not found");
   return tournament;
 }
@@ -448,7 +448,7 @@ async function listAdmin({ client, user, query }) {
 }
 
 async function getAdmin({ client, user, params, query }) {
-  const tournament = await requireTournament(client, params.id);
+  const tournament = await requireTournament(client, params.id, { includeCalendar: true });
   if (!canManageTournament(user, tournament)) throw new HttpError(403, "Tournament access required");
   const result = require("./tournament-payload").tournamentPayload(await fullView(client, tournament, user, { includeAudit: query?.get("audit") === "1" }), query);
   if (["registration_open", "registration_closed"].includes(tournament.status)) {

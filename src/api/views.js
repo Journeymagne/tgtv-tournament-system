@@ -303,6 +303,7 @@ function tournamentSummaryView(tournament) {
     description: tournament.description,
     gameSystem: tournament.gameSystem,
     startsAt: tournament.startsAt,
+    ...(tournament.calendarTimeZone && { calendarTimeZone: tournament.calendarTimeZone, entryFee: tournament.entryFee }),
     registrationLimit: tournament.registrationLimit || null,
     factionCount: tournament.factionCount || 1,
     factionRevealMode: tournament.factionRevealMode || "first_round",

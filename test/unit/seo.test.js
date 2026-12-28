@@ -81,6 +81,19 @@ test("first paint respects the tournament locale and labels the start time in UT
   }
 });
 
+test("the direct tournament page shows the calendar fee and local date before scripts load", async () => {
+  const row = { id: 1, slug: "night", name: "Night", status: "registration_open", format: "swiss",
+    venue_mode: "irl", starts_at: "2026-12-31T21:30:00Z", calendar_info: { timeZone: "Europe/Moscow", entryFee: 900 } };
+  let html;
+  await handleSeoRequest(
+    { method: "GET", url: "/tournaments/night", headers: { host: "localhost" } },
+    { writeHead() {}, end(value) { html = value; } },
+    { withClient: fn => fn({ query: async () => ({ rows: [row] }) }) }
+  );
+  assert.match(html, /1 янв.*2027.*00:30/);
+  assert.match(html, /900\s*₽/);
+});
+
 test("direct draft links show private tournament details only to its managers", async (t) => {
   const row = { id: 7, slug: "private-draft", status: "draft", name: "Unpublished cup" };
   const withClient = (fn) => fn({ query: async () => ({ rows: [row] }) });

@@ -3,6 +3,10 @@
 (function () {
   "use strict";
   const pairs = [
+    ["Единый аккаунт · KT Companion", "Account · KT Companion"],
+    ["KT Companion — инструменты для Kill Team", "KT Companion — Kill Team tools"],
+    ["Трекер активаций Kill Team — KT Companion", "Kill Team Activation Tracker — KT Companion"],
+    ["TTS Community FAQ для Kill Team — KT Companion", "TTS Community FAQ for Kill Team — KT Companion"],
     ["Поворот логотипа", "Logo rotation"],
     ["По часовой стрелке на выбранной грани. Повторно загружать картинку не нужно.", "Clockwise on the selected face. No need to upload the image again."],
     ["Тирлист", "Tier List"],
@@ -417,6 +421,26 @@
       ...(time ? { hour: "2-digit", minute: "2-digit" } : {})
     }).format(at).replace(/\s*г\.(?=,|$)/, "");
   }
+  function tournamentDate(event, { poster = false, time = true } = {}) {
+    const at = new Date(event.startsAt ?? NaN);
+    if (!Number.isFinite(at.getTime())) return "";
+    const ru = locale() === "ru", language = ru ? "ru-RU" : "en-GB";
+    const online = event.venueMode === "tts";
+    const timeZone = online ? undefined : event.calendarTimeZone || "UTC";
+    const day = at.toLocaleDateString(language, {
+      timeZone, day: "numeric", month: poster ? "long" : "short", ...(!poster && { year: "numeric" })
+    }).replace(/\s*г\.$/, "");
+    if (!time) return day;
+    let clock = at.toLocaleTimeString(language, {
+      timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZoneName: "shortOffset"
+    });
+    if (timeZone === "Europe/Moscow") clock = clock.replace("GMT+3", ru ? "МСК" : "MSK");
+    return day + " · " + clock + (online ? (ru ? " (ваше время)" : " (your time)") : "");
+  }
+  function entryFee(value) {
+    if (value === 0) return locale() === "ru" ? "Бесплатно" : "Free";
+    return new Intl.NumberFormat(locale(), { style: "currency", currency: "RUB", minimumFractionDigits: 0 }).format(value);
+  }
   // The page switch under a long list. Threads of comments use "Показать ещё"
   // instead: there people read on, here they look something up.
   function pager(pagination, { attribute = "data-page", button = "small-button", extra = "" } = {}) {
@@ -427,7 +451,7 @@
     return `<nav class="kt-pager" data-ui-skip aria-label="${english ? "Pages" : "Страницы"}">${control(page - 1, english ? "Previous" : "Назад")}<span>${english
       ? `Page ${page} of ${total}` : `Страница ${page} из ${total}`}</span>${control(page + 1, english ? "Next" : "Далее")}</nav>`;
   }
-  window.KTUI = { text, translate, locale, register, date, pager };
+  window.KTUI = { text, translate, locale, register, date, tournamentDate, entryFee, pager };
   // A full pass visits every text node of the page, so a DOM change is answered by
   // translating only the nodes it touched. Whatever changes how every node should
   // read (the language, the section, a new dictionary) still runs the full pass.
@@ -439,6 +463,10 @@
     added.clear(); changed.clear();
     const section = document.body.dataset.companionSection || "", state = locale() + "|" + section;
     if (full || state !== applied || section === "tournament" || roots.length > 200) {
+      if (full || state !== applied) {
+        const title = text(document.title || "");
+        if (title && title !== document.title) document.title = title;
+      }
       full = false; applied = state; translate();
       return;
     }

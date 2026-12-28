@@ -1,5 +1,5 @@
 const { HttpError, ValidationError } = require('../http/io');
-const { PUBLISHED_STATUSES } = require('../db/repositories/tournaments');
+const { PUBLISHED_STATUSES, CALENDAR_SUMMARY } = require('../db/repositories/tournaments');
 const { mapTournament, TOURNAMENT_COLUMNS } = require('../db/rows');
 const { tournamentSummaryView } = require('./views');
 const { options } = require('../resources/pages');
@@ -57,7 +57,7 @@ async function list({client,user,provider,canSeeDrafts,query}) {
   LEFT JOIN tournaments.calendar_events e ON b.kind='calendar' AND e.id=b.id
   LEFT JOIN tournaments.tournaments t ON t.id=CASE WHEN b.kind='tournament' THEN b.id ELSE e.tournament_id END
   LEFT JOIN tournaments.tournament_providers p ON p.id=e.provider_id
-  LEFT JOIN LATERAL (SELECT ${columns},
+  LEFT JOIN LATERAL (SELECT ${columns}, ${CALENDAR_SUMMARY},
       CASE WHEN t.logo_data IS NOT NULL THEN '/api/tournament-logos/'||t.id||'?v='||
         left(encode(sha256(convert_to(t.logo_data,'UTF8')),'hex'),16) END AS logo_data,
       CASE WHEN t.rules_link LIKE 'data:%' THEN '/api/tournaments/'||t.slug||'/rules?v='||

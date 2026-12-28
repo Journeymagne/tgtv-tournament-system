@@ -5262,11 +5262,11 @@ body:has(.participant-menu[open]) { overflow: hidden; }
   color: var(--muted);
 }
 .tournament-back:hover { color: var(--ink); }
-.tournament-format-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 16px; margin: 0; }
+.tournament-format-details { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; padding-top: 16px; border-top: 1px solid var(--line); }
 .tournament-format-details > div { min-width: 0; }
-.tournament-format-details dt { margin: 0 0 8px; color: var(--muted); font-size: 11px; font-weight: 800; line-height: 1.4; text-transform: uppercase; }
+.tournament-format-details dt { margin: 0 0 4px; color: var(--muted); font-size: 11px; font-weight: 800; line-height: 1.4; text-transform: uppercase; }
 .tournament-format-details dd { margin: 0; color: var(--ink); font-size: 16px; font-weight: 700; line-height: 1.5; overflow-wrap: anywhere; }
-@media (max-width: 600px) {
+@container (max-width: 620px) {
   .tournament-format-details { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
 }
 .tournament-compact-status { display: flex; align-items: center; gap: 9px; margin: 10px 0 0; color: var(--muted); font-size: 13px; }

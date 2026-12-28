@@ -79,19 +79,20 @@ const december = [
 
 async function mountCities(events, fetch = async () => ({
   ok:true, json:async () => require('../../public/cities/cities.json')
-})) {
+}), mobile = false) {
   const source = fs.readFileSync(path.join(__dirname,'../../public/calendar.js'),'utf8');
   const sandbox = {
     module:{exports:{}}, URLSearchParams, fetch, AbortSignal,
     location:{search:'?calendarMonth=2026-12&calendarEvent=999'},
-    document:{querySelectorAll:()=>[]}, matchMedia:()=>({matches:false})
+    document:{querySelectorAll:()=>[]}, matchMedia:()=>({matches:mobile})
   };
   require('node:vm').runInNewContext(source,sandbox);
   const input = {addEventListener(type,fn){ this[type]=fn; }};
+  const search = {focus(){},setSelectionRange(){}};
   const next = {dataset:{calendarMonth:'1'}};
   const host = {
     isConnected:true, querySelectorAll:selector=>selector==='[data-calendar-month]'?[next]:[],
-    querySelector:selector=>selector==='[name="calendarCityFilter"]'?input:null
+    querySelector:selector=>selector==='[name="calendarCityFilter"]'?input:selector==='#calendar-search'?search:null
   };
   let items, selected;
   await sandbox.module.exports.mount(host, {
@@ -104,6 +105,10 @@ async function mountCities(events, fetch = async () => ({
   });
   return {
     get items() { return items; },
+    search(value) {
+      search.oninput({target:{value,selectionStart:value.length}});
+      return host.innerHTML;
+    },
     get selected() { return selected; },
     async nextMonth() { next.onclick(); await new Promise(resolve=>setImmediate(resolve)); },
     select(value) {
@@ -113,6 +118,18 @@ async function mountCities(events, fetch = async () => ({
     }
   };
 }
+
+test('a phone search lists matches for the whole month even when the selected day is empty', async()=>{
+  const picker=await mountCities(url=>url.endsWith('2027-01')?[
+    {id:7,date:'2027-01-04',name:'January Clash',city:'Москва'},
+    {id:8,date:'2027-01-06',name:'Other event',city:'Ереван'}
+  ]:[],undefined,true);
+  await picker.nextMonth();
+  const html=picker.search('January');
+  assert.match(html,/data-calendar-scope="month" aria-pressed="true"/);
+  assert.match(html,/data-calendar-event="7"/);
+  assert.doesNotMatch(html,/data-calendar-event="8"/);
+});
 
 test('calendar city picker and event list agree for explicit cities and IRL addresses', async()=>{
   const picker=await mountCities(december);

@@ -206,6 +206,20 @@ test('sync reuses a linked announcement and preserves its custom details while m
   const id=created.body.tournament.id;
   await tx(client=>tournaments.updateAdmin({client,user:admin,params:{id},body:{startsAt:'2026-12-01T08:00:00Z'}}));
   const moved=(await calendar.getAdmin({client:pool,user:admin,params:{id:event.id}})).event;
+  await pool.query("UPDATE tournaments SET status='registration_open' WHERE id=$1",[id]);
+  const query=new URLSearchParams();
+  const params={slug:created.body.tournament.slug};
+  const detail=async()=> (await tournaments.getPublic({client:pool,user:null,params,query})).tournament;
+  const list=await tournaments.listPublic({client:pool,user:null,query});
+  const management=await tournaments.getAdmin({client:pool,user:admin,params:{id},query});
+  for (const item of [list.tournaments[0],await detail(),management.tournament]) {
+    assert.equal(item.calendarTimeZone,'Europe/Moscow');
+    assert.equal(item.entryFee,data.entryFee);
+  }
+  for (const value of [0,null]) {
+    await pool.query('UPDATE calendar_events SET entry_fee=$1 WHERE tournament_id=$2',[value,id]);
+    assert.equal((await detail()).entryFee,value);
+  }
   assert.equal(moved.id,event.id);assert.equal(moved.date,'2026-12-01');assert.equal(moved.time,'11:00');
   for(const field of ['name','city','venue','address','entryFee','participantLimit'])assert.equal(moved[field],event[field]);
   assert.equal(Number((await pool.query('SELECT count(*) FROM calendar_events WHERE tournament_id=$1',[id])).rows[0].count),1);

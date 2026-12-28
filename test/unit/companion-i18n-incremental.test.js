@@ -85,6 +85,16 @@ test('dates look the same on every page and drop the year only next to a time of
   for (const value of [null, undefined, '', 'nonsense']) assert.equal(ru.date(value), '');
 });
 
+test('tournament dates use the venue day across midnight and label online times', () => {
+  const ru = page('ru').window.KTUI, en = page('en').window.KTUI;
+  const cup = {startsAt:'2026-12-31T21:30:00Z', venueMode:'irl', calendarTimeZone:'Europe/Moscow'};
+  assert.match(ru.tournamentDate(cup), /1 янв. 2027 · 00:30 МСК/);
+  assert.equal(en.tournamentDate(cup, {poster:true}), '1 January · 00:30 MSK');
+  assert.match(en.tournamentDate({...cup,venueMode:'tts'}), /your time/);
+  assert.equal(ru.entryFee(0), 'Бесплатно');
+  assert.match(en.entryFee(900.5), /RUB\s*900\.5/);
+});
+
 test('one page switch serves both shapes of page data', () => {
   const ru = page('ru').window.KTUI;
   assert.equal(ru.pager({ currentPage: 1, totalPages: 1 }), '');
