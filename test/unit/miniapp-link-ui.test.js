@@ -166,7 +166,7 @@ test('a verified unlinked restart permits a different account only after a new e
 
 // This small DOM host executes the real app and controller. It models event
 // delivery and rendered content, without adding a browser dependency to CI.
-function appHarness(replies) {
+function appHarness(replies, url = 'https://example.test/miniapp') {
   const calls = [], elements = new Map(), documentEvents = new Map(), windowEvents = new Map();
   function element(id) {
     if (!elements.has(id)) elements.set(id, { id, value: '', innerHTML: '', hidden: false, disabled: false, dataset: {},
@@ -176,20 +176,21 @@ function appHarness(replies) {
   }
   const document = { documentElement: { dataset: { theme: 'dark' } },
     getElementById(id) {
-      if (id.startsWith('link-') && !element('content').innerHTML.includes(`id="${id}"`)) return null;
+      if ((id.startsWith('link-') || id === 'result-form') && !element('content').innerHTML.includes(`id="${id}"`)) return null;
       return element(id);
     },
     querySelector: () => element('brand-image'), querySelectorAll: () => [],
     addEventListener: (name, handler) => documentEvents.set(name, handler) };
-  const location = new URL('https://example.test/miniapp');
+  const location = new URL(url);
   const noop = () => {};
-  const window = { document, KTMiniI18n: i18n,
+  const window = { document, KTMiniI18n: i18n, KTCustomKillTeams: { display: String },
     Telegram: { WebApp: { initData: 'signed-launch', initDataUnsafe: { user: { language_code: 'en' } }, colorScheme: 'dark',
       ready: noop, expand: noop, BackButton: { show: noop, hide: noop, onClick: noop } } },
     addEventListener: (name, handler) => windowEvents.set(name, handler), scrollTo: noop };
   const context = vm.createContext({ window, document, location, navigator: { language: 'en' },
     history: { replaceState: (_state, _title, href) => { location.href = new URL(href, location).href; } },
     URL, URLSearchParams, AbortSignal, setTimeout: () => 1, clearTimeout: noop, setInterval: noop,
+    TGTVMapCatalog: { find: noop, editionName: noop },
     fetch: async (url, options) => {
       calls.push({ url, ...options });
       assert.ok(replies.length, 'Unexpected app HTTP request: ' + url);
@@ -203,12 +204,77 @@ function appHarness(replies) {
   vm.runInContext(fs.readFileSync(sortingPath, 'utf8'), context, { filename: sortingPath });
   window.KTMiniSorting = context.KTMiniSorting;
   for (const name of ['gamelog.js', 'app.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../../public/miniapp', name), 'utf8'), context);
-  return { calls, element, documentEvents, windowEvents,
+  return { calls, element, documentEvents, windowEvents, location,
     click: attribute => documentEvents.get('click')({ preventDefault: noop,
       target: { closest() { return this; }, hasAttribute: name => name === attribute } }),
     submit: () => documentEvents.get('submit')({ preventDefault: noop, target: { id: 'link-form' } }) };
 }
 const settleApp = () => new Promise(resolve => setImmediate(resolve));
+
+const cup = { id: 1, slug: 'cup', name: 'Cup', status: 'in_progress', venueMode: 'tts' };
+const teams = { id: 2, slug: 'teams-live', name: 'WTC', status: 'in_progress', participantMode: 'team', teamSize: 3,
+  venueMode: 'irl', startsAt: '2026-12-31T22:00:00Z', calendarTimeZone: 'Europe/Moscow', entryFee: 500 };
+const pairing = { id: 3, tournament: teams, roundNumber: 1, phase: 'awaiting_roll', captainSide: 'a',
+  rosterA: { name: '<Alpha>', captainUserId: 42 }, rosterB: { name: 'Beta' } };
+const summary = () => ({ user: authenticated().user, locale: 'en', tournaments: [cup, teams], myTournamentIds: [1, 2],
+  games: [], teamPairings: [pairing] });
+const teamDetail = { tournament: teams, teamMatches: [pairing] };
+const launch = (data, ...replies) => [response(authenticated()), response(data), ...replies.map(body => response(body))];
+
+test('an event launch survives tab changes, reload and switching tournaments when storage is blocked', async () => {
+  const h = appHarness(launch({ ...summary(), tournaments: [cup] }, teamDetail, teamDetail),
+    'https://example.test/miniapp/?tournament=teams-live');
+  await settleApp();
+  assert.equal(h.location.search + h.location.hash, '?tournament=teams-live#tournament');
+  const html = h.element('content').innerHTML;
+  assert.match(html, /value="teams-live" selected/);
+  assert.match(html, /Open pairing[\s\S]*1 Jan 2027.*01:00 MSK[\s\S]*Entry fee · .*500/);
+  assert.doesNotMatch(html, /No pairing yet|<Alpha>/);
+  if (new Date(teams.startsAt).getTimezoneOffset() !== -180) assert.match(html, /your time/);
+  h.location.hash = 'match'; await h.windowEvents.get('hashchange')();
+  const restored = appHarness(launch(summary(), teamDetail, { tournament: cup }), h.location.href);
+  await settleApp();
+  assert.equal(restored.calls.at(-1).url, '/api/miniapp/tournaments/teams-live');
+  assert.match(restored.element('content').innerHTML, /Roll a D6[\s\S]*team-matches\/3[\s\S]*Open pairing/);
+  assert.doesNotMatch(restored.element('content').innerHTML, /No game assigned/);
+  await restored.documentEvents.get('change')({ target: { matches: selector => selector === '[data-tournament]', closest: () => null, value: 'cup' } });
+  assert.equal(restored.location.search + restored.location.hash, '?tournament=cup#match');
+  assert.doesNotMatch(restored.element('content').innerHTML, /Open pairing/);
+  const afterSwitch = appHarness(launch(summary(), { tournament: cup }), restored.location.href);
+  await settleApp();
+  assert.equal(afterSwitch.calls.at(-1).url, '/api/miniapp/tournaments/cup');
+});
+
+test('the Russian event card shows free and pending entry fees, with local time only for online games', async () => {
+  for (const [entryFee, expected] of [[0, 'Бесплатно'], [null, 'Уточняется']]) {
+    const tournament = { ...teams, entryFee };
+    const h = appHarness(launch({ ...summary(), locale: 'ru' }, { ...teamDetail, tournament }));
+    await settleApp();
+    const html = h.element('content').innerHTML;
+    assert.match(html, /Открыть паринг[\s\S]+01:00 МСК/);
+    assert.ok(html.includes('Стоимость участия · ' + expected));
+  }
+  const online = { ...cup, startsAt: teams.startsAt, calendarTimeZone: 'Europe/Moscow' };
+  const h = appHarness(launch(summary(), { tournament: online }), 'https://example.test/miniapp?tgWebAppStartParam=tournament_cup');
+  await settleApp();
+  assert.equal(h.location.search, '?tournament=cup');
+  assert.match(h.element('content').innerHTML, /your time/);
+  assert.doesNotMatch(h.element('content').innerHTML, /Entry fee|MSK|Open pairing/);
+});
+
+test('current pairing precedes a challenge, while explicit game links select their own tournament', async () => {
+  const game = { id: 14, sourceType: 'challenge', players: [{ id: 42, name: 'Gamma' }], status: 'open', resultPermissions: {} };
+  const h = appHarness(launch(summary(), { game }, teamDetail), 'https://example.test/miniapp?game=14');
+  await settleApp();
+  assert.equal(h.location.search + h.location.hash, '?tournament=teams-live#match/14');
+  assert.match(h.element('content').innerHTML, /Open pairing[\s\S]+Gamma/);
+  const other = appHarness(launch(summary(), { game: { ...game, sourceType: 'tournament_match', tournament: cup } }, { tournament: cup }),
+    'https://example.test/miniapp?tournament=teams-live&tgWebAppStartParam=game_14');
+  await settleApp();
+  assert.equal(other.location.search + other.location.hash, '?tournament=cup#match/14');
+  assert.match(other.element('content').innerHTML, /Gamma/);
+  assert.doesNotMatch(other.element('content').innerHTML, /Open pairing/);
+});
 
 test('rendered Sign in again action rejects a different account after uncertain confirmation', async () => {
   const session = unlinked(); session.link.expiresAt = new Date(Date.now() + 300000).toISOString();

@@ -135,8 +135,21 @@ test('Mini App captain pairings retain server order and ignore obsolete sort sta
   const render = appFunction('pairingList', { state: { slug: 'cup', data: { teamPairings: [
     { id: 1, tournament: { slug: 'cup' }, rosterA: { name: 'Zulu' }, rosterB: { name: 'Z' } },
     { id: 2, tournament: { slug: 'cup' }, rosterA: { name: 'Alpha' }, rosterB: { name: 'A' } }
-  ] } }, websiteButton: (url, name) => name });
-  assert.equal(render(), 'Zulu — ZAlpha — A');
+  ] } }, pairingAction: () => '', tr: String, esc: String, icon: () => '' });
+  assert.match(render(), /Zulu — Z[\s\S]+Alpha — A/);
+});
+
+test('captain instructions reflect the next step, completed choices and spectator status', () => {
+  const action = appFunction('pairingAction', { state: { user: { id: 42 } }, tr: String });
+  const match = { rosterA: { captainUserId: 42 }, rosterB: { captainUserId: 12 } };
+  const step = fields => action({ ...match, ...fields }, 'a');
+  assert.match(step({ phase: 'awaiting_roll', rollRound: 1 }), /Бросьте D6/);
+  assert.match(step({ phase: 'awaiting_roll', rollRound: 1, rollHistory: [{ a: 2 }] }), /Ход капитана соперника/);
+  assert.match(step({ phase: 'shield_selection', shieldAConfirmed: true }), /Ход капитана соперника/);
+  assert.match(step({ phase: 'sword_selection' }), /Выберите меч/);
+  assert.match(step({ phase: 'environment_selection', nextAction: { side: 'b', kind: 'table' } }), /Ход капитана соперника/);
+  assert.match(step({ phase: 'environment_selection', nextAction: { side: 'a', kind: 'table' } }), /Выберите стол/);
+  assert.match(action({ ...match, phase: 'shield_selection' }, 'b'), /Капитаны определяют/);
 });
 
 test('old unsupported Mini App sort surfaces cannot update work lists or forms', () => {

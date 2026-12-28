@@ -23,6 +23,7 @@
     theme: '<path d="M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10Z"/>',
     arrow: '<path d="M5 12h14m-5-5 5 5-5 5"/>',
     date: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 11h18"/>',
+    fee: '<circle cx="12" cy="12" r="9"/><path d="M10 18V7h3a3 3 0 0 1 0 6H8m0 2.5h6"/>',
     pin: '<path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2"/>',
     check: '<path d="m5 12 4 4L19 6"/>',
     shield: '<path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="m8 12 3 3 5-6"/>'
@@ -141,7 +142,28 @@
   function heading(title) { return `<div class="page-heading"><h1>${esc(title)}</h1></div>`; }
   function empty(title, text, actions = "", type = "tournament") { return `<section class="card empty">${icon(type)}<h2>${esc(title)}</h2><p>${esc(text)}</p>${actions ? `<div class="actions">${actions}</div>` : ""}</section>`; }
   function stat(value, label, accent = false) { return `<div><dt>${esc(label)}</dt><dd${accent ? ' class="accent"' : ""}>${esc(value ?? "—")}</dd></div>`; }
-  function date(value) { if (!value || !Number.isFinite(Date.parse(value))) return tr("Дата уточняется"); return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(value)); }
+  function tournamentDate(tournament) {
+    const at = new Date(tournament.startsAt ?? NaN);
+    if (!Number.isFinite(at.getTime())) return tr("Дата уточняется");
+    const format = timeZone => new Intl.DateTimeFormat(locale === "ru" ? "ru-RU" : "en-GB", {
+      timeZone, day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
+      hourCycle: "h23", timeZoneName: "shortOffset"
+    }).format(at).replace(/\s*г\.(?=,|$)/, "");
+    const local = format();
+    const viewer = `${local} (${tr("ваше время")})`;
+    if (tournament.venueMode === "tts") return viewer;
+    const zone = tournament.calendarTimeZone || "UTC";
+    const venue = format(zone);
+    const label = zone === "Europe/Moscow" ? venue.replace("GMT+3", tr("МСК")) : venue;
+    return venue === local ? label : `${label}<br>${viewer}`;
+  }
+  function tournamentFee(tournament) {
+    const fee = tournament.entryFee;
+    if (fee == null && !(tournament.venueMode === "irl" && tournament.calendarTimeZone)) return "";
+    const value = fee == null ? tr("Уточняется") : Number(fee) === 0 ? tr("Бесплатно")
+      : new Intl.NumberFormat(locale, { style: "currency", currency: "RUB", minimumFractionDigits: 0 }).format(fee);
+    return `<div>${icon("fee")}<span>${tr("Стоимость участия")} · ${esc(value)}</span></div>`;
+  }
   function avatar(player) { const image = urlImage(player.avatarUrl); return `<span class="avatar">${image ? `<img src="${esc(image)}" alt="" loading="lazy">` : esc((player.name || "?").slice(0, 1).toUpperCase())}</span>`; }
   function playerIsMe(player) { return !player.isProxy && (player.userId ?? player.id) === state.user.id; }
   function scores(game) { return game.pendingResult?.result?.scores || game.result?.scores || null; }
@@ -182,14 +204,21 @@
     dialog.showModal();
     return new Promise(resolve => dialog.addEventListener("close", () => resolve(dialog.returnValue === "confirm"), { once: true }));
   }
-  function rememberSelection() { try { localStorage.setItem("kt-miniapp-tournament:" + state.user.id, state.slug || ""); } catch {} }
-  function chooseDefault() {
+  function selectionUrl(hash = location.hash) {
+    const search = state.slug ? "?tournament=" + encodeURIComponent(state.slug) : "";
+    return location.pathname + search + hash;
+  }
+  function rememberSelection() {
+    const url = selectionUrl();
+    if (url !== location.pathname + location.search + location.hash) history.replaceState(null, "", url);
+    try { localStorage.setItem("kt-miniapp-tournament:" + state.user.id, state.slug || ""); } catch {}
+  }
+  function defaultTournament() {
     const available = state.data.tournaments;
-    if (state.slug && available.some(t => t.slug === state.slug)) return;
     let stored;
     try { stored = localStorage.getItem("kt-miniapp-tournament:" + state.user.id); } catch {}
     const mine = available.filter(t => state.data.myTournamentIds.includes(t.id));
-    state.slug = mine.find(t => t.status === "in_progress")?.slug || mine.find(t => ["registration_open", "registration_closed"].includes(t.status))?.slug || available.find(t => t.slug === stored)?.slug || mine[0]?.slug || available.find(t => t.status === "in_progress")?.slug || available[0]?.slug || null;
+    return mine.find(t => t.status === "in_progress")?.slug || mine.find(t => ["registration_open", "registration_closed"].includes(t.status))?.slug || available.find(t => t.slug === stored)?.slug || mine[0]?.slug || available.find(t => t.status === "in_progress")?.slug || available[0]?.slug || null;
   }
   function picker() {
     if (!state.data.tournaments.length) return "";
@@ -220,11 +249,22 @@
     const games = gamesForSelection();
     const active = games.filter(g => ["open", "pending_confirmation"].includes(g.status));
     const round = state.detail?.rounds?.at(-1);
-    html += `<section class="card hero"><div class="hero-top">${badge(t.status)}<span class="badge">${t.venueMode === "irl" ? tr("За столом · IRL") : "Tabletop Simulator"}</span></div><h2>${esc(t.name)}</h2><div class="meta-list"><div>${icon("date")}<span>${esc(date(t.startsAt))}</span></div>${t.venueAddress ? `<div>${icon("pin")}<span>${esc(t.venueAddress)}</span></div>` : ""}<div>${icon("profile")}<span>${t.participantMode === "team" ? esc(tr("Командный · {count} игроков в составе", { count: t.teamSize || "" })) : tr("Индивидуальный")} · ${t.format === "single_elimination" ? tr("На выбывание") : tr("Швейцарская система")}${t.customAllowed ? " · " + tr("Разрешены кастомные команды") : ""}</span></div></div><div class="actions"><a class="primary" href="#match${active[0] ? "/" + active[0].id : ""}">${tr("Мои игры")}${icon("arrow")}</a><a class="secondary" href="#standings">${tr("Таблица")}</a></div></section>`;
+    const pairing = pairingList(active.length > 0);
+    html += pairing;
+    html += `<section class="card hero"><div class="hero-top">${badge(t.status)}<span class="badge">${t.venueMode === "irl" ? tr("За столом · IRL") : "Tabletop Simulator"}</span></div><h2>${esc(t.name)}</h2>
+      <div class="meta-list">
+        <div>${icon("date")}<span>${tournamentDate(t)}</span></div>
+        ${tournamentFee(t)}
+        ${t.venueAddress ? `<div>${icon("pin")}<span>${esc(t.venueAddress)}</span></div>` : ""}
+        <div>${icon("profile")}<span>${t.participantMode === "team" ? esc(tr("Командный · {count} игроков в составе", { count: t.teamSize || "" })) : tr("Индивидуальный")} · ${t.format === "single_elimination" ? tr("На выбывание") : tr("Швейцарская система")}${t.customAllowed ? " · " + tr("Разрешены кастомные команды") : ""}</span></div>
+      </div>
+      <div class="actions"><a class="primary" href="#match${active[0] ? "/" + active[0].id : ""}">${tr("Мои игры")}${icon("arrow")}</a><a class="secondary" href="#standings">${tr("Таблица")}</a></div></section>`;
     html += `<dl class="kt-metric-strip">${stat(myRow?.rank, tr("Ваше место"), true)}${stat(round?.roundNumber || "—", tr("Текущий раунд"))}${stat(state.detail?.rosters?.filter(r => r.status !== "withdrawn").length ?? state.detail?.participants?.length ?? t.participantCount, t.participantMode === "team" ? tr("Команд") : tr("Участников"))}</dl>`;
     if (!isMine) html += `<div class="notice">${tr("Вы смотрите этот турнир как зритель. Подать заявку можно на странице турнира.")}</div>`;
-    html += `<div class="section-title"><h2>${active.length ? tr("Следующая игра") : tr("Ваши игры")}</h2><span>${games.length}</span></div>`;
-    html += games.length ? `<div data-games-surface="tournamentGames">${games.slice(0, 4).map(matchLink).join("")}</div>` : empty(tr("Пары ещё нет"), isMine ? tr("Соперник появится после публикации пары организатором.") : tr("После регистрации здесь появятся ваши турнирные игры."), "", "match");
+    if (games.length || !pairing) {
+      html += `<div class="section-title"><h2>${active.length ? tr("Следующая игра") : tr("Ваши игры")}</h2><span>${games.length}</span></div>`;
+      html += games.length ? `<div data-games-surface="tournamentGames">${games.slice(0, 4).map(matchLink).join("")}</div>` : empty(tr("Пары ещё нет"), isMine ? tr("Соперник появится после публикации пары организатором.") : tr("После регистрации здесь появятся ваши турнирные игры."), "", "match");
+    }
     const bye = round?.matches?.find(m => m.isBye && [m.participantA, m.participantB].some(p => p?.userId === state.user.id));
     if (bye) html += `<div class="notice">${tr("В этом раунде у вас BYE — игра без соперника. Результат учитывается системой автоматически.")}</div>`;
     html += `<details><summary>${tr("О турнире и правила")}</summary><p class="subtle">${esc(t.description || t.rulesSummary || tr("Подробности доступны на странице турнира."))}</p>${websiteButton(websiteTournament(t.slug), isMine ? tr("Страница турнира") : tr("Регистрация на сайте"))}</details>`;
@@ -258,19 +298,52 @@
       return `<fieldset class="score-fieldset" data-player="${p.id}"><legend>${esc(p.name)}${playerIsMe(p) ? tr(" · вы") : ""}</legend><div class="score-fields">${["crit", "kill", "tac"].map(key => `<div><label for="score-${p.id}-${key}">${key.toUpperCase()} OP</label><score-stepper><input id="score-${p.id}-${key}" type="number" inputmode="numeric" min="0" max="6" step="1" required name="${p.id}:${key}" value="${score[key] ?? ""}" aria-label="${esc(p.name)} — ${key.toUpperCase()} OP"></score-stepper></div>`).join("")}</div><div class="form-row"><label>${tr("Primary Op")}<select name="${p.id}:primary" required>${options(["crit", "kill", "tac"], score.primary)}</select></label><label>Tac Op<select name="${p.id}:tacOp">${options(pack.tacOpOptions, score.tacOp, tr("Не указан"))}</select></label></div>${factions.length ? `<label class="picker">${tr("Команда")}<team-picker><select name="${p.id}:faction"${p.factions?.length || p.faction ? " required" : ""}>${options(factions, score.faction || (factions.length === 1 ? factions[0] : ""), tr("Найти киллтим"), window.KTCustomKillTeams.pickerLabels(factions))}</select></team-picker></label>` : ""}<div class="score-total"><span>${tr("Всего с бонусом Primary Op")}</span><b data-total="${p.id}">—</b></div></fieldset>`;
     }).join("")}<details${locked ? "" : " open"}><summary>${tr("Миссия и поле")}</summary>${locked ? `<p class="subtle">${esc(missionName(setup))} · ${esc(setup.killzone || tr("Поле назначено организатором"))}. ${tr("Настройки закреплены за парой.")}</p>` : `<div class="form-row"><label>${tr("Киллзона")}<select name="killzone">${TGTVMapCatalog.savedSetOption(killzone)}${options(reference.killzoneOptions, killzone, tr("Не указан"))}</select></label><label>Crit Op<select name="critOp">${options(pack.critOpOptions, setup.critOp, tr("Не указан"))}</select></label></div><label class="picker">${tr("Раскладка")}<select name="layout">${layoutOptions(killzone, setup.layout)}</select></label>`}${uses2026(game) ? `<div class="picker"><span>Kill Op</span>${window.AO2026Match.killOpButton(locale)}</div>` : ""}</details>${!team || forced ? `<details${forced ? " open hidden data-tie-required" : ""}><summary>${tr("При равном счёте")}</summary><label class="check-row"><input type="checkbox" name="tiebreaker"${forced ? " checked disabled" : game.pendingResult?.result?.tiebreakers?.enabled ? " checked" : ""}><span>${tr("Определить победителя по тайбрейкерам")}</span></label><p class="subtle">${tr("Бонус Primary Op → Crit + Tac → оставшийся APL → бросок кубика.")}</p><div class="form-row">${game.players.map(p => `<div><label for="score-apl-${p.id}">APL · ${esc(p.name)}</label><score-stepper><input id="score-apl-${p.id}" type="number" name="${p.id}:apl" min="0" max="99" inputmode="numeric" value="${game.pendingResult?.result?.tiebreakers?.apl?.[p.id] ?? 0}"></score-stepper></div>`).join("")}</div><label class="picker">${tr("Победитель броска (если всё остальное равно)")}<select name="rollOffWinnerId"><option value="">${tr("Не требуется / не выбран")}</option>${game.players.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select></label></details>` : ""}<p class="notice" style="margin-top:20px">${game.confirmationRequired ? tr("Результат будет отправлен на подтверждение другой стороне.") : tr("После сохранения результат сразу попадёт в турнирную таблицу.")}</p><div id="result-error" class="notice error" role="alert" hidden></div><button type="submit" class="primary wide">${game.confirmationRequired ? tr("Проверить и отправить") : tr("Проверить и сохранить")}</button></form>`;
   }
-  function pairingList() {
-    const rows = (state.data.teamPairings || []).filter(p => !state.slug || p.tournament?.slug === state.slug)
-      .map(p => ({ ...p, name: `${p.rosterA.name} — ${p.rosterB.name}`, round: p.roundNumber }));
-    return rows
-      .map(p => websiteButton(`/tournament#/team-matches/${p.id}`, p.name)).join("");
+  function pairingAction(match, side) {
+    if (match.phase === "in_progress") return tr("Паринг завершён. Игры идут.");
+    const own = side === "a" ? match.rosterA : match.rosterB;
+    if (own?.captainUserId !== state.user.id) return tr("Капитаны определяют пары и условия игр.");
+    if (match.captainPairingEnabled === false) return tr("Назначьте пары и условия игр.");
+    if ((match.nextAction?.side && match.nextAction.side !== side) ||
+        (match.phase === "awaiting_roll" && match.rollHistory?.[match.rollRound - 1]?.[side]) ||
+        (match.phase === "shield_selection" && (side === "a" ? match.shieldAConfirmed : match.shieldBConfirmed)) ||
+        (match.phase === "sword_selection" && (side === "a" ? match.swordAConfirmed : match.swordBConfirmed))) {
+      return tr("Ход капитана соперника.");
+    }
+    if (match.phase === "awaiting_roll") return match.pairingType === "sword_shield_classic" ? tr("Укажите, кто получил инициативу.") : tr("Бросьте D6 или укажите результат броска.");
+    if (match.phase === "mission_ban") return tr("Исключите одну миссию.");
+    if (match.phase === "shield_selection") return tr("Выберите щит.");
+    if (match.phase === "sword_selection") return tr("Выберите меч.");
+    switch (match.nextAction?.kind) {
+      case "table": return tr("Выберите стол.");
+      case "mission": return tr("Выберите миссию.");
+      case "either": return tr("Выберите стол или миссию.");
+      case "right": return tr("Выберите, что назначить — пары или столы.");
+      case "pairings": return tr("Составьте пары.");
+      case "tables": return tr("Распределите столы.");
+      case "missions": return tr("Назначьте миссии.");
+      default: return tr("Продолжите паринг на сайте.");
+    }
+  }
+  function pairingList(hasActiveGame) {
+    return (state.data.teamPairings || []).filter(p => !state.slug || p.tournament?.slug === state.slug).map(p => {
+      const match = state.detail?.teamMatches?.find(m => m.id === p.id) || p;
+      if (match.phase === "completed" || (hasActiveGame && match.phase === "in_progress")) return "";
+      return `<section class="card" data-games-surface="pairings">
+        <h2>${tr("Паринг")} · ${tr("Раунд")} ${esc(p.roundNumber)}</h2>
+        <strong>${esc(p.rosterA.name)} — ${esc(p.rosterB.name)}</strong>
+        <p>${esc(pairingAction(match, p.captainSide))}</p>
+        <a class="primary" data-external href="/tournament#/team-matches/${esc(p.id)}">${tr("Открыть паринг")}${icon("arrow")}</a>
+      </section>`;
+    }).join("");
   }
   function matchScreen() {
     let html = heading(tr("Мои игры")) + picker();
     const games = gamesForSelection();
+    const pairing = pairingList(games.some(g => ["open", "pending_confirmation"].includes(g.status)));
+    html += pairing;
     if (!state.game) {
+      if (pairing) return html;
       html += empty(tr("Нет назначенной игры"), tr("Когда организатор опубликует вашу пару, здесь появятся соперник, стол и форма результата."), `<a class="primary" href="#tournament">${tr("К турниру")}</a>`, "match");
-      const pairs = state.data.teamPairings?.filter(p => !state.slug || p.tournament?.slug === state.slug) || [];
-      if (pairs.length) html += `<section class="card"><h2>${tr("Капитанская паровка")}</h2><p class="subtle">${tr("Сначала завершите выбор игроков и столов. Индивидуальные игры появятся здесь после паровки.")}</p><div data-games-surface="pairings">${pairingList()}</div></section>`;
       return html;
     }
     const game = state.game, table = tableFor(game), points = scores(game);
@@ -371,7 +444,8 @@
       if (refresh || !state.data) {
         const data = await api("/summary");
         if (sequence !== state.sequence) return;
-        state.data = data; state.user = data.user; chooseDefault();
+        state.data = data; state.user = data.user;
+        state.slug ||= data.teamPairings?.find(p => p.phase !== "in_progress")?.tournament?.slug || defaultTournament();
       }
       const current = route();
       let game = null;
@@ -388,7 +462,19 @@
         if (silent && content.querySelector("[data-log-form]")) { connection.hidden = true; return; }
       }
       let detail = null;
-      if (state.slug && !["profile", "log"].includes(current.screen)) detail = await api(`/tournaments/${encodeURIComponent(state.slug)}`);
+      if (state.slug && !["profile", "log"].includes(current.screen)) {
+        // A direct link may point beyond the first page returned by /summary.
+        const listed = state.data.tournaments.some(t => t.slug === state.slug);
+        try { detail = await api(`/tournaments/${encodeURIComponent(state.slug)}`); }
+        catch (err) {
+          if (sequence !== state.sequence) return;
+          if (listed || err.status !== 404 || current.id) throw err;
+          state.slug = defaultTournament();
+          if (state.slug) return loadScreen({ silent });
+        }
+        if (sequence !== state.sequence) return;
+        if (!listed && detail) state.data.tournaments.push(detail.tournament);
+      }
       if (sequence !== state.sequence) return;
       if (silent && (state.dirty || state.busy || document.activeElement?.matches("input,select"))) return;
       // The pre-match panel polls independently and owns the player's unsent selections.
@@ -581,7 +667,7 @@
       const next = event.target.value;
       if (state.busy || (state.dirty && !await confirmAction(tr("Сменить турнир?"), tr("Несохранённые изменения формы будут потеряны.")))) { event.target.value = state.slug; return; }
       state.slug = next; state.dirty = false; state.query = ""; state.onlyMine = false; rememberSelection();
-      if (route().screen === "match" && route().id) history.replaceState(null, "", "#match");
+      if (route().screen === "match" && route().id) { history.replaceState(null, "", "#match"); previousHash = location.hash; }
       await loadScreen();
     }
     if (event.target.id === "only-mine") { state.onlyMine = event.target.checked; document.getElementById("standings-body").innerHTML = tableBody(); }
@@ -648,10 +734,10 @@
   let initial = tabs.some(([key]) => key === launch.get("screen")) ? launch.get("screen") : "tournament";
   if (integer(launch.get("game"))) initial = "match/" + integer(launch.get("game"));
   if (/^game_\d+$/.test(start)) initial = "match/" + integer(start.slice(5));
-  else if (start.startsWith("tournament_")) { state.slug = start.slice(11); initial = "tournament"; }
+  else if (start.startsWith("tournament_")) { if (!knownHash.test(location.hash) || !state.slug) state.slug = start.slice(11); initial = "tournament"; }
   else if (tabs.some(([key]) => key === start)) initial = start;
   if (initial === "log" && launch.has("add")) initial = "log/new";
-  if (!knownHash.test(location.hash)) history.replaceState(null, "", location.pathname + "#" + initial);
+  if (!knownHash.test(location.hash)) history.replaceState(null, "", selectionUrl("#" + initial));
   previousHash = location.hash;
   applyLocale(); boot();
 })();

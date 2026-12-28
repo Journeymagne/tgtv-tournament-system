@@ -28,6 +28,15 @@ test('menu renders six compact native game entries with Active All and keyset na
   assert.ok(buttons(payload).find(b => b.callback_data === 'g:v:42').text.includes('<Alpha & Co>'));
   assert.ok(payload.text.split('\n').length <= 23, 'compact menu leaves names on native game buttons');
 });
+test('captain pairing is the first action, including alongside challenges', () => {
+  for (const games of [[], [game]]) for (const locale of ['ru', 'en']) {
+    const page = { games, filter: 'active', pairings: [{ id: 123, name: '<Alpha & Co>' }] };
+    const payload = messages.renderMenu(page, locale); valid(payload);
+    assert.doesNotMatch(payload.text, /Игр пока нет|No games yet/);
+    assert.equal(buttons(payload)[0].url, 'https://example.com/tournament#/team-matches/123');
+    assert.match(buttons(payload)[0].text, locale === 'ru' ? /^Открыть паринг/ : /^Open pairing/);
+  }
+});
 test('card exposes only current permitted actions and retains Companion fallback', () => {
   ready('renderGame');
   const payload = messages.renderGame(game, 'en'); valid(payload);

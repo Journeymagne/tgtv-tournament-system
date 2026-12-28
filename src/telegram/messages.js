@@ -22,7 +22,7 @@ function appButton(text, href) {
   else if (["#/games", "#/games/add"].includes(destination.hash)) { app.searchParams.set("screen", "log"); if (destination.hash.endsWith("/add")) app.searchParams.set("add", "1"); }
   else if (destination.hash === "#/profile") app.searchParams.set("screen", "profile");
   else if (destination.hash === "#/mygames") app.searchParams.set("screen", "match");
-  else if (destination.hash !== "#/tournaments") return button(text, href);
+  else return button(text, href);
   return { text, web_app: { url: app.href } };
 }
 function menu(locale) {
@@ -121,10 +121,10 @@ function notification(item, locale) {
       lines.push('',t('Другая сторона отправила результат на подтверждение.','The other side submitted a result for confirmation.'));
       action=t('Проверить результат','Review result'); break;
     case "team_pairing":
-      title('КОМАНДНАЯ ПАРА ГОТОВА','TEAM PAIRING IS READY');
+      title('ПАРИНГ','PAIRING');
       if(item.title) lines.push(`<b>${escape(item.title)}</b>`, '');
       field(t('Турнир','Tournament'),item.tournament?.name);
-      action=t('Открыть пейринг','Open pairings'); break;
+      action=t('Открыть паринг','Open pairing'); break;
     default:
       title('ВАША ПАРА ГОТОВА','YOUR PAIRING IS READY');
       field(t('Соперник','Opponent'),item.opponent?.name);

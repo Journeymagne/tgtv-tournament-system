@@ -66,21 +66,26 @@ function resultLines(game,result,locale) {
 }
 function renderMenu(page,locale) {
   const lines=[BRAND,'',`<b>${t(locale,'Мои игры','My games')}</b>`,t(locale,page.filter==='all'?'Все игры':'Активные игры',page.filter==='all'?'All games':'Active games')];
-  const rows=[[
+  const rows=[];
+  for(const pairing of page.pairings || []) {
+    const name=msg.short(pairing.name,35);
+    lines.push('',`<b>${t(locale,'Паринг','Pairing')}</b> · ${esc(name)}`);
+    rows.push([msg.button(t(locale,'Открыть паринг','Open pairing')+' · '+name,`#/team-matches/${pairing.id}`)]);
+  }
+  rows.push([
     button(t(locale,'Активные','Active'),'g:l:active:next:0'),button(t(locale,'Все','All'),'g:l:all:next:0')
-  ]];
+  ]);
   for(const game of page.games.slice(0,6)) {
     const score=game.score?' · '+game.score.map(score=>score.total??'—').join(':'):'';
     lines.push('',`#${game.id} · ${status(game.status,locale)}${score}`);
     if(game.tournament) lines.push(esc(msg.short(game.tournament.name,35))+(game.tournament.round?' · '+t(locale,'Р','R')+game.tournament.round:''));
     rows.push([button(`#${game.id} · ${game.players.map(player=>clean(player.name)).join(' — ')}`,`g:v:${game.id}`)]);
   }
-  if(!page.games.length) lines.push('',t(locale,'Игр пока нет.','No games yet.'));
+  if(!page.games.length && !page.pairings?.length) lines.push('',t(locale,'Игр пока нет.','No games yet.'));
   const nav=[];
   if(page.previousCursor) nav.push(button(t(locale,'← Назад','← Previous'),`g:l:${page.filter}:previous:${page.previousCursor}`));
   if(page.nextCursor) nav.push(button(t(locale,'Далее →','Next →'),`g:l:${page.filter}:next:${page.nextCursor}`));
   if(nav.length) rows.push(nav);
-  for(const pairing of page.pairings || []) rows.push([msg.button(t(locale,'Пары капитана: ','Captain pairing: ')+msg.short(pairing.name,35),`#/team-matches/${pairing.id}`)]);
   rows.push([msg.appButton(t(locale,'Все игры в Companion','All games in Companion'),'/tournament#/mygames')]);
   return payload(lines.join('\n'),rows);
 }

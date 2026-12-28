@@ -49,6 +49,16 @@ test('action buttons keep canonical game and website-only destinations', () => {
     assert.equal(button.web_app, undefined);
   }
 });
+test('the catalog opens on the website and an event opens directly in the Mini App', () => {
+  const { appButton } = require('../../src/telegram/messages');
+  assert.deepEqual(appButton('Все турниры', '/tournament#/tournaments'),
+    { text: 'Все турниры', url: 'https://example.com/tournament#/tournaments' });
+  assert.equal(appButton('Cup', '/tournaments/teams-live').web_app.url, 'https://example.com/miniapp?tournament=teams-live');
+  for (const locale of ['ru', 'en']) {
+    const pair = notification({ ...item('team_pairing'), href: '#/team-matches/5' }, locale);
+    assert.equal(pair.reply_markup.inline_keyboard[0][0].text, locale === 'ru' ? 'Открыть паринг' : 'Open pairing');
+  }
+});
 test('game log buttons open the Mini App log and its form', () => {
   const { appButton } = require('../../src/telegram/messages');
   const target = href => new URL(appButton('x', href).web_app.url).search;
