@@ -20,6 +20,17 @@ function providerSummarySql(providerIdColumn) {
 const CALENDAR_SUMMARY = `(SELECT jsonb_build_object('timeZone', e.time_zone, 'entryFee', e.entry_fee)
   FROM tournaments.calendar_events e WHERE e.tournament_id=t.id) AS calendar_info`;
 
+// Historical tournament pages are also read during migration replay, before
+// calendar events (110) and their time zones (113) exist.
+async function calendarColumns(client) {
+  const { rows } = await client.query(`SELECT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_attribute
+    WHERE attrelid = to_regclass('tournaments.calendar_events')
+      AND attname = 'time_zone' AND NOT attisdropped
+  ) AS available`);
+  return rows[0]?.available ? ', ' + CALENDAR_SUMMARY : '';
+}
+
 // Data migrations 034, 047 and 106 also use the single-row methods below.
 // Their tournament rows predate providers and have no provider_id.
 async function mapWithProvider(client,row) {
@@ -151,7 +162,7 @@ async function insert(client, tournament) {
 
 async function findById(client, id, { compactTournament = false, includeCalendar = false } = {}) {
   const columns = compactTournament ? COMPACT_TOURNAMENT_COLUMNS : 't.*';
-  const { rows } = await client.query(`SELECT ${columns}${includeCalendar ? ', ' + CALENDAR_SUMMARY : ''} FROM tournaments t WHERE t.id = $1`, [id]);
+  const { rows } = await client.query(`SELECT ${columns}${includeCalendar ? await calendarColumns(client) : ''} FROM tournaments t WHERE t.id = $1`, [id]);
   return mapWithProvider(client,rows[0]);
 }
 
@@ -174,7 +185,7 @@ async function lockById(client, id) {
 }
 
 async function findBySlug(client, slug) {
-  const { rows } = await client.query(`SELECT t.*, ${CALENDAR_SUMMARY} FROM tournaments t WHERE t.slug = $1`, [
+  const { rows } = await client.query(`SELECT t.*${await calendarColumns(client)} FROM tournaments t WHERE t.slug = $1`, [
     slug
   ]);
   return mapWithProvider(client,rows[0]);
