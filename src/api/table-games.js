@@ -7,6 +7,8 @@ const { publish, retract } = require("../notifications/publish");
 const { acquireRatingWriteLock, withRatingWriteLock } = require("../db/rating-write-lock");
 const gamesRepo = require("../db/repositories/games");
 const store = require("../db/repositories/table-games");
+const { listApprovedKillTeams } = require("../db/repositories/approved-kill-teams");
+const { display } = require("../../public/custom-kill-teams");
 const domain = require("../domain/table-games");
 const { findMatches, saveMatch } = require("./table-matches");
 const { requirePositiveIntId } = require("./params");
@@ -71,10 +73,16 @@ const lockPlayers = async (client, steamIds) => {
 };
 const steamIdsOf = sent => domain.SIDES.map(color => sent.players[color].steamId);
 
+// The approved custom teams are read only for a team that is not an official one.
+async function readPayload(client, body) {
+  const needed = domain.SIDES.some(color => domain.unknownTeam(body[color]?.team));
+  return domain.tablePayload(body, needed ? await listApprovedKillTeams(client) : []);
+}
+
 // The table asks this before the players agree: who is linked, and whether the
 // game can go straight to a tournament they are playing now.
 async function check({ client, req, body }) {
-  const sent = domain.tablePayload({ ...body, match: null });
+  const sent = await readPayload(client, { ...body, match: null });
   await spendRate(client, "tableCheck", clientKey(req, TRUST_PROXY) || "unknown", "Too many requests. Try again later.");
   const linked = await store.linkedUsers(client, steamIdsOf(sent));
   const [red, blue] = steamIdsOf(sent).map(id => linked.get(id));
@@ -90,7 +98,7 @@ async function check({ client, req, body }) {
 // players agreed to it and any other game when one of them did. Either player can
 // take the saved game back for a day.
 async function receive({ client, req, body }) {
-  const key = domain.tableKey(body.key), sent = domain.tablePayload(body), steamIds = steamIdsOf(sent);
+  const key = domain.tableKey(body.key), sent = await readPayload(client, body), steamIds = steamIdsOf(sent);
   await spendRate(client, "tableGame", clientKey(req, TRUST_PROXY) || "unknown", "Too many games were sent. Try again later.");
   // Ratings are locked before everything else, as in every other result handler.
   await acquireRatingWriteLock(client);
@@ -121,7 +129,7 @@ async function receive({ client, req, body }) {
 
 function view(row, steamId) {
   const color = row.red_steam_id === steamId ? "red" : "blue", other = color === "red" ? "blue" : "red";
-  const player = side => ({ ...domain.sideScore(row.payload[side]), team: row.payload[side].team });
+  const player = side => ({ ...domain.sideScore(row.payload[side]), team: display(row.payload[side].team) });
   return {
     id: row.id, revision: row.revision, rated: row.rated, sentAt: new Date(row.sent_at).toISOString(), expiresAt: new Date(row.expires_at).toISOString(),
     approvedOpsId: row.payload.approvedOpsId, critOp: row.payload.critOp, killzone: row.payload.killzone, layout: row.payload.layout,

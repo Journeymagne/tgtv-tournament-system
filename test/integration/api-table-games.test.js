@@ -440,3 +440,32 @@ test("the history of a player survives the deletion of the opponent's account", 
   const [entry] = (await history(alpha)).games;
   assert.deepEqual([entry.outcome, entry.own.total, entry.opponent.userId, entry.opponent.name], ["wins", 18, null, "Blue Steam"]);
 });
+
+// The table sends the Studio name of a custom team.
+async function approveTeam(name, owner = alpha) {
+  const id = require("node:crypto").randomUUID(), project = JSON.stringify({ team: { name } });
+  await client.query(`INSERT INTO studio.studio_projects
+    (owner_id, project_id, project, revision, publication_id, published, published_at, published_revision, approved_at)
+    VALUES ($1, $3, $2::jsonb, 1, $4, $2::jsonb, NOW(), 1, NOW())`, [owner.id, project, "table-" + ++serial, id]);
+  return require("../../public/custom-kill-teams").encode(id, name);
+}
+const withTeams = (red, blue, overrides) => { const body = sent(overrides); body.red.team = red; body.blue.team = blue; return body; };
+
+test("an ordinary game with an approved custom team is saved under its Studio name", async () => {
+  await link(alpha, RED); await link(beta, BLUE);
+  const value = await approveTeam("Red Corsairs");
+  assert.equal((await send(withTeams("red corsairs", "Kommandos"))).body.status, "saved");
+  assert.equal((await client.query("SELECT payload->'red'->>'team' AS team FROM tournaments.table_games")).rows[0].team, value);
+  const [entry] = (await history(alpha)).games;
+  assert.deepEqual([entry.team, entry.opponentTeam, entry.own.total], ["Red Corsairs", "Kommandos", 18]);
+  assert.equal((await history(beta)).games[0].opponentTeam, "Red Corsairs");
+});
+
+test("a custom team is refused without the seal, with a shared name and in a rated game", async () => {
+  await link(alpha, RED); await link(beta, BLUE);
+  await assert.rejects(send(withTeams("Unknown Team", "Kommandos")), error => error.status === 422 && /Red: kill team/.test(error.message));
+  await approveTeam("Greenskin");
+  await assert.rejects(send(withTeams("Greenskin", "Kommandos", { rated: true })), error => error.status === 422 && /cannot be rated/.test(error.message));
+  await approveTeam("GREENSKIN", beta);
+  await assert.rejects(send(withTeams("Greenskin", "Kommandos")), error => error.status === 422 && /Red: kill team/.test(error.message));
+});

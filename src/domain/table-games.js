@@ -1,5 +1,6 @@
 const { approvedOpsPacks, DEFAULT_APPROVED_OPS } = require("../../public/game-data");
 const { validLayout } = require("../../public/map-catalog");
+const customTeams = require("../../public/custom-kill-teams");
 const { HttpError } = require("../http/io");
 const { KILLZONES, KILL_TEAMS, optionalKillTeam } = require("./kill-teams");
 const { calculateApprovedOps } = require("./scoring");
@@ -31,20 +32,26 @@ function pickOp(value, options) {
   const name = OP_ALIASES[key] || value;
   return key ? options.find(option => nameKey(option) === nameKey(name)) || "" : "";
 }
-function pickTeam(value) {
-  const key = nameKey(text(value, 80));
-  if (!key) return "";
-  if (TEAM_ALIASES[key] || teamByKey.has(key)) return TEAM_ALIASES[key] || teamByKey.get(key);
-  try { return optionalKillTeam(text(value, 80)); } catch { return ""; }
+// The table knows a custom team only by its Studio name. Two approved teams with
+// one name cannot be told apart, so neither is picked.
+function pickCustomTeam(value, approved) {
+  const same = approved.filter(team => team.name.trim().toLowerCase() === value.toLowerCase());
+  return same.length === 1 ? same[0].value : "";
 }
+function pickTeam(value, approved) {
+  const name = text(value, 200), key = nameKey(name);
+  if (TEAM_ALIASES[key] || teamByKey.has(key)) return TEAM_ALIASES[key] || teamByKey.get(key);
+  try { return optionalKillTeam(name); } catch { return pickCustomTeam(name, approved); }
+}
+const unknownTeam = value => Boolean(text(value, 200)) && !pickTeam(value, []);
 function points(value) {
   return Number.isInteger(value) && value >= 0 && value <= 6 ? value : bad("Operation points must be whole numbers from 0 to 6.");
 }
 
-function side(value, pack) {
+function side(value, pack, approved) {
   if (!object(value)) bad("Both players are required.");
   return {
-    team: pickTeam(value.team), crit: points(value.crit), tac: points(value.tac), kill: points(value.kill),
+    team: pickTeam(value.team, approved), crit: points(value.crit), tac: points(value.tac), kill: points(value.kill),
     primary: OPS.includes(value.primary) ? value.primary : "", tacOp: pickOp(value.tacOp, pack.tacOpOptions)
   };
 }
@@ -75,7 +82,8 @@ function tableKey(value) {
   return typeof value === "string" && KEY.test(value) ? value : bad("Invalid game key.");
 }
 
-function tablePayload(body) {
+// `approved`: the custom teams with the Seal Of Approval, as listApprovedKillTeams returns them.
+function tablePayload(body, approved = []) {
   if (!object(body.red) || !object(body.blue)) bad("Both players are required.");
   const players = Object.fromEntries(SIDES.map(color => [color, { steamId: steamId(body[color].steamId), name: text(body[color].name, 80) }]));
   if (players.red.steamId === players.blue.steamId) bad("Red and Blue must be two different players.");
@@ -87,7 +95,7 @@ function tablePayload(body) {
   const game = {
     approvedOpsId: pack.id, critOp: pickOp(body.critOp, pack.critOpOptions), killzone,
     layout: killzone && Number.isInteger(body.layout) && validLayout(killzone, body.layout) ? body.layout : null,
-    red: side(body.red, pack), blue: side(body.blue, pack)
+    red: side(body.red, pack, approved), blue: side(body.blue, pack, approved)
   };
   const match = pickMatch(body.match), rated = !match && body.rated === true;
   if (match) game.match = match;
@@ -98,13 +106,16 @@ function tablePayload(body) {
   if (rated && SIDES.some(color => !game[color].primary)) {
     throw new HttpError(422, "A rated game needs the Primary Op of both players. Fill them in or send it unrated.");
   }
+  if (rated && SIDES.some(color => customTeams.parse(game[color].team))) {
+    throw new HttpError(422, "A game with a custom team cannot be rated. Send it unrated.");
+  }
   return { rated, players, game };
 }
 
 function sideScore(player) {
   if (player.primary) {
     return calculateApprovedOps({ crit: player.crit, tac: player.tac, kill: player.kill, primary: player.primary,
-      faction: player.team, tacOp: player.tacOp });
+      faction: player.team, tacOp: player.tacOp }, [player.team]);
   }
   return { crit: player.crit, kill: player.kill, tac: player.tac, faction: player.team, tacOp: player.tacOp,
     primary: "", primaryScore: 0, primaryBonus: 0, total: player.crit + player.tac + player.kill };
@@ -122,4 +133,4 @@ function tableResult(game, redKey, blueKey) {
   };
 }
 
-module.exports = { SIDES, tableKey, tablePayload, tableResult, sideScore, missing, steamId, text };
+module.exports = { SIDES, tableKey, tablePayload, tableResult, sideScore, missing, unknownTeam, steamId, text };
