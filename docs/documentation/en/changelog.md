@@ -2,6 +2,15 @@
 
 KT Companion release history, newest first.
 
+## 1.10.64 - 29 December 2026
+
+- The site checks for conflicting edits to profiles, rosters and scores across tabs. If the connection drops during tournament registration, the site checks whether your entry was saved.
+- On mobile, set each operation score with a single tap. Both names and the running score stay visible. An unfinished score is restored when you reload the same tab.
+- Organizers can search participants by nickname or faction and filter by check-in status. The save button stays visible while editing pairings. Publishing opens the final results.
+- See your rank, points and record in the results and standings. You can filter the table to your own row. Player avatars appear on the podium, in the top ten and in the PNG export.
+- Captains can access current pairings at the top of My Games and in Telegram. The Mini App keeps the selected tournament and shows the entry fee, venue time and local time. The bot’s All tournaments button opens the event catalog.
+- Studio library search is closer to the top, with publishing and export controls in the editor. The Activation Tracker and Initiative Calculator take up less space. We improved light theme contrast, labels and screen reader navigation.
+
 ## 1.10.63 - 28 December 2026
 
 - Your contact details are saved with your tournament entry. You can also choose to update your public profile after registration succeeds. The tournament page shows your registration status, faction and controls to check in, edit your entry or withdraw.
