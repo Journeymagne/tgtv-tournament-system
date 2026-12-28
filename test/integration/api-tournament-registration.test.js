@@ -35,15 +35,56 @@ async function register(name) {
   const { user } = await expect(http.post("/api/register", { name, password: "password123", confirmPassword: "password123", telegramContact: `@${name}` }), 201);
   return { ...user, http };
 }
-async function cup(overrides = {}) {
-  const { tournament } = await expect(admin.http.post("/api/admin/tournaments", {
+async function cup(overrides = {}, owner = admin) {
+  const { tournament } = await expect(owner.http.post("/api/admin/tournaments", {
     name: "Registration Cup", format: "swiss", swissRoundCount: 3, startsAt: "2026-09-18T10:00:00Z", ...overrides
   }), 201);
-  await expect(admin.http.post(`/api/admin/tournaments/${tournament.id}/publish`));
+  await expect(owner.http.post(`/api/admin/tournaments/${tournament.id}/publish`));
   return tournament;
 }
 const base = (tournament) => `/api/admin/tournaments/${tournament.id}`;
 const join = (player, tournament) => player.http.post(`/api/tournaments/${tournament.id}/join`, { faction: "Kommandos" });
+
+test("an individual contact belongs to one registration and is only returned to tournament managers", async () => {
+  const player = await register("Guest"), spectator = await register("Spectator");
+  const organizer = await register("Organizer");
+  await expect(admin.http.patch(`/api/admin/users/${organizer.id}/permissions`, { canCreateTournaments: true }));
+  const event = await cup({}, organizer);
+  const enter = registrationContact => player.http.post(`/api/tournaments/${event.id}/join`, {
+    faction: "Kommandos", registrationContact
+  });
+  for (const invalid of ["  ", "x".repeat(81), "bad\u0000text", null, {}]) await expect(enter(invalid), 400);
+  const { participant } = await expect(enter("  private   contact  "));
+  await expect(enter("other contact"), 409);
+  assert.equal((await expect(player.http.get("/api/me"))).user.telegramContact, "@Guest");
+  const read = () => expect(admin.http.get(base(event) + "?audit=1"));
+  const data = await read();
+  assert.equal(data.participants[0].registrationContact, "private contact");
+  assert.equal((await expect(organizer.http.get(base(event)))).participants[0].registrationContact, "private contact");
+  assert.equal(data.participants[0].user.telegramContact, "@Guest");
+  assert.doesNotMatch(JSON.stringify(data.auditEvents), /private contact/);
+  await expect(spectator.http.get(base(event)), 403);
+  for (const http of [createClient(server.baseUrl), spectator.http, player.http, organizer.http, admin.http]) {
+    const detail = await expect(http.get(`/api/tournaments/${event.slug}`));
+    assert.doesNotMatch(JSON.stringify(detail), /registrationContact|private contact/);
+  }
+  const other = await cup();
+  await expect(organizer.http.get(base(other)), 403);
+  await expect(join(player, other));
+  await expect(player.http.patch("/api/me", { telegramContact: "@Changed" }));
+  const [legacy] = (await expect(admin.http.get(base(other)))).participants;
+  assert.equal(legacy.registrationContact, undefined);
+  assert.equal(legacy.user.telegramContact, "@Changed");
+  const seat = `${base(event)}/participants/${participant.id}`;
+  await expect(admin.http.patch(seat, { proxy: true }));
+  const proxy = await read();
+  assert.equal(proxy.participants[0].registrationContact, undefined);
+  assert.equal(proxy.removedParticipants[0].registrationContact, "private contact");
+  await expect(admin.http.patch(seat, { userId: player.id }));
+  assert.equal((await read()).participants[0].registrationContact, "private contact");
+  await expect(admin.http.patch(seat, { userId: spectator.id }));
+  assert.equal((await read()).participants[0].registrationContact, undefined);
+});
 
 test("TBD reserves a seat until its owner supplies a faction, including after registration closes", async () => {
   const player = await register("Deferred");

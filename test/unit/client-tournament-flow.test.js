@@ -162,6 +162,24 @@ test("the organizer's next action follows the stage across tabs and in the empty
   }
 });
 
+test("check-in shows attendance without blocking start or counting ineligible players", () => {
+  const render = new Function("t", "plural", "escapeHtml", "tournamentStatusLabel", "tournamentStatusClass",
+    ["preparedFirstRound", "tournamentCheckInPlayers", "tournamentCheckInCount", "adminTournamentWorkflow"]
+      .map(functionSource).join("\n") + "; return adminTournamentWorkflow;"
+  )((key, values) => values?.total ? `${values.count}/${values.total}` : key, String, String, String, String);
+  const data = {
+    tournament: { status: "registration_closed", participantMode: "individual", checkInEnabled: true },
+    rounds: [{ roundNumber: 1, status: "not_ready" }],
+    participants: [{ checkedIn: true }, { checkedIn: false }, {}],
+  };
+  const html = render(data);
+  assert.match(html, /data-check-in-count>1\/2/);
+  assert.match(html, /admin.workflow.optionalCheckIn/);
+  assert.match(html, /data-admin-tournament-action="start"/);
+  data.tournament.checkInEnabled = false;
+  assert.doesNotMatch(render(data), /data-check-in-count/);
+});
+
 test("reopening registration confirms the saved first round and keeps it on cancel", async () => {
   const detail = { tournament: { id: 17, status: "registration_closed" }, rounds: [{ id: 9, roundNumber: 1, status: "not_ready" }] };
   const calls = [], confirmations = [];
@@ -375,6 +393,8 @@ test("table-only dialog contains no pairing or mission controls and saves throug
   assert.equal(previewWired, preview);
   assert.match(html, /admin.round.tablesTitle/);
   assert.match(html, /teamTableNumber-0/);
+  assert.match(html, /<dialog [^>]*data-round-setup-modal aria-labelledby="round-setup-title"/);
+  assert.match(html, /<h2 id="round-setup-title">/);
   assert.doesNotMatch(html, /rosterAId|rosterBId|roundCritOp|round-setup-add-empty|round-setup-shuffle/);
 
   const calls = [], notices = [], button = { disabled: false }, message = { classList: { add() {} } };

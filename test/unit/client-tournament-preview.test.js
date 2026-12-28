@@ -13,6 +13,35 @@ const functions = names.map(name => {
 }).join("\n");
 const ui = new Function("t", "TGTVMapCatalog", `${functions}; return { ${names.join(", ")} };`)(key => key, require("../../public/map-catalog"));
 
+test("the overview links the recorded player's live game and never uses organizer or captain rights", () => {
+  const state = { me: { id: 12, isAdmin: true } };
+  const render = new Function("state", "KTMatchRules", "t", "escapeHtml",
+    ["tournamentPreviewCurrentMatch", "currentMatchMarkup"].map(name =>
+      source.match(new RegExp(`function ${name}\\([^]*?\\r?\\n\\}`))[0]).join("\n") +
+    "; return data => currentMatchMarkup(tournamentPreviewCurrentMatch(data));")(
+    state, require("../../public/match-rules"), (key, args) => args?.name || args?.number || key,
+    value => String(value).replaceAll("<", "&lt;"));
+  const solo = { gameId: 1, status: "active", roundNumber: 2,
+    participantA: { userId: 12 }, participantB: { userId: 7, displayName: "<Beta>" } };
+  const data = { tournament: { status: "in_progress" }, rounds: [{ status: "active", matches: [solo] }] };
+  assert.match(render(data), /&lt;Beta>/);
+  assert.match(render(data), /games\/game\/1\/result" data-app-link data-app-route data-personal-game/);
+  solo.participantA = { id: 12, userId: 9 };
+  assert.equal(render(data), "");
+  data.tournament.participantMode = "team";
+  const game = { id: 8, sourceType: "team_match_game", status: "pending_confirmation",
+    players: [{ userId: 10, name: "Rival" }, { userId: 12, name: "Player" }],
+    pendingResult: { submittedBy: 10, result: {} } };
+  data.rounds[0].matches = [{ phase: "in_progress", rosterA: { id: 1, captainUserId: 7 }, rosterB: { id: 2 },
+    games: [{ game, mission: { critOp: "Loot" }, permissions: { canReview: true } }] }];
+  assert.match(render(data), /Loot[\s\S]*games\/game\/8\/review/);
+  game.pendingResult.submittedBy = 7;
+  assert.match(render(data), /games\/game\/8"/);
+  assert.doesNotMatch(render(data), /\/review|\/result|\/administration/);
+  state.me.id = 7;
+  assert.equal(render(data), "");
+});
+
 test("round search finds nicknames, roster/club names, visible factions and public Telegram contacts", () => {
   const text = ui.tournamentMatchSearchText({ rosterA: {
     name: "МОНКЕ ПАНК СКВАД", team: { name: "Organization" },

@@ -38,8 +38,8 @@ async function insert(client, participant) {
   const { rows } = await client.query(
     `INSERT INTO tournament_participants
        (tournament_id, user_id, display_name, display_name_key, faction,
-        faction_rules, seed, status, source, factions, registration_answers)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::text[], $11::jsonb)
+        faction_rules, seed, status, source, factions, registration_answers, registration_contact)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::text[], $11::jsonb, $12)
      RETURNING ${COLUMNS}`,
     [
       participant.tournamentId,
@@ -52,10 +52,19 @@ async function insert(client, participant) {
       participant.status,
       participant.source,
       participant.factions || (participant.faction ? [participant.faction] : []),
-      JSON.stringify(participant.registrationAnswers || [])
+      JSON.stringify(participant.registrationAnswers || []),
+      participant.registrationContact ?? null
     ]
   );
   return mapTournamentParticipant(rows[0]);
+}
+
+// Keep private contacts out of shared participant views, audit records and match snapshots.
+async function registrationContacts(client, tournamentId) {
+  const { rows } = await client.query(
+    `SELECT id, user_id, registration_contact FROM tournament_participants
+     WHERE tournament_id = $1 AND registration_contact IS NOT NULL`, [tournamentId]);
+  return new Map(rows.map(row => [row.id, row]));
 }
 
 async function listByTournament(client, tournamentId, { forUpdate = false } = {}) {
@@ -121,7 +130,7 @@ async function update(client, id, patch, { clearRegistrationAnswers = false } = 
     assignments.push(`${column} = $${values.length}`);
   }
   // Registration answers and attendance belong to the person.
-  if (clearRegistrationAnswers) assignments.push("registration_answers = '[]'::jsonb", "checked_in = FALSE");
+  if (clearRegistrationAnswers) assignments.push("registration_answers = '[]'::jsonb", "registration_contact = NULL", "checked_in = FALSE");
   if (!assignments.length) {
     const locked = await lockById(client, id);
     return locked;
@@ -143,9 +152,9 @@ async function saveProxyOwner(client, seatId) {
   const { rows } = await client.query(
     `INSERT INTO tournament_participants
       (tournament_id, proxy_seat_id, user_id, display_name, display_name_key, faction, factions,
-       faction_rules, seed, status, source, paid, joined_at, placed_at, removed_at, registration_answers, checked_in)
+       faction_rules, seed, status, source, paid, joined_at, placed_at, removed_at, registration_answers, registration_contact, checked_in)
      SELECT tournament_id, id, user_id, display_name, display_name_key, faction, factions,
-       faction_rules, seed, 'removed', source, paid, joined_at, placed_at, NOW(), registration_answers, checked_in
+       faction_rules, seed, 'removed', source, paid, joined_at, placed_at, NOW(), registration_answers, registration_contact, checked_in
      FROM tournament_participants WHERE id = $1 AND NOT is_proxy
      RETURNING ${COLUMNS}`, [seatId]);
   return mapTournamentParticipant(rows[0]);
@@ -155,7 +164,8 @@ async function releaseProxyOwner(client, owner, returning) {
   if (returning) {
     await client.query(
       `UPDATE tournament_participants seat
-       SET registration_answers = original.registration_answers, paid = original.paid, checked_in = original.checked_in,
+       SET registration_answers = original.registration_answers, registration_contact = original.registration_contact,
+           paid = original.paid, checked_in = original.checked_in,
            source = original.source, joined_at = original.joined_at
        FROM tournament_participants original
        WHERE original.id = $1 AND original.proxy_seat_id = seat.id AND seat.is_proxy`, [owner.id]);
@@ -179,6 +189,7 @@ async function setAllCompetitiveStatus(client, tournamentId, status) {
 module.exports = {
   ACTIVE_NAME_STATUSES,
   insert,
+  registrationContacts,
   listByTournament,
   findByTournamentUser,
   findProxyOwner,

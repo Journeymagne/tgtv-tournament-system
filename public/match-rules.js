@@ -71,5 +71,52 @@
     };
   }
 
-  return { primaryBonus, operationsScore, tieBreakers, needsApl, teamGamePermissions };
+  // Keep the home page and the tournament client on the same personal game.
+  // A captain or manager can also act on other games, which don't belong here.
+  function currentTournamentMatch(games, userId) {
+    if (!userId) return null;
+    let current = null, best = -1;
+    for (const game of games) {
+      if (!Number.isSafeInteger(game.id) || game.id <= 0 || game.tournament?.status !== 'in_progress') continue;
+      const team = game.sourceType === 'team_match_game';
+      const match = team ? game.teamMatch : game.tournamentMatch;
+      if (team) {
+        if (match?.phase !== 'in_progress') continue;
+      } else if (game.sourceType !== 'tournament_match' || match?.isBye ||
+          !['active', 'pending_confirmation'].includes(match?.status)) continue;
+      const pending = game.status === 'pending_confirmation';
+      if (!pending && game.status !== 'open') continue;
+      const side = game.players?.findIndex(player => player?.userId === userId);
+      if (side !== 0 && side !== 1) continue;
+      const opponent = game.players[1 - side];
+      if (!opponent) continue;
+
+      let mode = 'result';
+      if (pending && (!game.pendingResult?.result || !game.pendingResult.submittedBy)) {
+        mode = '';
+      } else if (pending && game.pendingResult.submittedBy !== userId) {
+        const canReview = !team || teamGamePermissions(game, match.rosterA, match.rosterB, userId, false).canReview;
+        mode = canReview ? 'review' : '';
+      }
+      // Review a submitted score before reporting a new one. Keep the newest game on ties.
+      const priority = mode === 'review' ? 3 : !pending ? 2 : mode ? 1 : 0;
+      if (priority < best || (priority === best && game.id < current.gameId)) continue;
+      const assignment = team ? game.teamTournamentGame : match;
+      const mission = assignment?.mission;
+      best = priority;
+      current = {
+        gameId: game.id, mode, pending,
+        preMatch: !pending && game.tournament.tacOpChoice === true &&
+          (game.approvedOpsId || game.tournament.approvedOpsId) === 'approved-ops-2026',
+        tournamentName: game.tournament.name, slug: game.tournament.slug,
+        opponent: opponent.name || opponent.displayName || '',
+        roundNumber: match.roundNumber, tableNumber: assignment?.table?.tableNumber,
+        mission: mission?.critOp || game.pendingResult?.result?.killzone?.critOp,
+        killzone: mission?.killzone || assignment?.table?.killzone
+      };
+    }
+    return current;
+  }
+
+  return { primaryBonus, operationsScore, tieBreakers, needsApl, teamGamePermissions, currentTournamentMatch };
 });

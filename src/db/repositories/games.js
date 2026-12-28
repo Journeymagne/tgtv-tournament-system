@@ -307,11 +307,12 @@ async function latestRatingsBefore(client, userIds, before) {
   return rows.map((row) => ({ userId: row.user_id, track: row.track, after: Number(row.after) }));
 }
 
-async function listForUser(client, userId) {
+async function listForUser(client, userId, { activeTournamentOnly = false } = {}) {
   const { rows } = await client.query(
     `SELECT ${COLUMNS} FROM games WHERE player_ids @> ARRAY[$1::int]
+     ${activeTournamentOnly ? "AND source_type IN ('tournament_match', 'team_match_game') AND status = ANY($2::text[])" : ""}
      ORDER BY created_at DESC, id DESC`,
-    [userId]
+    activeTournamentOnly ? [userId, ACTIVE_STATUSES] : [userId]
   );
   return rows.map(mapGame);
 }

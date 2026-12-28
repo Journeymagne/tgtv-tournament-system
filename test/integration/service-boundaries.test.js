@@ -118,6 +118,7 @@ test('scoped services share sessions, save prepared rounds and survive a tournam
   assert.deepEqual((await ok(players[0].get(weapons))).profiles, []);
   assert.equal((await ok(admin.post('/api/miniapp/session'))).authenticated, true);
   await ok(admin.get('/api/miniapp/summary'));
+  assert.ok(Array.isArray((await ok(admin.get('/api/miniapp/summary?view=current-match'))).games));
   await ok(players[0].post('/api/miniapp/session'), 403);
   await ok(players[0].get('/api/miniapp/summary'), 403);
   headers['X-CSRF-Token'] = (await ok(admin.get('/api/studio/session'))).csrfToken;
@@ -192,8 +193,25 @@ test('scoped services share sessions, save prepared rounds and survive a tournam
   assert.notEqual(edited.rounds[0].id, prepared.rounds[0].id);
   const preview = await ok(admin.get(url + '/rounds/next/preview'));
   assert.equal(preview.round.mission.critOp, 'Loot');
-  await ok(admin.post(url + '/start'));
+  const started = await ok(admin.post(url + '/start'));
   await waitForNotification(admin, 'tournament_started');
+
+  await t.test('the home page gets only the signed-in player’s current match through the gateway', async () => {
+    const path = '/api/me?view=current-match';
+    assert.deepEqual(await ok(createClient(origin).get(path)), { userId: null, match: null });
+    const player = playerUsers[0];
+    const pairing = started.rounds[0].matches.find(match =>
+      [match.participantA.userId, match.participantB.userId].includes(player.id));
+    const opponent = pairing.participantA.userId === player.id ? pairing.participantB : pairing.participantA;
+    const details = await ok(players[0].get(path + '&userId=' + user.id));
+    assert.equal(details.userId, player.id);
+    assert.equal(details.match.gameId, pairing.gameId);
+    assert.equal(details.match.opponent, opponent.displayName);
+    assert.equal(details.match.mode, 'result');
+    assert.equal(details.match.mission, 'Loot');
+    assert.equal(details.match.roundNumber, 1);
+    assert.doesNotMatch(JSON.stringify(details), /telegramContact|emailAccount|faction|playerIds|pendingResult|challenges/);
+  });
 
   await t.test('provider invitations cross services while event creation stays scoped', async () => {
     const [organizer, otherPlayer] = players;

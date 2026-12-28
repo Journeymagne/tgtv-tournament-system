@@ -28,6 +28,14 @@ function monthRange(value) {
   return { from: `${value}-01`, until: `${month === 12 ? year + 1 : year}-${String(month === 12 ? 1 : month + 1).padStart(2, '0')}-01` };
 }
 
+function normalizeEntryFee(value) {
+  if (value != null && !['number','string'].includes(typeof value)) throw new ValidationError('Invalid entry fee');
+  const fee = String(value ?? '').replace(',', '.');
+  if (fee === '') return null;
+  if (!/^\d{1,7}(?:\.\d{1,2})?$/.test(fee) || Number(fee) > 1000000) throw new ValidationError('Entry fee must be between 0 and 1000000 with at most two decimal places');
+  return Number(fee);
+}
+
 function normalizeCalendarEvent(body, {allowIncomplete=false} = {}) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new ValidationError('Invalid calendar event');
   const legacy = body.participantMode === undefined;
@@ -47,21 +55,19 @@ function normalizeCalendarEvent(body, {allowIncomplete=false} = {}) {
   if (participantLimit!==null&&(!['number', 'string'].includes(typeof body.participantLimit) || !Number.isSafeInteger(participantLimit) || participantLimit < min || participantLimit > max)) {
     throw new ValidationError(`Participant limit must be between ${min} and ${max}`);
   }
-  if (body.entryFee!=null && !['number','string'].includes(typeof body.entryFee)) throw new ValidationError('Invalid entry fee');
-  const fee = String(body.entryFee ?? '').replace(',', '.');
-  if (fee!==''&&(!/^\d{1,7}(?:\.\d{1,2})?$/.test(fee) || Number(fee) > 1000000)) throw new ValidationError('Entry fee must be between 0 and 1000000 with at most two decimal places');
+  const entryFee = normalizeEntryFee(body.entryFee);
   const time = body.time === '' || body.time == null ? null : body.time;
   if (time !== null && (typeof time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time))) throw new ValidationError('Invalid event time');
   const city = text(body.city, 'City', 80,!allowIncomplete), venue = text(body.venue, 'Venue', 160,!allowIncomplete), address = text(body.address, 'Address', allowIncomplete?500:300, false);
   if ([city,venue,address].filter(Boolean).join(', ').length > 500) throw new ValidationError('Combined venue address must not exceed 500 characters');
-  return { name: text(body.name, 'Event name', 120,!allowIncomplete), date: localDate(body.date), time, city,venue,address,tournamentType,participantMode,teamSize,swissRoundCount,participantLimit,entryFee:fee===''?null:Number(fee) };
+  return { name: text(body.name, 'Event name', 120,!allowIncomplete), date: localDate(body.date), time, city,venue,address,tournamentType,participantMode,teamSize,swissRoundCount,participantLimit,entryFee };
 }
 
 function tournamentDefaults(event) {
   const size = event.participantMode==='individual' ? 1 : event.teamSize || (event.tournamentType === 'teams' ? 3 : event.tournamentType === 'pairs' ? 2 : 1);
   return {
     providerId: event.providerId ?? null, name: event.name, gameSystem: 'Warhammer 40k Kill Team', venueMode: 'irl',
-    venueAddress: [event.city, event.venue, event.address].filter(Boolean).join(', '),
+    venueAddress: [event.city, event.venue, event.address].filter(Boolean).join(', '), entryFee: event.entryFee ?? null,
     // A provider may have organizers in several time zones. The repository
     // resolves the announced wall time in the event's saved IANA zone.
     startsAt: event.providerId != null ? event.startsAt : `${event.date}T${event.time || '00:00'}`,
@@ -73,4 +79,4 @@ function tournamentDefaults(event) {
   };
 }
 
-module.exports = { normalizeCalendarEvent, monthRange, tournamentDefaults, calendarTimeZone };
+module.exports = { normalizeCalendarEvent, normalizeEntryFee, monthRange, tournamentDefaults, calendarTimeZone };

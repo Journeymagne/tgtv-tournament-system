@@ -170,6 +170,21 @@ test("result and review URLs restore their screen on reload or Forward", () => {
   }
 });
 
+test("a live pairing opens the fresh review and falls back to details after a score or participant change", async () => {
+  const game = { id: 12, sourceType: "tournament_match", status: "pending_confirmation",
+    tournament: { status: "in_progress" }, tournamentMatch: { status: "pending_confirmation" },
+    players: [{ userId: 7 }, { userId: 8 }], pendingResult: { submittedBy: 8, result: {} } };
+  for (const [fresh, expected] of [[game, "review"], [{ ...game, status: "completed" }, ""],
+    [{ ...game, players: [{ userId: 6 }, { userId: 8 }] }, ""], [null, ""]]) {
+    const state = { me: { id: 7 } };
+    const applyRoute = new Function("state", "normalizedGameDetailId", "getKnownGame", "loadGame", "KTMatchRules",
+      `let accountJustLoaded = false; ${sourceOf("applyAppRoute")}; return applyAppRoute;`)(
+      state, Number, () => ({ ...game, status: "open" }), async () => fresh, require("../../public/match-rules"));
+    await applyRoute({ view: "gameDetail", selectedGameId: game.id, gameDetailMode: "review" });
+    assert.equal(state.gameDetailMode, expected);
+  }
+});
+
 test("public navigation keeps the server origin, catalog page and no tracking or tab parameters", () => {
   const nav = navigationHarness("/tournament");
   for (const [path, canonical] of [

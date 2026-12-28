@@ -82,6 +82,22 @@ main.home {
 .home-cta svg { color: inherit; }
 .home-poster:is(:hover, :focus-visible) .home-cta { background: var(--accent-hover); }
 
+.home-match {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px 22px;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  background: rgb(var(--accent-rgb) / .06);
+  overflow-wrap: anywhere;
+}
+.home-match strong { color: var(--accent-text); font-size: 14px; }
+.home-match h2 { margin: 4px 0; }
+.home-match .home-cta { margin: 0; flex-shrink: 0; max-width: 100%; }
+.home-match:is(:hover, :focus-visible) .home-cta { background: var(--accent-hover); }
+
 .home-live { display: flex; flex-direction: column; width: 100%; }
 .home-rows { display: grid; flex: 1; }
 .home-live .home-rows { grid-auto-rows: 1fr; max-height: 280px; overflow-y: auto; }
@@ -211,6 +227,8 @@ main.home {
 }
 @media(max-width: 760px) {
   main.home { width: calc(100% - 28px); gap: 18px; padding-block: 14px; }
+  .home-match { flex-direction: column; align-items: stretch; padding: 16px; }
+  .home-match .home-cta { justify-content: center; min-height: 44px; }
   .home-lead { grid-template-columns: 1fr; gap: 12px; }
   .home-feature { min-height: 0; }
   .home .home-feature[aria-busy="true"], .home .home-poster { min-height: 230px; }

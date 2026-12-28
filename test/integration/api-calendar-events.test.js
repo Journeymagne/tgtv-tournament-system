@@ -46,6 +46,12 @@ test('public iCalendar filters city and organizer, folds UTF-8, updates in place
   const updated = await feed({city:'спб'});
   assert.match(updated, /SUMMARY:Updated/);
   assert.equal(updated.match(/UID:.+/)[0], selected.match(/UID:.+/)[0]);
+  const {body:{tournament}} = await tx(client => tournaments.createAdmin({client,user:admin,body:{
+    name:'Venue',startsAt:date+'T12:00:00Z',venueMode:'irl',venueAddress:'г. Казань, улица 2'
+  }}));
+  await tx(client => tournaments.publishAdmin({client,user:admin,params:{id:tournament.id},body:{}}));
+  const venue = await feed({city:'Казань'});
+  assert.ok(venue.includes('LOCATION:г. Казань\\, улица 2\r\n'));
 });
 
 test('manual pending conditions persist, can be filled, and can be cleared without affecting free entry', async () => {
@@ -200,11 +206,90 @@ test('dated tournaments appear automatically, hide drafts, and move the same eve
   assert.equal(Number((await pool.query('SELECT count(*) FROM calendar_events WHERE tournament_id=$1',[id])).rows[0].count),1);
 });
 
+test('automatic events follow venue, roster, capacity and round edits without rescheduling', async () => {
+  const {body:{tournament}} = await tx(client => tournaments.createAdmin({client,user:admin,body:{
+    name:'Moscow', venueMode:'irl', venueAddress:'Москва, улица 1', startsAt:'2026-11-21T09:00:00Z',
+    calendarTimeZone:'Europe/Moscow', entryFee:'1250,50', format:'swiss', swissRoundCount:4
+  }}));
+  const params = {id:tournament.id};
+  const edit = body => tx(client => tournaments.updateAdmin({client,user:admin,params,body}));
+  const current = async () => (await calendar.list({client:pool,user:admin,query:new URLSearchParams('month=2026-11')})).events[0];
+  const first = await current();
+  assert.equal(first.city,'Москва');
+  assert.equal(first.entryFee,1250.5);
+  await edit({name:'Kazan',venueAddress:'г. Казань, улица 2',participantMode:'team',pairingType:'shield_sword',
+    teamSize:3,registrationLimit:12,swissRoundCount:5});
+  const moved = await current();
+  assert.equal(moved.id,first.id);
+  assert.equal(moved.name,'Kazan');
+  assert.equal(moved.address,'г. Казань, улица 2');
+  assert.equal(moved.city,'Казань');
+  assert.equal(moved.tournamentType,'teams');
+  assert.equal(moved.teamSize,3);
+  assert.equal(moved.participantLimit,36);
+  assert.equal(moved.swissRoundCount,5);
+  assert.equal(moved.time,'12:00');
+  assert.equal(moved.entryFee,1250.5);
+  await edit({startsAt:'2026-11-21T09:30:00Z',calendarTimeZone:'Asia/Yerevan'});
+  const rescheduled = await current();
+  assert.equal(rescheduled.timeZone,'Europe/Moscow');
+  assert.equal(rescheduled.time,'12:30');
+  await edit({venueMode:'tts',participantMode:'individual',format:'single_elimination',registrationLimit:null,singleEliminationSize:16});
+  const online = await current();
+  assert.equal(online.city,'');
+  assert.equal(online.address,'');
+  assert.equal(online.teamSize,null);
+  assert.equal(online.tournamentType,'solo');
+  assert.equal(online.participantLimit,16);
+  assert.equal(online.swissRoundCount,4);
+});
+
+test('personal organizers can manage only their tournament fee, including before scheduling', async () => {
+  await pool.query('UPDATE accounts.users SET can_create_tournaments=TRUE WHERE id=$1',[player.id]);
+  const organizer = await require('../../src/db/repositories/access').hydrate(pool,player);
+  const create = entryFee => tx(client => tournaments.createAdmin({client,user:organizer,body:{
+    name:'Personal',venueMode:'irl',entryFee,calendarTimeZone:'Europe/Moscow'
+  }}));
+  await assert.rejects(create('1.001'),{status:400});
+  const {body:{tournament}} = await create(0);
+  assert.equal(tournament.entryFee,0);
+  const params = {id:tournament.id};
+  const edit = (body,user=organizer) => tx(client => tournaments.updateAdmin({client,user,params,body}));
+  const linked = async () => (await pool.query('SELECT id,event_date,entry_fee FROM calendar_events WHERE tournament_id=$1',[params.id])).rows;
+  const [first] = await linked();
+  assert.equal(first.event_date,null);
+  assert.equal(Number(first.entry_fee),0);
+  await assert.rejects(calendar.getAdmin({client:pool,user:organizer,params:{id:first.id}}),{status:403});
+  await assert.rejects(edit({entryFee:100},{id:999,managedTournamentIds:[params.id]}),{status:403});
+  await assert.rejects(edit({entryFee:100},{id:999}),{status:403});
+  await assert.rejects(edit({entryFee:-1}),{status:400});
+  const {tournament:initial} = await edit({description:'Before fee change'});
+  const paid = await edit({entryFee:900.5,expectedEntryFee:0,expectedUpdatedAt:initial.updatedAt});
+  assert.equal(paid.tournament.entryFee,900.5);
+  assert.notEqual(paid.tournament.updatedAt,initial.updatedAt);
+  await assert.rejects(edit({entryFee:10,expectedUpdatedAt:initial.updatedAt}),{status:409});
+  await edit({startsAt:'2026-11-21T09:00:00Z'});
+  assert.equal((await linked()).length,1);
+  const get = async () => (await calendar.getAdmin({client:pool,user:admin,params:{id:first.id}})).event;
+  assert.equal((await get()).entryFee,900.5);
+  const before = await get();
+  await tx(client => calendar.update({client,user:admin,params:{id:first.id},body:{entryFee:300,expectedUpdatedAt:before.updatedAt}}));
+  await assert.rejects(edit({entryFee:null,expectedEntryFee:900.5}),{status:409});
+  await edit({venueAddress:'Тула, улица 2'});
+  assert.equal((await get()).entryFee,300);
+  for (const entryFee of [null,0,1500]) {
+    const result = await edit({entryFee});
+    assert.equal(result.tournament.entryFee,entryFee);
+    assert.equal((await get()).entryFee,entryFee);
+  }
+});
+
 test('sync reuses a linked announcement and preserves its custom details while moving the date', async () => {
   const event=(await tx(client=>calendar.create({client,user:admin,body:data}))).body.event;
   const created=await tx(client=>tournaments.createAdmin({client,user:admin,body:{name:'Different tournament title',calendarEventId:event.id,startsAt:'2026-11-22T07:00:00Z',calendarTimeZone:'Europe/Moscow'}}));
   const id=created.body.tournament.id;
-  await tx(client=>tournaments.updateAdmin({client,user:admin,params:{id},body:{startsAt:'2026-12-01T08:00:00Z'}}));
+  await tx(client=>tournaments.updateAdmin({client,user:admin,params:{id},body:{startsAt:'2026-12-01T08:00:00Z',
+    name:'New tournament title',venueMode:'irl',venueAddress:'Казань, улица 1',registrationLimit:4}}));
   const moved=(await calendar.getAdmin({client:pool,user:admin,params:{id:event.id}})).event;
   await pool.query("UPDATE tournaments SET status='registration_open' WHERE id=$1",[id]);
   const query=new URLSearchParams();

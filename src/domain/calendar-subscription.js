@@ -57,7 +57,10 @@ function iCalendar(events, origin) {
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//KT Companion//Events//EN',
     'CALSCALE:GREGORIAN', 'X-WR-CALNAME:KT Companion'];
   for (const event of events) {
-    const location = [...new Set([event.city, event.venue, event.address].filter(Boolean))].join(', ');
+    // Automatic events keep the tournament's full address, including the city.
+    const includesCity = event.autoCreated && event.city && event.address?.split(/[,;\n]/).some(part =>
+      cityKey(part.trim().replace(/^(?:г\.\s*|город\s+)/iu, '')) === cityKey(event.city));
+    const location = [...new Set([includesCity ? '' : event.city, event.venue, event.address].filter(Boolean))].join(', ');
     const path = event.tournament?.slug ? '/tournaments/' + encodeURIComponent(event.tournament.slug) : '/tournament#/calendar';
     lines.push('BEGIN:VEVENT', 'UID:calendar-' + event.id + '@ktcompanion.ru',
       'DTSTAMP:' + utc(event.updatedAt), 'LAST-MODIFIED:' + utc(event.updatedAt),

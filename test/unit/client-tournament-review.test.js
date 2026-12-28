@@ -10,6 +10,25 @@ function sourceOf(name) {
   return body;
 }
 
+test("joined players see their faction, optional arrival action and separate registration controls", () => {
+  const render = new Function("state", "t", "escapeHtml", "tournamentParticipantLimit", "tournamentRegistrationCount", "tournamentFactionsLabel",
+    ["publicTournamentViewerActions", "tournamentCheckInButton"].map(sourceOf).join("\n") + "; return publicTournamentViewerActions;"
+  )({ me: { id: 11 } }, key => key, String, () => 8, () => 8, player => player.faction);
+  const data = { tournament: { id: 2, status: "registration_open", venueMode: "irl", viewer: { participantId: 7 },
+    checkInEnabled: true, myCheckIn: false }, participants: [{ id: 7, faction: "Novitiates" }] };
+  const html = render(data);
+  assert.match(html, /tournaments.registration.joined · Novitiates/);
+  assert.match(html, /tournaments.registration.onArrival/);
+  assert.match(html, /data-my-check-in="2"/);
+  assert.match(html, /data-focus-registration/);
+  assert.match(html, /data-public-tournament-withdraw="2"/);
+  data.participants[0].factionHidden = true;
+  data.tournament.checkInEnabled = false;
+  assert.doesNotMatch(render(data), /Novitiates|data-my-check-in/);
+  data.tournament.status = "in_progress";
+  assert.equal(render(data), "");
+});
+
 function adminMatchRenderer(state = {}) {
   return new Function("state", "t", "escapeHtml", "publicMatchScore", "TGTVMapCatalog", "tournamentParticipantProfileLink", "tournamentMatchStatusLabel", "pairingWarningsMarkup", "individualPairingWarnings",
     `${["matchPreviewMission", "matchSetupMeta", "mapLayoutLabel", "teamTableImageMarkup", "tournamentRegisteredFactions", "tournamentFactionsLabel", "publicMatchMarkup"].map(sourceOf).join("\n")}; ${sourceOf("tournamentGameDetailsLink")}; ${sourceOf("adminCompletedMatchEditable")}; ${sourceOf("adminTournamentMatchMarkup")}; return adminTournamentMatchMarkup;`
@@ -27,6 +46,9 @@ test("individual participant rows keep the seed and identity visible and defer f
   const open = render(player, true);
   assert.match(open, /data-participant-seed="8"/);
   assert.match(open, /https:\/\/t.me\/mira/);
+  const privateRow = render({ ...player, registrationContact: "Call <Anna>" }, false);
+  assert.match(privateRow, /Call &lt;Anna&gt;/);
+  assert.doesNotMatch(privateRow, /t\.me|<Anna>/);
   assert.match(open, /Kasrkin/);
   assert.match(open, /admin.players.paid/);
   assert.equal(open.match(/<button /g).length, 1);
@@ -45,6 +67,41 @@ test("individual participant rows keep the seed and identity visible and defer f
   assert.match(proxy, /Proxybot 1/);
   assert.match(proxy, /Mira &lt;9&gt;/);
   assert.doesNotMatch(proxy, /admin\.players\.(un)?paid|t\.me|<9>|data-check-in-entry/);
+});
+
+test("individual registration saves the profile only after joining and only with consent", async () => {
+  async function register(saveContact, fail) {
+    const calls = [], messages = [], button = { disabled: false }, container = {};
+    const state = { me: { id: 1, telegramContact: "@public" } };
+    const form = new Map([["telegramContact", " @private "], ["faction", "Kasrkin"]]);
+    if (saveContact) form.set("saveContact", "on");
+    form.querySelector = () => button;
+    form.addEventListener = (type, handler) => { form[type] = handler; };
+    const api = async (path, { method, body }) => {
+      calls.push({ path, method, body });
+      if (method === fail) throw new Error("failed");
+      return { user: { ...state.me, ...body } };
+    };
+    const notify = message => messages.push(message);
+    const render = new Function("state", "document", "window", "api", "setMessage", "renderPublicTournamentRoute",
+      "publicTournamentContainer", "FormData", "t", "escapeHtml", "tournamentFactionFields", "tournamentRegistrationFieldsHtml",
+      "wireComboFields", "factionsFromForm", "tournamentRegistrationAnswersFromForm",
+      `${sourceOf("renderTournamentJoinForm")}; return renderTournamentJoinForm;`
+    )(state, { querySelector: () => form }, { alert: notify }, api, notify, () => notify("refresh"),
+      () => container, Map, String, String, () => "", () => "", () => {}, () => ["Kasrkin"], () => ({}));
+    render({ tournament: { id: 5, slug: "cup" } });
+    assert.match(container.innerHTML, /<input type="checkbox" name="saveContact">/);
+    await form.submit({ preventDefault() {}, currentTarget: form });
+    return { calls, messages, contact: state.me.telegramContact, disabled: button.disabled };
+  }
+  const join = { method: "POST", path: "/api/tournaments/5/join",
+    body: { registrationContact: "@private", factions: ["Kasrkin"], registrationAnswers: {} } };
+  const patch = { method: "PATCH", path: "/api/me", body: { telegramContact: "@private" } };
+  assert.deepEqual(await register(false), { calls: [join], messages: ["refresh"], contact: "@public", disabled: true });
+  assert.deepEqual(await register(true, "POST"), { calls: [join], messages: ["failed"], contact: "@public", disabled: false });
+  assert.deepEqual(await register(true), { calls: [join, patch], messages: ["refresh"], contact: "@private", disabled: true });
+  assert.deepEqual(await register(true, "PATCH"), { calls: [join, patch],
+    messages: ["tournaments.registration.profileSaveFailed", "refresh"], contact: "@public", disabled: true });
 });
 
 test("the participant menu offers only actions allowed by the current round and player state", () => {

@@ -20,7 +20,7 @@ test("Excel export appears in the individual tournament management menu even aft
     assert.doesNotMatch(html, /disabled/);
     const settings = html.match(/<details\b[^>]*>([\s\S]*?)<\/details>/)?.[1];
     assert.ok(settings);
-    assert.match(settings, /<summary[^>]*>tournaments\.tab\.settings/);
+    assert.match(settings, /<summary[^>]*>admin\.workflow\.more/);
     assert.match(settings, /data-admin-tournament-action="export-excel"/);
     assert.doesNotMatch(settings, /data-admin-tournament-copy/);
     assert.doesNotMatch(render({ tournament: { id: 6, participantMode: "team", status } }), /export-excel/);

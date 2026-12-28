@@ -1,4 +1,5 @@
 const { registrationAnswerSnapshot } = require("../domain/tournaments/registration-fields");
+const { requiredProfileText } = require("../domain/validation");
 const { opsForGame } = require("../../public/game-data");
 const { HttpError, ValidationError } = require("../http/io");
 const { canManageTournament, canFinishTournament, canDeleteTournament, canChangeCompletedTiebreakers, tournamentPermissions } = require("../domain/access");
@@ -451,6 +452,15 @@ async function getAdmin({ client, user, params, query }) {
   const tournament = await requireTournament(client, params.id, { includeCalendar: true });
   if (!canManageTournament(user, tournament)) throw new HttpError(403, "Tournament access required");
   const result = require("./tournament-payload").tournamentPayload(await fullView(client, tournament, user, { includeAudit: query?.get("audit") === "1" }), query);
+  if (tournament.participantMode !== "team") {
+    const contacts = await participantsRepo.registrationContacts(client, tournament.id);
+    const withContact = player => {
+      const entry = contacts.get(player.id);
+      return entry && entry.user_id === player.userId ? { ...player, registrationContact: entry.registration_contact } : player;
+    };
+    result.participants = result.participants.map(withContact);
+    result.removedParticipants = result.removedParticipants.map(withContact);
+  }
   if (["registration_open", "registration_closed"].includes(tournament.status)) {
     result.firstRoundEntryIssue = firstRoundEntryIssue(result);
   }
@@ -464,9 +474,12 @@ async function auditPage({client,params,query}) {
 }
 
 async function createAdmin({ client, user, body }) {
-  const calendarTimeZone = require('../domain/calendar-events').calendarTimeZone(body.calendarTimeZone);
+  const calendar = require('../db/repositories/calendar-events');
+  const {calendarTimeZone, normalizeEntryFee} = require('../domain/calendar-events');
+  const timeZone = calendarTimeZone(body.calendarTimeZone);
   const context = await require('./calendar-events').tournamentCreationContext(client,user,body);
   const calendarEvent = context.event;
+  const entryFee = Object.hasOwn(body, 'entryFee') ? normalizeEntryFee(body.entryFee) : calendarEvent?.entryFee;
   user = context.user;
   const slug = await tournamentSlug(body.slug || body.name, (candidate) =>
     tournamentsRepo.isSlugTaken(client, candidate)
@@ -475,9 +488,9 @@ async function createAdmin({ client, user, body }) {
     client,
     {...normalizeNewTournament(body, user.id, slug), providerId:context.providerId}
   );
+  if (calendarEvent) await calendar.link(client,calendarEvent.id,tournament.id,timeZone);
+  Object.assign(tournament, await calendar.syncTournament(client,tournament,{event:calendarEvent,timeZone,entryFee}));
   await audit(client, tournament, user, "create", { after: tournament });
-  if (calendarEvent) await require('../db/repositories/calendar-events').link(client,calendarEvent.id,tournament.id,calendarTimeZone);
-  if(tournament.startsAt)await require('../db/repositories/calendar-events').syncTournament(client,tournament,calendarTimeZone);
   return { status: 201, body: { tournament: { ...tournamentSummaryView(tournament), registrationFields: tournament.registrationFields } } };
 }
 
@@ -505,8 +518,12 @@ async function updateAdmin({ client, user, params, body }) {
   const tournament = await requireTournament(client, params.id, { forUpdate: true });
   if (!canManageTournament(user, tournament)) throw new HttpError(403, "Tournament access required");
   if (body.expectedUpdatedAt && body.expectedUpdatedAt !== tournament.updatedAt) throw new HttpError(409, "Tournament was changed by another administrator. Reload its settings before saving.");
-  const { expectedUpdatedAt, calendarTimeZone:rawCalendarTimeZone, ...changes } = body;
-  const calendarTimeZone=Object.hasOwn(changes,'startsAt')?require('../domain/calendar-events').calendarTimeZone(rawCalendarTimeZone):null;
+  const { expectedUpdatedAt, expectedEntryFee, calendarTimeZone:rawCalendarTimeZone, ...changes } = body;
+  const calendar = require('../db/repositories/calendar-events');
+  const {calendarTimeZone, normalizeEntryFee} = require('../domain/calendar-events');
+  const hasFee = Object.hasOwn(changes, 'entryFee');
+  if (hasFee && !canFinishTournament(user,tournament)) throw new HttpError(403, "Only the organizer can change the entry fee");
+  const timeZone = Object.hasOwn(changes,'startsAt') || hasFee ? calendarTimeZone(rawCalendarTimeZone) : null;
   body = changes;
   const seasonChanged = Object.hasOwn(body, "seasonId") && normalizeSeasonId(body.seasonId) !== tournament.seasonId;
   if (seasonChanged && !user.isSuperAdmin) throw new HttpError(403, "Only the super administrator can change a tournament season");
@@ -515,11 +532,21 @@ async function updateAdmin({ client, user, params, body }) {
   if (!seasonOnly) assertEditableSetup(tournament);
   if (tournament.status === TOURNAMENT_STATUSES.IN_PROGRESS) {
     const allowed = new Set(["description", "rulesSummary", "rulesLink", "logoData", "startsAt", "tournamentRules", "venueAddress", "pairingMode", "tacOpChoice", "requireResultConfirmation", "checkInEnabled", "requireMatchTiebreakers", "swapLimit", "swapRequiredLosses", ...(tournament.format === TOURNAMENT_FORMATS.SWISS ? ["swissRoundCount"] : []), ...(user.isSuperAdmin ? ["seasonId"] : []), ...(tournament.participantMode === "team" ? ["captainPairingEnabled", "teamTiebreakerOrder"] : [])]);
+    if (hasFee) allowed.add("entryFee");
     for (const key of Object.keys(body || {})) {
       if (!allowed.has(key)) throw new HttpError(409, "Tournament setup is locked after start");
     }
   }
   const patch = normalizeTournamentPatch(body, tournament);
+  const calendarFields = ['startsAt','name','venueMode','venueAddress','participantMode','teamSize','format','singleEliminationSize','registrationLimit','swissRoundCount'];
+  const calendarChanged = calendarFields.some(key => Object.hasOwn(patch,key) && tournament[key] !== patch[key]);
+  const event = hasFee || calendarChanged ? await calendar.findLinked(client,tournament.id) : null;
+  if (event) Object.assign(tournament,{calendarTimeZone:event.timeZone,entryFee:event.entryFee});
+  const entryFee = hasFee ? normalizeEntryFee(body.entryFee) : event?.entryFee;
+  const feeChanged = hasFee && entryFee !== (event?.entryFee ?? null);
+  if (feeChanged && expectedEntryFee !== undefined && expectedEntryFee !== (event?.entryFee ?? null)) {
+    throw new HttpError(409, "Entry fee changed. Reload the tournament before saving.");
+  }
   if (tournament.status === TOURNAMENT_STATUSES.IN_PROGRESS && Object.hasOwn(patch, "swissRoundCount") &&
       patch.swissRoundCount !== tournament.swissRoundCount) {
     await assertRoundCountChange(client, tournament, user, patch.swissRoundCount);
@@ -530,7 +557,7 @@ async function updateAdmin({ client, user, params, body }) {
   }
   const resourceLimits = await require('../resources/quotas').limits(client, tournament.ownerUserId);
   require('../resources/quotas').check('tournamentRounds', resourceLimits.tournamentRounds, tournament.swissRoundCount || 0, patch.swissRoundCount || 0);
-  if (require('../resources/audit').unchanged(tournament, patch)) {
+  if (!feeChanged && require('../resources/audit').unchanged(tournament, patch)) {
     return { tournament: { ...tournamentSummaryView(tournament), registrationFields: tournament.registrationFields } };
   }
   if (tournament.participantMode === "team" && patch.teamSize && patch.teamSize !== tournament.teamSize) {
@@ -565,6 +592,8 @@ async function updateAdmin({ client, user, params, body }) {
   if (preparationChanged) {
     await clearPreparedRounds(client, tournament);
   }
+  // A fee-only edit also advances the tournament revision used by other open editors.
+  if (feeChanged && !Object.keys(patch).length) patch.startsAt = tournament.startsAt;
   const updated = await tournamentsRepo.update(client, tournament.id, patch);
   if (patch.tacOpChoice === false && tournament.tacOpChoice !== false) {
     await client.query(`DELETE FROM game_pre_match WHERE NOT revealed AND game_id IN (
@@ -574,7 +603,12 @@ async function updateAdmin({ client, user, params, body }) {
       JOIN tournament_team_matches tm ON tm.id = link.team_match_id WHERE tm.tournament_id = $1
     )`, [tournament.id]);
   }
-  if(Object.hasOwn(patch,'startsAt')&&updated.startsAt!==tournament.startsAt)await require('../db/repositories/calendar-events').syncTournament(client,updated,calendarTimeZone);
+  if (calendarChanged || feeChanged) {
+    const keepZone = event && (updated.venueMode === 'irl' || updated.startsAt === tournament.startsAt);
+    Object.assign(updated, await calendar.syncTournament(client,updated,{
+      previous:tournament, event, entryFee, timeZone:keepZone ? event.timeZone : timeZone
+    }));
+  }
   if (tournament.participantMode === "team" && Object.hasOwn(patch, "captainPairingEnabled")) {
     await client.query(`UPDATE tournament_team_matches SET captain_pairing_enabled = $2,
       phase = CASE WHEN $2 THEN 'awaiting_roll' ELSE 'environment_selection' END, updated_at = NOW()
@@ -736,6 +770,13 @@ async function createParticipant(client, tournament, user, body, source, capacit
   const registrationAnswers = source === "self_join" || Object.hasOwn(body, "registrationAnswers")
     ? registrationAnswerSnapshot(tournament.registrationFields, body.registrationAnswers)
     : [];
+  let registrationContact = null;
+  if (source === "self_join" && Object.hasOwn(body, "registrationContact")) {
+    if (typeof body.registrationContact !== "string" || /[\u0000\p{Cs}]/u.test(body.registrationContact)) {
+      throw new ValidationError("Enter valid text for Contact details");
+    }
+    registrationContact = requiredProfileText(body.registrationContact, "Contact details", 80);
+  }
   const linkedUser = await participantLinkedUser(client, user, body, source);
   const factions = normalizeFactions(body, tournament, {
     allowEmpty: source === "self_join" ? canDeferFaction(tournament) : !round || !tournament.factionDeadline,
@@ -758,6 +799,7 @@ async function createParticipant(client, tournament, user, body, source, capacit
       factions,
       factionRules: normalizeFactionRules(body.factionRules),
       registrationAnswers,
+      registrationContact,
       status,
       source,
       seed

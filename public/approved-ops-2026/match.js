@@ -190,7 +190,6 @@
     }
     const submit = form.querySelector('[type="submit"]');
     const initialSubmitDisabled = submit?.disabled;
-    const debug = form.querySelector("[data-debug-random-result]");
     const setChoice = (id, key, value) => {
       const control = field(id,key);
       if (!control || !value) return;
@@ -226,7 +225,6 @@
       form.hidden = locked && state.phase === "choosing";
       for (const f of privateFields) f.hidden = locked;
       if (submit) submit.disabled = Boolean(initialSubmitDisabled || locked);
-      if (debug) debug.hidden = state.phase !== "off";
       if (state.phase === "revealed") {
         for (const [id, choice] of Object.entries(state.choices)) {
           if (choice.passed) continue;

@@ -149,7 +149,13 @@ async function myTeamPairings({ client, user }) {
   return { teamPairings: await teamMatches.listActivePairingsForCaptain(client, user.id) };
 }
 
-async function me({ client, user }) {
+async function me({ client, user, query }) {
+  if (query?.get("view") === "current-match") {
+    if (!user) return { userId: null, match: null };
+    const active = await games.listForUser(client, user.id, { activeTournamentOnly: true });
+    const detailed = await attachTournamentGameDetails(client, active, { compactTournament: true });
+    return { userId: user.id, match: require("../../public/match-rules").currentTournamentMatch(detailed, user.id) };
+  }
   if (!user) return { user: null, hasAdmin: await users.hasAdmin(client) };
   return buildUserSummary(client, user);
 }

@@ -31,7 +31,7 @@ async function session(ctx) {
 }
 
 async function summary(ctx) {
-  const me = await auth.me(ctx);
+  const me = await auth.buildUserSummary(ctx.client, ctx.user);
   const { tournaments: available } = await tournaments.listPublic(ctx);
   const { rows } = await ctx.client.query(`SELECT tournament_id FROM tournament_participants WHERE user_id=$1 AND status NOT IN ('removed','withdrawn')
     UNION SELECT r.tournament_id FROM tournament_team_rosters r WHERE r.status <> 'withdrawn' AND

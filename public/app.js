@@ -4,7 +4,7 @@ function scopeAdministrationLinks(root) {
   const managingTournament = tournament?.management && state.me && canManageTournamentUi(tournament.tournament) &&
     tournamentSlugFromLocation() === tournament.tournament.slug;
   if ((!state.administrationContext && !managingTournament) || !root) return;
-  for (const link of root.querySelectorAll('a[href]')) {
+  for (const link of root.querySelectorAll('a[href]:not([data-personal-game])')) {
     const href = link.getAttribute('href');
     if (/^\/tournament#\/(games|players|challenge|team-matches|rosters|teams|achievements)(?:\/|$)/.test(href)) {
       link.setAttribute('href', href.replace('/tournament#/', '/tournament#/administration/'));
@@ -1723,10 +1723,19 @@ async function applyAppRoute(route) {
     if (state.gameLogAdd) syncAppHash({ replace: true });
   } else if (route.view === "gameDetail") {
     state.selectedGameId = normalizedGameDetailId(route.selectedGameId);
-    const known = getKnownGame(state.selectedGameId);
-    if (state.selectedGameId && (!known || (known.sourceType === "challenge" && known.playerIds?.includes(state.me?.id)))) {
-      const game = await loadGame(state.selectedGameId);
+    let game = getKnownGame(state.selectedGameId);
+    // The live tournament preview can receive a score before the account's game list does.
+    const scoreLink = ["result", "review"].includes(state.gameDetailMode);
+    const ownChallenge = game?.sourceType === "challenge" && game.playerIds?.includes(state.me?.id);
+    if (state.selectedGameId && (!game || ownChallenge || (scoreLink && !accountJustLoaded))) {
+      const requestedId = state.selectedGameId;
+      game = await loadGame(requestedId);
+      if (state.view !== "gameDetail" || state.selectedGameId !== requestedId) return;
       state.selectedGameId = game?.id || state.selectedGameId;
+    }
+    if (scoreLink && (!game || (!state.administrationContext && game.sourceType === "tournament_match" &&
+        KTMatchRules.currentTournamentMatch([game], state.me?.id)?.mode !== state.gameDetailMode))) {
+      state.gameDetailMode = "";
     }
   } else if (route.view === "tournaments") {
     state.tournamentsTab = activeTournamentTab(route.tournamentsTab, canOpenAdministration());
@@ -2248,7 +2257,8 @@ function renderPublicTournament(data, live = false, registrationSaved = false) {
   state.publicTournamentDetail = data;
   const container = publicTournamentContainer(data);
   const workflow = admin ? adminUi().adminTournamentWorkflow(data) : "";
-  const editButton = tournamentCheckInButton(tournament) +
+  const registration = tournament.participantMode !== "team" && tournament.viewer?.participantId && canOpenMyRegistration(data) && !tournament.startedAt;
+  const editButton = (registration ? "" : tournamentCheckInButton(tournament)) +
     (state.tournamentInfoTab === "settings" ? "" : tournamentEditButton(tournament, !workflow));
   setLiveContent(container, `
     <div data-live-view="tournament" class="public-tournament-layout ${state.me ? "embedded-public-tournament" : ""}">
@@ -2305,7 +2315,18 @@ function publicTournamentViewerActions(data) {
     return `<button class="primary-button" data-public-tournament-join="${tournament.id}" ${full ? "disabled" : ""}>${t(full ? "tournaments.registration.full" : "tournaments.action.join")}</button>`;
   }
   if (viewer.participantId && ["draft", "registration_open", "registration_closed"].includes(tournament.status)) {
-    return `<button class="danger-button" data-public-tournament-withdraw="${tournament.id}">${t("tournaments.action.withdraw")}</button>`;
+    const participant = data.participants?.find(player => player.id === viewer.participantId);
+    const faction = participant && !participant.factionHidden ? tournamentFactionsLabel(participant) : "";
+    const checkIn = tournamentCheckInButton(tournament);
+    return `<section class="registration-summary">
+      <strong role="status">${t("tournaments.registration.joined")}${faction ? " · " + escapeHtml(faction) : ""}</strong>
+      ${checkIn ? `<p data-arrival-hint ${tournament.myCheckIn ? "hidden" : ""}>${t(tournament.venueMode === "irl" ? "tournaments.registration.onArrival" : "tournaments.registration.online")}</p>` : ""}
+      <div class="row-actions">
+        ${checkIn}
+        ${state.tournamentInfoTab !== "my-registration" ? `<button type="button" class="small-button" data-tournament-info-tab="my-registration" data-focus-registration>${t("tournaments.registration.manage")}</button>` : ""}
+        <button type="button" class="danger-button" data-public-tournament-withdraw="${tournament.id}">${t("tournaments.action.withdraw")}</button>
+      </div>
+    </section>`;
   }
   return "";
 }
@@ -2344,8 +2365,7 @@ function wireTournamentCheckIns(root, data) {
       const result = await api(path, { method: "PATCH", body });
       if (member && result.id === member.id) {
         member.checkedIn = result.checkedIn;
-        const count = root.querySelector("[data-check-in-count]");
-        if (count) count.textContent = tournamentCheckInCount(players);
+        for (const count of root.querySelectorAll("[data-check-in-count]")) count.textContent = tournamentCheckInCount(players);
       }
       if (mine) {
         // A tournament can appear both in My tournaments and the main list.
@@ -2357,6 +2377,8 @@ function wireTournamentCheckIns(root, data) {
         }
         for (const button of buttons) {
           button.setAttribute("aria-pressed", String(result.checkedIn));
+          const hint = button.closest(".registration-summary")?.querySelector("[data-arrival-hint]");
+          if (hint) hint.hidden = result.checkedIn;
           button.title = t(result.checkedIn ? "tournaments.undoCheckIn" : "tournaments.checkIn");
           button.textContent = t(result.checkedIn ? "tournaments.checkedIn" : "tournaments.checkIn");
         }
@@ -2383,7 +2405,7 @@ function tournamentEditButton(tournament, primary = false) {
   const id = Number(tournament?.id);
   if (tournament?.viewer?.canAdmin === false || !canManageTournamentUi(id) || !Number.isSafeInteger(id) || id < 1) return "";
   const href = tournament.slug ? `${tournamentPublicPath(tournament.slug)}#settings` : `/tournament#/tournaments/admin/${id}`;
-  return `<a href="${href}" data-app-link class="${primary ? "primary-button" : "small-button"}" data-tournament-edit="${id}">${t("common.edit")}</a>`;
+  return `<a href="${href}" data-app-link class="${primary ? "primary-button" : "small-button"}" data-tournament-edit="${id}">${t("admin.workflow.settings")}</a>`;
 }
 
 async function openTournamentEditor(tournamentId) {
@@ -2633,7 +2655,7 @@ function renderTournamentJoinForm(data) {
         </div>
         <form class="tournament-registration-form" data-public-tournament-registration>
           <div class="field">
-            <label for="tournament-telegram-contact">${t("tournaments.field.telegram")}</label>
+            <label for="tournament-telegram-contact">${t("tournaments.registration.contactForOrganizer")}</label>
             <input
               id="tournament-telegram-contact"
               name="telegramContact"
@@ -2642,6 +2664,9 @@ function renderTournamentJoinForm(data) {
               maxlength="80"
               required
             >
+            <label class="checkbox-line"><input type="checkbox" name="saveContact">
+              <span>${t("tournaments.registration.saveContact")}</span>
+            </label>
           </div>
           ${tournamentFactionFields(tournament, "faction", {}, { allowTbd: canDefer })}
           ${tournamentRegistrationFieldsHtml(tournament)}
@@ -2677,21 +2702,30 @@ function renderTournamentJoinForm(data) {
       return;
     }
 
+    const submit = form.querySelector('button[type="submit"]');
+    if (submit.disabled) return;
+    submit.disabled = true;
     try {
-      const profile = await api("/api/me", {
-        method: "PATCH",
-        body: { telegramContact: telegram }
-      });
-      state.me = profile.user || state.me;
       await api(`/api/tournaments/${tournament.id}/join`, {
         method: "POST",
-        body: { factions: factionsFromForm(form, "faction"), registrationAnswers: tournamentRegistrationAnswersFromForm(form) }
+        body: { registrationContact: telegram, factions: factionsFromForm(form, "faction"),
+          registrationAnswers: tournamentRegistrationAnswersFromForm(form) }
       });
-      if (tbd) state.tournamentInfoTab = "my-registration";
-      await renderPublicTournamentRoute(tournament.slug, { force: true });
     } catch (err) {
+      submit.disabled = false;
       setMessage(err.message, true);
+      return;
     }
+    if (formData.has("saveContact") && telegram !== telegramContact) {
+      try {
+        const profile = await api("/api/me", { method: "PATCH", body: { telegramContact: telegram } });
+        state.me = profile.user || state.me;
+      } catch {
+        window.alert(t("tournaments.registration.profileSaveFailed"));
+      }
+    }
+    if (tbd) state.tournamentInfoTab = "my-registration";
+    await renderPublicTournamentRoute(tournament.slug, { force: true });
   });
 }
 
@@ -3260,6 +3294,56 @@ function roundPairingsText(round) {
   }).join("\n");
 }
 
+function tournamentPreviewCurrentMatch({ tournament, rounds = [] }) {
+  const games = [];
+  for (const round of rounds) {
+    if (round.status !== "active") continue;
+    for (const match of round.matches || []) {
+      if (tournament.participantMode === "team") {
+        for (const link of match.games || []) {
+          if (link.game) games.push({ ...link.game, tournament, teamMatch: match, teamTournamentGame: link });
+        }
+      } else if (match.gameId) {
+        games.push({
+          id: match.gameId, sourceType: "tournament_match", tournament, tournamentMatch: match,
+          status: match.status === "active" ? "open" : match.status, pendingResult: match.pendingResult,
+          players: [match.participantA, match.participantB]
+        });
+      }
+    }
+  }
+  return KTMatchRules.currentTournamentMatch(games, state.me.id);
+}
+
+function currentMatchMarkup(match, game) {
+  if (!match) return "";
+  const setup = [
+    match.roundNumber && t("tournaments.round.title", { number: match.roundNumber }),
+    match.tableNumber && t("tournaments.match.table", { number: match.tableNumber }),
+    match.killzone, match.mission
+  ].filter(Boolean).join(" · ");
+  const label = match.mode === "review" ? "play.action.reviewResult" : match.pending ? "play.action.editResult"
+    : match.preMatch ? "play.action.preMatchAndScore" : "play.action.enterResult";
+  const target = `/tournament#/games/game/${match.gameId}`;
+  const rival = game?.players.find(player => player.userId !== state.me.id);
+  const opponent = t("play.currentMatch.opponent", { name: match.opponent || t("tournaments.player.fallback") });
+  const title = game && match.slug
+    ? `<a class="text-link-button" href="/tournaments/${encodeURIComponent(match.slug)}" data-app-link data-tournament-game-open="${escapeHtml(match.slug)}">${escapeHtml(match.tournamentName)}</a>`
+    : "";
+  return `<section class="row-card current-match" data-live-key="current-match">
+    <div class="row-main">
+      <div class="row-title">${t("play.currentMatch.title")}${title ? " · " + title : ""}</div>
+      <strong>${rival?.userId ? playerProfileLink({ id: rival.userId, name: opponent }) : escapeHtml(opponent)}</strong>
+      ${setup ? `<div class="row-meta">${escapeHtml(setup)}</div>` : ""}
+      ${match.pending ? `<div class="row-meta">${escapeHtml(game ? pendingResultSummary(game) : t("tournaments.status.pendingConfirmation"))}</div>` : ""}
+    </div>
+    <div class="row-actions">
+      ${match.mode ? `<a class="primary-button" href="${target}/${match.mode}" data-app-link data-app-route data-personal-game>${t(label)}</a>` : ""}
+      <a class="small-button" href="${target}" data-app-link data-app-route data-personal-game>${t("play.action.details")}</a>
+    </div>
+  </section>`;
+}
+
 function tournamentPreviewMarkup(data) {
   const tournament = data.tournament || {};
   const isTeam = tournament.participantMode === "team";
@@ -3268,6 +3352,7 @@ function tournamentPreviewMarkup(data) {
   const tables = round ? (isTeam ? round.tables || round.metadata?.tables || [] : [mission]) : [];
   const missions = isTeam ? round?.metadata?.missions || round?.missions || [] : [];
   return `<div class="tournament-preview">
+    ${tournament.status === "in_progress" && state.me?.id ? currentMatchMarkup(tournamentPreviewCurrentMatch(data)) : ""}
     <section class="tournament-preview-round">
       <div class="public-round-title">
         <h3>${t("tournaments.preview.currentRound")}${round ? ` · ${t("tournaments.round.title", { number: round.roundNumber })}` : ""}</h3>
@@ -3631,7 +3716,7 @@ function publicMatchMarkup(match, tournament = {}, actions = publicMatchActions(
   const mission = matchPreviewMission(match);
   const meta = matchSetupMeta(match, mission);
   const name = player => {
-    const link = tournamentParticipantProfileLink(player);
+    const link = escapeHtml(player?.displayName || t("tournaments.participant.fallback"));
     const nick = match.doubleForfeit || player?.status === "removed" ? `<s>${link}</s>` : link;
     if (!player || player.factionHidden) return nick;
     const result = match.result || match.pendingResult?.result;
@@ -3651,6 +3736,7 @@ function publicMatchMarkup(match, tournament = {}, actions = publicMatchActions(
         <span class="status ${match.status === "active" || match.status === "pending_confirmation" ? "pending" : match.status === "completed" ? "completed" : ""}">${escapeHtml(tournamentMatchStatusLabel(match.status, tournament, match.roundNumber))}</span>
       </summary>
       <div class="tournament-match-content">
+        <div class="row-actions match-player-links">${[match.participantA, match.participantB].filter(player => player?.userId).map(player => tournamentParticipantProfileLink(player)).join("")}</div>
         ${meta ? `<div class="row-meta">${escapeHtml(meta)}</div>` : ""}
         ${match.isBye ? "" : teamTableImageMarkup(match.table?.imageId ? match.table : mission)}
         ${pairingWarningsMarkup(match.pairingWarnings)}
@@ -4288,7 +4374,7 @@ function renderShell() {
           <span></span>
           <span></span>
         </button>
-        ${state.me ? `<a href="/tournament#/profile" data-app-link class="tournament-header-profile" data-header-profile aria-label="${t("nav.openProfile")}">
+        ${state.me ? `<a href="/tournament#/profile" data-app-link class="tournament-header-profile" data-header-profile title="${t("nav.openProfile")}">
           <span class="mark avatar-button">${avatarMarkup(state.me)}</span>
           <span class="tournament-header-identity">
             <span class="tournament-header-name" data-ui-skip>${escapeHtml(state.me.name)}</span>
@@ -4841,12 +4927,14 @@ function renderPlay(live = false) {
   const teamPairings = state.teamPairings || [];
   const incoming = state.challenges.filter((item) => item.status === "pending" && item.toUserId === state.me?.id);
   const outgoing = state.challenges.filter((item) => item.status === "pending" && item.fromUserId === state.me?.id);
-  const openGames = state.games.filter(game => ["open", "pending_confirmation"].includes(game.status));
+  const current = KTMatchRules.currentTournamentMatch(state.games, state.me?.id);
+  const openGames = state.games.filter(game => game.id !== current?.gameId && ["open", "pending_confirmation"].includes(game.status));
   const changes = state.games.filter(game => game.resultChange);
   const completedGames = state.games.filter(game => game.status === "completed" && !game.resultChange).slice(0, 8);
 
   setLiveContent(content, `
-    <section class="card panel" data-live-view="play" data-live-preserve>
+    ${current ? currentMatchMarkup(current, state.games.find(game => game.id === current.gameId)) : ""}
+    <section class="card panel" data-live-key="play-search" data-live-view="play" data-live-preserve>
       <div class="panel-header">
         <div>
           <h2>${t("play.newChallenge.title")}</h2>
@@ -4880,11 +4968,11 @@ function renderPlay(live = false) {
       </div>
     </section>
 
-    <section class="card panel">
+    ${openGames.length || !current ? `<section class="card panel">
       <div class="panel-header"><h2>${t("play.active.title")}</h2></div>
 
       <div class="list">${openGames.length ? openGames.map(gameCard).join("") : `<div class="empty">${t("play.active.empty")}</div>`}</div>
-    </section>
+    </section>` : ""}
 
     <section class="card panel">
       <div class="panel-header"><h2>${t("play.recent.title")}</h2></div>
@@ -8430,6 +8518,15 @@ function attachApprovedOpsMatch(form, game, refresh, allowManualResult = false) 
     read: () => api(path), write: body => api(path, { method: "POST", body }) });
 }
 
+function focusScorePage(container) {
+  const heading = container.querySelector("h2");
+  if (heading) {
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }
+  window.scrollTo({ top: 0, behavior: "instant" });
+}
+
 function renderResultForm(gameId, options = {}) {
   const { adminEdit = false } = options;
   const game = getKnownGame(gameId);
@@ -8478,15 +8575,15 @@ function renderResultForm(gameId, options = {}) {
           <h3>${t("games.result.missionTitle")}</h3>
           <div class="killzone-grid">
             <div class="field">
-              <label>${t("games.result.killzoneLabel")}</label>
-              <select name="killzone" ${missionLocked ? "disabled" : ""}>
+              <label for="result-killzone">${t("games.result.killzoneLabel")}</label>
+              <select id="result-killzone" name="killzone" ${missionLocked ? "disabled" : ""}>
                 <option value="">${t("games.result.notSelected")}</option>
                 ${killzoneOptionsHtml(missionDefaults.killzone)}
               </select>
             </div>
             <div class="field">
-              <label>${t("games.result.critOp")}</label>
-              <select name="critOp" ${missionLocked ? "disabled" : ""}>
+              <label for="result-critOp">${t("games.result.critOp")}</label>
+              <select id="result-critOp" name="critOp" ${missionLocked ? "disabled" : ""}>
                 <option value="">${t("games.result.notSelected")}</option>
                 ${pack.critOpOptions.map((option) => `
                   <option value="${escapeHtml(option)}" ${missionDefaults.critOp === option ? "selected" : ""}>${escapeHtml(option)}</option>
@@ -8494,8 +8591,8 @@ function renderResultForm(gameId, options = {}) {
               </select>
             </div>
             <div class="field">
-              <label>${t("games.result.layoutLabel")}</label>
-              <select name="killzoneLayout" ${missionLocked ? "disabled" : ""}>
+              <label for="result-killzoneLayout">${t("games.result.layoutLabel")}</label>
+              <select id="result-killzoneLayout" name="killzoneLayout" ${missionLocked ? "disabled" : ""}>
                 <option value="">${t("games.result.notSelected")}</option>
                 ${mapLayoutNumbers(missionDefaults.killzone).map((layout) => `
                   <option value="${layout}" ${Number(missionDefaults.layout) === layout ? "selected" : ""}>${layout}</option>
@@ -8536,7 +8633,6 @@ function renderResultForm(gameId, options = {}) {
           ` : `<p class="muted">${t("teams.results.noTiebreakers")}</p>`}
           <div class="tiebreaker-live" data-result-preview></div>
         </section>
-        ${debugRandomResultButtonMarkup()}
         <button class="primary-button" type="submit">${correction ? t("games.change.send") : adminEdit ? t("games.result.saveAction") : t("games.result.submitAction")}</button>
       </form>
       <div class="message" data-message></div>
@@ -8558,13 +8654,10 @@ function renderResultForm(gameId, options = {}) {
   });
   document.querySelector("[data-tiebreaker-enabled]")?.addEventListener("change", refreshResultPreview);
   wireComboFields();
+  focusScorePage(content);
   const resultForm = document.querySelector("[data-result-form]");
   attachApprovedOpsMatch(resultForm, game, refreshResultPreview, manualTournamentResult);
   wireLeaderboardProfiles();
-  resultForm.querySelector("[data-debug-random-result]")?.addEventListener("click", () => {
-    fillDebugRandomResult(game.players, pack);
-    refreshResultPreview();
-  });
   const saveResult = async (result, asManager = adminEdit) => {
     if (correction) return submitChallengeChange(game, "correct", result);
     try {
@@ -8640,6 +8733,7 @@ function renderResultReview(gameId) {
       <div class="message" data-message></div>
     </section>
   `;
+  focusScorePage(content);
 
   document.querySelector("[data-back]").addEventListener("click", () => navigateBack(`/tournament#/games/${String(game.id).replace(/^tournament-match-/, "tournament-match/").replace(/^(\d+)$/, "game/$1")}`));
   document.querySelector("[data-confirm-result]").addEventListener("click", async () => {
@@ -8751,6 +8845,7 @@ function wireTechnicalWin(players, save) {
 }
 
 function renderTournamentResultForm(data, match, options = {}) {
+  const returnScroll = window.scrollY;
   const { admin = false, publicRoute = false, returnTo = "" } = options;
   const tournament = data.tournament || {};
   const game = { ...tournamentGameLike(match), tournament };
@@ -8785,15 +8880,15 @@ function renderTournamentResultForm(data, match, options = {}) {
           <h3>${t("games.result.missionTitle")}</h3>
           <div class="killzone-grid">
             <div class="field">
-              <label>${t("games.result.killzoneLabel")}</label>
-              <select name="killzone">
+              <label for="result-killzone">${t("games.result.killzoneLabel")}</label>
+              <select id="result-killzone" name="killzone">
                 <option value="">${t("games.result.notSelected")}</option>
                 ${killzoneOptionsHtml(missionDefaults.killzone)}
               </select>
             </div>
             <div class="field">
-              <label>${t("games.result.critOp")}</label>
-              <select name="critOp">
+              <label for="result-critOp">${t("games.result.critOp")}</label>
+              <select id="result-critOp" name="critOp">
                 <option value="">${t("games.result.notSelected")}</option>
                 ${pack.critOpOptions.map((option) => `
                   <option value="${escapeHtml(option)}" ${missionDefaults.critOp === option ? "selected" : ""}>${escapeHtml(option)}</option>
@@ -8801,8 +8896,8 @@ function renderTournamentResultForm(data, match, options = {}) {
               </select>
             </div>
             <div class="field">
-              <label>${t("games.result.layoutLabel")}</label>
-              <select name="killzoneLayout">
+              <label for="result-killzoneLayout">${t("games.result.layoutLabel")}</label>
+              <select id="result-killzoneLayout" name="killzoneLayout">
                 <option value="">${t("games.result.notSelected")}</option>
                 ${mapLayoutNumbers(missionDefaults.killzone).map((layout) => `
                   <option value="${layout}" ${Number(missionDefaults.layout) === layout ? "selected" : ""}>${layout}</option>
@@ -8842,7 +8937,6 @@ function renderTournamentResultForm(data, match, options = {}) {
           </div>
           <div class="tiebreaker-live" data-result-preview></div>
         </section>
-        ${debugRandomResultButtonMarkup()}
         <button class="primary-button" type="submit">${admin ? t("tournaments.result.completeMatch") : t("games.result.submitAction")}</button>
       </form>
       <div class="message" data-message></div>
@@ -8850,9 +8944,8 @@ function renderTournamentResultForm(data, match, options = {}) {
   `;
   setTournamentResultContent(panel, publicRoute);
 
-  document.querySelector("[data-tournament-result-back]").addEventListener("click", async () => {
-    await returnFromTournamentResult(tournament, publicRoute, returnTo);
-  });
+  document.querySelector("[data-tournament-result-back]").addEventListener("click", () =>
+    returnFromTournamentResult(tournament, publicRoute, returnTo, returnScroll));
   const refreshResultPreview = () => {
     updateTotals();
     updateTiebreakerMenu(game);
@@ -8867,10 +8960,6 @@ function renderTournamentResultForm(data, match, options = {}) {
   const resultForm = document.querySelector("[data-tournament-result-form]");
   attachApprovedOpsMatch(resultForm, { ...game, id: match.gameId, tournament, mission: match.mission }, refreshResultPreview, admin);
   wireLeaderboardProfiles();
-  resultForm.querySelector("[data-debug-random-result]")?.addEventListener("click", () => {
-    fillDebugRandomResult(game.players, pack);
-    refreshResultPreview();
-  });
   const saveResult = async (result, asManager = admin) => {
     try {
       const path = asManager
@@ -8900,6 +8989,7 @@ function renderTournamentResultForm(data, match, options = {}) {
 }
 
 function renderTournamentResultReview(data, match, options = {}) {
+  const returnScroll = window.scrollY;
   const { publicRoute = false, returnTo = "" } = options;
   const tournament = data.tournament || {};
   const game = { ...tournamentGameLike(match), tournament };
@@ -8929,9 +9019,8 @@ function renderTournamentResultReview(data, match, options = {}) {
     </section>
   `;
   setTournamentResultContent(panel, publicRoute);
-  document.querySelector("[data-tournament-review-back]").addEventListener("click", async () => {
-    await returnFromTournamentResult(tournament, publicRoute, returnTo);
-  });
+  document.querySelector("[data-tournament-review-back]").addEventListener("click", () =>
+    returnFromTournamentResult(tournament, publicRoute, returnTo, returnScroll));
   document.querySelector("[data-tournament-confirm-result]").addEventListener("click", async () => {
     try {
       await api(`/api/tournaments/${tournament.id}/matches/${match.id}/confirm-result`, { method: "POST", body: { expectedMatchRevision: match.resultRevision } });
@@ -8960,12 +9049,14 @@ function setTournamentResultContent(panel, publicRoute) {
   const content = document.querySelector("[data-content]");
   if (content && !publicRoute) {
     content.innerHTML = panel;
+    focusScorePage(content);
     return;
   }
   app.innerHTML = `<main class="public-tournament-layout">${panel}</main>`;
+  focusScorePage(app);
 }
 
-async function returnFromTournamentResult(tournament, publicRoute, returnTo = "") {
+async function returnFromTournamentResult(tournament, publicRoute, returnTo = "", returnScroll) {
   if (returnTo === "play") {
     await refresh();
     await loadGames();
@@ -8973,18 +9064,18 @@ async function returnFromTournamentResult(tournament, publicRoute, returnTo = ""
     state.selectedGameId = null;
     syncAppHash();
     renderShell();
-    return;
-  }
-  if (publicRoute) {
+  } else if (publicRoute) {
     await renderPublicTournamentRoute(tournament.slug, { force: true });
-    return;
+    if (!isCurrentPublicTournamentRoute(tournament.slug)) return;
+  } else {
+    state.view = "tournaments";
+    state.tournamentsTab = "admin";
+    state.adminTournamentMode = "detail";
+    await adminUi().loadTournamentAdmin();
+    syncAppHash();
+    renderShell();
   }
-  state.view = "tournaments";
-  state.tournamentsTab = "admin";
-  state.adminTournamentMode = "detail";
-  await adminUi().loadTournamentAdmin();
-  syncAppHash();
-  renderShell();
+  if (Number.isFinite(returnScroll)) window.scrollTo({ top: returnScroll, behavior: "instant" });
 }
 
 function killzoneReview(result = {}, game) {
@@ -9141,67 +9232,6 @@ function scoreCard(player, score = {}, pack, manualTournamentResult = false) {
       </div>
     </div>
   `;
-}
-
-function debugRandomResultButtonMarkup() {
-  return `
-    <div class="row-actions">
-      <button class="small-button" type="button" data-debug-random-result>${t("tournaments.debug.randomResult")}</button>
-    </div>
-  `;
-}
-
-function fillDebugRandomResult(players, pack) {
-  for (const player of players) {
-    setFormControlValue(`faction-${player.id}`, player.factions?.length ? randomOption(player.factions) : validKillTeamName(player.faction) || randomOption(killTeamOptions));
-    setFormControlValue(`tac-op-${player.id}`, randomOption(pack.tacOpOptions));
-    setFormControlValue(`crit-${player.id}`, randomInteger(0, 6));
-    setFormControlValue(`tac-${player.id}`, randomInteger(0, 6));
-    setFormControlValue(`kill-${player.id}`, randomInteger(0, 6));
-    setFormControlValue(`primary-${player.id}`, randomOption(["crit", "tac", "kill"]));
-    setFormControlValue(`apl-${player.id}`, randomInteger(0, 16));
-  }
-
-  const [a, b] = players;
-  if (a && b && scoreFromForm(a.id).total === scoreFromForm(b.id).total) {
-    const control = document.querySelector(`[name="kill-${b.id}"]`);
-    if (control) {
-      const current = Number(control.value || 0);
-      setFormControlValue(`kill-${b.id}`, current < 6 ? current + 1 : Math.max(0, current - 1));
-    }
-  }
-
-  const killzone = randomOption(killzoneOptions);
-  setFormControlValue("killzone", killzone);
-  setFormControlValue("critOp", randomOption(pack.critOpOptions));
-  setFormControlValue("killzoneLayout", randomOption(mapLayoutNumbers(killzone)));
-
-  const rollOffWinnerId = randomOption(players.map((player) => String(player.id)));
-  setFormControlValue("rollOffWinnerId", rollOffWinnerId);
-}
-
-function setFormControlValue(name, value) {
-  let control = document.querySelector(`[name="${name}"]`);
-  if (!control) return;
-  if (control.type === "radio") {
-    control = Array.from(document.querySelectorAll(`[name="${name}"]`))
-      .find((option) => option.value === String(value ?? ""));
-    if (!control) return;
-    control.checked = true;
-  } else {
-    control.value = String(value ?? "");
-  }
-  control.dispatchEvent(new Event("input", { bubbles: true }));
-  control.dispatchEvent(new Event("change", { bubbles: true }));
-}
-
-function randomInteger(min, max) {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
-}
-
-function randomOption(options = []) {
-  if (!options.length) return "";
-  return options[randomInteger(0, options.length - 1)];
 }
 
 function comboField(label, name, optionsKey, selected = "", placeholder = t("tournaments.combo.defaultPlaceholder"), options = {}) {
@@ -9525,7 +9555,7 @@ function wireComboFields(root = document) {
     });
     input.addEventListener("keydown", (event) => {
       const items = Array.from(menu.querySelectorAll("[data-combo-value]"));
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !menu.hidden) {
         event.preventDefault();
         close();
       } else if (event.key === "ArrowDown") {
@@ -11380,9 +11410,10 @@ function teamTournamentMatchPreviewMarkup(match, tournament) {
         ${meta ? `<div class="row-meta">${escapeHtml(meta)}</div>
         ${match.isBye ? "" : teamTableImageMarkup(match.table?.imageId ? match.table : match.mission || match.table)}` : ""}
       </div>
-      ${match.resolution === "bye" ? "" : `<a href="/tournament#/team-matches/${match.id}" data-app-link class="small-button" data-team-pairing-open="${match.id}">${t("play.teamPairings.open")}</a>`}
     </summary>
-    <div class="tournament-match-content">${teamMatchGamesMarkup(match, { showProgress: false, readOnly: true, preview: true, adminReview })}</div>
+    <div class="tournament-match-content">
+      ${match.resolution === "bye" ? "" : `<a href="/tournament#/team-matches/${match.id}" data-app-link class="small-button" data-team-pairing-open="${match.id}">${t("play.teamPairings.open")}</a>`}
+      ${teamMatchGamesMarkup(match, { showProgress: false, readOnly: true, preview: true, adminReview })}</div>
   </details>`;
 }
 
@@ -11730,7 +11761,14 @@ function wireTournamentTabButtons(root, data, options) {
         if (options.publicRoute && (navigationUrl() !== origin || !isCurrentPublicTournamentRoute(data?.tournament?.slug) || state.tournamentInfoTab !== tab)) return;
         if (options.publicRoute) renderPublicTournament(data);
         else renderTournaments();
-        if (button.dataset.focusEntries !== undefined) document.querySelector(".tournament-tab-heading h3")?.focus();
+        if (button.dataset.focusEntries !== undefined || button.dataset.focusRegistration !== undefined) {
+          const heading = document.querySelector(".tournament-tab-heading h3");
+          if (heading) {
+            heading.tabIndex = -1;
+            heading.focus({ preventScroll: true });
+            heading.scrollIntoView({ block: "center" });
+          }
+        }
         rememberNavigationContext();
       } catch (err) {
         setMessage(err.message, true);
@@ -11870,6 +11908,13 @@ function wireTournamentRoundTabs(root = document) {
     const savedRound = currentNavigationEntry()?.context?.tournamentRound;
     const tabs = [...switcher.querySelectorAll("[data-tournament-round-tab]")];
     if (tabs.some((tab) => tab.dataset.tournamentRoundTab === savedRound)) selectRound(savedRound);
+    const selected = tabs.find(tab => tab.getAttribute("aria-selected") === "true");
+    if (selected) {
+      const strip = selected.parentElement;
+      const target = selected.getBoundingClientRect(), bounds = strip.getBoundingClientRect();
+      if (target.right > bounds.right) strip.scrollLeft += target.right - bounds.right;
+      else if (target.left < bounds.left) strip.scrollLeft -= bounds.left - target.left;
+    }
     switcher.querySelectorAll("[data-tournament-round-tab]").forEach((button) => {
       onLive(button, "click", () => {
         if (switcher.dataset.roundSelectionKey) tournamentRoundSelections.set(switcher.dataset.roundSelectionKey, Number(button.dataset.tournamentRoundTab));
@@ -11896,7 +11941,9 @@ async function openNextRoundSetupModal(tournamentId) {
 }
 
 function closeRoundSetupModal() {
-  document.querySelector("[data-round-setup-modal]")?.remove();
+  const dialog = document.querySelector("[data-round-setup-modal]");
+  dialog?.close();
+  dialog?.remove();
 }
 
 function renderRoundSetupModal(preview) {
@@ -11905,8 +11952,8 @@ function renderRoundSetupModal(preview) {
   const round = preview.round || {};
   const tables = preview.tables || state.adminTournamentDetail?.tables || [];
   document.body.insertAdjacentHTML("beforeend", `
-    <div class="modal-backdrop" data-round-setup-modal>
-      <section class="card panel round-setup-dialog" role="dialog" aria-modal="true" aria-labelledby="round-setup-title">
+    <dialog class="modal-backdrop" data-round-setup-modal aria-labelledby="round-setup-title">
+      <section class="card panel round-setup-dialog">
         <div class="panel-header">
           <div>
             <h2 id="round-setup-title">${t(preview.activePairings ? "admin.round.pairingsTitle" : preview.tableOnly ? "admin.round.tablesTitle" : preview.prepared ? "admin.roundSetup.firstPairingsTitle" : preview.restoredDraft ? "admin.roundSetup.regenerateTitle" : "admin.roundSetup.title", { number: round.roundNumber || "" })}</h2>
@@ -11947,7 +11994,7 @@ function renderRoundSetupModal(preview) {
           </div>
         </form>
       </section>
-    </div>
+    </dialog>
   `);
   wireRoundSetupModal(tournament, tables, preview);
 }
@@ -12198,7 +12245,7 @@ function roundSetupTableSelect(selectedId, tables = []) {
   return `
     <div class="field">
       <label>${t("admin.roundSetup.tableLabel")}</label>
-      <select name="tableId">
+      <select name="tableId" aria-label="${t("admin.roundSetup.tableLabel")}">
         <option value="">${t("admin.roundSetup.auto")}</option>
         ${tables.map((table) => `
           <option value="${table.id}" data-deployment="${escapeHtml(table.deployment || "")}" data-killzone="${escapeHtml(table.killzone || "")}" data-image-id="${Number(table.imageId) || 0}" ${Number(selectedId) === table.id ? "selected" : ""}>
@@ -12290,6 +12337,17 @@ function updateRoundSetupSummary(summary, form, preview) {
 function wireRoundSetupModal(tournament, tables, preview = {}) {
   const removedMatchIds = new Set();
   const form = document.querySelector("[data-round-setup-form]");
+  const dialog = form.closest?.("[data-round-setup-modal]");
+  if (dialog) {
+    dialog.addEventListener("close", () => dialog.remove(), { once: true });
+    dialog.addEventListener("keydown", event => {
+      // A search input otherwise clears its selection and reopens the list on Escape.
+      if (event.key !== "Escape" || event.defaultPrevented || !event.target.matches("[data-combo-input]")) return;
+      event.preventDefault();
+      closeRoundSetupModal();
+    });
+    dialog.showModal();
+  }
   const updatePlayers = () => {
     updateRoundSetupPlayerSelects();
     if (!preview.tableOnly) updateRoundSetupWarnings(tournament, tables, preview);
@@ -12409,6 +12467,12 @@ function wireRoundSetupModal(tournament, tables, preview = {}) {
       await adminUi().loadTournamentAdmin();
       state.tournamentInfoTab = "matches";
       renderTournaments();
+      if (!preview.tableOnly && !preview.activePairings && !preview.prepared) {
+        const latest = Math.max(...state.adminTournamentDetail.rounds.map(round => round.roundNumber));
+        const tab = document.querySelector(`[data-tournament-round-tab="${latest}"]`);
+        tab?.click();
+        tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
       if (preview.tableOnly) setMessage(t("admin.round.tablesSaved"));
       if (preview.activePairings) setMessage(t("admin.round.pairingsSaved"));
     } catch (err) {

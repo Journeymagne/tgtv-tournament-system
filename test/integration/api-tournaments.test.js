@@ -523,6 +523,10 @@ for (const format of ["swiss", "single_elimination"]) {
   }
 }
 
+async function homeMatch(user) {
+  return (await authApi.me({ client, user, query: new URLSearchParams("view=current-match") })).match;
+}
+
 test("solo confirmation uses the opposing player and keeps a submitted score pending when the flag changes", async () => {
   const { tournament, started } = await reviewSoloCup(4, { requireResultConfirmation: true });
   const [match, immediateMatch] = started.rounds[0].matches;
@@ -531,7 +535,13 @@ test("solo confirmation uses the opposing player and keeps a submitted score pen
   const params = { id: String(match.gameId) };
   const body = { scores: scores(user.id, opponent.id) };
   const report = () => gamesApi.submitResult({ client, user, params, body });
+  assert.equal(await homeMatch(root), null, "an organizer has no personal game");
+  assert.equal((await homeMatch(user)).gameId, match.gameId);
   assert.equal((await report()).game.status, "pending_confirmation");
+  const ownSubmission = await homeMatch(user);
+  assert.equal(ownSubmission.mode, "result");
+  assert.equal(ownSubmission.pending, true);
+  assert.equal((await homeMatch(opponent)).mode, "review");
   await assert.rejects(gamesApi.submitResult({ client, user: opponent, params, body }), { status: 409 });
   await assert.rejects(gamesApi.respondToResult({ client, user, params: { ...params, action: "confirm-result" } }), { status: 403 });
   await tournamentsApi.updateAdmin({ client, user: root, params: { id: tournament.id }, body: { requireResultConfirmation: false } });
@@ -540,6 +550,8 @@ test("solo confirmation uses the opposing player and keeps a submitted score pen
   assert.equal(confirmed.game.result.confirmedBy, opponent.id);
   assert.equal(confirmed.game.submittedBy, user.id);
   assert.equal(confirmed.game.status, "completed");
+  assert.equal(await homeMatch(user), null);
+  assert.equal(await homeMatch(opponent), null);
   const immediate = await gamesApi.submitResult({ client, user: { id: immediateMatch.participantA.userId },
     params: { id: String(immediateMatch.gameId) }, body: { scores: scores(immediateMatch.participantA.userId, immediateMatch.participantB.userId) } });
   assert.equal(immediate.game.status, "completed");
@@ -3313,6 +3325,11 @@ test("captains enter external dice, undo every pairing step, and confirm each ot
     assert.equal((await preview(captainA)).progress.completed, confirmedGames, "pending results must not count in the preview");
     await assert.rejects(() => gamesApi.respondToResult({ client, user: submitter, params: { ...gameParams, action: "confirm-result" } }), { status: 403 });
     const ordinaryPlayer = people.get(link.game.playerIds.find((id) => id !== captainA.id && id !== captainB.id));
+    const current = await homeMatch(ordinaryPlayer);
+    assert.equal(current.gameId, link.gameId);
+    assert.equal(current.tableNumber, link.table.tableNumber);
+    assert.equal(current.mission, link.mission.critOp);
+    assert.equal(current.mode, ownGame ? "review" : "", "a captain's submission requires another captain");
     if (ownGame) {
       // Results saved before this change marked a captain's own game as captain-reported.
       await gamesRepo.savePendingResult(client, link.gameId, { submittedBy: submitter.id,

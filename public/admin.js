@@ -527,8 +527,7 @@ function clearCalendarTournamentSource() {
 function adminTournamentCreatePanel() {
   const source = state.calendarTournamentSource;
   const data = source ? {
-    tournament: source.tournamentDefaults,
-    calendarTimeZone: source.event.providerId == null ? null : source.event.timeZone
+    tournament: { ...source.tournamentDefaults, calendarTimeZone: source.event.timeZone }
   } : {};
   if (source?.event.tournamentCreated) return `<section class="card panel"><h2>${t('calendar.alreadyCreated')}</h2><a class="primary-button" href="/tournament#/administration/tournaments/admin/${source.event.tournament.id}">${t('calendar.openTournament')}</a></section>`;
   return `
@@ -571,7 +570,7 @@ function adminTournamentRow(tournament) {
 function adminTournamentDetailPanel(data) {
   const workflow = adminTournamentWorkflow(data);
   const editButton = state.tournamentInfoTab !== "settings" && data.tournament?.viewer?.canAdmin !== false && canManageTournamentUi(data.tournament)
-    ? `<button type="button" class="${workflow ? "small-button" : "primary-button"}" data-tournament-info-tab="settings">${t("common.edit")}</button>`
+    ? `<button type="button" class="${workflow ? "small-button" : "primary-button"}" data-tournament-info-tab="settings">${t("admin.workflow.settings")}</button>`
     : "";
   return `
     <section class="card panel admin-tournament-detail" data-live-view="adminTournament">
@@ -594,7 +593,7 @@ function adminTournamentMenu(data, editButton = "") {
       ${editButton}
       <button type="button" class="small-button" data-admin-tournament-copy="${escapeHtml(tournamentPublicUrl(tournament))}">${t("admin.tournament.detail.copyLink")}</button>
       <details class="tournament-settings-menu">
-        <summary class="small-button">${t("tournaments.tab.settings")}
+        <summary class="small-button">${t("admin.workflow.more")}
           <svg class="inline-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
         </summary>
         <div class="tournament-settings-panel">
@@ -659,8 +658,13 @@ function adminTournamentWorkflow(data, emptyMatches = false) {
     }
   }
   if (emptyMatches) return `<div class="empty tournament-empty-pairings"><p>${escapeHtml(hint || t("admin.workflow.noPairs"))}</p>${primary}</div>`;
+  const attendance = tournament.checkInEnabled ? tournamentCheckInPlayers(data) : [];
   return `<div class="tournament-workflow">
     <p class="tournament-compact-status"><span class="status-dot ${tournamentStatusClass(tournament.status)}" aria-hidden="true"></span>${escapeHtml(status)}</p>
+    ${attendance.length ? `<div class="workflow-attendance">
+      <button type="button" class="small-button" data-tournament-info-tab="participants" data-focus-entries data-check-in-count>${tournamentCheckInCount(attendance)}</button>
+      <span class="field-help">${t("admin.workflow.optionalCheckIn")}</span>
+    </div>` : ""}
     ${hint ? `<p class="field-help">${escapeHtml(hint)}</p>` : ""}
     <fieldset class="row-actions tournament-workflow-actions" aria-label="${t("admin.tournament.detail.management")}">${primary}${secondary}</fieldset>
   </div>`;
@@ -722,6 +726,7 @@ function adminTournamentVenueAddressField(tournament = {}, disabledAttrs = "") {
 
 function updateTournamentVenueAddressField(form) {
   const venue = form.elements.venueMode?.value || "tts";
+  if (form.elements.startsAt) updateTournamentStart(form);
   const checkIn = form.elements.checkInEnabled;
   if (checkIn && !checkIn.disabled && checkIn.dataset.venue !== venue) {
     checkIn.checked = venue === "irl";
@@ -894,11 +899,7 @@ function adminTournamentSetupForm(data, { active, creating, canApplyTiebreakers 
             <input id="tournament-setup-name" name="name" maxlength="120" value="${escapeHtml(tournament.name || "")}"
               ${creating ? `required placeholder="${t("admin.tournament.field.namePlaceholder")}"` : lockAttrs}>
           </div>
-          <div class="field">
-            <label for="tournament-setup-start">${t("admin.tournament.field.startsAt")}</label>
-            <input id="tournament-setup-start" name="startsAt" type="datetime-local" value="${escapeHtml(datetimeLocalValue(tournament.startsAt))}" ${textLockAttrs}${data.calendarTimeZone ? ' aria-describedby="tournament-setup-timezone"' : ''}>
-            ${data.calendarTimeZone ? `<p class="field-help" id="tournament-setup-timezone">${adminLabel('Время показано в вашем часовом поясе. Часовой пояс календаря', 'Time is shown in your local time zone. Calendar time zone')} &middot; ${escapeHtml(data.calendarTimeZone)}</p>` : ""}
-          </div>
+          ${adminTournamentStartFields(tournament, textLockAttrs)}
           <div class="field">
             <label for="tournament-setup-ops">${t("games.field.approvedOpsPack")}</label>
             <select id="tournament-setup-ops" name="approvedOpsId" ${tournament.roundDraft || data.rounds?.length ? "disabled" : lockAttrs}>
@@ -916,6 +917,13 @@ function adminTournamentSetupForm(data, { active, creating, canApplyTiebreakers 
             <select id="tournament-setup-venue" name="venueMode" ${lockAttrs}>
               ${venueModeOptions.map((option) => `<option value="${escapeHtml(option.key)}" ${(tournament.venueMode || "tts") === option.key ? "selected" : ""}>${escapeHtml(t(option.labelKey))}</option>`).join("")}
             </select>
+          </div>
+          <div class="field">
+            <label for="tournament-setup-fee">${t("calendar.entryFee")} (₽)</label>
+            <input id="tournament-setup-fee" name="entryFee" type="number" inputmode="decimal" min="0" max="1000000" step="0.01"
+              aria-describedby="tournament-setup-fee-hint" value="${escapeHtml(String(tournament.entryFee ?? ""))}"
+              ${creating || canFinishTournamentUi(data) ? textLockAttrs : "disabled"}>
+            <span class="field-help" id="tournament-setup-fee-hint">${adminLabel("Оставьте поле пустым, если сумма пока неизвестна. Укажите 0 для бесплатного участия.", "Leave blank if the fee is undecided. Enter 0 for free entry.")}</span>
           </div>
           ${adminTournamentVenueAddressField(tournament, textLockAttrs)}
         </div>
@@ -1269,8 +1277,8 @@ function adminTournamentParticipantsContent(data) {
   `;
 }
 
-function participantContactMarkup(user, inline = true) {
-  const contact = String(user?.telegramContact || "").trim();
+function participantContactMarkup(user, inline = true, registrationContact = "") {
+  const contact = String(registrationContact || user?.telegramContact || "").trim();
   if (!contact) return "";
   const match = contact.match(/^(?:(?:https?:\/\/)?(?:t\.me|telegram\.me)\/|@)([a-z][a-z0-9_]{0,31})\/?$/i);
   const username = match?.[1];
@@ -1311,7 +1319,7 @@ function adminTournamentParticipantAdminRow(player, canSeed, owner, { hasActions
   const name = tournamentParticipantProfileLink(player);
   const team = escapeHtml(tournamentFactionsLabel(player));
   const proxyFor = owner && escapeHtml(t("admin.players.proxyFor", { name: owner.displayName }));
-  const contact = proxyFor || participantContactMarkup(player.user, false);
+  const contact = proxyFor || participantContactMarkup(player.user, false, player.registrationContact);
   const label = escapeHtml(t("admin.players.actions", { name: player.displayName }));
   return `<div class="participant-line participant-admin-row is-${state}" data-live-key="participant-${player.id}" role="group" aria-label="${escapeHtml(player.displayName)}, ${status}">
     ${canSeed && ["joined", "active"].includes(player.status)
@@ -1388,7 +1396,7 @@ function participantContacts(player) {
   return `<div class="participant-contacts">
     <dl>
       ${field(t("admin.players.player"), escapeHtml(player.displayName))}
-      ${field("Telegram", participantContactMarkup(player.user, false) || "—")}
+      ${field(t("tournaments.field.telegram"), participantContactMarkup(player.user, false, player.registrationContact) || "—")}
       ${field("TGTV", escapeHtml(player.user?.name || participantUserLabel(player)))}
       ${field(t("admin.players.team"), escapeHtml(tournamentFactionsLabel(player)))}
       ${field(t("admin.players.seed"), player.seed || "—")}
@@ -1898,6 +1906,8 @@ function wireAdminTournamentFormBehavior() {
     form.querySelector('[name="singleEliminationSize"]')?.addEventListener("change", () => updateTournamentParticipantModeFields(form));
     updateTournamentParticipantModeFields(form);
     form.elements.venueMode?.addEventListener("change", () => updateTournamentVenueAddressField(form));
+    form.elements.startsAt?.addEventListener("input", () => updateTournamentStart(form));
+    form.elements.calendarTimeZone?.addEventListener("change", () => updateTournamentStart(form));
     updateTournamentVenueAddressField(form);
 
     const rulesFile = form.querySelector("[data-tournament-rules-file]");
@@ -2609,11 +2619,23 @@ async function saveAdminTournamentUpdate(form, options = {}) {
   const id = state.adminTournamentDetail?.tournament?.id;
   const previousCheckIn = state.adminTournamentDetail?.tournament?.checkInEnabled;
   const hadTbd = Boolean(state.adminTournamentDetail?.tournament?.factionDeadline);
+  const body = adminTournamentBodyFromForm(form);
+  const fee = form.elements.entryFee;
+  if (Object.hasOwn(body, "entryFee")) {
+    const original = fee.defaultValue === "" ? null : Number(fee.defaultValue);
+    if (body.entryFee === original) delete body.entryFee;
+    else body.expectedEntryFee = original;
+  }
   const data = await api(`/api/admin/tournaments/${id}`, {
     method: "PATCH",
-    body: { ...adminTournamentBodyFromForm(form), expectedUpdatedAt: state.adminTournamentDetail?.tournament?.updatedAt }
+    body: { ...body, expectedUpdatedAt: state.adminTournamentDetail?.tournament?.updatedAt }
   });
   if (data?.tournament && state.adminTournamentDetail?.tournament?.id === data.tournament.id) {
+    if (Object.hasOwn(body, "entryFee")) fee.defaultValue = String(data.tournament.entryFee ?? "");
+    if (data.tournament.calendarTimeZone && form.elements.calendarTimeZone) {
+      form.elements.startsAt.dataset.calendarZone = data.tournament.calendarTimeZone;
+      form.elements.calendarTimeZone.closest("[data-venue-zone]").remove();
+    }
     state.adminTournamentDetail.tournament = {
       ...state.adminTournamentDetail.tournament,
       ...data.tournament
@@ -2654,15 +2676,81 @@ async function saveAdminTournamentUpdate(form, options = {}) {
   return data;
 }
 
-function adminTournamentSchedule(value, calendarSource) {
-  const event = calendarSource?.event;
-  const providerEvent = event?.providerId != null;
-  const defaultStart = providerEvent && calendarSource.tournamentDefaults?.startsAt;
-  const useDefault = defaultStart && value === datetimeLocalValue(defaultStart);
-  return {
-    startsAt: useDefault ? defaultStart : datetimeLocalToIso(value),
-    calendarTimeZone: (providerEvent && event.timeZone) || Intl.DateTimeFormat().resolvedOptions().timeZone
-  };
+function adminTournamentWallTime(instant, zone) {
+  if (!instant) return "";
+  // A personal announcement can supply a wall time with no UTC offset yet.
+  if (/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(instant)) return instant;
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+  }).formatToParts(new Date(instant));
+  const p = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+
+function adminTournamentSchedule(value, zone, original) {
+  if (!value) return null;
+  if (original && /(?:Z|[+-]\d\d:\d\d)$/.test(original) && value === adminTournamentWallTime(original, zone)) return original;
+  // Try the offsets on both sides of a clock change. Prefer the later occurrence
+  // of a repeated time, matching PostgreSQL AT TIME ZONE for calendar events.
+  const wall = Date.parse(value + "Z");
+  if (Number.isFinite(wall)) {
+    for (const sample of [wall + 86400000, wall - 86400000]) {
+      const offset = Date.parse(adminTournamentWallTime(sample, zone) + "Z") - sample;
+      const instant = new Date(wall - offset).toISOString();
+      if (adminTournamentWallTime(instant, zone) === value) return instant;
+    }
+  }
+  throw new Error(adminLabel("Такого времени в этом часовом поясе нет. Выберите другое время.", "This time does not exist in this time zone. Choose another time."));
+}
+
+function adminTournamentStartFields(tournament, disabledAttrs) {
+  const local = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const zone = tournament.calendarTimeZone || local;
+  const irl = tournament.venueMode === "irl";
+  const display = irl ? zone : local;
+  const value = adminTournamentWallTime(tournament.startsAt, display);
+  const zones = tournament.calendarTimeZone ? [] : [...new Set([zone, "UTC", ...Intl.supportedValuesOf?.("timeZone") || []])];
+  return `<div class="field">
+    <label for="tournament-setup-start">${t("admin.tournament.field.startsAt")}</label>
+    <input id="tournament-setup-start" name="startsAt" type="datetime-local" value="${escapeHtml(value)}" ${disabledAttrs}
+      data-original="${escapeHtml(tournament.startsAt || "")}" data-venue="${irl ? 'irl' : 'tts'}" data-display-zone="${escapeHtml(display)}"
+      data-calendar-zone="${escapeHtml(tournament.calendarTimeZone || "")}" aria-describedby="tournament-setup-timezone">
+    <span class="field-help" id="tournament-setup-timezone">${escapeHtml(adminTournamentTimeHint(irl, display))}</span>
+  </div>
+  ${zones.length ? `<div class="field" data-venue-zone ${irl ? "" : "hidden"}>
+    <label for="tournament-setup-zone">${adminLabel("Часовой пояс площадки", "Venue time zone")}</label>
+    <select id="tournament-setup-zone" name="calendarTimeZone" ${disabledAttrs}>${zones.map(name =>
+      `<option ${name === zone ? "selected" : ""}>${escapeHtml(name)}</option>`).join("")}</select>
+  </div>` : ""}`;
+}
+
+function adminTournamentTimeHint(irl, zone) {
+  return (irl ? adminLabel("Время площадки", "Venue time") : adminLabel("Ваше местное время", "Your local time")) + " · " + zone;
+}
+
+function updateTournamentStart(form) {
+  const start = form.elements.startsAt;
+  const venue = form.elements.venueMode?.value || "tts";
+  const irl = venue === "irl";
+  const selector = form.elements.calendarTimeZone;
+  if (selector) selector.closest("[data-venue-zone]").hidden = !irl;
+  const zone = irl ? start.dataset.calendarZone || selector.value : Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (start.dataset.venue !== venue && start.value && start.validity.valid) {
+    const instant = adminTournamentSchedule(start.value, start.dataset.displayZone, start.dataset.original);
+    start.value = adminTournamentWallTime(instant, zone);
+  }
+  start.dataset.venue = venue;
+  start.dataset.displayZone = zone;
+  const hint = form.querySelector("#tournament-setup-timezone");
+  hint.textContent = adminTournamentTimeHint(irl, zone);
+  start.setCustomValidity("");
+  try {
+    adminTournamentSchedule(start.value, zone, start.dataset.original);
+  } catch (error) {
+    start.setCustomValidity(error.message);
+    hint.textContent += " · " + error.message;
+  }
 }
 
 function adminTournamentBodyFromForm(form, options = {}) {
@@ -2697,7 +2785,14 @@ function adminTournamentBodyFromForm(form, options = {}) {
     body.registrationLimit = form.elements.registrationLimit.value.trim() === "" ? null : Number(form.elements.registrationLimit.value);
   }
   if (Object.hasOwn(body, "startsAt")) {
-    Object.assign(body, adminTournamentSchedule(body.startsAt, calendarSource));
+    const start = form.elements.startsAt.dataset;
+    body.startsAt = adminTournamentSchedule(body.startsAt, start.displayZone, start.original);
+    body.calendarTimeZone = start.calendarZone || start.displayZone;
+  }
+  const fee = form.elements.entryFee;
+  if (fee && !fee.disabled) {
+    const value = fee.value === "" ? null : Number(fee.value);
+    if (!calendarSource || value !== calendarSource.event.entryFee) body.entryFee = value;
   }
   const participantMode = form.elements.participantMode?.value === "team" ? "team" : "individual";
   if (!form.elements.participantMode?.disabled) {

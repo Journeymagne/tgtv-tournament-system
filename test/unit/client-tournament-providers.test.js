@@ -171,32 +171,89 @@ test('staff ownership transfer is limited to personal tournaments', () => {
   assert.doesNotMatch(controls[1], /data-transfer-owner/);
 });
 
-test('the unchanged organization calendar prefill keeps the authoritative start instant', () => {
-  const defaultStart = '2026-11-01T06:30:00.000Z';
-  const schedule = appFunctions(['adminTournamentSchedule'], `adminTournamentSchedule('2026-11-01T01:30', {
-    event: { providerId: 12, timeZone: 'America/New_York' },
-    tournamentDefaults: { startsAt: defaultStart }
-  })`, {
-    defaultStart,
-    datetimeLocalValue: value => value === defaultStart ? '2026-11-01T01:30' : '',
-    datetimeLocalToIso: () => '2026-11-01T05:30:00.000Z'
-  });
-  assert.equal(schedule.startsAt, defaultStart);
-  assert.equal(schedule.calendarTimeZone, 'America/New_York');
+const scheduleFunctions = ['adminTournamentSchedule', 'adminTournamentWallTime'];
+
+test('calendar prefills keep the original instant during a repeated hour and use the venue zone when edited', () => {
+  const schedule = appFunctions(scheduleFunctions, 'adminTournamentSchedule');
+  for (const original of ['2026-11-01T05:30:00.000Z', '2026-11-01T06:30:00.000Z']) {
+    assert.equal(schedule('2026-11-01T01:30', 'America/New_York', original), original);
+  }
+  assert.equal(schedule('2026-11-01T02:30', 'America/Chicago', '2026-11-01T07:30:00.000Z'), '2026-11-01T08:30:00.000Z');
+  assert.equal(schedule('2026-11-01T01:30', 'America/New_York'), '2026-11-01T06:30:00.000Z');
+  assert.equal(schedule('2026-12-01T00:15', 'Asia/Kathmandu'), '2026-11-30T18:30:00.000Z');
+  assert.equal(schedule('', 'Europe/Moscow'), null);
 });
 
-test('an edited calendar prefill sends the changed start and keeps the organization event time zone', () => {
-  const schedule = appFunctions(['adminTournamentSchedule'], `adminTournamentSchedule('2026-11-01T02:30', {
-    event: { providerId: 12, timeZone: 'America/Chicago' },
-    tournamentDefaults: { startsAt: '2026-11-01T07:30:00.000Z' }
-  })`, {
-    datetimeLocalValue: () => '2026-11-01T01:30',
-    datetimeLocalToIso: value => value === '2026-11-01T02:30' ? '2026-11-01T08:30:00.000Z' : ''
-  });
-  assert.equal(schedule.startsAt, '2026-11-01T08:30:00.000Z');
-  assert.equal(schedule.calendarTimeZone, 'America/Chicago');
+test('a missing hour at the start of daylight saving time cannot silently move a tournament', () => {
+  const schedule = appFunctions(scheduleFunctions, 'adminTournamentSchedule', {adminLabel: (_ru,en) => en});
+  assert.throws(() => schedule('2026-03-08T02:30', 'America/New_York'), /does not exist/);
+  assert.equal(schedule('2026-03-08T03:30', 'America/New_York'), '2026-03-08T07:30:00.000Z');
 });
 
+test('venue time in an IRL form, local TTS time and the fee survive editing from Yerevan', () => {
+  const bindings = {
+    Intl: {DateTimeFormat: function(locale, options) {
+      return new Intl.DateTimeFormat(locale, {timeZone:'Asia/Yerevan',...options});
+    }},
+    escapeHtml:String, t:String, adminLabel:(_ru,en) => en
+  };
+  const {render,body,update} = appFunctions([...scheduleFunctions, 'adminTournamentStartFields','adminTournamentTimeHint',
+    'adminTournamentBodyFromForm','setFormValue','updateTournamentStart'],
+    '({render:adminTournamentStartFields,body:adminTournamentBodyFromForm,update:updateTournamentStart})', bindings);
+  const tournament = {startsAt:'2026-12-28T09:00:00.000Z',venueMode:'irl',calendarTimeZone:'Europe/Moscow'};
+  const html = render(tournament, '');
+  assert.match(html,/value="2026-12-28T12:00"/);
+  assert.match(html,/Venue time · Europe\/Moscow/);
+  assert.doesNotMatch(html,/name="calendarTimeZone"/);
+  assert.match(render({...tournament, venueMode:'tts'},''),/value="2026-12-28T13:00"/);
+  assert.match(render({venueMode:'irl'},''),/name="calendarTimeZone"/);
+  const startsAt = { value:'2026-12-28T12:30', validity:{valid:true}, setCustomValidity() {},
+    dataset:{venue:'irl',calendarZone:'Europe/Moscow',displayZone:'Europe/Moscow',original:tournament.startsAt} };
+  const entryFee = {value:'900.50'};
+  const hint = {};
+  const form = {dataset:{}, elements:{startsAt,venueMode:{value:'irl'},entryFee}, querySelector:()=>hint, querySelectorAll:()=>[]};
+  update(form);
+  assert.equal(body(form).startsAt,'2026-12-28T09:30:00.000Z');
+  assert.equal(body(form).calendarTimeZone,'Europe/Moscow');
+  assert.equal(body(form).entryFee,900.5);
+  entryFee.value='0';
+  assert.equal(body(form).entryFee,0);
+  entryFee.value='';
+  assert.equal(body(form).entryFee,null);
+  entryFee.disabled=true;
+  assert.equal(Object.hasOwn(body(form),'entryFee'),false);
+  form.elements.venueMode.value='tts';
+  update(form);
+  assert.equal(startsAt.value,'2026-12-28T13:30');
+  assert.equal(hint.textContent,'Your local time · Asia/Yerevan');
+  assert.equal(body(form).startsAt,'2026-12-28T09:30:00.000Z');
+  assert.equal(body(form).calendarTimeZone,'Europe/Moscow');
+});
+
+test('autosave leaves an untouched calendar fee alone and sends its previous value on edits', async () => {
+  const requests = [];
+  const entryFee = {value:'0',defaultValue:'0'};
+  const form = {dataset:{},elements:{entryFee},querySelectorAll:()=>[]};
+  const save = appFunctions(['saveAdminTournamentUpdate','adminTournamentBodyFromForm','setFormValue'],
+    'saveAdminTournamentUpdate', {
+      state:{adminTournamentDetail:{tournament:{id:1,entryFee:0}}},
+      api: async (_path,{body}) => {
+        requests.push(body);
+        return {tournament:{id:1,entryFee:body.entryFee}};
+      }
+    });
+  const autosave = () => save(form,{renderAfterSave:false});
+  await autosave();
+  assert.equal(Object.hasOwn(requests[0],'entryFee'),false);
+  entryFee.value = '1200';
+  await autosave();
+  assert.equal(requests[1].entryFee,1200);
+  assert.equal(requests[1].expectedEntryFee,0);
+  entryFee.value = '';
+  await autosave();
+  assert.equal(requests[2].entryFee,null);
+  assert.equal(requests[2].expectedEntryFee,1200);
+});
 
 test('platform administrators can choose active nonmember organizations on later catalog pages', async () => {
   const catalog = [

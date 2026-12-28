@@ -78,28 +78,68 @@ async function link(client, id, tournamentId, timeZone = null) {
     time_zone=CASE WHEN provider_id IS NULL THEN COALESCE($3,time_zone) ELSE time_zone END,
     updated_at=clock_timestamp() WHERE id=$1`, [id,tournamentId,timeZone]);
 }
-async function syncTournament(client, tournament, timeZone = null) {
+async function findLinked(client, tournamentId) {
+  const { rows } = await client.query(`SELECT ${COLUMNS} FROM ${FROM}
+    WHERE e.tournament_id=$1 FOR UPDATE OF e`, [tournamentId]);
+  return view(rows[0], true);
+}
+
+function tournamentFields(tournament, previous, event) {
+  const changed = (...keys) => !previous || keys.some(key => tournament[key] !== previous[key]);
+  const size = tournament.participantMode === 'team' ? tournament.teamSize : 1;
+  const fields = {};
+  if (changed('name')) fields.name = tournament.name;
+  if (changed('venueMode','venueAddress')) {
+    fields.address = tournament.venueAddress || '';
+    const {indexMonth} = require('../../../public/calendar');
+    const cities = require('../../../public/cities/cities.json');
+    const city = indexMonth([{venueMode:tournament.venueMode,address:fields.address}], cities).events[0].filterCity;
+    // The full address can already occupy all 500 characters in the event editor.
+    fields.city = [city,event?.venue,fields.address].filter(Boolean).join(', ').length <= 500 ? city : '';
+  }
+  if (changed('participantMode','teamSize','format','singleEliminationSize','registrationLimit')) {
+    fields.tournament_type = size === 1 ? 'solo' : size === 2 ? 'pairs' : 'teams';
+    fields.team_size = size === 1 ? null : size;
+    fields.participant_limit = tournament.registrationLimit ? Number(tournament.registrationLimit) * size :
+      tournament.format === 'single_elimination' ? tournament.singleEliminationSize : null;
+  }
+  if (changed('swissRoundCount','format','singleEliminationSize')) {
+    fields.swiss_round_count = tournament.swissRoundCount || Math.log2(tournament.singleEliminationSize || 8);
+  }
+  return fields;
+}
+
+async function syncTournament(client, tournament, {previous, event, timeZone, entryFee = event?.entryFee ?? null}) {
+  const reschedule = previous ? previous.startsAt !== tournament.startsAt : Boolean(tournament.startsAt);
+  if (!event && !tournament.startsAt && entryFee == null) return;
+  // Only the schedule and an explicit fee edit are shared with a curated announcement.
+  const fields = !event || event.autoCreated ? tournamentFields(tournament, event && previous, event) : {};
+  if (!event || entryFee !== event.entryFee) fields.entry_fee = entryFee;
+  const zone = event?.providerId != null ? event.timeZone : timeZone || event?.timeZone || 'UTC';
+  const summary = {calendarTimeZone:zone, entryFee};
   try {
-  // Keep announcement identity and editorial fields; only the tournament start owns the schedule.
-  const scheduleZone = 'COALESCE(CASE WHEN provider_id IS NULL THEN $3::text END,time_zone)';
-  const {rows}=await client.query(`UPDATE tournaments.calendar_events SET
-    event_date=($2::timestamptz AT TIME ZONE ${scheduleZone})::date,
-    start_time=($2::timestamptz AT TIME ZONE ${scheduleZone})::time,
-    time_zone=${scheduleZone},
-    updated_at=clock_timestamp()
-    WHERE tournament_id=$1 RETURNING id`,[tournament.id,tournament.startsAt,timeZone]);
-  if(rows.length||!tournament.startsAt)return;
-  const size=tournament.participantMode==='team'?tournament.teamSize:1;
-  const rounds=tournament.swissRoundCount||Math.log2(tournament.singleEliminationSize||8);
-  const limit=tournament.registrationLimit?Number(tournament.registrationLimit)*size:
-    tournament.format==='single_elimination'?tournament.singleEliminationSize:null;
-  await client.query(`INSERT INTO tournaments.calendar_events
-    (name,event_date,start_time,city,venue,address,tournament_type,participant_limit,entry_fee,
-      tournament_id,swiss_round_count,team_size,created_by,auto_created,time_zone,provider_id)
-    VALUES ($1,($2::timestamptz AT TIME ZONE $3)::date,($2::timestamptz AT TIME ZONE $3)::time,
-      '','',$4,$5,$6,NULL,$7,$8,$9,$10,TRUE,$3,$11)
-    ON CONFLICT(tournament_id) DO NOTHING`,[tournament.name,tournament.startsAt,timeZone||'UTC',tournament.venueAddress||'',
-      size===1?'solo':size===2?'pairs':'teams',limit,tournament.id,rounds,size===1?null:size,tournament.ownerUserId,tournament.providerId ?? null]);
+    if (!event) {
+      await client.query(`INSERT INTO tournaments.calendar_events
+        (name,event_date,start_time,city,venue,address,tournament_type,participant_limit,entry_fee,
+          tournament_id,swiss_round_count,team_size,created_by,auto_created,time_zone,provider_id)
+        VALUES ($1,($2::timestamptz AT TIME ZONE $3)::date,($2::timestamptz AT TIME ZONE $3)::time,
+          $4,'',$5,$6,$7,$8,$9,$10,$11,$12,TRUE,$3,$13)`,
+        [fields.name,tournament.startsAt,zone,fields.city,fields.address,fields.tournament_type,fields.participant_limit,
+          entryFee,tournament.id,fields.swiss_round_count,fields.team_size,tournament.ownerUserId,tournament.providerId ?? null]);
+      return summary;
+    }
+    const params = [event.id];
+    const assignments = Object.entries(fields).map(([key,value]) => `${key}=$${params.push(value)}`);
+    if (reschedule) {
+      const start = params.push(tournament.startsAt);
+      const tz = params.push(zone);
+      const local = `($${start}::timestamptz AT TIME ZONE $${tz})`;
+      assignments.push(`event_date=${local}::date`, `start_time=${local}::time`, `time_zone=$${tz}`);
+    }
+    if (assignments.length) {
+      await client.query(`UPDATE tournaments.calendar_events SET ${assignments.join(',')},updated_at=clock_timestamp() WHERE id=$1`, params);
+    }
+    return summary;
   } catch(error) {
     if(error.code==='23514'&&error.constraint==='calendar_events_event_date_check') {
       throw new (require('../../http/io').ValidationError)('Calendar date must be between 2000-01-01 and 2099-12-31');
@@ -109,4 +149,4 @@ async function syncTournament(client, tournament, timeZone = null) {
   }
 }
 async function remove(client, id) { await client.query('DELETE FROM tournaments.calendar_events WHERE id=$1',[id]); }
-module.exports = { COLUMNS, view, list, find, insert, update, link, syncTournament, remove };
+module.exports = { COLUMNS, view, list, find, findLinked, insert, update, link, syncTournament, remove };

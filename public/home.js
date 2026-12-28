@@ -104,6 +104,51 @@
     fill(container, link(href, text, 'home-empty'));
   }
   const path = event => catalogue + '/' + encodeURIComponent(event.slug);
+  const matchPanel = byId('home-match');
+  let match, accountId, matchRequest = 0;
+  function showMatch() {
+    matchPanel.hidden = !match;
+    if (!match) return matchPanel.replaceChildren();
+    const title = el('div');
+    title.append(el('strong', t('Ваш матч', 'Your match') + ' · ' + match.tournamentName));
+    title.append(el('h2', t('Соперник — ', 'Opponent — ') + (match.opponent || t('Игрок', 'Player'))));
+    const setup = [
+      match.roundNumber && t('Раунд ', 'Round ') + match.roundNumber,
+      match.tableNumber && t('Стол ', 'Table ') + match.tableNumber,
+      match.killzone, match.mission,
+      match.pending && t('На подтверждении', 'Pending confirmation')
+    ].filter(Boolean);
+    if (setup.length) title.append(el('span', setup.join(' · ')));
+    const label = match.mode === 'review' ? t('Проверить результат', 'Review result')
+      : !match.mode ? t('Подробнее', 'Details')
+      : match.pending ? t('Изменить результат', 'Edit result')
+      : match.preMatch ? t('Пре-матч и счёт', 'Pre-match and score') : t('Ввести результат', 'Enter result');
+    const target = '/tournament#/games/game/' + match.gameId + (match.mode ? '/' + match.mode : '');
+    const action = el('span', label, 'home-cta');
+    action.append(icon('arrow'));
+    const card = link(target, '', 'home-match');
+    card.append(title, action);
+    fill(matchPanel, card);
+  }
+  async function loadMatch(user) {
+    const request = ++matchRequest;
+    if (accountId !== user?.id) {
+      accountId = user?.id;
+      match = null;
+      showMatch();
+    }
+    if (!accountId) return;
+    const data = await json('/api/me?view=current-match').catch(() => null);
+    if (request !== matchRequest) return;
+    match = data?.userId === accountId ? data.match : null;
+    showMatch();
+  }
+  window.addEventListener('kt:session', event => loadMatch(event.detail.user));
+  window.KTCompanion?.ready.then(({ user }) => {
+    if (!matchRequest) loadMatch(user);
+  }).catch(() => {});
+  window.addEventListener('pagehide', () => loadMatch(null));
+
   function seats(event) {
     const team = event.participantMode === 'team';
     const number = event.registrationLimit || event.participantCount;
@@ -258,6 +303,7 @@
   });
   showChanges();
   window.addEventListener('kt:locale', () => {
+    showMatch();
     if (events) renderEvents(events);
     showChanges();
   });

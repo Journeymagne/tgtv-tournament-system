@@ -1507,13 +1507,18 @@ async function attachTeamGameDetails(client, games) {
     `SELECT l.*, tm.tournament_id, tm.round_number, tm.phase, tm.roster_a_id, tm.roster_b_id, tm.pairing_version,
             ra.name AS roster_a_name, ra.team_id AS team_a_id, ra.team_name_snapshot AS team_a_name, ra.captain_user_id AS captain_a_id,
             rb.name AS roster_b_name, rb.team_id AS team_b_id, rb.team_name_snapshot AS team_b_name, rb.captain_user_id AS captain_b_id,
-            t.slug AS tournament_slug, t.name AS tournament_name, t.venue_mode, t.season_id, t.faction_count, t.custom_allowed, t.swap_limit, t.pairing_type, t.approved_ops_id, t.tac_op_choice, t.require_result_confirmation,
+            t.slug AS tournament_slug, t.name AS tournament_name, t.status AS tournament_status,
+            COALESCE((SELECT (entry->>'tableNumber')::int FROM jsonb_array_elements(tr.metadata->'tables') entry
+                      WHERE entry->>'id' = l.table_id::text LIMIT 1), tt.table_number) AS table_number,
+            t.venue_mode, t.season_id, t.faction_count, t.custom_allowed, t.swap_limit, t.pairing_type, t.approved_ops_id, t.tac_op_choice, t.require_result_confirmation,
             t.require_match_tiebreakers, t.provider_id, ${tournamentsRepo.providerSummarySql('t.provider_id')}
      FROM tournament_team_match_games l
      JOIN tournament_team_matches tm ON tm.id = l.team_match_id
      JOIN tournament_team_rosters ra ON ra.id = tm.roster_a_id
      JOIN tournament_team_rosters rb ON rb.id = tm.roster_b_id
      JOIN tournaments t ON t.id = tm.tournament_id
+     JOIN tournament_rounds tr ON tr.id = tm.round_id
+     LEFT JOIN tournament_tables tt ON tt.id = l.table_id
      WHERE l.game_id = ANY($1::int[])`,
     [ids]
   );
@@ -1549,6 +1554,7 @@ async function attachTeamGameDetails(client, games) {
         provider: link.provider || null,
         slug: link.tournament_slug,
         name: link.tournament_name,
+        status: link.tournament_status,
         seasonId: link.season_id,
         approvedOpsId: link.approved_ops_id,
         venueMode: link.venue_mode,
@@ -1571,6 +1577,7 @@ async function attachTeamGameDetails(client, games) {
         slot: link.slot,
         mission: link.mission || {},
         tableId: link.table_id,
+        table: link.table_id ? { tableNumber: link.table_number } : null,
         gamePointsA: link.game_points_a,
         gamePointsB: link.game_points_b
       }
