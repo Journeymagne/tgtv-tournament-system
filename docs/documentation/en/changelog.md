@@ -2,6 +2,10 @@
 
 KT Companion release history, newest first.
 
+## 1.10.65 - 29 December 2026
+
+- Ordinary games sent from the KT24 Fork table in TTS now accept custom teams with the Seal of Approval. Game history shows the team's Studio name. Rated games still use official kill teams.
+
 ## 1.10.64 - 29 December 2026
 
 - The site checks for conflicting edits to profiles, rosters and scores across tabs. If the connection drops during tournament registration, the site checks whether your entry was saved.
