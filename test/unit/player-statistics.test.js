@@ -26,6 +26,19 @@ test("record, best streak, recent form and rivals count every public game, in pl
     [{ userId: 2, name: "Beta", games: 3, wins: 2, losses: 1 }], "two meetings are not enough for a rival");
 });
 
+test("recent games merge all sources without changing public totals or disclosing an undated game's creation date", () => {
+  const match = (day, sourceType, winnerId, extra) => game({ sourceType, winnerId, submittedAt: `2026-12-${day}T12:00:00Z`, ...extra });
+  const stats = playerStatistics([
+    match(28, "team_match_game", 2), match(25, "challenge", 1),
+    match(24, "tournament_match", null), match(21, "challenge", 2)
+  ], 1, [match(29, "manual", 2, { undated: true }), match(26, "table_game", 1)]);
+  assert.equal(stats.games, 4);
+  assert.equal(stats.formGames, 6);
+  assert.equal(stats.bestStreak, 2);
+  assert.deepEqual(stats.recentGames.map(game => game.outcome), ["losses", "losses", "wins", "wins", "draws"]);
+  assert.deepEqual(stats.recentGames[0], { outcome: "losses", playedAt: null });
+});
+
 test("technical results, the previous edition and series totals stay out of teams, scores and operations", () => {
   const score = { own: ops(6, 4, 4, "crit"), other: ops(2, 2, 2, "kill") };
   const stats = count([game(score), game({ ...score, result: { technical: true } }),

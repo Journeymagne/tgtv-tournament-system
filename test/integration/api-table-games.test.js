@@ -59,6 +59,10 @@ test("an unrated game is saved at once for both players and changes no rating", 
   assert.equal((await client.query("SELECT count(*)::int AS count FROM tournaments.games")).rows[0].count, 0);
   for (const [person, outcome, own, other] of [[alpha, "wins", 18, 8], [beta, "losses", 8, 18]]) {
     const [entry] = (await history(person, "source=table")).games;
+    const stats = user => require("../../src/api/player-statistics").get({ client, user, params: { id: person.id } });
+    assert.deepEqual((await stats(person)).recentGames, [{ outcome, playedAt: entry.playedAt }]);
+    assert.deepEqual((await stats(null)).recentGames, []);
+    assert.deepEqual((await stats(stranger)).recentGames, []);
     assert.deepEqual([entry.source, entry.venue, entry.outcome, entry.own.total, entry.other.total, entry.critOp, entry.killzone, entry.layout],
       ["table", "tts", outcome, own, other, "Unlock Archeotech", "Volkus 2026", 2]);
     const [item] = await undoable(person);

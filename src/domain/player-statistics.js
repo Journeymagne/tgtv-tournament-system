@@ -60,8 +60,8 @@ function killzoneIdentity({ game }) {
   return name && { key: name, name };
 }
 
-// Input holds publicly visible completed games as game views, newest first.
-// Every game counts towards the record, the streak and the rivals. Teams,
+// Input holds completed games as game views, newest first.
+// Every game counts towards the record and the rivals. Teams,
 // operations and average scores follow the site's Kill Team statistics, which
 // leave out technical results, the previous edition and series totals.
 function playerRows(games, userId) {
@@ -83,12 +83,19 @@ function playerRows(games, userId) {
   });
 }
 
-function playerStatistics(games, userId) {
+function playerStatistics(games, userId, logOnly = []) {
   const rows = playerRows(games, userId);
   const count = outcome => rows.filter(row => row.outcome === outcome).length;
 
+  // Merge private history only for the streaks. The public counters, teams
+  // and opponents are still based on the original rows.
+  const date = ({ game }) => game.submittedAt || game.createdAt;
+  const form = logOnly.length ? rows.concat(playerRows(logOnly, userId)).sort((a, b) => date(b).localeCompare(date(a))) : rows;
+  const recentGames = form.slice(0, RECENT_GAMES).map(row => ({
+    outcome: row.outcome, playedAt: row.game.undated ? null : date(row)
+  }));
   let streak = 0, bestStreak = 0;
-  for (const row of [...rows].reverse()) {
+  for (const row of form) {
     streak = row.outcome === "wins" ? streak + 1 : 0;
     bestStreak = Math.max(bestStreak, streak);
   }
@@ -106,8 +113,9 @@ function playerStatistics(games, userId) {
   return {
     games: rows.length, wins: count("wins"), draws: count("draws"), losses: count("losses"),
     score: { games: scored.length, own: average(row => row.points), opponent: average(row => row.opponentScore.total) },
-    bestStreak,
-    recent: rows.slice(0, RECENT_GAMES).map(row => row.outcome).reverse(),
+    bestStreak, recentGames, formGames: form.length,
+    // Older clients display the last result on the right.
+    recent: recentGames.map(game => game.outcome).reverse(),
     opponents: rivals.length,
     teams: group(counted, row => teamIdentity(row.team)),
     matchups: group(counted.filter(row => factionKey(row.team) !== factionKey(row.opponentTeam)),

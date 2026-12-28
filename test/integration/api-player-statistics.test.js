@@ -51,7 +51,11 @@ test("guests read a player's statistics, filtered by venue and Elo season", asyn
   assert.equal((await read("season=approved-ops-2025&venue=tts")).games, 1);
   assert.equal((await read("", beta.id)).wins, 1);
   assert.doesNotMatch(JSON.stringify(all), /secret|passwordHash|telegram/i);
-  assert.equal(routes.find(route => route.path === "/api/users/:id/statistics").auth, "none");
+  const route = routes.find(route => route.path === "/api/users/:id/statistics");
+  assert.equal(route.auth, "none");
+  assert.equal(route.loadUser, true);
+  assert.deepEqual(all.recentGames.map(game => game.outcome), ["losses", "wins", "wins"]);
+  assert.equal(all.recentGames[0].playedAt, "2026-12-11T00:00:00.000Z");
 });
 
 test("unknown filters and players are refused", async () => {

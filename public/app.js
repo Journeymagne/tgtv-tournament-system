@@ -5998,6 +5998,7 @@ function wireProfileTabs() {
   const panels = Array.from(document.querySelectorAll("[data-profile-panel]"));
   const select = (button) => {
     state.profileTab = button.dataset.profileTab;
+    if (state.profileTab === "statistics") profileStatisticsRequests.clear();
     for (const tab of buttons) {
       const active = tab === button;
       tab.classList.toggle("active", active);
@@ -6050,9 +6051,8 @@ async function renderProfileLog() {
   }
 }
 
-// Each request is kept for a minute, so a rerender of the profile, a filter tried
-// twice or Back from a rival draws at once. Older numbers stay on screen while new
-// ones load.
+// Reuse requests while switching filters. Reopening the tab or the profile
+// starts fresh so a newly recorded result is visible immediately.
 const profileStatisticsRequests = new Map();
 
 function profileStatisticsRequest(url) {
@@ -6074,6 +6074,7 @@ function renderProfileStatistics() {
   }
   const view = state.profileStatistics;
   if (!panel.hasChildNodes()) {
+    profileStatisticsRequests.clear();
     // The own profile is one card already; another player's page has a card per block.
     if (!panel.closest(".panel")) panel.classList.add("card", "panel");
     panel.innerHTML = `${profileStatisticsFilters(view)}<div class="team-detail profile-statistics" data-profile-statistics-results></div>`;
@@ -6141,9 +6142,29 @@ function profileStatisticsFilters(view) {
   </div>`;
 }
 
+// Both profile stats and analytics use the game log's newest-first order and calendar.
+function recentGamesMarkup(games) {
+  const locale = i18n.getLocale();
+  const format = new Intl.DateTimeFormat(locale, { timeZone: "Asia/Yerevan",
+    day: locale === "ru" ? "2-digit" : "numeric", month: locale === "ru" ? "2-digit" : "short" });
+  const labels = { wins: ["profile.statistics.win", "stats.result.won"], draws: ["profile.statistics.draw", "stats.result.draw"],
+    losses: ["profile.statistics.loss", "stats.result.lost"] };
+  return `<div class="recent-games">${games.slice(0, 5).map(({ outcome, playedAt }) => {
+    const [letter, result] = labels[outcome];
+    const date = playedAt ? format.format(new Date(playedAt)) : "—";
+    const label = escapeHtml(`${t(result)} · ${date}`);
+    return `<span role="img" aria-label="${label}" title="${label}" data-outcome="${escapeHtml(outcome)}">
+      <b>${t(letter)}</b><span>${escapeHtml(date)}</span></span>`;
+  }).join("")}</div>`;
+}
+
 function profileStatisticsMarkup(data, history, view) {
-  if (!data.games) return `<div class="empty">${t("profile.statistics.empty")}</div>`;
-  const outcomes = { wins: "profile.statistics.win", draws: "profile.statistics.draw", losses: "profile.statistics.loss" };
+  const games = data.recentGames ?? [...(data.recent || [])].reverse().map(outcome => ({ outcome }));
+  if (!data.games && !games.length) return `<div class="empty">${t("profile.statistics.empty")}</div>`;
+  const hasLogGames = data.formGames > data.games;
+  const streak = metricCard(t("profile.statistics.bestStreak"), data.bestStreak);
+  const recent = `<div class="profile-recent"><dt>${t("profile.statistics.recent")}</dt><dd>${recentGamesMarkup(games)}</dd></div>`;
+  if (!data.games) return `<dl class="kt-metric-strip">${streak}${recent}</dl>`;
   const score = data.score.games ? `${statDecimal(data.score.own)} : ${statDecimal(data.score.opponent)}` : "—";
   const opponentNote = key => t("profile.statistics.opponentAverage", { value: statDecimal(data.operations.opponent[key]) });
   const record = { key: "wins", label: t("tournaments.standings.column.wdl"), value: row => `${row.wins}-${row.draws}-${row.losses}` };
@@ -6152,12 +6173,13 @@ function profileStatisticsMarkup(data, history, view) {
   const section = (title, body, hint = "") => `<section class="team-detail-section">
     <div class="panel-header"><div><h3>${title}</h3>${hint ? `<p class="muted">${hint}</p>` : ""}</div></div>${body}</section>`;
   return `
-    <p class="muted">${plural("games.count", data.games)} · ${plural("stats.count.wins", data.wins)} · ${plural("stats.count.losses", data.losses)} · ${plural("stats.count.draws", data.draws)}</p>
+    <p class="muted">${plural(hasLogGames ? "profile.statistics.publicCount" : "games.count", data.games)} · ${plural("stats.count.wins", data.wins)} · ${plural("stats.count.losses", data.losses)} · ${plural("stats.count.draws", data.draws)}${hasLogGames
+      ? `<br>${t("profile.statistics.formSource", { count: plural("games.count", data.formGames) })}` : ""}</p>
     <dl class="kt-metric-strip">
       ${metricCard(t("profile.statistics.averageScore"), score)}
-      ${metricCard(t("profile.statistics.bestStreak"), data.bestStreak)}
-      ${metricCard(t("profile.statistics.recent"), data.recent.map(outcome => t(outcomes[outcome])).join(" "), false, t("profile.statistics.recentNote"))}
+      ${streak}
       ${metricCard(t("profile.statistics.opponents"), data.opponents, false, t("profile.statistics.opponentsNote"))}
+      ${recent}
     </dl>
     ${section(t("profile.statistics.elo"), profileStatisticsElo(history, view))}
     ${section(t(view.userId === state.me?.id ? "profile.statistics.ownTeams" : "profile.statistics.teams"), table("teams", t("games.filter.teamLabel"), data.teams, [record, average]))}
@@ -6863,7 +6885,7 @@ async function loadGameLog() {
 function gameLogContext(ui) {
   state.gameLog ||= ui.emptyView();
   return { userId: state.me.id, tab: state.gamesTab, view: state.gameLog, locale: i18n.getLocale(),
-    add: state.gameLogAdd, confirm: confirmAction, remember: rememberNavigationContext };
+    add: state.gameLogAdd, confirm: confirmAction, remember: rememberNavigationContext, recentGamesMarkup };
 }
 
 function mountGameLog(container) {

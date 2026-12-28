@@ -4836,6 +4836,36 @@ body:has(.participant-menu[open]) { overflow: hidden; }
   display: none;
 }
 
+/* Last five games, shared by personal stats and game analytics. */
+.recent-games {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  max-width: 320px;
+  margin-top: 5px;
+  text-align: center;
+  font: 400 11px/1.35 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.recent-games [data-outcome="wins"] { --outcome: var(--good); }
+.recent-games [data-outcome="draws"] { --outcome: var(--gold); }
+.recent-games [data-outcome="losses"] { --outcome: var(--danger); }
+.recent-games b {
+  display: grid;
+  place-items: center;
+  height: 30px;
+  margin-bottom: 2px;
+  border: 1px solid currentColor;
+  border-radius: 7px;
+  color: var(--outcome);
+  background: color-mix(in srgb, var(--outcome) 9%, transparent);
+  font-size: 14px;
+  font-weight: 900;
+}
+.profile-statistics .kt-metric-strip > .profile-recent { flex: 1.6 1 80px; }
+
 /* Long tables open with their most played rows; cards are taller, so fewer fit. */
 .profile-statistics > * { margin: 0; }
 .profile-statistics[aria-busy="true"] { opacity: .6; }
@@ -4849,7 +4879,11 @@ body:has(.participant-menu[open]) { overflow: hidden; }
   .profile-statistics .kt-metric-strip > div { flex-basis: 50%; }
   .profile-statistics .kt-metric-strip > div:nth-child(n) { border-inline-start-color: var(--line); }
   .profile-statistics .kt-metric-strip > div:nth-child(odd) { border-inline-start-color: transparent; }
-  /* Five W's or a score like 18.9 : 18.8 stay on one line down to a 320px screen. */
+  /* Leave the full second row for the five dates. */
+  .profile-statistics .kt-metric-strip:has(.profile-recent) > div { flex: 1 1 0; padding-inline: 6px; }
+  .profile-statistics .kt-metric-strip:has(.profile-recent) > div:first-child { flex-grow: 1.25; }
+  .profile-statistics .kt-metric-strip:has(.profile-recent) > div:nth-child(3) { border-inline-start-color: var(--line); }
+  .profile-statistics .kt-metric-strip:has(.profile-recent) > .profile-recent { flex-basis: 100%; border-inline-start-color: transparent; }
   .profile-statistics .kt-metric-strip dd { font-size: min(24px, 6.4cqi); }
 }
 

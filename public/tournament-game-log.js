@@ -203,8 +203,6 @@ window.KTGameLog = (() => {
     const analytics = context.tab === "analytics";
     const outcomes = Object.keys(LETTERS);
     const first = games.findLast(game => game.playedAt);
-    const recent = games.slice(0, 5).map(game => `<div>${resultBadge(game)}<small>${game.playedAt
-      ? esc(new Date(game.playedAt).toLocaleDateString(locale(), { day: locale() === "ru" ? "2-digit" : "numeric", month: locale() === "ru" ? "2-digit" : "short", timeZone: "Asia/Yerevan" })) : "—"}</small></div>`).join("");
     const topVenue = mostPlayed(games, "venue");
     const highlights = analytics
       ? metric(t("favoriteTeam"), data.teams[0]?.name || "—") + metric(t("bestStreak"), data.bestStreak) + metric(t("firstGame"), first ? day(first) : "—")
@@ -215,7 +213,7 @@ window.KTGameLog = (() => {
         <div><strong>${rate(data)}</strong> ${esc(t("winRate"))}</div><div><b>${data.games}</b> ${esc(t("games"))}</div></div>
         <div class="gl-ratio" aria-hidden="true">${outcomes.map(key => `<i data-outcome="${key}" style="flex:${data[key]}"></i>`).join("")}</div>
         <div class="gl-legend">${outcomes.map(key => `<span data-outcome="${key}">${esc(t(key))} <b>${data[key]}</b></span>`).join("")}</div>
-        ${analytics ? `<div class="gl-recent">${esc(t("recent"))}<div>${recent}</div></div>` : ""}</section>
+        ${analytics ? `<div class="gl-recent">${esc(t("recent"))}${context.recentGamesMarkup(games)}</div>` : ""}</section>
       ${analytics ? `<section data-gl="months">${monthsMarkup(data.months)}</section>` : ""}
       <section class="gl-highlights"><h3>${esc(t("highlights"))}</h3><dl>${highlights}</dl></section></div>`;
   }

@@ -157,6 +157,8 @@ test("players and admins can read the full profile log but never private notes o
     assert.equal(headers["Cache-Control"], "no-store");
     assert.equal(body.playerName, "Alpha");
     assert.equal(body.total, 2);
+    const other = await profile.get({ client, user: viewer, params: { id: alpha.id } });
+    assert.equal(other.recentGames.length, 1, "viewing another profile keeps the public record");
     assert.deepEqual(body.games.map(g => [g.source, g.rating]), [["manual", "unranked"], ["challenge", "ranked"]]);
     assert.doesNotMatch(JSON.stringify(body), /hidden note|private memo|Blooded|secret|teamEditable|manualId|revision|csrfToken|"note"/);
     const { body: filtered } = await read(viewer, "rating=unranked&source=manual");
@@ -168,6 +170,15 @@ test("players and admins can read the full profile log but never private notes o
   await assert.rejects(api.profile({ user: null }), { status: 401 });
   await assert.rejects(read(beta, "", 99999), { status: 404 });
   await assert.rejects(read(beta, "", "99999999999"), { status: 404 });
+  const stats = query => profile.get({ client, user: alpha, params: { id: alpha.id }, query: new URLSearchParams(query) });
+  const full = await stats("");
+  assert.equal(full.games, 1, "manual results stay out of the public totals");
+  assert.equal(full.bestStreak, 2);
+  assert.deepEqual(full.recentGames, (await log()).games.map(({ outcome, playedAt }) => ({ outcome, playedAt })));
+  assert.equal((await stats("venue=irl")).recentGames.length, 1);
+  assert.equal((await stats("season=approved-ops-2025")).recentGames.length, 0);
+  assert.equal((await profile.get({ client, params: { id: alpha.id } })).recentGames.length, 1);
+  assert.doesNotMatch(JSON.stringify(full), /hidden note|private memo|Blooded|secret|manualId/);
   assert.equal((await log()).games[0].note, "private memo");
 });
 

@@ -30,7 +30,7 @@
   background: var(--panel-2); font-size: 14px; line-height: 1.35; overflow-wrap: anywhere;
 }
 .gl-block h3 { font-size: 16px; color: var(--accent-text); text-transform: uppercase; }
-.gl-heading, .gl-record, .gl-legend, .gl-recent > div, .gl-best dd {
+.gl-heading, .gl-record, .gl-legend, .gl-best dd {
   display: flex; justify-content: space-between; align-items: baseline; gap: 6px;
 }
 .gl-heading { flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
@@ -64,10 +64,6 @@
 .gl-expanded .gl-highlights dl { grid-auto-flow: row; gap: 12px; }
 .gl-expanded .gl-highlights dl > div + div { padding: 10px 0 0; border: 0; border-top: 1px solid var(--line); }
 .gl-recent { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
-.gl-recent > div { margin-top: 5px; justify-content: start; text-align: center; }
-.gl-recent > div > div { width: 20%; }
-.gl-recent .gl-result { width: 100%; height: 30px; background: color-mix(in srgb, var(--outcome) 9%, transparent); color: var(--outcome); }
-.gl-recent small { font-size: 11px; }
 .gl-averages dd { font-size: 20px; }
 .gl-averages dd small { display: inline; }
 .gl-averages > div:first-child dd { font-size: 23px; }

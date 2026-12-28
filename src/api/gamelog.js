@@ -33,10 +33,13 @@ async function conflict(ctx, id) {
 
 function catalog() { return { body: domain.catalog(), headers: { "Cache-Control": "no-cache" } }; }
 
-async function readLog(client, userId, selected = {}, options = {}) {
+async function readGames(client, userId, options) {
   const companion = (await store.companionGames(client, userId, null, options)).map(domain.companionGame);
   const manual = (await store.manualGames(client, userId, options)).map(domain.manualGame);
-  const games = [...companion, ...manual].sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
+  return [...companion, ...manual];
+}
+async function readLog(client, userId, selected = {}, options = {}) {
+  const games = (await readGames(client, userId, options)).sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
   return domain.gameLog(games, userId, selected, options);
 }
 async function profile(ctx) {
@@ -91,6 +94,6 @@ const website = (action, { write = true, status = 200 } = {}) => async ctx => {
   authorize(ctx, write);
   return response(ctx, await action(ctx), status);
 };
-module.exports = { catalog, csrfToken, readLog, actions, profile,
+module.exports = { catalog, csrfToken, readGames, readLog, actions, profile,
   list: website(actions.list, { write: false }), players: website(actions.players, { write: false }), note: website(actions.note), create: website(actions.create, { status: 201 }),
   update: website(actions.update), remove: website(actions.remove) };

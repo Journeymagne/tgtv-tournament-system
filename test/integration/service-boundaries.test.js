@@ -117,6 +117,8 @@ test('scoped services share sessions, save prepared rounds and survive a tournam
   assert.equal((await ok(admin.get(weapons))).profiles[0].name, 'Rifle');
   assert.deepEqual((await ok(players[0].get(weapons))).profiles, []);
   assert.equal((await ok(admin.post('/api/miniapp/session'))).authenticated, true);
+  // The tournament service reads the owner's game log using its own role.
+  assert.deepEqual((await ok(admin.get(`/api/users/${user.id}/statistics`))).recentGames, []);
   await ok(admin.get('/api/miniapp/summary'));
   assert.ok(Array.isArray((await ok(admin.get('/api/miniapp/summary?view=current-match'))).games));
   await ok(players[0].post('/api/miniapp/session'), 403);

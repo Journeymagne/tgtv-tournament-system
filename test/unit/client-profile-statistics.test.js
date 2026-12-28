@@ -13,7 +13,7 @@ function client(locale = "en") {
     return messages[key].replace(/\{(\w+)\}/g, (_, name) => params[name]);
   };
   const state = {};
-  const names = ["profileStatisticsMarkup", "profileStatisticsElo", "profileStatisticsTable", "statDecimal", "metricCard"];
+  const names = ["recentGamesMarkup", "profileStatisticsMarkup", "profileStatisticsElo", "profileStatisticsTable", "statDecimal", "metricCard"];
   const render = new Function("state", "t", "plural", "i18n", "KTSeasonHistory", "escapeHtml",
     `${require("../helpers/statistics-client-source")}\n${names.map(extract).join("\n")}; return profileStatisticsMarkup;`)(
     state, t, (key, count) => { assert.ok(key in messages, key); return `${count} ${key}`; }, { getLocale: () => locale }, seasonUi,
@@ -22,7 +22,8 @@ function client(locale = "en") {
 }
 const row = (name, games, wins, extra = {}) => ({ name, games, wins, draws: 0, losses: games - wins, winRate: Math.round(wins / games * 100), avgPoints: 12.5, ...extra });
 const data = (extra = {}) => ({ games: 12, wins: 7, draws: 1, losses: 4, score: { games: 10, own: 13.9, opponent: 11 }, bestStreak: 4,
-  recent: ["losses", "wins", "draws", "wins", "wins"], opponents: 6, teams: [row("Kasrkin", 8, 6), row("<b>Custom</b>", 4, 1)], matchups: [],
+  recentGames: ["wins", "wins", "draws", "wins", "losses"].map((outcome, i) =>
+    ({ outcome, playedAt: `2026-12-${24 - i}T21:00:00Z` })), opponents: 6, teams: [row("Kasrkin", 8, 6), row("<b>Custom</b>", 4, 1)], matchups: [],
   operations: { games: 9, own: { crit: 4, tac: 3.5, kill: 4, primary: 2 }, opponent: { crit: 3, tac: 3, kill: 3.2, primary: 1.5 } },
   tacOps: [row("Plant Banner", 3, 2)], killzones: [row("Volkus", 6, 4)], rivals: [row("Beta", 3, 1, { userId: 9 })], ...extra });
 const history = { data: { seasons: [{ id: "s1", name: "Season one" }, { id: "s2", name: "Season two" }], games: [
@@ -38,6 +39,29 @@ test("both languages render every block with escaped names and a link to a rival
     assert.match(html, /href="\/tournament#\/players\/9" data-app-link data-app-route/, "the application router opens the rival");
     assert.doesNotMatch(html, /undefined|NaN|<b>Custom/);
   }
+});
+
+test("the profile shows the latest results first, with localized Yerevan dates and a readable outcome", () => {
+  for (const locale of ["ru", "en"]) {
+    const html = client(locale).render(data(), history, view());
+    assert.deepEqual([...html.matchAll(/data-outcome="(\w+)"/g)].map(match => match[1]), ["wins", "wins", "draws", "wins", "losses"]);
+    assert.match(html, locale === "ru" ? /25\.12[\s\S]+21\.12/ : /Dec 25[\s\S]+Dec 21/);
+    assert.match(html, locale === "ru" ? /Ничья/ : /Draw/);
+    assert.doesNotMatch(html, /latest on the right|самая новая справа/);
+  }
+});
+
+test("only a mixed history needs a separate explanation of the public record", () => {
+  const { render } = client();
+  assert.match(render(data({ formGames: 14 }), history, view()), /full history \(14 games.count\)/);
+  assert.doesNotMatch(render(data({ formGames: 12 }), history, view()), /full history/);
+});
+
+test("a log-only player can have a short streak and an undated result", () => {
+  const html = client().render(data({ games: 0, bestStreak: 1, recentGames: [{ outcome: "wins", playedAt: null }] }), history, view());
+  assert.match(html, /Last 5 games/);
+  assert.equal(html.match(/data-outcome=/g).length, 1);
+  assert.doesNotMatch(html, /Invalid Date|Jan 1|No completed games/);
 });
 
 test("a win rate over fewer than five games is not highlighted", () => {
@@ -73,7 +97,7 @@ test("the most played rows come first until the viewer picks another column", ()
 
 test("missing data is said in words, and a failed graph leaves the other blocks", () => {
   const { render } = client();
-  assert.match(render(data({ games: 0 }), history, view()), /No completed games/);
+  assert.match(render(data({ games: 0, recentGames: [] }), history, view()), /No completed games/);
   const html = render(data({ operations: { games: 0 }, score: { games: 0, own: null, opponent: null } }), { data: null, error: "Offline" }, view());
   for (const text of ["No games with a points breakdown", "Offline", "Not enough data", "Kasrkin"]) assert.ok(html.includes(text), text);
 });
