@@ -2,6 +2,15 @@
 
 KT Companion release history, newest first.
 
+## 1.10.59 - 28 December 2026
+
+- Send a Tabletop Simulator result straight from the KT24 Fork table: press the KT Companion logo button next to the scoreboard. Your opponent confirms the score at the table, in a TTS window.
+- Connect Steam to get these games in your history: request a code in your profile settings and enter it at the table, in the Companion window. If your opponent has not connected Steam yet, the game waits for them for seven days.
+- Games from the table are unranked unless you turn rating on before sending. A ranked game changes the Elo of both players.
+- If you are playing a TTS tournament pairing with the registered kill teams, the result can go straight to the tournament.
+- Either player can remove a game sent from the table within a day with “Not my game” in Game history, except for tournament results. Ratings are restored.
+- Game history has a new “From the TTS table” source, and the game card shows both players' operation scores in the same layout as the game page.
+
 ## 1.10.58 - 28 December 2026
 
 - Choose TTS or IRL and ranked or unranked play when creating a challenge. Unranked games count towards your stats and leave Elo unchanged.
