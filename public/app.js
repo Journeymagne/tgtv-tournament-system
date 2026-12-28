@@ -4581,7 +4581,7 @@ async function loadTournamentArchive() {
   state.tournamentArchive = null;
   try {
     tournamentArchiveUiPromise ??= loadTournamentAssets(
-      ["history/history.css", "history/history.js"], "tournaments-1.10.59",
+      ["history/history.css", "history/history.js"], "tournaments-1.10.60",
       "KTArchive", adminLabel("Не удалось загрузить архив", "Could not load the archive")
     ).catch(error => { tournamentArchiveUiPromise = null; throw error; });
     archive.ui = await tournamentArchiveUiPromise;
@@ -4644,8 +4644,8 @@ async function renderCalendar() {
     if (!calendarUiPromise) {
       if (!calendarUiPromise) calendarUiPromise = new Promise((resolve, reject) => {
         const stylesheet = document.createElement('link');
-        stylesheet.rel = 'stylesheet'; stylesheet.href = '/calendar.css?v=1.10.59';
-        const script = document.createElement('script'); script.src = '/calendar.js?v=1.10.59';
+        stylesheet.rel = 'stylesheet'; stylesheet.href = '/calendar.css?v=1.10.60';
+        const script = document.createElement('script'); script.src = '/calendar.js?v=1.10.60';
         const failed=()=>{stylesheet.remove();script.remove();reject(new Error(t('calendar.loadError')));};
         const stylesReady = new Promise((done, fail) => { stylesheet.onload=done; stylesheet.onerror=()=>{failed();fail(new Error(t('calendar.loadError')));}; });
         const scriptReady = window.TGTV_CALENDAR ? Promise.resolve() : new Promise((done, fail)=>{script.onload=done;script.onerror=()=>{failed();fail(new Error(t('calendar.loadError')));};});
@@ -4679,7 +4679,7 @@ function loadAdminUi() {
   if (adminUiPromise) return adminUiPromise;
   adminUiPromise = new Promise((resolve) => {
     const script = document.createElement("script");
-    script.src = "/admin.js?v=tournaments-1.10.59";
+    script.src = "/admin.js?v=tournaments-1.10.60";
     // Resolves either way: a failed load leaves the placeholder below in
     // charge, so the rest of the page still renders for the administrator.
     script.onload = () => resolve(window.TGTV_ADMIN || null);
@@ -6694,7 +6694,7 @@ let gameLogUiPromise;
 let gameLogError = "";
 function gameLogAssets() {
   return gameLogUiPromise ??= loadTournamentAssets(
-    ["tournament-game-log.css", "tournament-game-log.js"], "tournaments-1.10.59",
+    ["tournament-game-log.css", "tournament-game-log.js"], "tournaments-1.10.60",
     "KTGameLog", t("games.log.loadError")
   ).catch(error => { gameLogUiPromise = null; throw error; });
 }

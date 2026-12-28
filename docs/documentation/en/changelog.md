@@ -2,6 +2,12 @@
 
 KT Companion release history, newest first.
 
+## 1.10.60 - 28 December 2026
+
+- One player can send an unrated game from the KT24 Fork table, and the opponent no longer has to confirm it. Load the updated KT24 Fork table from the Steam Workshop to use this.
+- An unrated game is saved when either player has linked Steam. If the other player links Steam within seven days, the game joins their history too.
+- Rated games and tournament results still need confirmation from both players, and both must have linked Steam.
+
 ## 1.10.59 - 28 December 2026
 
 - Send a Tabletop Simulator result straight from the KT24 Fork table: press the KT Companion logo button next to the scoreboard. Your opponent confirms the score at the table, in a TTS window.
