@@ -329,6 +329,9 @@ test("live GP, wins, VP and raw Tac Op VP include only finished games, even befo
   const tied = structuredClone(match);
   tied.games[0].game.result.scores[21].total = 18;
   assert.equal(teamMatchProgress(tied).details[0].winnerSide, null, "equal VP cannot count a historical personal tiebreaker win");
+  tied.games[0].game.result.tiebreakers = { enabled: true, required: true };
+  assert.equal(teamMatchProgress(tied).details[0].winnerSide, "a");
+  assert.equal(teamMatchProgress(tied).gpA, teamMatchProgress(tied).gpB);
 });
 
 test("Classic bye allocation avoids consecutive three-point free wins", () => {

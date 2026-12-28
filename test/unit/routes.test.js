@@ -43,6 +43,7 @@ const REQUIRES_AUTHENTICATED_USER = [
   ["GET", "/api/notifications"],
   ["POST", "/api/notifications/read"],
   ["POST", "/api/games/:id/result"],
+  ["POST", "/api/games/:id/result-change"],
   ["POST", "/api/games/:id/exit"],
   ["POST", "/api/games/:id/confirm-result"],
   ["POST", "/api/games/:id/reject-result"],

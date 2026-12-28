@@ -1,12 +1,13 @@
 {
   "name": "tgtv-ranking-tournament-system",
-  "version": "1.10.47",
+  "version": "1.10.58",
   "private": true,
   "description": "TGTV ranking, matchmaking, Approved Ops, and Kill Team challenge tracker.",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
+    "release": "node scripts/release.js",
     "assets:sync": "node scripts/sync-shared-assets.js",
     "assets:check": "node scripts/sync-shared-assets.js --check",
     "start": "node server.js",

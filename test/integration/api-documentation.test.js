@@ -6,7 +6,7 @@ const { startApiServer, createClient } = require("../helpers/client");
 const { createRouter } = require("../../src/http/router");
 const routes = require("../../src/api/routes");
 const { loadUserFromRequest } = require("../../src/api/auth");
-const { migrate } = require("../../src/db/migrate");
+const { migrate, MIGRATIONS } = require("../../src/db/migrate");
 const documentationMigration = require("../../src/db/migrations/018_documentation");
 const { defaultPages } = require("../../src/domain/documentation");
 
@@ -80,7 +80,17 @@ for (const [version, migrationFile] of [
   ["1.10.43", "213_guest_leaderboard_release_notes"],
   ["1.10.45", "217_services_menu_release_notes"],
   ["1.10.46", "219_game_log_release_notes"],
-  ["1.10.47", "221_map_catalog_release_notes"]
+  ["1.10.47", "221_map_catalog_release_notes"],
+  ["1.10.48", "222_calendar_city_release_notes"],
+  ["1.10.49", "225_profile_game_log_release_notes"],
+  ["1.10.50", "226_home_release_notes"],
+  ["1.10.51", "227_completed_tiebreakers_release_notes"],
+  ["1.10.52", "228_home_service_groups_release_notes"],
+  ["1.10.54", "233_swiss_return_release_notes"],
+  ["1.10.55", "234_round_mission_release_notes"],
+  ["1.10.56", "235_active_pairing_mission_release_notes"],
+  ["1.10.57", "238_participant_management_release_notes"],
+  ...MIGRATIONS.filter(item => item.releaseVersion).map(item => [item.releaseVersion, `${item.version}_${item.name}`])
 ]) test(`${version} release notes preserve editorial history and do not duplicate on replay`, async () => {
   const migration = require(`../../src/db/migrations/${migrationFile}`);
   const history = "# Editorial heading\n\nAn editor's introduction.\n\n## 1.5.17 — previous release\n\nPreserved release copy.\n";

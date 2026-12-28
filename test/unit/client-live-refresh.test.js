@@ -147,6 +147,26 @@ test("both tournament formats poll before the first round and between rounds unt
   }
 });
 
+test("live attendance refreshes for organizers while check-in is open", () => {
+  const h = policy();
+  h.slug("cup");
+  h.state.tournamentInfoTab = "participants";
+  const tournament = { checkInEnabled: true, viewer: { canAdmin: true } };
+  h.state.publicTournamentDetail = { tournament };
+  for (const status of ["registration_open", "registration_closed", "in_progress"]) {
+    tournament.status = status;
+    assert.equal(h.target().interval, 5000);
+  }
+  tournament.status = "completed";
+  assert.equal(h.target(), null);
+  tournament.status = "registration_open";
+  tournament.checkInEnabled = false;
+  assert.equal(h.target(), null);
+  tournament.checkInEnabled = true;
+  tournament.viewer.canAdmin = false;
+  assert.equal(h.target(), null);
+});
+
 test("anonymous pairing uses 5s during choices, 10s during games, and stops on completion", () => {
   const h = policy({ me: null, view: "teamPairing", selectedTeamMatchId: 7, teamPairingDetail: { tournament: { status: "in_progress" }, teamMatch: { phase: "shield_selection" } } });
   assert.equal(h.target().interval, 5000);

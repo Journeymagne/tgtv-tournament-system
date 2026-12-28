@@ -4,8 +4,12 @@ function scoreFor(match, participant, participantsById) {
   if (match.isBye && match.winnerParticipantId === participant.id) {
     return { points: 3, win: 1, draw: 0, loss: 0, totalVp: 0, totalPrimary: 0, vpDiff: 0, opponentId: null };
   }
-  if (match.status !== "completed" || !match.result) return null;
+  if (match.status !== "completed") return null;
   if (![match.participantAId, match.participantBId].includes(participant.id)) return null;
+  if (match.doubleForfeit) {
+    return { points: 0, win: 0, draw: 0, loss: 1, totalVp: 0, totalPrimary: 0, vpDiff: 0, opponentId: null };
+  }
+  if (!match.result) return null;
 
   const opponentId = match.participantAId === participant.id ? match.participantBId : match.participantAId;
   const opponent = participantsById.get(opponentId);
@@ -95,10 +99,11 @@ function trimmedBuchholz(opponentMatchPoints) {
     .reduce((sum, value) => sum + value, 0);
 }
 
-function buildStandings(participants, matches, tiebreakerOrder = []) {
+function buildStandings(participants, matches, tiebreakerOrder = [], { forPairing = false } = {}) {
   const participantsById = new Map(participants.map((participant) => [participant.id, participant]));
+  const owners = new Map(participants.filter(p => p.proxySeatId).map(p => [p.proxySeatId, p]));
   // Withdrawn players still contribute earned points to their opponents' SoS.
-  const allRows = participants.map((participant) => {
+  const allRows = participants.filter(p => !p.proxySeatId).map((participant) => {
     const row = {
       participant,
       wins: 0,
@@ -129,7 +134,13 @@ function buildStandings(participants, matches, tiebreakerOrder = []) {
   });
 
   const byParticipantId = new Map(allRows.map((row) => [row.participant.id, row]));
-  const rows = allRows.filter(row => !["withdrawn", "removed"].includes(row.participant.status));
+  // A removal ends pairing eligibility. Keep the player's place once they
+  // entered the draw, including older events without a placement timestamp.
+  const rows = allRows.filter(({ participant, wins, draws, losses }) =>
+    (!participant.isProxy || forPairing || owners.has(participant.id)) &&
+    participant.status !== "withdrawn" &&
+    (participant.status !== "removed" || participant.placedAt || wins + draws + losses > 0)
+  );
   for (const row of rows) {
     const opponentMatchPoints = row.opponents.map((opponentId) =>
       Number(byParticipantId.get(opponentId)?.matchPoints || 0)
@@ -152,7 +163,10 @@ function buildStandings(participants, matches, tiebreakerOrder = []) {
     ]);
     if (key !== lastKey) lastRank = index + 1;
     lastKey = key;
-    return { rank: lastRank, ...row };
+    // Rank the seat exactly once, including head-to-head, byes and opponents.
+    // Only the draw uses the active proxy. The table shows the withdrawn player.
+    const owner = !forPairing && owners.get(row.participant.id);
+    return { rank: lastRank, ...row, ...(owner ? { participant: { ...owner, seed: row.participant.seed } } : {}) };
   });
 }
 

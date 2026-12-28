@@ -28,7 +28,8 @@ async function create({ client, user, body, req }) {
   if (clientRequestId !== undefined && (typeof clientRequestId !== "string" || !uuid.test(clientRequestId))) {
     throw new HttpError(400, "clientRequestId must be a UUID");
   }
-  const draft = { userId: user.id, screen, description, clientRequestId };
+  const draft = { userId: user.id, screen, description, clientRequestId,
+    screenshots: require("../domain/feedback-screenshots").screenshots(body.screenshots) };
   await quotas.lock(client, user.id);
   let item = clientRequestId && await feedbackRepo.replay(client, draft);
   if (!item) {
@@ -86,4 +87,14 @@ async function remove({ client, params }) {
   return { ok: true };
 }
 
-module.exports = { create, list, updateStatus, remove };
+async function screenshot({ client, params }) {
+  const id = requirePositiveIntId(params.id, 404, "Feedback not found");
+  if (!/^[1-3]$/.test(params.position)) throw new HttpError(404, "Screenshot not found");
+  const buffer = await feedbackRepo.screenshot(client, id, Number(params.position));
+  if (!buffer) throw new HttpError(404, "Screenshot not found");
+  return { buffer, contentType: "image/jpeg", headers: {
+    "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"
+  } };
+}
+
+module.exports = { create, list, screenshot, updateStatus, remove };

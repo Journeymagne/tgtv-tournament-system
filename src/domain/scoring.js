@@ -118,7 +118,8 @@ function calculateSubmittedResult(body, playerAId, playerBId, pack = null, regis
   } else if (scoreB.total > scoreA.total) {
     winnerId = playerBId;
   } else if (body.tiebreakers?.enabled) {
-    tiebreakers = calculateTieBreakers(body.tiebreakers, playerAId, playerBId, scoreA, scoreB);
+    const input = matchRules.needsApl(scoreA, scoreB) ? body.tiebreakers : { apl: { [playerAId]: 0, [playerBId]: 0 } };
+    tiebreakers = calculateTieBreakers(input, playerAId, playerBId, scoreA, scoreB);
     winnerId = tiebreakers.winnerId;
   }
 

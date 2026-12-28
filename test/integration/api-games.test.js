@@ -470,6 +470,17 @@ test("game history pages contain 25 games and filters search beyond the loaded p
   assert.deepEqual([...first.games, ...second.games, ...last.games].map(game => game.id), [...ids].reverse());
   assert.equal((await api.listCompleted({ client })).games.length, 52, "statistics still loads every completed game");
 
+  await client.query("UPDATE games SET elo=$1 WHERE id=ANY($2)", [{ [bravo.id]: { after: 1000, delta: 0 } }, ids.slice(0, 25)]);
+  await client.query("UPDATE games SET elo=$1 WHERE id=$2", [{ combined: { [bravo.id]: { after: 1015 } } }, ids[25]]);
+  await client.query("UPDATE games SET elo=$1 WHERE id=$2", [{ [bravo.id]: { after: 1000, fixed: true } }, ids[26]]);
+  const rated = await list({ page: 2, rating: "ranked" });
+  assert.equal(rated.pagination.total, 26);
+  assert.deepEqual(rated.games.map(game => game.id), [ids[0]]);
+  const unranked = await list({ page: 2, rating: "unranked" });
+  assert.equal(unranked.pagination.total, 26);
+  assert.deepEqual(unranked.games.map(game => game.id), [ids[26]]);
+  assert.deepEqual((await list({ page: 1, rating: "unranked", playerQuery: "чарли" })).players, []);
+
   const searched = await list({ page: 1, playerQuery: "чАрЛи тЕст" });
   assert.equal(searched.totalCompleted, 52);
   assert.deepEqual(searched.games.map(game => game.id), ids.slice(0, 2).reverse());
@@ -484,7 +495,7 @@ test("game history pages contain 25 games and filters search beyond the loaded p
 });
 
 test("invalid game history page and player filters return 400", async () => {
-  for (const params of [{ page: 0 }, { page: -1 }, { page: 1.5 }, { page: "abc" },
+  for (const params of [{ page: 0 }, { page: -1 }, { page: 1.5 }, { page: "abc" }, { page: 1, rating: "bad" },
     { page: Number.MAX_SAFE_INTEGER + 1 }, { page: 1, playerId: "abc" }, { page: 1, playerId: 2147483648 }]) {
     await assert.rejects(() => api.listCompleted({ client, query: new URLSearchParams(params) }), err => err.status === 400);
   }

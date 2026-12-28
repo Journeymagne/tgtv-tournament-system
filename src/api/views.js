@@ -2,6 +2,7 @@ const { contentVersion } = require("../domain/data-url");
 const { isTechnicalDraw, currentRatingSeason } = require("../../public/game-data");
 const { publicId } = require("../domain/entity-id");
 const { winnerParticipantIdFromResult, matchParticipant } = require("../domain/tournaments/results");
+const { playedSingleFaction } = require("../domain/tournaments/factions");
 const { buildChallengeTracks } = require("../domain/challenge-progress");
 const { tournamentFactionsHidden } = require("../domain/tournaments/privacy");
 
@@ -76,6 +77,7 @@ function gameResultRevision(game) {
     id: game.id, sourceType: game.sourceType, sourceId: game.sourceId,
     status: game.status, playerIds: game.playerIds,
     result: game.result, pendingResult: game.pendingResult,
+    resultChange: game.resultChange,
     submittedBy: game.submittedBy, submittedAt: game.submittedAt
   })).digest('hex');
 }
@@ -90,8 +92,9 @@ function tournamentMatchResultRevision(match) {
   })).digest('hex');
 }
 
-function gameView(game, people) {
+function gameView(game, people, viewerId) {
   game = { ...game, publicId: publicId('game', game.id), resultRevision: gameResultRevision(game) };
+  if (game.resultChange && !game.playerIds.includes(viewerId)) delete game.resultChange;
   if (game.status === "completed" && isTechnicalDraw(game.result)) game.technicalDraw = true;
   if (Array.isArray(game.players) && game.players.length) {
     return { ...game, players: game.players };
@@ -157,7 +160,7 @@ function userSummary({ user, hasAdmin, challenges, games, teamPairings = [], peo
       capabilities: user.capabilities || {}, managedTournamentIds: user.managedTournamentIds || [] },
     hasAdmin,
     challenges: challenges.map((challenge) => challengeView(challenge, people)),
-    games: games.map((game) => gameView(game, people)),
+    games: games.map((game) => gameView(game, people, user.id)),
     teamPairings,
     stats: playerStats(games.filter((game) => game.status === "completed"), user.id)
   };
@@ -196,6 +199,7 @@ function tournamentParticipantView(participant, people = []) {
     user: user ? publicUser(user) : null,
     displayName: participant.displayName,
     isProxy: Boolean(participant.isProxy),
+    ...(participant.proxySeatId ? { proxySeatId: participant.proxySeatId } : {}),
     faction: participant.faction || "",
     factions: participant.factions || (participant.faction ? [participant.faction] : []),
     factionRules: participant.factionRules || "",
@@ -209,9 +213,14 @@ function tournamentParticipantView(participant, people = []) {
   };
 }
 
-function tournamentMatchView(match, participantById = new Map()) {
-  const participantA = matchParticipant(match, participantById.get(match.participantAId));
-  const participantB = matchParticipant(match, participantById.get(match.participantBId));
+function tournamentMatchView(match, participantById = new Map(), tournament) {
+  const side = id => {
+    const participant = matchParticipant(match, participantById.get(id));
+    const faction = playedSingleFaction(tournament, match.result, participant);
+    return faction ? { ...participant, faction, factions: [faction] } : participant;
+  };
+  const participantA = side(match.participantAId);
+  const participantB = side(match.participantBId);
   // Map the submitted game winner to its tournament seat for the score preview.
   const pendingResult = match.pendingResult?.result && participantA && participantB
     ? { ...match.pendingResult, winnerParticipantId: winnerParticipantIdFromResult(
@@ -228,6 +237,7 @@ function tournamentMatchView(match, participantById = new Map()) {
     bracketPosition: match.bracketPosition,
     status: match.status,
     isBye: match.isBye,
+    doubleForfeit: Boolean(match.doubleForfeit),
     participantAId: match.participantAId,
     participantBId: match.participantBId,
     participantA,
@@ -248,7 +258,7 @@ function tournamentMatchView(match, participantById = new Map()) {
   };
 }
 
-function tournamentRoundView(round, matches, participantById) {
+function tournamentRoundView(round, matches, participantById, tournament) {
   return {
     id: round.id,
     tournamentId: round.tournamentId,
@@ -259,7 +269,7 @@ function tournamentRoundView(round, matches, participantById) {
     completedAt: round.completedAt,
     matches: matches
       .filter((match) => match.roundId === round.id)
-      .map((match) => tournamentMatchView(match, participantById))
+      .map((match) => tournamentMatchView(match, participantById, tournament))
   };
 }
 
@@ -295,9 +305,14 @@ function tournamentSummaryView(tournament) {
     startsAt: tournament.startsAt,
     registrationLimit: tournament.registrationLimit || null,
     factionCount: tournament.factionCount || 1,
+    factionRevealMode: tournament.factionRevealMode || "first_round",
+    factionsRevealed: tournament.factionsRevealed === true,
+    factionDeadline: tournament.factionDeadline || null,
     customAllowed: tournament.customAllowed === true,
     tacOpChoice: tournament.tacOpChoice === true,
     requireResultConfirmation: tournament.requireResultConfirmation === true,
+    checkInEnabled: tournament.checkInEnabled === true,
+    requireMatchTiebreakers: tournament.requireMatchTiebreakers === true,
     swapLimit: tournament.swapLimit ?? 0,
     swapRequiredLosses: tournament.swapRequiredLosses ?? 1,
     rulesSummary: tournament.rulesSummary,
@@ -363,17 +378,17 @@ function tournamentDetailView({
   viewer = {},
   auditEvents = []
 }) {
-  const hideFactions = tournamentFactionsHidden(rounds) && !viewer.canAdmin;
+  const hideFactions = tournamentFactionsHidden(rounds, tournament) && !viewer.canAdmin;
   const participantView = (participant) => {
     const view = tournamentParticipantView(participant, people);
-    if (viewer.canAdmin) view.paid = Boolean(participant.paid);
+    if (viewer.canAdmin && !participant.isProxy) view.paid = Boolean(participant.paid);
     if (hideFactions && participant.id !== viewer.participantId) {
       return { ...view, faction: "", factions: [], factionRules: "", factionHidden: true };
     }
+    if (tournament.factionDeadline && !view.factions.length && !view.faction) view.tbd = true;
     return view;
   };
-  // Removed seats remain available to historical matches, while the current
-  // roster and standings contain only participants who are still listed.
+  // Past matches and standings use the same visibility rules for players who left.
   const participantById = new Map(matchParticipants.map(participant => [participant.id, participantView(participant)]));
   const participantViews = participants.map(participant => participantById.get(participant.id) || participantView(participant));
   const tableViews = tables.map(tournamentTableView);
@@ -383,10 +398,13 @@ function tournamentDetailView({
     table: tableById.get(match.tableId) || null
   }));
   return {
-    tournament: { ...tournamentSummaryView(tournament), viewer },
+    tournament: { ...tournamentSummaryView(tournament), viewer,
+      ...(viewer.canAdmin && tournament.roundDraft ? { roundDraft: { roundNumber: tournament.roundDraft.roundNumber } } : {}) },
     participants: participantViews,
+    removedParticipants: standings.filter(row => row.participant.status === "removed")
+      .map(row => ({ ...participantById.get(row.participant.id), seed: row.participant.seed })),
     tables: tableViews,
-    rounds: rounds.map((round) => tournamentRoundView(round, matchesWithTables, participantById)),
+    rounds: rounds.map((round) => tournamentRoundView(round, matchesWithTables, participantById, tournament)),
     tournamentGames,
     standings: standings.map((row) => ({
       rank: row.rank,

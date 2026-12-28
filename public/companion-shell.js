@@ -209,7 +209,7 @@
       close(); arrange(); label();
     };
   }
-  // One list of services: a rail beside every page on a computer, a drawer on a phone.
+  // Home shows the service icons inline. Other pages use the rail and mobile drawer.
   // In the tournament app the rail opens together with the app's own sections (body.sidebar-open).
   function mountServices(mount) {
     const services = [
@@ -245,6 +245,14 @@
         nav.append(link);
       }
       return nav;
+    }
+
+    if (active === "home") {
+      for (const [key, , , , , drawing] of services) {
+        const link = document.querySelector(`[data-companion-service="${key}"]`);
+        link?.insertAdjacentHTML("afterbegin", icon(drawing));
+      }
+      return;
     }
 
     const rail = document.createElement("div"); rail.className = "companion-rail";
@@ -467,7 +475,7 @@
   });
   window.KTCompanion = { ready, session, setUser, changed, loginUrl, accountReturnUrl, returnAfterLogin, serviceUrl, setTournamentHeader, brandLogoUrl, swipeToClose };
   if (active !== 'tournament' && mounts[0]) {
-    const script = document.createElement('script'); script.src='/companion-notifications.js?v=shared-d88e15cae988'; document.head.append(script);
+    const script = document.createElement('script'); script.src='/companion-notifications.js?v=shared-ab04cd96f269'; document.head.append(script);
   }
   const exports = document.querySelector(".studio-export-menu");
   if (exports) {

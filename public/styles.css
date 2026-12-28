@@ -569,6 +569,7 @@ input[type="file"]::file-selector-button {
 }
 
 .games-filter-row {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   scroll-margin-top: 90px;
 }
 
@@ -1041,6 +1042,34 @@ input[type="file"]::file-selector-button {
   width: min(1080px, 100%);
 }
 
+.modal-backdrop:has(.active-pairings) { padding-bottom: 0; }
+
+.active-pairings .round-setup-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.active-pairings .message:empty,
+.active-pairings.has-round-map :is([data-round-table-map], [data-round-table-deployment]) {
+  display: none;
+}
+
+.active-pairings .killzone-grid { align-items: start; }
+.active-pairings .killzone-grid .field { margin-bottom: 0; min-width: 0; }
+.active-pairings .map-catalog-preview .team-table-image { max-height: 110px; }
+.active-pairings .map-catalog-preview p { margin-bottom: 0; font-size: 13px; }
+
+@media (min-width: 900px) {
+  .active-pairings .killzone-grid:has(.map-catalog-preview:not(:empty)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) 150px;
+  }
+  .active-pairings .map-catalog-preview { grid-column: auto; }
+}
+
 .round-setup-tools {
   display: flex;
   align-items: center;
@@ -1275,6 +1304,8 @@ input[type="file"]::file-selector-button {
   width: min(620px, 100%);
   margin: 0 auto;
 }
+
+.tournament-registration-form .field[hidden] { display: none; }
 
 .tournament-registration-form {
   display: grid;
@@ -1579,6 +1610,15 @@ input[type="file"]::file-selector-button {
 .tournament-card-buttons > button {
   width: 100%;
   white-space: nowrap;
+}
+
+.tournament-card-actions:has(.tournament-check-in) { max-width: 100%; }
+.tournament-card-buttons:has(.tournament-check-in) { display: flex; flex-wrap: wrap; }
+.tournament-card-buttons > .tournament-check-in { width: auto; }
+.tournament-check-in[aria-pressed="true"] {
+  color: var(--good);
+  border-color: color-mix(in srgb, var(--good) 65%, var(--line));
+  background: color-mix(in srgb, var(--good) 10%, var(--panel));
 }
 
 @media (max-width: 1000px) {
@@ -2395,6 +2435,12 @@ input[type="file"]::file-selector-button {
   font-size: 13px;
 }
 
+[data-tiebreaker-menu][hidden], [data-tiebreaker-menu] [hidden], .checkbox-line[hidden] { display:none; }
+.feedback-images { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+.feedback-images:empty { display:none; }
+.feedback-images img { width:104px; height:76px; object-fit:contain; border-radius:6px; background:var(--panel); }
+.feedback-images button { display:flex; gap:6px; align-items:flex-start; }
+.feedback-form input[type="file"] { max-width:100%; min-width:0; }
 .feedback-description {
   margin: 8px 0 0;
   color: var(--ink);
@@ -3130,109 +3176,271 @@ tr:last-child td {
 
 .tournament-participant-admin {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 
-.participant-admin-note {
-  margin-top: -4px;
+.participant-add { min-width: 0; }
+.participant-add > summary {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  cursor: pointer;
+  list-style: none;
 }
+.participant-add > summary::-webkit-details-marker { display: none; }
+.participant-add > summary::before { content: "+"; color: var(--accent-text); font-size: 20px; }
+.participant-add[open] > summary::before { content: "−"; }
+.participant-add > :not(summary) { margin-top: 12px; }
+.participant-add .admin-participant-form + form { padding-top: 12px; border-top: 1px solid var(--line); }
 
-.participant-admin-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 16px;
-}
-
-.participant-admin-row .row-main {
+.participant-list {
+  container: players / inline-size;
   min-width: 0;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-variant-numeric: tabular-nums;
 }
-
-.participant-admin-row > .row-actions {
+.participant-line {
+  --seed: 24px;
   display: grid;
-  justify-items: end;
-  align-content: start;
-  gap: 12px;
+  grid-template-columns: var(--seed) minmax(0, 1fr) 58px var(--check-in-column,) var(--kt-control-size);
+  gap: 5px;
+  align-items: center;
+  min-height: 66px;
+  padding: 6px 8px;
+  overflow-wrap: anywhere;
 }
-
-.participant-admin-controls {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: auto auto auto;
-  column-gap: 16px;
-  row-gap: 8px;
-  margin-top: 12px;
-}
-
-.participant-faction-control,
-.participant-replace-control {
-  display: grid;
-  grid-template-rows: subgrid;
-  grid-row: span 3;
-  min-width: 0;
-}
-
-.participant-admin-controls .combo-field {
-  display: grid;
-  grid-template-rows: subgrid;
-  grid-row: span 2;
-  min-width: 0;
+.can-seed .participant-line { --seed: 46px; }
+.participant-list.with-check-in { --check-in-column: 58px; }
+.participant-check-in-count { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.participant-check-in { display: grid; place-items: center; margin: 0; color: var(--muted); }
+.participant-head .participant-check-in { white-space: nowrap; letter-spacing: normal; }
+label.participant-check-in { min-width: 44px; min-height: 44px; cursor: pointer; }
+.participant-check-in input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
   margin: 0;
+  padding: 0;
+  accent-color: var(--good);
+  cursor: inherit;
 }
-
-.participant-admin-controls .combo-field > label {
-  align-self: start;
+.participant-check-in:has(:disabled) { cursor: default; }
+.participant-check-in input:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 4px; }
+.participant-line + .participant-line { border-top: 1px solid var(--line); }
+@media (max-width: 360px) {
+  /* Use the panel padding to keep the seed, fee and action targets intact. */
+  .participant-list { margin-inline: -8px; }
+}
+.participant-head {
+  min-height: 38px;
+  border-radius: 11px 11px 0 0;
+  background: var(--panel);
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .04em;
   text-transform: uppercase;
 }
-
-/* Each faction needs its own rows; a three-row subgrid clips extra fields. */
-.participant-faction-control {
-  grid-template-rows: none;
-  grid-auto-rows: auto;
-  align-content: start;
-  row-gap: 8px;
-}
-
-.participant-faction-control .combo-field {
-  grid-template-rows: auto auto;
-  grid-row: auto;
-}
-
-.participant-admin-controls .combo-control {
+.participant-line:last-child { border-radius: 0 0 11px 11px; }
+.participant-line:has([aria-expanded=true]) { background: rgb(var(--accent-rgb) / .09); }
+.participant-line:has([aria-expanded=true]) .participant-seed { color: var(--accent-text); font-weight: 700; }
+.participant-line .seed-input {
   min-width: 0;
-  height: 44px;
+  width: 100%;
+  min-height: var(--button-height);
+  padding: 0 3px;
+  text-align: center;
+  font-size: 16px;
+  appearance: textfield;
+}
+.participant-line .seed-input::-webkit-inner-spin-button { appearance: none; }
+.participant-seed, .participant-team { font-size: 13px; }
+.participant-seed, .participant-compact-team, .participant-contact, .participant-fee { color: var(--muted); }
+.participant-identity { display: grid; gap: 3px; min-width: 0; line-height: 1.25; }
+.participant-name { display: flex; align-items: center; gap: 6px; font-weight: 750; font-size: 14px; }
+.participant-name .inline-profile-link { font: inherit; min-width: 0; white-space: normal; text-align: left; }
+.participant-compact-team, .participant-contact { font-size: 12px; }
+.participant-contact a { color: inherit; text-decoration: none; }
+.participant-contact a:hover { text-decoration: underline; }
+.participant-line.is-active { --state: var(--good); }
+.participant-line.is-other { --state: var(--gold); }
+.participant-line.is-removed { --state: var(--muted); color: var(--muted); }
+.participant-line.is-removed .inline-profile-link { color: inherit; }
+.participant-admin-row .participant-state { color: var(--state); font-size: 12px; font-weight: 650; }
+.participant-admin-row :is(.participant-name, .participant-state)::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--state);
+}
+.participant-line.is-removed :is(.participant-name, .participant-state)::before { height: 2px; border-radius: 1px; }
+.participant-admin-row .participant-fee { font-size: 11px; }
+.participant-fee { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+.participant-more svg, .participant-menu svg { width: 22px; height: 22px; flex: none; pointer-events: none; }
+.participant-fee svg { width: 15px; height: 15px; flex: none; }
+.participant-fee .participant-icon-paid { color: var(--good); }
+.participant-team, .participant-state, .participant-contact, .participant-seeding { display: none; }
+.participant-more, .participant-menu-top button {
+  padding: 0;
+  display: grid;
+  place-items: center;
+  width: var(--kt-control-size);
+  height: var(--kt-control-size);
+  flex: none;
+  border: 1px solid var(--line-strong);
+  background: var(--panel-2);
+  color: var(--ink);
+}
+.participant-more:hover, .participant-menu-top button:hover { border-color: var(--accent); color: var(--accent-text); }
+.participant-more[aria-expanded=true] { color: var(--accent-text); background: rgb(var(--accent-rgb) / .14); border-color: var(--accent); }
+@container players (max-width: 320px) {
+  .participant-line {
+    --seed: 20px;
+    gap: 4px;
+    padding-inline: 6px;
+    grid-template-columns: var(--seed) minmax(0, 1fr) 54px var(--check-in-column,) var(--kt-control-size);
+  }
+  .participant-name { gap: 4px; font-size: 13px; }
+  .can-seed .participant-line { --seed: 44px; }
+}
+@container players (width < 395px) {
+  .with-check-in .participant-line {
+    grid-template-columns: var(--seed) minmax(0, 1fr) 52px var(--kt-control-size);
+    row-gap: 3px;
+  }
+  .with-check-in .participant-head .participant-fee { display: none; }
+  .with-check-in .participant-admin-row :is(.participant-seed, .seed-input, .participant-check-in, .participant-more) { grid-row: 1 / 3; }
+  .with-check-in .participant-admin-row .participant-fee { grid-area: 2 / 2; flex-direction: row; gap: 4px; }
+}
+@container players (min-width: 395px) {
+  .participant-line { grid-template-columns: var(--seed) minmax(0, 1fr) 83px var(--check-in-column,) var(--kt-control-size); gap: 8px; }
+  .participant-fee { flex-direction: row; gap: 5px; text-align: left; }
+  .participant-admin-row .participant-fee { font-size: 12px; }
+}
+@container players (min-width: 527px) {
+  .participant-line { grid-template-columns: var(--seed) minmax(0, 1fr) 94px 105px var(--check-in-column,) var(--kt-control-size); padding-inline: 12px; }
+  .participant-state { display: flex; align-items: center; gap: 6px; }
+  .participant-admin-row .participant-name::before { display: none; }
+}
+@container players (min-width: 665px) {
+  .participant-line {
+    --seed: 48px;
+    grid-template-columns: var(--seed) minmax(0, 1.1fr) minmax(0, 1fr) 96px 108px var(--check-in-column,) var(--kt-control-size);
+    gap: 10px;
+    padding-inline: 14px;
+  }
+  .participant-team, .participant-contact, .participant-seeding { display: block; }
+  .participant-compact-team, .participant-number { display: none; }
+  .participant-admin-row { min-height: 58px; }
+  .participant-name { font-size: 15px; }
 }
 
-.participant-admin-controls .combo-control .combo-input,
-.participant-admin-controls .combo-control .combo-toggle {
-  min-height: 0;
-  height: 100%;
+body:has(.participant-menu[open]) { overflow: hidden; }
+@media (max-width: 900px), (pointer: coarse) {
+  /* Match the shared shell's touch target on tablets. */
+  .participant-line, .participant-menu-top { --kt-control-size: max(44px, var(--button-height)); }
 }
-
-.participant-faction-control > .small-button {
-  align-self: start;
-  justify-self: start;
+.participant-menu {
+  position: fixed;
+  inset: auto;
+  width: min(354px, 100% - 20px);
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--ink);
+  background: var(--panel-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--button-radius);
+  box-shadow: var(--shadow);
 }
-
-.participant-replace-row {
+.participant-menu::backdrop { background: transparent; }
+.participant-menu:is([data-page="home"], [data-page="swap"]) { width: min(272px, 100% - 20px); }
+.participant-menu-body { padding: 6px; overflow-wrap: anywhere; }
+.participant-menu-top {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  background: var(--panel-2);
+  font-size: 15px;
 }
-
-@media (max-width: 560px) {
-  .participant-admin-row {
-    grid-template-columns: minmax(0, 1fr);
+.participant-menu-top strong { flex: 1; }
+.participant-menu-top button { color: var(--muted); }
+.participant-menu[data-page="home"] .participant-menu-top { display: none; }
+.participant-action {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+  color: var(--ink);
+  background: transparent;
+  text-align: left;
+}
+.participant-action span { flex: 1; }
+.participant-action svg { color: var(--muted); }
+.participant-action:hover, .participant-menu-top button:hover { background: var(--panel-3); }
+.participant-menu button:focus-visible, .participant-more:focus-visible, .participant-add > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.participant-action + :is([data-player-action="team"], [data-player-action="remove"], [data-player-action="restore"]) {
+  margin-top: 8px;
+  position: relative;
+}
+.participant-action + :is([data-player-action="team"], [data-player-action="remove"], [data-player-action="restore"])::before {
+  content: "";
+  position: absolute;
+  inset: -5px 8px auto;
+  height: 1px;
+  background: var(--line-strong);
+}
+.participant-action[data-player-action="remove"] { color: color-mix(in srgb, var(--danger), var(--ink) 22%); }
+.participant-action[data-player-action="restore"] { color: var(--good); }
+.participant-action:is([data-player-action="remove"], [data-player-action="restore"]) svg { color: inherit; }
+.participant-menu form, .participant-contacts { display: grid; gap: 12px; padding: 8px; min-width: 0; }
+.participant-contacts { font-size: 14px; }
+.participant-contacts dl { display: grid; gap: 8px; margin: 0; }
+.participant-contacts > dl { padding-bottom: 12px; border-bottom: 1px solid var(--line-strong); }
+.participant-contacts dl > div { display: flex; justify-content: space-between; gap: 16px; }
+.participant-contacts dt { color: var(--muted); }
+.participant-contacts dd { margin: 0; }
+.participant-contacts dl > div dd { text-align: right; }
+.participant-contacts a { color: var(--accent-text); }
+.participant-menu-error:not(:empty) { padding: 8px; color: var(--danger); }
+.participant-menu form .field { min-width: 0; margin: 0; }
+.participant-menu :is(.team-picker-list, .combo-menu) {
+  position: static;
+  max-height: min(240px, 34dvh);
+  margin-top: 4px;
+  box-shadow: none;
+}
+.participant-menu team-picker:has(> input)::after { top: 18px; }
+.participant-menu .team-picker-list [role="option"] { border-radius: var(--button-radius); }
+.participant-menu .team-picker-list :is([role="option"]:hover, [aria-selected="true"]) {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.participant-menu form :is(input:not([hidden]), .combo-toggle) { min-height: var(--button-height); }
+.participant-menu form input { font-size: 16px; }
+@media (max-width: 560px), (pointer: coarse) {
+  .participant-menu .team-picker-list [role="option"] { display: flex; min-height: 44px; align-items: center; }
+}
+@media (max-width: 600px) {
+  .participant-menu, .participant-menu:is([data-page="home"], [data-page="swap"]) {
+    width: calc(100% - 24px);
+    right: 0;
+    margin-inline: auto;
+    border-radius: 12px;
+    padding-bottom: env(safe-area-inset-bottom);
   }
-
-  .participant-admin-row > .row-actions {
-    display: flex;
-    justify-content: flex-start;
-  }
+  .participant-menu::backdrop { background: var(--overlay); }
+  .participant-menu[data-page="home"] .participant-menu-top { display: flex; padding-left: 10px; }
 }
 
 .tournament-tiebreakers {
@@ -3625,10 +3833,6 @@ tr:last-child td {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .participant-admin-controls {
-    grid-template-columns: 1fr;
-  }
-
   .team-detail-hero {
     grid-template-columns: auto 96px minmax(0, 1fr);
   }
@@ -3727,7 +3931,10 @@ tr:last-child td {
   gap: 10px;
 }
 
-.team-roster-members span,
+.team-roster-player { display: flex; align-items: center; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
+.team-roster-player .participant-check-in { display: flex; gap: 8px; flex: none; font-size: 13px; white-space: nowrap; }
+.team-roster-members > span,
+.team-roster-player,
 .team-match-game {
   padding: 8px 10px;
   border: 1px solid var(--line);
@@ -4398,6 +4605,16 @@ tr:last-child td {
     justify-items: start;
     margin-left: 0;
   }
+
+  .tournament-card-actions:has(.tournament-check-in + [data-tournament-edit]) { width: 100%; }
+  .tournament-card-buttons:has(.tournament-check-in + [data-tournament-edit]) {
+    display: grid;
+    width: 100%;
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tournament-card-buttons:has(.tournament-check-in + [data-tournament-edit]) > .primary-button { grid-column: 1 / -1; }
+  .tournament-card-buttons > .tournament-check-in { --button-padding: 0 6px; white-space: normal; }
 
   .admin-tournaments-panel > .panel-header {
     align-items: flex-start;
@@ -5071,6 +5288,7 @@ tr:last-child td {
 .tournament-toolbar {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   min-width: 0;
@@ -5123,6 +5341,8 @@ tr:last-child td {
 @container (max-width: 540px) {
   .tournament-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
   .tournament-toolbar > .primary-button { grid-column: 1 / -1; }
+  .tournament-toolbar:has(.tournament-check-in) > .primary-button { grid-column: auto; }
+  .tournament-toolbar > .tournament-check-in:nth-last-child(3) { grid-column: 1 / -1; }
   .tournament-toolbar [data-admin-tournament-copy], .tournament-settings-menu > summary {
     min-width: 0;
     min-height: 44px;

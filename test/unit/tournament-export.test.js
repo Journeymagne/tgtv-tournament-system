@@ -31,6 +31,15 @@ function fixture() {
   };
 }
 
+test("a double forfeit exports 0 TP for both players without a fictitious score", () => {
+  const data = fixture();
+  data.matches[4] = { roundId: 30, participantAId: 11, participantBId: 2, status: "completed", doubleForfeit: true };
+  const { rows } = tournamentExportTable(data);
+  for (const name of ["=1+2", "Bravo"]) {
+    assert.deepEqual(rows.find(row => row[2] === name).slice(-3), [null, null, 0]);
+  }
+});
+
 test("export matches standings and the example's per-round columns, using participant identities", () => {
   const table = tournamentExportTable(fixture());
   assert.equal(table.headers.length, 32);
@@ -55,6 +64,24 @@ test("published places and metrics are retained, including manually ordered plac
   ];
   const rows = tournamentExportTable(data).rows;
   assert.deepEqual(rows.map(row => row.slice(0, 3)), [[1, false, "=1+2"], [2, false, "Bravo"]]);
+});
+
+test("Excel strikes just the removed name, following the live and published order", () => {
+  const data = fixture();
+  data.participants[1].status = "removed";
+  for (const published of [false, true]) {
+    if (published) data.tournament.finalResults = [
+      { rank: 1, participantId: 11, matchPoints: 1 },
+      { rank: 2, participantId: 2, matchPoints: 6 }
+    ];
+    const files = unzipSync(tournamentExportXlsx(data));
+    const sheet = strFromU8(files["xl/worksheets/sheet1.xml"]);
+    const row = published ? 4 : 3;
+    assert.equal((sheet.match(/ s="5"/g) || []).length, 1);
+    assert.ok(sheet.includes(`<c r="C${row}" s="5" t="inlineStr"><is><t xml:space="preserve">Bravo</t>`));
+    assert.ok(sheet.includes(`<c r="E${row}" s="3"><v>6</v></c>`));
+    assert.match(strFromU8(files["xl/styles.xml"]), /<strike\/>/);
+  }
 });
 
 test("withdrawn opponents still contribute their scores and strength of schedule", () => {

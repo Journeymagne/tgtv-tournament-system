@@ -3,7 +3,7 @@ const { requireKillTeam } = require("../kill-teams");
 const customTeams = require("../../../public/custom-kill-teams");
 const { calculateSubmittedResult, calculateTechnicalResult } = require("../scoring");
 const { opsForGame } = require("../../../public/game-data");
-const { participantResultKey } = require("./results");
+const { participantResultKey, participantScore } = require("./results");
 
 function normalizeFactionCount(value) {
   const count = Number(value);
@@ -17,6 +17,15 @@ function registeredFactions(participant = {}) {
   if (participant.factions?.length) return participant.factions;
   const faction = participant.faction || participant.factionSnapshot;
   return faction ? [faction] : [];
+}
+
+function canDeferFaction(tournament) {
+  return tournament.participantMode !== "team" && Date.parse(tournament.factionDeadline) > Date.now();
+}
+
+function pendingFactionCount(tournament, participants) {
+  if (!tournament.factionDeadline || tournament.participantMode === "team") return 0;
+  return participants.filter(player => ["joined", "active"].includes(player.status) && !registeredFactions(player).length).length;
 }
 
 function normalizeFactions(body, tournament, { allowEmpty = false, approved = [], existing = [] } = {}) {
@@ -49,7 +58,13 @@ function scoringFactions(tournament, participants) {
 
 function calculateTournamentResult(body, tournament, participants) {
   const [a, b] = participants.map(participantResultKey);
-  return calculateSubmittedResult(body, a, b, opsForGame(tournament), scoringFactions(tournament, participants));
+  // Scoring consults this flag only after both totals (including Primary Op) are equal.
+  if (tournament.requireMatchTiebreakers) {
+    body = { ...body, tiebreakers: { ...body.tiebreakers, enabled: true } };
+  }
+  const result = calculateSubmittedResult(body, a, b, opsForGame(tournament), scoringFactions(tournament, participants));
+  if (tournament.requireMatchTiebreakers && result.tiebreakers) result.tiebreakers.required = true;
+  return result;
 }
 
 function calculateTournamentTechnicalResult(body, participants) {
@@ -62,6 +77,14 @@ function calculateTournamentTechnicalResult(body, participants) {
 function restrictsResultFactions(tournament, factions = []) {
   return tournament.swapLimit > 0 || tournament.factionCount > 1 || tournament.pairingType === "wtc_doubles" ||
     Boolean(tournament.customAllowed && factions.some(customTeams.parse));
+}
+
+// Only an unrestricted single-team result can correct a player's entry.
+function playedSingleFaction(tournament, result, participant) {
+  if (!tournament || tournament.historyKey || !result || result.technical || !participant || participant.factionHidden ||
+      restrictsResultFactions(tournament, registeredFactions(participant))) return "";
+  const faction = participantScore(result, participant).faction || "";
+  return customTeams.parse(faction) ? "" : faction;
 }
 
 function gameFactionChoices(tournament, factions = [], snapshot) {
@@ -80,4 +103,4 @@ function validateResultFactions(tournament, result, participants) {
   }
 }
 
-module.exports = { normalizeFactionCount, registeredFactions, normalizeFactions, gameFactionChoices, scoringFactions, calculateTournamentResult, calculateTournamentTechnicalResult, validateResultFactions };
+module.exports = { normalizeFactionCount, registeredFactions, canDeferFaction, pendingFactionCount, normalizeFactions, playedSingleFaction, gameFactionChoices, scoringFactions, calculateTournamentResult, calculateTournamentTechnicalResult, validateResultFactions };

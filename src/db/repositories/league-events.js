@@ -27,7 +27,7 @@ async function loadLeagueEvents(client, tournamentIds) {
   const teams = tournaments.filter(t => t.participantMode === "team" && t.status === "completed").map(t => t.id);
   if (solo.length) {
     const participants = group((await read(
-      `SELECT p.id, p.tournament_id, p.user_id, p.display_name, p.faction, p.factions, p.is_proxy, p.status, u.register_nickname
+      `SELECT p.id, p.tournament_id, p.user_id, p.display_name, p.faction, p.factions, p.is_proxy, p.proxy_seat_id, p.status, u.register_nickname
        FROM tournaments.tournament_participants p LEFT JOIN accounts.users u ON u.id=p.user_id
        WHERE p.tournament_id = ANY($1::int[]) ORDER BY p.id`, solo))
       .map(row => ({ ...mapTournamentParticipant(row), registerNickname: row.register_nickname || "" })), "tournamentId");

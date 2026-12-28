@@ -39,7 +39,7 @@ test('statistics of Companion games match the public profile', () => {
   const games = [companion(2), companion(1, { result: { winnerId: 8, scores: { 7: { total: 5 }, 8: { total: 12 } } } })];
   const log = domain.gameLog(games, 7, all).statistics, profile = playerStatistics(games, 7);
   for (const key of ['games', 'wins', 'draws', 'losses', 'score', 'bestStreak', 'recent', 'rivals']) assert.deepEqual(log[key], profile[key], key);
-  assert.deepEqual(log.teams.map(({ best, matchups, ...team }) => team), profile.teams);
+  assert.deepEqual(log.teams.map(({ best, own, matchups, ...team }) => team), profile.teams);
 });
 
 test('filters narrow games and statistics while every choice stays available', () => {
@@ -50,7 +50,7 @@ test('filters narrow games and statistics while every choice stays available', (
   assert.deepEqual(filtered.options.teams.map(team => team.name).sort(), ['Kommandos', 'Legionaries']);
   assert.deepEqual(domain.gameLog(games, 7, { ...all, team: filtered.options.teams.find(team => team.name === 'Kommandos').id }).games.map(game => game.id), ['c2']);
   assert.equal(domain.gameLog(games, 7, { ...all, venue: 'irl' }).games.length, 1);
-  for (const query of ['source=other', 'venue=moon', 'season=never']) invalid(() => domain.filters(new URLSearchParams(query)));
+  for (const query of ['source=other', 'venue=moon', 'season=never', 'rating=unknown']) invalid(() => domain.filters(new URLSearchParams(query)));
 });
 
 test('a best operation needs three games and does not reward one lucky streak', () => {
@@ -61,7 +61,10 @@ test('a best operation needs three games and does not reward one lucky streak', 
     ...Array.from({ length: 2 }, (_, i) => row('r' + i, { tacOp: rare, tac: 6 })),
     ...Array.from({ length: 12 }, (_, i) => row('z' + i, { tacOp: pack.tacOpOptions[3], tac: 0 }))
   ].map(domain.manualGame);
-  const { best } = domain.gameLog(games, 7, all).statistics.teams[0];
+  const stats = domain.gameLog(games, 7, all).statistics;
+  const { best, own } = stats.teams[0];
+  assert.deepEqual(stats.best, best);
+  assert.deepEqual(stats.own, own);
   assert.equal(best.tacOp.name, steady); assert.equal(best.tacOp.games, 12);
 });
 

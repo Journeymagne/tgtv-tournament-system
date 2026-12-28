@@ -40,7 +40,7 @@ function ownTeam(row) {
 function companionGame(row) {
   const own = ownTeam(row);
   return {
-    teamEditable: own.editable,
+    teamEditable: own.editable, ranked: row.ranked,
     id: "c" + row.game_id, gameId: row.game_id, sourceType: row.source_type, venueMode: row.venue_mode,
     status: "completed", submittedAt: row.played_at.toISOString(), approvedOpsId: row.approved_ops_id,
     result: row.result, note: row.note || "",
@@ -152,6 +152,7 @@ function filters(query) {
   return {
     venue: read("venue", VENUES, "Неизвестная площадка."),
     source: read("source", Object.keys(SOURCES), "Неизвестный источник."),
+    rating: read("rating", ["ranked", "unranked"], "Неизвестный фильтр рейтинга."),
     season: read("season", ratingSeasons.map(season => season.id), "Неизвестный сезон."),
     team: String(query.get("team") || "").slice(0, 200)
   };
@@ -167,7 +168,7 @@ function shownTeam(game, player, row) {
   return row.team || game.result.scores?.[player.id]?.faction || player.faction || "";
 }
 
-function entry(row, userId) {
+function entry(row, userId, { profile = false }) {
   const { game, opponent, score, opponentScore } = row;
   const own = game.players.find(player => player !== opponent && player.userId === userId);
   const technical = Boolean(game.result.technical);
@@ -179,16 +180,18 @@ function entry(row, userId) {
   const team = shownTeam(game, own, row);
   const opponentTeam = opponent ? row.opponentTeam || shownTeam(game, opponent, { team: "" }) : "";
   return {
-    id: game.id, source: sourceOf(game), teamGame: game.sourceType === "team_match_game",
+    id: game.id, source: sourceOf(game), teamGame: game.sourceType === "team_match_game", rating: game.ranked ? "ranked" : "unranked",
     playedAt: game.undated ? null : game.submittedAt, venue: game.venueMode, approvedOpsId: opsForGame(game).id, season: seasonOf(game),
     outcome: row.outcome, technical, teamKey: factionKey(team), team: teamName(team), opponentTeam: teamName(opponentTeam),
     teamFromRegistration: Boolean(own.teamFromRegistration), opponentTeamFromRegistration: Boolean(opponent?.teamFromRegistration),
     opponent: { name: opponent?.name || "", userId: opponent?.hasProfile === false ? null : opponent?.userId || null },
     own: side(score), other: side(opponentScore),
     killzone: editionName(game.result.killzone?.killzone || ""), layout: game.result.killzone?.layout || null,
-    critOp: game.result.killzone?.critOp || "", tournament: game.tournament, note: game.note,
-    ...(game.manualId ? { manualId: game.manualId, revision: game.revision, playedOn: game.playedOn,
-      opponentTeamKey: factionKey(opponentTeam) } : { gameId: game.gameId, teamEditable: game.teamEditable })
+    critOp: game.result.killzone?.critOp || "", tournament: game.tournament,
+    ...(game.gameId && { gameId: game.gameId }),
+    ...(!profile && { note: game.note, ...(game.manualId
+      ? { manualId: game.manualId, revision: game.revision, playedOn: game.playedOn, opponentTeamKey: factionKey(opponentTeam) }
+      : { teamEditable: game.teamEditable }) })
   };
 }
 
@@ -223,6 +226,10 @@ function averages(rows) {
   return { games: detailed.length, crit: mean("crit"), tac: mean("tac"), kill: mean("kill"), primary: mean("primary") };
 }
 
+function bestOperations(tables) {
+  return { critOp: best(tables.critOps), tacOp: best(tables.tacOps), primary: best(tables.primaries) };
+}
+
 function statistics(games, userId) {
   const profile = playerStatistics(games, userId);
   const rows = playerRows(games, userId);
@@ -230,7 +237,7 @@ function statistics(games, userId) {
     const own = rows.filter(row => row.counted && teamName(row.team) === team.name);
     const tables = operationTables(own);
     const { matchups } = playerStatistics(own.map(row => row.game), userId);
-    return { ...team, best: { critOp: best(tables.critOps), tacOp: best(tables.tacOps), primary: best(tables.primaries) }, matchups };
+    return { ...team, own: averages(own), best: bestOperations(tables), matchups };
   });
   const months = new Map();
   for (const { game } of rows) {
@@ -240,17 +247,19 @@ function statistics(games, userId) {
     months.set(month, (months.get(month) || 0) + 1);
   }
   const { games: total, wins, draws, losses, score, bestStreak, recent, rivals } = profile;
+  const tables = operationTables(rows);
   return { games: total, wins, draws, losses, score, bestStreak, recent, rivals, teams, own: averages(rows),
-    ...operationTables(rows), months: [...months].sort(([a], [b]) => a.localeCompare(b)).map(([month, count]) => ({ month, games: count })) };
+    best: bestOperations(tables), ...tables, months: [...months].sort(([a], [b]) => a.localeCompare(b)).map(([month, count]) => ({ month, games: count })) };
 }
 
 // Games arrive newest first. Filter choices describe the whole log, so a
 // filter never removes the option that would undo it.
-function gameLog(games, userId, selected) {
+function gameLog(games, userId, selected, options = {}) {
   const rows = playerRows(games, userId);
-  const all = rows.map(row => ({ row, entry: entry(row, userId) }));
+  const all = rows.map(row => ({ row, entry: entry(row, userId, options) }));
   const visible = all.filter(({ entry: item }) =>
     (!selected.venue || item.venue === selected.venue) && (!selected.source || item.source === selected.source) &&
+    (!selected.rating || item.rating === selected.rating) &&
     (!selected.season || item.season === selected.season) && (!selected.team || item.teamKey === selected.team));
   const counted = (key, label) => {
     const options = new Map();

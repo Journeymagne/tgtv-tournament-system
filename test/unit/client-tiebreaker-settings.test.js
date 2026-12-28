@@ -9,6 +9,51 @@ function sourceOf(source, name) {
   assert.ok(value, name);
   return value;
 }
+test('completed events expose the separate tiebreaker form only with the server permission', () => {
+  const render = new Function('state', 't', 'adminTournamentSetupForm', 'adminTournamentSetupPanel', 'adminLiveTiebreakersForm',
+    `${sourceOf(admin, 'adminTournamentSettingsContent')}; return adminTournamentSettingsContent;`)(
+    { tournamentSetupTab: 'tiebreakers' }, key => key, () => '', (_, __, html) => html, () => 'live-order-form');
+  for (const status of ['in_progress', 'completed', 'cancelled']) {
+    for (const allowed of [false, true]) {
+      const html = render({ tournament: { status, viewer: { canChangeCompletedTiebreakers: allowed } } });
+      assert.equal(html.includes('live-order-form'), status === 'in_progress' || (status === 'completed' && allowed));
+    }
+  }
+});
+
+test('reordering published tiebreakers requires confirmation, sends the reviewed revision and shows the refreshed table', async () => {
+  const tournament = { id: 10, status: 'completed', updatedAt: 'initial', tiebreakerOrder: ['buchholz', 'total_vp'] };
+  const state = { adminTournamentDetail: { tournament, standingsRevision: 'reviewed' } };
+  const selects = tournament.tiebreakerOrder.map(value => ({ value }));
+  const button = { textContent: 'Recalculate' }, status = { dataset: {} }, events = {}, calls = [];
+  const form = { elements: { customIndividualTiebreakers: { checked: true } }, isConnected: true, dataset: {},
+    querySelectorAll: () => selects, querySelector: selector => selector.startsWith('button') ? button : status };
+  let accepted = false, rendered = 0;
+  const wire = new Function('state','document','wireTournamentTiebreakerHelp','onLive','t','confirmAction','api','renderTournaments','setMessage','adminLabel',
+    `${sourceOf(admin, 'wireAdminTournamentTiebreakers')}; return wireAdminTournamentTiebreakers;`)(
+    state, { querySelector: () => form }, () => {}, (_, name, fn) => { events[name] = fn; }, key => key,
+    async opts => { assert.equal(opts.danger, true); return accepted; },
+    async (...args) => { calls.push(args); return { tournament, standingsRevision: 'new' }; },
+    () => { rendered++; }, () => {}, ru => ru);
+  wire();
+  assert.ok(button.disabled);
+  assert.ok(selects.every(select => !select.disabled));
+  selects[0].value = 'total_vp';
+  events.change({ target: selects[0] });
+  assert.equal(selects[1].value, 'buchholz');
+  await events.submit({ preventDefault() {} });
+  assert.equal(calls.length, 0);
+  assert.ok(!button.disabled);
+  accepted = true;
+  await events.submit({ preventDefault() {} });
+  assert.deepEqual(calls, [['/api/admin/tournaments/10/standings/recalculate', { method: 'POST', body: {
+    tiebreakerOrder: ['total_vp', 'buchholz'], expectedUpdatedAt: 'initial', replacePublished: true, standingsRevision: 'reviewed'
+  } }]]);
+  assert.equal(state.adminTournamentDetail.standingsRevision, 'new');
+  assert.equal(state.tournamentInfoTab, 'standings');
+  assert.equal(rendered, 1);
+});
+
 test('all team formats share checkbox and priority controls, with WTC Doubles fixed', () => {
   const render = new Function('t', 'adminLabel', 'teamTiebreakerColumns', 'doublesTiebreakerDefaults', 'teamTiebreakerDefaults',
     `${sourceOf(app, 'teamTournamentTiebreakerFields')}; return teamTournamentTiebreakerFields;`)(key => key, ru => ru,

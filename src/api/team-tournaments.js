@@ -211,7 +211,7 @@ async function registerRoster({ client, user, params, body }) {
     }, members);
     await clearPreparedRounds(client, tournament);
     await audit(client, tournament, user, "roster_create", { teamId: team.id, entityType: "roster", entityId: roster.id, after: roster });
-    return { status: 201, body: { roster: rosterForViewer(roster, user) } };
+    return { status: 201, body: { roster: rosterForViewer(roster, user, { tournament }) } };
   } catch (err) {
     if (err.code === "23505") throw new HttpError(409, "Roster name, seed, or player is already used in this tournament");
     throw err;
@@ -725,7 +725,7 @@ async function getRoster({ client, user, params }) {
   const myTeams = user ? await teamsRepo.listForUser(client, user.id) : [];
   const rosters = (await rostersRepo.listByTournament(client, tournament.id, { includeHistory: true }))
     .map((roster) => rosterForViewer(roster, user, {
-      rounds,
+      rounds, tournament,
       teamLeader: myTeams.some((team) => team.id === roster.teamId && team.leaderUserId === user?.id)
     }));
   const roster = rosterById(rosters, storedRoster.id);
@@ -777,7 +777,7 @@ async function getPairingMatch({ client, user, params }) {
   const rounds = await roundsRepo.listByTournament(client, tournament.id);
   const myTeams = user ? await teamsRepo.listForUser(client, user.id) : [];
   const rosters = storedRosters.map((roster) => rosterForViewer(roster, user, {
-    rounds,
+    rounds, tournament,
     teamLeader: myTeams.some((team) => team.id === roster.teamId && team.leaderUserId === user?.id)
   }));
   const rosterA = rosterById(rosters, match.rosterAId);
@@ -1427,7 +1427,7 @@ async function tournamentData(client, tournament, user, { includeAudit = false }
   const rosters = storedRosters.map((roster) => rosterForViewer(includeHistory ? roster : {
     ...roster, members: roster.members.filter(member => !member.endedAt)
   }, user, {
-    rounds,
+    rounds, tournament,
     teamLeader: myTeams.some((team) => team.id === roster.teamId && team.leaderUserId === user?.id)
   }));
   const rawMatches = await teamMatchesRepo.listByTournament(client, tournament.id);
@@ -1467,7 +1467,7 @@ async function tournamentData(client, tournament, user, { includeAudit = false }
     auditEvents = pairingLog.auditForViewer(rows, rawMatches, rosters, user);
   }
   const standings = teamStandings(activeRosters, rawMatches, tournament.teamTiebreakerOrder ?? null, { ...tournament, historicalRosters: rosters });
-  return {
+  const detail = {
     standingsRevision: standingsRevision(tournament, standings),
     tournament: {
       ...tournamentSummaryView(tournament),
@@ -1494,6 +1494,8 @@ async function tournamentData(client, tournament, user, { includeAudit = false }
     finalResults: tournament.finalResults || null,
     auditEvents
   };
+  await require("./tournament-check-in").attach(client, user, [detail.tournament], detail);
+  return detail;
 }
 
 async function attachTeamGameDetails(client, games) {
@@ -1506,7 +1508,7 @@ async function attachTeamGameDetails(client, games) {
             ra.name AS roster_a_name, ra.team_id AS team_a_id, ra.team_name_snapshot AS team_a_name, ra.captain_user_id AS captain_a_id,
             rb.name AS roster_b_name, rb.team_id AS team_b_id, rb.team_name_snapshot AS team_b_name, rb.captain_user_id AS captain_b_id,
             t.slug AS tournament_slug, t.name AS tournament_name, t.venue_mode, t.season_id, t.faction_count, t.custom_allowed, t.swap_limit, t.pairing_type, t.approved_ops_id, t.tac_op_choice, t.require_result_confirmation,
-            t.provider_id, ${tournamentsRepo.providerSummarySql('t.provider_id')}
+            t.require_match_tiebreakers, t.provider_id, ${tournamentsRepo.providerSummarySql('t.provider_id')}
      FROM tournament_team_match_games l
      JOIN tournament_team_matches tm ON tm.id = l.team_match_id
      JOIN tournament_team_rosters ra ON ra.id = tm.roster_a_id
@@ -1553,7 +1555,8 @@ async function attachTeamGameDetails(client, games) {
         participantMode: "team",
         ...factionSettings,
         tacOpChoice: link.tac_op_choice === true,
-        requireResultConfirmation: link.require_result_confirmation === true
+        requireResultConfirmation: link.require_result_confirmation === true,
+        requireMatchTiebreakers: link.require_match_tiebreakers === true
       },
       teamMatch: {
         id: link.team_match_id,
@@ -1733,10 +1736,10 @@ async function handleGameRequest(context, action) {
   if (!canManageTournament(user, tournament) && !isParticipant && !permissions.captainRosterId) throw new HttpError(403, "Only a game participant or roster captain can change this result");
   const link = match.games.find((item) => item.gameId === game.id);
   if (!link || !["in_progress", "completed"].includes(match.phase)) throw new HttpError(409, "Complete captain pairing before reporting results");
-  if (body.tiebreakers?.enabled && ["submit", "admin-save"].includes(action)) {
+  if (!tournament.requireMatchTiebreakers && body.tiebreakers?.enabled && ["submit", "admin-save"].includes(action)) {
     throw new ValidationError("Individual tiebreakers are not allowed in team tournaments");
   }
-  const resultBody = { ...body, tiebreakers: { enabled: false }, ...(match.pairingVersion === 2 ? { killzone: link.mission } : {}) };
+  const resultBody = { ...body, ...(match.pairingVersion === 2 ? { killzone: link.mission } : {}) };
   if (action === "submit") {
     if (game.status === "completed") throw new HttpError(409, "This game result has already been saved");
     if (!permissions.canSubmit) throw new HttpError(409, "This result is waiting for confirmation");
@@ -1758,7 +1761,8 @@ async function handleGameRequest(context, action) {
     if (game.status !== "pending_confirmation" || !game.pendingResult?.result) throw new HttpError(409, "There is no submitted result to confirm");
     if (!permissions.canReview) throw new HttpError(403, permissions.requiresCaptainReview ? "The opposing captain must confirm this result" : "The opposing player or captain must confirm this result");
     const input = await require("./pre-match").resultBody(client, game, game.pendingResult.result, tournament, participants);
-    const pendingResult = calculateTournamentResult({ ...input, tiebreakers: { enabled: false } }, tournament, participants);
+    const pendingResult = calculateTournamentResult(input, tournament, participants);
+    if (pendingResult.winnerId !== game.pendingResult.result.winnerId) throw new HttpError(409, "Tiebreaker rules changed. Resubmit the result");
     if (tournament.swapLimit > 0) validateResultFactions(tournament, pendingResult, participants);
     await recalculateRatingsAfter(client, [await applyFinalGameResult(client, tournament, game, pendingResult, user.id)]);
     await recomputeTeamMatch(client, match.id);
@@ -1880,7 +1884,19 @@ async function publishFinalStandings(client, tournament, user, review = null) {
   const historicalRosters = await rostersRepo.listByTournament(client, tournament.id, { includeWithdrawn: true });
   const standings = teamStandings(rosters, matches, tournament.teamTiebreakerOrder ?? null, { ...tournament, historicalRosters });
   if (review) assertStandingsRevision(tournament, standings, review.expected);
-  const finalResults = standings.map((row) => ({
+  const finalResults = teamFinalResults(standings);
+  for (const row of standings) await rostersRepo.update(client, row.roster.id, { status: "finished", finalPlace: row.rank, finishedAt: nowIso() });
+  const updated = await tournamentsRepo.update(client, tournament.id, { status: "completed", completedAt: tournament.completedAt || nowIso(), finalResults });
+  await require("../db/repositories/achievements").syncPodium(client, updated, user.id);
+  await require("../db/repositories/leagues").syncTournamentIdentities(client, updated.id);
+  await audit(client, updated, user, "team_standings_publish", { after: finalResults });
+  return tournamentData(client, updated, user, { includeAudit: true });
+}
+
+function teamFinalResults(standings, previous = []) {
+  const byRoster = new Map(previous.map(row => [row.rosterId, row]));
+  return standings.map((row) => ({
+    ...byRoster.get(row.roster.id),
     rank: row.rank,
     rosterId: row.roster.id,
     teamTournamentPoints: row.teamTournamentPoints,
@@ -1895,12 +1911,21 @@ async function publishFinalStandings(client, tournament, user, review = null) {
     tacOpPoints: row.tacOpPoints,
     strengthOfSchedule: row.strengthOfSchedule
   }));
-  for (const row of standings) await rostersRepo.update(client, row.roster.id, { status: "finished", finalPlace: row.rank, finishedAt: nowIso() });
-  const updated = await tournamentsRepo.update(client, tournament.id, { status: "completed", completedAt: tournament.completedAt || nowIso(), finalResults });
-  await require("../db/repositories/achievements").syncPodium(client, updated, user.id);
-  await require("../db/repositories/leagues").syncTournamentIdentities(client, updated.id);
-  await audit(client, updated, user, "team_standings_publish", { after: finalResults });
-  return tournamentData(client, updated, user, { includeAudit: true });
+}
+
+// The caller holds the tournament lock and writes final results and medals in the same transaction.
+async function reorderFinalStandings(client, tournament, order, revision) {
+  const historicalRosters = await rostersRepo.listByTournament(client, tournament.id);
+  const rosters = historicalRosters.filter(roster => roster.status !== "withdrawn");
+  const matches = await teamMatchesRepo.listByTournament(client, tournament.id);
+  if (!matches.some(match => match.phase === "completed")) throw new HttpError(409, "No completed matches to recalculate");
+  const calculate = priorities => teamStandings(rosters, matches, priorities, { ...tournament, historicalRosters });
+  assertStandingsRevision(tournament, calculate(tournament.teamTiebreakerOrder), revision);
+  const standings = calculate(order);
+  for (const { roster, rank } of standings) {
+    if (roster.finalPlace !== rank) await rostersRepo.update(client, roster.id, { finalPlace: rank });
+  }
+  return teamFinalResults(standings, tournament.finalResults || []);
 }
 
 async function deleteTournamentGames(client, tournamentId) {
@@ -1960,6 +1985,7 @@ module.exports = {
   recomputeTeamMatch,
   recalculateTeamRatings,
   publishFinalStandings,
+  reorderFinalStandings,
   deleteTournamentGames,
   rollbackLatestRound,
   tournamentData,

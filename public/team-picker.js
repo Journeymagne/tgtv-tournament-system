@@ -179,6 +179,7 @@
       this.filteredOptions = this.options().filter(option => (!this.select.required || option.value) &&
         (option.label.toLocaleLowerCase().includes(text) || option.dataset.aliases?.includes(text))).sort((a, b) =>
         Number(Boolean(a.value)) - Number(Boolean(b.value)) ||
+        Number(b.hasAttribute("data-pinned")) - Number(a.hasAttribute("data-pinned")) ||
         a.label.localeCompare(b.label, document.documentElement.lang || undefined, { sensitivity: "base", numeric: true }));
       this.active = -1;
       this.input.removeAttribute("aria-activedescendant");

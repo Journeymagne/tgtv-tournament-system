@@ -35,6 +35,11 @@ function canDeleteTournament(user, tournament) {
   return canFinishTournament(user, tournament);
 }
 
+function canChangeCompletedTiebreakers(user, tournament) {
+  return Boolean(user?.isSuperAdmin && tournament?.status === 'completed' && !tournament.historyKey &&
+    tournament.pairingType !== 'wtc_doubles');
+}
+
 function canCreateTournament(user, {providerId = null} = {}) {
   if (!user) return false;
   if (isPlatformAdmin(user)) return true;
@@ -66,6 +71,7 @@ function tournamentPermissions(user, tournament) {
     canAdmin,
     canFinish: canFinishTournament(user, tournament),
     canDelete: canDeleteTournament(user, tournament),
+    canChangeCompletedTiebreakers: canChangeCompletedTiebreakers(user, tournament),
     canManageJudges: canManageJudges(user, tournament),
     role: user?.isSuperAdmin ? "super_admin" : organizer ? "organizer" : canAdmin ? "judge" : "player"
   };
@@ -85,5 +91,5 @@ function userCapabilities(user) {
   };
 }
 
-module.exports = { isPlatformAdmin, canManageTournament, canManageJudges, canFinishTournament, canDeleteTournament, canCreateTournament,
+module.exports = { isPlatformAdmin, canManageTournament, canManageJudges, canFinishTournament, canDeleteTournament, canChangeCompletedTiebreakers, canCreateTournament,
   canOpenAdministration, tournamentPermissions, userCapabilities, canCreateLeague, canManageLeague };

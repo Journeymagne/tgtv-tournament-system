@@ -24,11 +24,11 @@ async function notify(client, row, userId, state) {
 
 // A rated game becomes an ordinary Companion game through the same functions
 // that confirm a challenge result, so ratings have one implementation. An open
-// challenge of the pair is the game they have just played.
+// rated TTS challenge of the pair is the game they have just played.
 async function saveRated(client, row, result, redId, blueId) {
   const games = require("./games");
   const active = await gamesRepo.findActiveBetween(client, redId, blueId);
-  const reuse = active && active.approvedOpsId === row.payload.approvedOpsId;
+  const reuse = active && active.approvedOpsId === row.payload.approvedOpsId && active.venueMode === "tts" && active.ratingPolicy !== "unranked";
   const game = reuse ? await games.lockGame(client, active.id) : await gamesRepo.insert(client, {
     challengeId: null, approvedOpsId: row.payload.approvedOpsId, playerIds: [redId, blueId], venueMode: "tts" });
   const pending = await gamesRepo.savePendingResult(client, game.id, { submittedBy: redId,

@@ -122,6 +122,21 @@ test("a rated game completes the active game of the pair, and taking it back reo
   assert.equal((await games.findById(client, open.id)).status, "open");
 });
 
+test("a rated game leaves an unranked challenge and a challenge in person alone", async () => {
+  await link(alpha, RED); await link(beta, BLUE);
+  for (const [venueMode, ratingPolicy] of [["tts", "unranked"], ["irl", "ranked"]]) {
+    const open = await games.insert(client, { approvedOpsId: "approved-ops-2026", challengeId: null, playerIds: [alpha.id, beta.id], venueMode, ratingPolicy });
+    const before = await rating(alpha);
+    await send(sent({ rated: true }));
+    assert.notDeepEqual(await rating(alpha), before);
+    assert.equal((await games.findById(client, open.id)).status, "open");
+    await games.cancel(client, open.id);
+  }
+  assert.deepEqual((await history(alpha, "rating=ranked")).games.map(game => game.rating), ["ranked", "ranked"]);
+  await send(sent());
+  assert.deepEqual((await history(alpha, "rating=unranked")).games.map(game => game.source), ["table"]);
+});
+
 test("an incomplete score is refused with the list of gaps, and Force send keeps the gaps empty", async () => {
   await link(alpha, RED); await link(beta, BLUE);
   const gaps = { killzone: "", critOp: "", blue: { steamId: BLUE, name: "Blue", team: "", crit: 0, tac: 0, kill: 0, primary: "", tacOp: "" } };

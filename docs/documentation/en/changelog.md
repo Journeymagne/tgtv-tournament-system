@@ -2,6 +2,69 @@
 
 KT Companion release history, newest first.
 
+## 1.10.58 - 28 December 2026
+
+- Choose TTS or IRL and ranked or unranked play when creating a challenge. Unranked games count towards your stats and leave Elo unchanged.
+- After a challenge game, you can propose a score correction or request that a duplicate be voided. Once your opponent confirms, game history and ratings are recalculated.
+- If the organiser allows late faction selection, choose TBD in the faction dropdown when signing up for a singles tournament. Pick your kill team under My registration before the deadline.
+- Organisers can reveal factions when registration closes, at the start of round one or manually at an earlier point. After the reveal, singles pairings show kill teams next to player names.
+- Organisers can require a tiebreaker for tied scores in singles and team tournaments. If points already decide the winner, you can skip the tiebreaker.
+- Request a link between a guest nickname in the archive and your profile. An administrator will review your request.
+- Subscribe to the tournament calendar via iCalendar and filter events by city and organiser.
+- Attach up to three screenshots to feedback, including images pasted from the clipboard. Only administrators can view attachments.
+
+## 1.10.57 - 28 December 2026
+
+- On the Participants tab, open the “⋯” menu next to a player to mark payment, view contact details and registration answers, change their kill team, replace them, drop them or bring them back. On phones, the menu opens at the bottom of the screen.
+- In an individual tournament, assigning a proxy drops the player and crosses out their name in the standings. The proxy takes part in pairings without a separate standings entry. Organizers can remove the proxy, bring the player back or assign a replacement. The replacement takes over the same place, points and results. Unassigned proxy games do not count toward personal league statistics.
+- When you arrive, select “Check in” on the tournament card or page. Organizers can mark individual players present and see how many have arrived. Check-in is on by default for in-person tournaments and off for TTS. You can change it in the format settings. Check-in does not affect pairings.
+
+## 1.10.56 - 28 December 2026
+
+- In individual Swiss tournaments, open “Edit active pairings” to change the Crit Op, killzone and layout for the whole round. The new assignments apply to all pairings, including completed matches and those awaiting confirmation. Scores, tournament points and ratings stay the same.
+- For in-person events, choose one map for the round or use each table’s own map.
+
+## 1.10.55 - 28 December 2026
+
+- The Matches tab now shows the killzone and Crit Op below each round’s end time. If tables use different killzones, each appears once. Team tournaments show the round’s Crit Ops pool.
+
+## 1.10.54 - 28 December 2026
+
+- In individual Swiss tournaments, removed players keep their ranks and results. Their names appear crossed out in the standings and pairings, and they sit out future draws.
+- If both players are removed before playing, each receives a loss and 0 tournament points. Ratings stay unchanged.
+- Organizers can reinstate removed players. Reinstating a player before the next draw reopens a double forfeit. After the draw, the previous round’s result stands.
+
+## 1.10.53 - 28 December 2026
+
+- My teams in KT Studio brings drafts and published teams together. Each card shows versions, dates, ratings and comments. You can search, filter and duplicate teams or enter them in a contest.
+- Use the “•••” menu to unpublish a team and restore it later at the same link. Your draft, last published version, ratings, reviews and discussion are preserved.
+- Choose “Share for playtesting” to try new rules while keeping the current version in the library. Anyone with the link can view and export the test version without signing in. You can update the playtest at the same link or revoke access at any time.
+
+## 1.10.52 - 27 December 2026
+
+- The Services tab on the home page now has two groups. Select Create for KT Studio and Dice Generator, or Tools for KT Calculator and Initiative Calculator.
+- Each group expands in place to show both links. To close it, select the ×, press Esc or click outside the group. Menu labels follow the language you select for the site.
+
+## 1.10.51 - 27 December 2026
+
+- Super admins can change the tiebreaker order in a completed singles or team tournament. Go to Settings → Tiebreakers, select “Recalculate places and medals” and confirm the replacement of published places. Match scores and Elo ratings stay the same.
+- In singles tournaments with one kill team and Swap disabled, the team recorded in a match carries over to the next pairings once the result is confirmed or saved by an admin. Past rounds show the team played in each match.
+
+## 1.10.50 - 27 December 2026
+
+- The home page now shows the next in-person and TTS tournaments. Select a poster to open the tournament. If no upcoming TTS tournament is scheduled, the page shows one with registration still open or the TTS tournaments in progress.
+- Five tabs replace the sidebar on the home page. Find all nine tools under Services, with upcoming events and the latest KT Companion updates below the menu.
+
+## 1.10.49 - 27 December 2026
+
+- Sign in and open Game History on any player’s profile to see all tournament games, challenges and games added by hand, including older entries. Notes and personal kill team corrections stay private.
+- Filter history and analytics by ranked or unranked games. This filter is also available in the Telegram Mini App. Games added by hand still have no effect on Elo.
+- Game History now has a compact summary and a Filters button. Analytics shows results, monthly activity, average points and best operations at the top. Select a kill team to see its scoring and matchups.
+
+## 1.10.48 - 26 December 2026
+
+- The calendar now searches event addresses. If an in-person event has no city set, the city filter uses the address when it identifies a single city in the directory.
+
 ## 1.10.47 - 25 December 2026
 
 - Documentation has a new Layout catalogue section with 91 maps from 14 sets, including Volkus, Tomb World, Gallowdark and WTC. Each set has its own link that you can send to other players.

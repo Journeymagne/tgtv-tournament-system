@@ -101,7 +101,7 @@ async function viewOf(client, game, options) {
   const people = Array.isArray(detailed.players) && detailed.players.length
     ? []
     : await usersRepo.findByIds(client, detailed.playerIds);
-  return gameView(detailed, people);
+  return gameView(detailed, people, options?.viewerId);
 }
 
 // Apply a new game to explicit starting ratings. Confirmations and corrections
@@ -176,10 +176,15 @@ async function finalizeResult(client, game, confirmedBy) {
     playerB.id,
     opsForGame(game)
   );
+  if (game.sourceType === "challenge" && game.ratingPolicy === "unranked") {
+    return gamesRepo.saveFinalResult(client, game.id, {
+      result: { ...normalized, confirmedBy, confirmedAt: new Date().toISOString() }, elo: null
+    });
+  }
   const finalized = await applyElo(client, game, playerA, playerB, normalized, confirmedBy);
   // A confirmed result keeps the moment it was submitted. Games completed since
   // then were rated without it, so they are rated again from that moment on.
-  const replay = await require("./rating-replay").recalculateRatingsAfter(client, [finalized]);
+  await require("./rating-replay").recalculateRatingsAfter(client, [finalized]);
   return gamesRepo.findById(client, finalized.id);
 }
 
@@ -203,12 +208,14 @@ async function listCompleted({ client, query = new URLSearchParams() }) {
     if (!Number.isSafeInteger(page)) throw new HttpError(400, "Invalid page");
     if (playerId > 2147483647) throw new HttpError(400, "Invalid player");
     const playerQuery = String(query.get("playerQuery") || "").trim().slice(0, 256);
+    const rating = query.get("rating") || "";
+    if (!["", "ranked", "unranked"].includes(rating)) throw new HttpError(400, "Invalid rating filter");
     const factionKeys = query.get("team") ? killTeamSearchKeys(query.get("team")) : [];
-    const result = await gamesRepo.listCompletedPage(client, { page, venue, playerId, playerQuery, factionKeys,
+    const result = await gamesRepo.listCompletedPage(client, { page, venue, playerId, playerQuery, factionKeys, rating,
       sort: query.get('sort'), direction: query.get('direction') });
     const completed = await attachTournamentGameDetails(client, result.games);
     const people = await usersRepo.findByIds(client, [...new Set(completed.flatMap((game) => game.playerIds))]);
-    const players = await gamesRepo.completedPlayerSuggestions(client, { venue, playerQuery });
+    const players = await gamesRepo.completedPlayerSuggestions(client, { venue, playerQuery, rating });
     return { ...result, games: completed.map((game) => gameView(game, people)), players };
   }
   // The statistics screen still needs the complete result set.
@@ -257,7 +264,7 @@ async function canEditTournamentResult(client, tournament, game) {
 
 async function getOne({ client, user, params, compactTournament = false }) {
   const game = await findGame(client, params.id);
-  const view = await viewOf(client, game, { compactTournament });
+  const view = await viewOf(client, game, { compactTournament, viewerId: user?.id });
   let publicTournament = false;
   if (["tournament_match", "team_match_game"].includes(game.sourceType)) {
     const tournaments = require("../db/repositories/tournaments");
@@ -320,6 +327,58 @@ async function submitResult({ client, user, params, body }) {
   });
 
   return { game: await viewOf(client, updated) };
+}
+
+// A proposed change stays separate from both the published score and the
+// initial confirmation flow. Only the opponent can replace or retire a game.
+async function changeChallengeResult({ client, user, params, body = {} }) {
+  const game = await lockGame(client, params.id);
+  if (game.sourceType !== "challenge" || game.status !== "completed" || !game.result || game.result.historicalKey) {
+    throw new HttpError(409, "Only a completed challenge can be corrected or annulled");
+  }
+  requireParticipant(game, user, "Only the players can change this result");
+  if (!Object.hasOwn(body, "expectedResultRevision")) {
+    throw new HttpError(400, "Refresh the game and review its result before trying again");
+  }
+  if (gameResultRevision(game) !== body.expectedResultRevision) {
+    throw new HttpError(409, "Game changed. Refresh and review its result before trying again");
+  }
+  const { action } = body;
+  const pending = game.resultChange;
+  let updated;
+  if (action === "correct" || action === "annul") {
+    if (pending) throw new HttpError(409, "A change is already waiting for confirmation");
+    const { playerA, playerB } = await lockPlayers(client, game);
+    const change = { action, requestedBy: user.id, requestedAt: new Date().toISOString() };
+    if (action === "correct") {
+      change.result = calculateSubmittedResult(body, playerA.id, playerB.id, opsForGame(game));
+    }
+    updated = await gamesRepo.setResultChange(client, game.id, change);
+  } else {
+    if (!["approve", "reject", "withdraw"].includes(action)) throw new HttpError(400, "Invalid result change action");
+    if (!pending) throw new HttpError(409, "There is no result change to review");
+    if (action === "withdraw" ? pending.requestedBy !== user.id : pending.requestedBy === user.id) {
+      throw new HttpError(403, "Only the requester can withdraw and only the opponent can review this change");
+    }
+    if (action !== "approve") {
+      updated = await gamesRepo.setResultChange(client, game.id, null);
+    } else {
+      await lockPlayers(client, game);
+      // Rebuild from the original position, including all later opponents.
+      // The season replay starts from earlier snapshots on all three tracks.
+      updated = pending.action === "annul"
+        ? await cancelGame(client, game)
+        : await gamesRepo.saveFinalResult(client, game.id, {
+          result: { ...pending.result, confirmedBy: user.id, confirmedAt: new Date().toISOString() },
+          submittedBy: pending.requestedBy, elo: game.elo
+        });
+      if (game.ratingPolicy !== "unranked") {
+        await require("./rating-replay").recalculateRatingsAfter(client, [game, updated]);
+        updated = await gamesRepo.findById(client, game.id);
+      }
+    }
+  }
+  return { game: await viewOf(client, updated, { viewerId: user.id }) };
 }
 
 async function exitGame({ client, user, params }) {
@@ -386,6 +445,7 @@ module.exports = {
   getOne,
   getByTournamentMatch,
   submitResult,
+  changeChallengeResult,
   exitGame,
   respondToResult,
   finalizeResult,
@@ -400,7 +460,7 @@ module.exports = {
   lockPlayers
 };
 
-for (const name of ["submitResult", "respondToResult", "exitGame"]) {
+for (const name of ["submitResult", "respondToResult", "changeChallengeResult", "exitGame"]) {
   module.exports[name] = require("../db/rating-write-lock").withRatingWriteLock(module.exports[name]);
 }
 

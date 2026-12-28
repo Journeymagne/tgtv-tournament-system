@@ -11,7 +11,7 @@ const functions = names.map(name => {
   assert.ok(body, name);
   return body;
 }).join("\n");
-const ui = new Function("t", `${functions}; return { ${names.join(", ")} };`)(key => key);
+const ui = new Function("t", "TGTVMapCatalog", `${functions}; return { ${names.join(", ")} };`)(key => key, require("../../public/map-catalog"));
 
 test("round search finds nicknames, roster/club names, visible factions and public Telegram contacts", () => {
   const text = ui.tournamentMatchSearchText({ rosterA: {
@@ -54,6 +54,32 @@ test("solo and team setup send an absolute optional deadline and restore it in t
   assert.equal(ui.roundSetupPayload(form, { participantMode: "team" }).endsAt, null);
   delete form.elements.roundEndsAt;
   assert.equal(Object.hasOwn(ui.roundSetupPayload(form, { participantMode: "team" }), "endsAt"), false);
+});
+
+test("active pairings send only changed mission fields and retain the pairing revision and removals", () => {
+  const fields = { roundCritOp: { value: "Loot" }, roundKillzone: { value: "Tomb World 2025" }, roundLayout: { value: "2" } };
+  fields.roundEndsAt = { value: "2027-01-02T12:30", defaultValue: "2027-01-02T12:30" };
+  const row = { dataset: { roundMatchId: "6" }, querySelector: selector => ({
+    '[name="participantAId"]': { value: "11" }, '[name="participantBId"]': { value: "12" }
+  })[selector] };
+  const form = { elements: fields, querySelectorAll: () => [row] };
+  const preview = { activePairings: true, revision: "current", round: {
+    mission: { killzone: "Tomb World", layout: 2, critOp: "Loot" }
+  } };
+  const payload = () => ui.roundSetupPayload(form, { venueMode: "tts" }, preview, new Set([7]));
+  assert.deepEqual(payload(), { expectedRevision: "current", removedMatchIds: [7], matchups: [
+    { matchId: "6", participantAId: "11", participantBId: "12", tableId: "" }
+  ] });
+  fields.roundCritOp.value = "Secure";
+  assert.deepEqual(payload().mission, { critOp: "Secure" });
+  assert.equal(Object.hasOwn(payload(), "endsAt"), false);
+  fields.roundEndsAt.value = "";
+  assert.equal(payload().endsAt, null);
+  fields.roundKillzone.value = "Volkus Any";
+  fields.roundLayout.value = "15";
+  assert.deepEqual(payload().mission, { killzone: "Volkus Any", layout: "15", critOp: "Secure" });
+  fields.roundKillzone.value = fields.roundLayout.value = fields.roundCritOp.value = "";
+  assert.deepEqual(payload().mission, { killzone: "", layout: "", critOp: "" });
 });
 
 test("Telegram pairings use match identities, visible factions and one line per assigned match", () => {

@@ -10,12 +10,13 @@ const USER_COLUMNS = `
 `;
 
 const CHALLENGE_COLUMNS = `
-  id, from_user_id, to_user_id, status, game_id, share_token, approved_ops_id, created_at, updated_at
+  id, from_user_id, to_user_id, status, game_id, share_token, approved_ops_id, venue_mode, rating_policy, created_at, updated_at
 `;
 
 const GAME_COLUMNS = `
   id, challenge_id, player_ids, status, created_at,
-  submitted_by, submitted_at, pending_result, result, elo, source_type, source_id, venue_mode, approved_ops_id
+  submitted_by, submitted_at, pending_result, result, elo, source_type, source_id, venue_mode, approved_ops_id,
+  challenge_rating_policy, result_change
 `;
 
 const FEEDBACK_COLUMNS = `
@@ -28,18 +29,22 @@ const TOURNAMENT_COLUMNS = `
   single_elimination_size, tiebreaker_order, pairing_mode, rating_policy,
   challenge_credit_policy, season_id, approved_ops_id, venue_mode, venue_address, final_results, round_draft,
   participant_mode, team_size, pairing_type, team_tables_locked, registration_limit, captain_pairing_enabled, team_tiebreaker_order,
-  faction_count, custom_allowed, tac_op_choice, require_result_confirmation, swap_limit, swap_required_losses, published_at, started_at,
+  faction_count, faction_reveal_mode, factions_revealed, faction_deadline, custom_allowed, tac_op_choice,
+  require_result_confirmation, require_match_tiebreakers, check_in_enabled, swap_limit, swap_required_losses, published_at, started_at,
   completed_at, cancelled_at, created_at, updated_at
 `;
 
 // Text-only game clients need rules/permissions metadata, not embedded uploads,
 // editorial content or tournament-wide result/draft documents over the wire.
 const COMPACT_TOURNAMENT_COLUMNS = TOURNAMENT_COLUMNS.split(',').map(column => column.trim())
-  .filter(column => column && !['logo_data', 'description', 'rules_summary', 'rules_link', 'final_results', 'round_draft'].includes(column)).join(', ');
+  .filter(column => column && !['logo_data', 'description', 'rules_summary', 'rules_link', 'final_results', 'round_draft', 'check_in_enabled'].includes(column)).join(', ');
 
+// Historical winner repairs also read entrants on schemas before proxy_seat_id.
 const TOURNAMENT_PARTICIPANT_COLUMNS = `
   id, tournament_id, user_id, display_name, display_name_key, faction, factions,
-  faction_rules, seed, status, source, paid, is_proxy, joined_at, withdrawn_at, removed_at,
+  faction_rules, seed, status, source, paid, is_proxy,
+  CASE WHEN status = 'removed' THEN (to_jsonb(tournament_participants)->>'proxy_seat_id')::int END AS proxy_seat_id,
+  joined_at, withdrawn_at, removed_at,
   placed_at, updated_at
 `;
 
@@ -117,6 +122,8 @@ function mapChallenge(row) {
     status: row.status,
     gameId: row.game_id,
     approvedOpsId: row.approved_ops_id || LEGACY_APPROVED_OPS,
+    venueMode: row.venue_mode || "tts",
+    ratingPolicy: row.rating_policy || "ranked",
     shareToken: row.share_token || null,
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at)
@@ -135,6 +142,8 @@ function mapGame(row) {
     submittedBy: row.submitted_by,
     submittedAt: toIso(row.submitted_at),
     pendingResult: row.pending_result,
+    ...(row.result_change && { resultChange: row.result_change }),
+    ...(row.source_type === "challenge" && { ratingPolicy: row.challenge_rating_policy || "ranked" }),
     result: row.result,
     elo: row.elo,
     sourceType: row.source_type || "challenge",
@@ -197,9 +206,14 @@ function mapTournament(row) {
     registrationFields: row.registration_fields || [],
     registrationLimit: row.registration_limit || null,
     factionCount: row.faction_count || 1,
+    factionRevealMode: row.faction_reveal_mode || "first_round",
+    factionsRevealed: row.factions_revealed === true,
+    factionDeadline: toIso(row.faction_deadline),
     customAllowed: row.custom_allowed === true,
     tacOpChoice: row.tac_op_choice === true,
     requireResultConfirmation: row.require_result_confirmation === true,
+    checkInEnabled: row.check_in_enabled ?? (row.venue_mode === "irl" && !row.history_key),
+    requireMatchTiebreakers: row.require_match_tiebreakers === true,
     swapLimit: row.swap_limit ?? 0,
     swapRequiredLosses: row.swap_required_losses ?? 1,
     participantCount: row.participant_count === undefined ? undefined : Number(row.participant_count || 0),
@@ -222,6 +236,7 @@ function mapTournamentParticipant(row) {
     displayName: row.display_name,
     displayNameKey: row.display_name_key,
     isProxy: Boolean(row.is_proxy),
+    ...(row.proxy_seat_id ? { proxySeatId: row.proxy_seat_id } : {}),
     paid: Boolean(row.paid),
     faction: row.faction || "",
     factions: row.factions?.length ? row.factions : row.faction ? [row.faction] : [],
@@ -261,7 +276,9 @@ function mapTournamentMatch(row) {
     roundId: row.round_id,
     roundNumber: row.round_number,
     bracketPosition: row.bracket_position,
-    status: row.status,
+    // Like a bye this closes the round without creating a game.
+    status: row.status === "double_forfeit" ? "completed" : row.status,
+    doubleForfeit: row.status === "double_forfeit",
     isBye: Boolean(row.is_bye),
     participantSnapshots: row.participant_snapshots || {},
     participantAId: row.participant_a_id,

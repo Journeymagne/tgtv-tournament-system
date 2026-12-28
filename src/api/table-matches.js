@@ -18,7 +18,7 @@ async function seats(client, match, ids) {
   if (match.type === "tournament_match") {
     const row = await matchesRepo.findById(client, match.id);
     const resolved = await resolveTournamentResultSides(client, row, await participantsRepo.listByTournament(client, match.tournament_id));
-    sides = [resolved.participantA, resolved.participantB].map(side => ({ userId: side.userId, key: participantResultKey(side), factions: registeredFactions(side) }));
+    sides = [resolved.participantA, resolved.participantB].map(side => ({ userId: side.isProxy ? null : side.userId, key: participantResultKey(side), factions: registeredFactions(side) }));
   } else {
     sides = (await gameParticipantsRepo.listByGameIds(client, [match.id]))
       .map(side => ({ userId: side.isProxy ? null : side.userId, key: side.resultKey, factions: registeredFactions(side) }));
@@ -61,7 +61,7 @@ async function saveMatch(client, game, redId, blueId) {
   }
   const tied = sideScore(game.red).total === sideScore(game.blue).total;
   const body = { scores, killzone: { killzone: game.killzone, critOp: game.critOp, layout: game.layout },
-    ...(tied && match.tournament.format === "single_elimination" && { tiebreakers: { enabled: true, apl: Object.fromEntries(SIDES.map(color => [match.sides[color].key, 0])) } }) };
+    ...(tied && (match.tournament.format === "single_elimination" || match.tournament.requireMatchTiebreakers) && { tiebreakers: { enabled: true, apl: Object.fromEntries(SIDES.map(color => [match.sides[color].key, 0])) } }) };
   // A result entered on the site but not confirmed yet can only be replaced by its author.
   const waiting = (await read()).pendingResult?.submittedBy === blueId;
   const [author, other] = waiting ? [people.blue, people.red] : [people.red, people.blue];

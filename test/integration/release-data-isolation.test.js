@@ -45,7 +45,8 @@ test("upgrade from 2.3.2 imports the achievement catalog without demo data or aw
     assert.deepEqual(await migrate(pool), MIGRATIONS.filter((item) => item.version > 21).map((item) => item.version));
     Object.assign(tournament, { registration_fields: [], registration_limit: null, captain_pairing_enabled: true, team_tiebreaker_order: null, faction_count: 1, venue_address: "", pairing_mode: "backet_random", provider_id: null,
       approved_ops_id: "approved-ops-2025", tac_op_choice: true, custom_allowed: false, require_result_confirmation: false,
-      swap_limit: 0, swap_required_losses: 1, history_key: null, team_rating_policy: null });
+      require_match_tiebreakers: false, faction_reveal_mode: "first_round", factions_revealed: false, faction_deadline: null,
+      swap_limit: 0, swap_required_losses: 1, history_key: null, team_rating_policy: null, check_in_enabled: null });
     // Migration 185 takes the comparison snapshot before the new season starts.
     assert.deepEqual((await pool.query("SELECT user_id,tts,irl,combined FROM history_before")).rows,
       [{user_id:user.id,tts:1234,irl:1150,combined:1384}]);
@@ -55,7 +56,7 @@ test("upgrade from 2.3.2 imports the achievement catalog without demo data or aw
     Object.assign(user, {can_create_tournaments:false, suspended_until:null, suspension_reason:"", is_faq_moderator:false, bcp_email:null});
     // Migration 206 initializes the new independent club rating; no matches exist in this fixture.
     Object.assign(team, { rating_combined: 1000 });
-    Object.assign(game, { source_slot: 0, approved_ops_id: "approved-ops-2025" });
+    Object.assign(game, { source_slot: 0, approved_ops_id: "approved-ops-2025", challenge_rating_policy: null, result_change: null });
     for (const [table, expected] of Object.entries(before)) {
       assert.deepEqual((await pool.query(`SELECT * FROM ${table} ORDER BY id`)).rows, expected, `${table} must be preserved without demo rows`);
     }
@@ -64,8 +65,9 @@ test("upgrade from 2.3.2 imports the achievement catalog without demo data or aw
       (SELECT count(*)::int FROM tournaments.tournament_provider_memberships) AS memberships,
       (SELECT count(*)::int FROM tournaments.tournament_provider_invitations) AS invitations`)).rows,
     [{providers:0,memberships:0,invitations:0}]);
-    assert.deepEqual((await pool.query("SELECT faction,factions,registration_answers FROM tournament_participants ORDER BY id")).rows,
-      [{ faction: "Kommandos", factions: ["Kommandos"], registration_answers: [] }, { faction: null, factions: [], registration_answers: [] }]);
+    assert.deepEqual((await pool.query("SELECT faction,factions,registration_answers,checked_in FROM tournament_participants ORDER BY id")).rows,
+      [{ faction: "Kommandos", factions: ["Kommandos"], registration_answers: [], checked_in: false },
+        { faction: null, factions: [], registration_answers: [], checked_in: false }]);
     const { rows } = await pool.query(`SELECT legacy_id AS id,name,description,emoji FROM achievements ORDER BY legacy_id`);
     assert.deepEqual(rows, catalog);
     const { rows: [counts] } = await pool.query(`SELECT

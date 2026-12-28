@@ -155,6 +155,22 @@ test('scoped services share sessions, save prepared rounds and survive a tournam
     await ok(admin.post(`/api/admin/tournaments/${tournament.id}/publish`));
     const join = `/api/tournaments/${tournament.id}/join`;
     await ok(players[0].post(join, registration));
+    const visibility = `/api/studio/drafts/${project.team.id}/publication`;
+    const link = await ok(admin.patch(visibility, { action: 'playtest', revision: published.revision }));
+    assert.deepEqual(await getTeam(), selected);
+    await ok(guest.get('/api/studio/library/' + id));
+    const tester = createClient(origin, { 'X-Studio-Playtest': link.playtestId });
+    assert.equal((await ok(tester.get('/api/studio/playtest'))).project.team.name, project.team.name);
+    const hidden = await ok(admin.patch(visibility, { action: 'withdraw', revision: link.revision }));
+    assert.equal(await getTeam(), undefined);
+    await ok(guest.get('/api/studio/library/' + id), 404);
+    await ok(players[1].post(join, registration), 400);
+    await ok(tester.get('/api/studio/playtest'));
+    const restored = await ok(admin.patch(visibility, { action: 'restore', revision: hidden.revision }));
+    await ok(tester.get('/api/studio/playtest'));
+    await ok(admin.patch(visibility, { action: 'revoke', revision: restored.revision }));
+    await ok(tester.get('/api/studio/playtest'), 404);
+    assert.equal((await getTeam()).value, selected.value);
     await ok(admin.patch(approval, { approved: false, revision: 1, publicationRevision: 1 }));
     assert.equal(await getTeam(), undefined);
     await ok(players[1].post(join, registration), 400);
@@ -248,6 +264,7 @@ test('scoped services share sessions, save prepared rounds and survive a tournam
       if (service === 'gamelog') {
         // The log reads published games through its view and nothing else.
         await db.query('SELECT game_id FROM tournaments.game_log_games');
+        await db.query('SELECT game_id, ranked FROM tournaments.game_log_with_rating');
         await db.query('SELECT id FROM gamelog.manual_games');
         for (const table of ['tournaments.games', 'tournaments.tournaments', 'studio.studio_projects', 'tierlists.tierlists']) {
           await assert.rejects(db.query('SELECT * FROM ' + table), { code: '42501' });

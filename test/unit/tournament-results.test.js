@@ -52,6 +52,18 @@ test('organizers delete unfinished tournaments; only the super admin deletes a c
   assert.equal(tournamentPermissions({ id: 12, managedTournamentIds: [7] }, { id: 7, ownerUserId: 11, status: 'draft' }).canDelete, false);
   assert.equal(tournamentPermissions({ id: 11 }, { id: 7, ownerUserId: 11, status: 'draft' }).canDelete, true);
 });
+test('only super admins can change completed tiebreakers, except in the archive and fixed WTC Doubles', () => {
+  const tournament = { id: 7, ownerUserId: 11, status: 'completed' };
+  const allowed = (user, patch) => tournamentPermissions(user, { ...tournament, ...patch }).canChangeCompletedTiebreakers;
+  for (const user of [null, { id: 11 }, { id: 9, isAdmin: true }, { id: 4, managedTournamentIds: [7] }]) {
+    assert.equal(allowed(user), false);
+  }
+  const root = { id: 2, isSuperAdmin: true };
+  assert.equal(allowed(root), true);
+  for (const patch of [{ historyKey: 'import' }, { pairingType: 'wtc_doubles' }, { status: 'cancelled' }]) {
+    assert.equal(allowed(root, patch), false);
+  }
+});
 function finalData(team = true) {
   const data = ready(team); data.tournament.status = 'completed';
   data.rosters = Array.from({ length: 12 }, (_, i) => ({ id: i + 1, name: `Roster ${i + 1}`, members: [{ displayNameSnapshot: 'Player <one>' }] }));
@@ -64,6 +76,15 @@ function finalData(team = true) {
     { rank: 3, name: 'Third', gamesPlayed: 6, matchPoints: 15 }];
   return data;
 }
+test('published results identify and strike removed players without putting them back in the roster', () => {
+  const data = finalData(false);
+  data.removedParticipants = [{ ...data.participants.pop(), status: 'removed', displayName: 'Left <Cup>' }];
+  const html = results.render(data, { t: key => key });
+  assert.equal(results.buildModel(data).entries[0].name, 'Left <Cup>');
+  assert.equal((html.match(/<s\b[^>]*>Left &lt;Cup&gt;<\/s>/g) || []).length, 2);
+  assert.doesNotMatch(html, /<s\b[^>]*>Roster/);
+});
+
 test('results preserve published ranks, top ten, shared personal winners and source data', () => {
   for (const team of [true, false]) {
     const data = finalData(team), before = structuredClone(data), model = results.buildModel(data);

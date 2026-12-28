@@ -28,6 +28,8 @@ test("each format option has its own accessible hint in both languages", () => {
     for (const [name, key] of [
       ["tacOpChoice", "admin.tournament.field.tacOpChoice"],
       ["requireResultConfirmation", "admin.tournament.field.requireResultConfirmation"],
+      ["requireMatchTiebreakers", "admin.tournament.field.requireMatchTiebreakers"],
+      ["tbdEnabled", "admin.tournament.field.tbd"],
       ["customAllowed", "tournaments.factions.customAllowed"],
       ["swapEnabled", "admin.tournament.field.swap"]
     ]) {
@@ -39,6 +41,25 @@ test("each format option has its own accessible hint in both languages", () => {
       assert.ok(html.includes(`id="${id}" hidden>${labels[key + "Hint"]}</span>`));
     }
   }
+});
+
+test("format settings send the local TBD deadline as an instant and exclude it from team events", () => {
+  const collect = new Function(["setFormValue", "adminTournamentBodyFromForm", "datetimeLocalToIso"]
+    .map(functionSource).join("\n") + "\nreturn adminTournamentBodyFromForm;")();
+  const fields = { participantMode: { value: "individual" }, tbdEnabled: { checked: true },
+    factionDeadline: { value: "2035-05-25T20:15", defaultValue: "", dataset: {} },
+    factionRevealMode: { value: "manual" }, factionsRevealed: { checked: true }, requireMatchTiebreakers: { checked: true } };
+  const body = () => collect({ elements: fields, dataset: {}, querySelectorAll: () => [] });
+  assert.equal(body().factionDeadline, new Date(fields.factionDeadline.value).toISOString());
+  assert.equal(body().factionsRevealed, true);
+  assert.equal(body().requireMatchTiebreakers, true);
+  fields.tbdEnabled.checked = false;
+  assert.equal(body().factionDeadline, null);
+  fields.participantMode.value = "team";
+  assert.equal(Object.hasOwn(body(), "factionDeadline"), false);
+  assert.equal(body().requireMatchTiebreakers, true);
+  fields.factionRevealMode.disabled = true;
+  assert.equal(Object.hasOwn(body(), "factionsRevealed"), false);
 });
 
 test("adding a player shows the waiting name or the new match from the refreshed round next to the form", async () => {
@@ -131,6 +152,11 @@ test("the organizer's next action follows the stage across tabs and in the empty
     assert.match(prepared, /data-admin-tournament-action="generate-next-round">admin.tournament.action.editFirst/);
     assert.match(prepared, /data-admin-tournament-action="start"/);
     assert.match(prepared, /admin.workflow.pairsReady/);
+    if (participantMode === "individual") {
+      data.firstRoundEntryIssue = { reason: "pendingFactions", count: 2 };
+      assert.match(render(data), /admin.workflow.pendingFactions/);
+      assert.doesNotMatch(render(data), /data-admin-tournament-action="start"/);
+    }
     data.tournament.status = "in_progress";
     assert.equal(render(data), "");
   }
@@ -435,7 +461,8 @@ test("first-round shuffle in preparation and active pairing editors refreshes co
     let shuffleHandler, refreshes = 0, warnings = 0;
     const button = { disabled: false, addEventListener: (event, handler) => { if (event === "click") shuffleHandler = handler; } };
     const message = { textContent: "", classList: { remove() {} } };
-    const form = { querySelectorAll: () => fields, addEventListener() {},
+    const form = { querySelectorAll: () => fields, addEventListener() {}, classList: { toggle() {} },
+      elements: { roundKillzone: { value: "Gallowdark", addEventListener() {} }, roundLayout: { value: "3" } },
       querySelector: selector => selector === "[data-round-setup-shuffle]" ? button : selector === "[data-round-setup-message]" ? message : null };
     const document = { querySelector: selector => selector === "[data-round-setup-form]" ? form : null, querySelectorAll: () => [] };
     const wire = new Function("document", "wireTeamTableImages", "closeRoundSetupModal", "updateRoundSetupPlayerSelects",
@@ -448,6 +475,8 @@ test("first-round shuffle in preparation and active pairing editors refreshes co
     const previousRefreshes = refreshes, previousWarnings = warnings;
     await shuffleHandler();
     assert.deepEqual(fields.map(field => field.value), ["2", "3", "4", "1"]);
+    assert.equal(form.elements.roundKillzone.value, "Gallowdark");
+    assert.equal(form.elements.roundLayout.value, "3");
     assert.equal(refreshes, previousRefreshes + 1);
     assert.equal(warnings, previousWarnings + 1);
     assert.equal(message.textContent, "admin.roundSetup.shuffled");

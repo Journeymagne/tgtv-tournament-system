@@ -6,6 +6,7 @@ const { normalizeApprovedOpsId } = require("../scoring");
 const { normalizeTeamLogo } = require("../player-teams");
 const { normalizeRegistrationFields } = require("./registration-fields");
 const { normalizeFactionCount } = require("./factions");
+const { normalizeDeadline } = require("./round-deadline");
 const {
   normalizeName,
   profileText,
@@ -181,6 +182,24 @@ function normalizeTournamentPatch(body = {}, current = {}) {
     patch.customAllowed = body.customAllowed;
   }
   if (Object.hasOwn(body, "factionCount")) patch.factionCount = normalizeFactionCount(body.factionCount);
+  if (Object.hasOwn(body, "factionRevealMode")) {
+    if (!["first_round", "registration_closed", "manual"].includes(body.factionRevealMode)) {
+      throw new ValidationError("Choose when to reveal factions");
+    }
+    patch.factionRevealMode = body.factionRevealMode;
+    if (patch.factionRevealMode !== "manual") patch.factionsRevealed = false;
+  }
+  if (Object.hasOwn(body, "factionsRevealed")) {
+    if (typeof body.factionsRevealed !== "boolean" ||
+        (body.factionsRevealed && (patch.factionRevealMode ?? current.factionRevealMode) !== "manual")) {
+      throw new ValidationError("Manual reveal requires manual faction visibility");
+    }
+    patch.factionsRevealed = body.factionsRevealed;
+  }
+  if (Object.hasOwn(body, "requireMatchTiebreakers")) {
+    if (typeof body.requireMatchTiebreakers !== "boolean") throw new ValidationError("Match tiebreakers must be enabled or disabled");
+    patch.requireMatchTiebreakers = body.requireMatchTiebreakers;
+  }
   if (Object.hasOwn(body, "swapLimit")) {
     if (!Number.isInteger(body.swapLimit) || body.swapLimit < 0 || body.swapLimit > 5) {
       throw new ValidationError("Swap limit must be an integer between 0 and 5");
@@ -241,6 +260,16 @@ function normalizeTournamentPatch(body = {}, current = {}) {
   }
 
   const participantMode = patch.participantMode || current.participantMode || PARTICIPANT_MODES.INDIVIDUAL;
+  if (Object.hasOwn(body, "factionDeadline")) {
+    patch.factionDeadline = normalizeDeadline(body.factionDeadline, "Faction");
+    if (patch.factionDeadline && patch.factionDeadline !== current.factionDeadline && Date.parse(patch.factionDeadline) <= Date.now()) {
+      throw new ValidationError("Choose a future faction deadline");
+    }
+  }
+  if (participantMode === PARTICIPANT_MODES.TEAM) {
+    if (patch.factionDeadline) throw new ValidationError("TBD is available only for individual tournaments");
+    if (current.factionDeadline) patch.factionDeadline = null;
+  }
   const selectedFormat = patch.format || current.format || body.format || TOURNAMENT_FORMATS.SINGLE_ELIMINATION;
   if (participantMode === PARTICIPANT_MODES.TEAM && selectedFormat !== TOURNAMENT_FORMATS.SWISS) {
     throw new ValidationError("Team tournaments support Swiss only");
@@ -305,6 +334,12 @@ function normalizeTournamentPatch(body = {}, current = {}) {
   if (Object.prototype.hasOwnProperty.call(body, "venueMode")) {
     patch.venueMode = normalizePolicy(body.venueMode, VENUE_MODES, "tts", "venue");
   }
+  if (Object.hasOwn(body, "checkInEnabled")) {
+    if (typeof body.checkInEnabled !== "boolean") throw new ValidationError("Check-in must be enabled or disabled");
+    patch.checkInEnabled = body.checkInEnabled;
+  } else if (patch.venueMode && patch.venueMode !== current.venueMode) {
+    patch.checkInEnabled = patch.venueMode === "irl";
+  }
   if (Object.hasOwn(body, "venueAddress")) {
     patch.venueAddress = optionalTournamentText(body.venueAddress, "Venue address", VENUE_ADDRESS_MAX);
   }
@@ -367,9 +402,14 @@ function normalizeNewTournament(body = {}, ownerUserId, slug) {
     registrationFields: patch.registrationFields || [],
     registrationLimit: patch.registrationLimit || null,
     factionCount: patch.factionCount || 1,
+    factionRevealMode: patch.factionRevealMode || "first_round",
+    factionsRevealed: patch.factionsRevealed === true,
+    factionDeadline: patch.factionDeadline || null,
     tacOpChoice: patch.tacOpChoice === true,
     customAllowed: patch.customAllowed === true,
     requireResultConfirmation: patch.requireResultConfirmation === true,
+    checkInEnabled: patch.checkInEnabled ?? (patch.venueMode === "irl"),
+    requireMatchTiebreakers: patch.requireMatchTiebreakers === true,
     swapLimit: patch.swapLimit ?? 0,
     swapRequiredLosses: patch.swapRequiredLosses ?? 1,
     rulesSummary: patch.rulesSummary || "",

@@ -1,7 +1,7 @@
 (function(){
   'use strict';
   const host=document.querySelector('.companion-tools');if(!host)return;
-  const styles=document.createElement('link');styles.rel='stylesheet';styles.href='/companion-notifications.css?v=shared-d88e15cae988';document.head.append(styles);
+  const styles=document.createElement('link');styles.rel='stylesheet';styles.href='/companion-notifications.css?v=shared-ab04cd96f269';document.head.append(styles);
   const panel=document.createElement('details');panel.className='shared-notifications';panel.hidden=true;
   const toggle=document.createElement('summary');toggle.setAttribute('aria-label','Уведомления');
   toggle.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z"/><path d="M10 21h4"/></svg>';
@@ -13,7 +13,9 @@
   header.append(heading,readAll,close);popup.append(header,status,list);panel.append(toggle,backdrop,popup);host.append(panel);
   let inbox=null,busy=null,userId=null,generation=0,identityKnown=false;
   const english=()=>window.KTAppearance?.locale==='en';
-  const title=item=>item.type==='tournament_provider_invitation'
+  const title=item=>item.type==='result_change'
+    ? (item.action==='annul' ? (english()?'Void duplicate game':'Отмена дубля игры') : (english()?'Result correction':'Исправление результата'))
+    : item.type==='tournament_provider_invitation'
     ? (english()?'Organization invitation':'Приглашение в организацию')
     : item.title||({studio_review:english()?'New team review':'Новый обзор команды',studio_comment:english()?'New team discussion message':'Сообщение в обсуждении команды',game_challenge:english()?'Game challenge':'Вызов на игру',table_game:item.state==='removed'?(english()?'Your opponent removed the game from the TTS table':'Соперник удалил игру со стола TTS'):(english()?'The game from the TTS table is saved':'Игра со стола TTS сохранена'),team_invitation:english()?'Team invitation':'Приглашение в команду',tournament_started:english()?'Tournament started':'Турнир начался',tournament_pairing:english()?'Your pairing is ready':'Опубликована ваша пара',team_tournament_pairing:english()?'Team pairing is ready':'Опубликована командная пара'})[item.type]||'KT Companion';
   function destination(item){try{const url=new URL(item.href?.startsWith('#/')?'/tournament'+item.href:item.href||'/',location.origin);return url.origin===location.origin?url.href:'/';}catch{return '/';}}

@@ -22,6 +22,7 @@
     };
     return {
       roundNumber: Number(match.roundNumber), status: match.status, isBye: Boolean(match.isBye),
+      doubleForfeit: Boolean(match.doubleForfeit),
       a: person("A"), b: person("B"), tableId: match.tableId || match.table?.id || null,
       tableNumber: match.table?.tableNumber || tables.find(table => table.id === Number(match.tableId))?.tableNumber || null
     };
@@ -71,8 +72,8 @@
   }
 
   function warnings(match, previous = [], venueMode = "tts") {
-    if (match.isBye || !match.a || !match.b || match.a.key === match.b.key) return [];
-    const earlier = previous.filter(item => !item.isBye && item.status === "completed" &&
+    if (match.isBye || match.doubleForfeit || !match.a || !match.b || match.a.key === match.b.key) return [];
+    const earlier = previous.filter(item => !item.isBye && !item.doubleForfeit && item.status === "completed" &&
       item.roundNumber < match.roundNumber && item.a && item.b);
     const pairKey = [match.a.key, match.b.key].sort().join("|");
     const rounds = items => [...new Set(items.map(item => item.roundNumber))].sort((a, b) => a - b);

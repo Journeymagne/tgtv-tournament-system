@@ -242,6 +242,61 @@ const KTArchive = (() => {
   }
 
   const aliases = p => [...new Set(p.aliases || [])].filter(name => name !== p.name).join(" · ");
+  const claimStatus = status => tag({
+    pending: t("Заявка на проверке", "Under review"),
+    approved: t("Заявка одобрена", "Approved"),
+    declined: t("Заявка отклонена", "Declined")
+  }[status], status === "pending");
+
+  function claimForm(data, player) {
+    if (!data.claims) {
+      const login = globalThis.KTCompanion?.loginUrl?.();
+      return !player.userId && login ? `<p><a class="text-link-button" href="${esc(login)}">${t("Войдите, чтобы привязать свои результаты", "Sign in to link your results")}</a></p>` : "";
+    }
+    const status = data.claims.mine.find(c => c.identityId === player.id)?.status;
+    const badge = status ? `<p role="status">${claimStatus(status)}</p>` : "";
+    if (player.userId || status === "pending") return badge;
+    if (!player.claimVersion) return badge + `<p class="muted">${t("Эту запись нельзя привязать к вашему профилю.", "This record cannot be linked to your profile.")}</p>`;
+    return badge + `<form data-archive-claim class="archive-claim">
+      <h3>${t("Привязать к моему профилю", "Link to my profile")}</h3>
+      <p class="muted">${t("Проверьте все турниры ниже. После одобрения администратором их результаты появятся в вашем профиле.", "Check all the events below. Their results will appear on your profile once an administrator approves your request.")}</p>
+      <label class="field"><span>${t("Комментарий для администратора (необязательно)", "Note for the administrator (optional)")}</span>
+        <textarea name="note" rows="2" maxlength="500" placeholder="${t("Например, за какую команду вы играли", "For example, which team you played for")}"></textarea></label>
+      <button type="submit" class="primary-button">${t("Отправить заявку", "Send request")}</button>
+      <small role="alert"></small></form>`;
+  }
+
+  function claimLists(data, playerId) {
+    const { mine = [], pending = [] } = data.claims || {};
+    const requests = playerId ? pending.filter(c => c.identityId === playerId) : pending;
+    const guest = claim => data.players.some(p => p.id === claim.identityId)
+      ? link({ player: claim.identityId }, claim.guestName) : esc(claim.guestName);
+    const personal = !playerId && mine.length ? `<details class="archive-claims">
+      <summary>${t("Мои заявки", "My requests")} · ${mine.length}</summary>
+      ${mine.map(c => `<div class="row-card">${guest(c)}${claimStatus(c.status)}</div>`).join("")}</details>` : "";
+    if (!requests.length) return personal;
+    const rows = requests.map(c => {
+      const keys = data.players.find(p => p.id === c.identityId)?.eventKeys || [];
+      const events = data.events.filter(e => keys.includes(e.key)).map(e =>
+        link({ event: e.key, focus: c.identityId }, e.name)).join(" · ");
+      return `<form class="row-card" data-archive-review="${c.id}">
+        <div class="row-main">
+          <div class="row-title">${guest(c)} → ${textLink("/tournament#/players/" + c.userId, c.userName)}</div>
+          <div class="row-meta">${esc(date(c.createdAt))} · ${events}</div>
+          <div>${esc(c.note)}</div>
+          ${c.canApprove ? "" : tag(t("Запись изменилась или уже занята", "Record changed or already linked"), true)}
+          <small role="alert"></small>
+        </div>
+        <div class="row-actions">
+          <button class="small-button" type="submit" value="declined">${t("Отклонить", "Decline")}</button>
+          ${c.canApprove ? `<button class="primary-button" type="submit" value="approved">${t("Одобрить", "Approve")}</button>` : ""}
+        </div>
+      </form>`;
+    }).join("");
+    return `<details class="archive-claims" data-archive-queue${playerId ? " open" : ""}>
+      <summary>${t("Заявки на привязку результатов", "Result linking requests")} · ${requests.length}</summary>${rows}</details>` + personal;
+  }
+
   function directory(data, f) {
     const rows = data.players.filter(p => terms(f.q, playerText(p))).sort((a, b) => a.name.localeCompare(b.name));
     return rows.map(p => `<a class="row-card compact-row-card archive-person" ${route} href="${esc(url({ player: p.id }))}">
@@ -263,6 +318,7 @@ const KTArchive = (() => {
       <div class="panel-header"><div><h2>${esc(p.name)}</h2><p class="muted">${esc(names.join(" · "))}</p></div>
         ${p.userId ? `<a class="small-button" ${route} href="/tournament#/players/${encodeURIComponent(p.userId)}">${t("Профиль игрока", "Player profile")}</a>`
           : tag(t("Гость", "Guest"))}</div>
+      ${claimLists(data, p.id)}${claimForm(data, p)}
       ${listHeading(t("История участия", "Participation history"), events.length)}<div class="list">${eventList(filterEvents(events, {}), focuses, places)}</div></section>`;
   }
 
@@ -309,13 +365,15 @@ const KTArchive = (() => {
       <div class="panel-header"><div><h2>${title()}</h2>
         <p class="muted">${t("Таблицы, матчи и составы прошедших турниров.", "Standings, matches and rosters of past tournaments.")}</p></div></div>
       ${tabs(state.view)}
+      ${claimLists(data)}
+      ${state.view === "players" ? `<p class="muted">${t("Чтобы привязать результаты, найдите свой старый ник и откройте запись гостя.", "To link results, search for your old nickname and open the guest record.")}</p>` : ""}
       ${state.view === "players" ? filters("", state, t("Ник игрока", "Player name")) : eventFilters(data.events, state)}
       <div data-archive-results aria-live="polite">${results(data, state)}</div>
     </section>`;
   }
 
   // replaceUrl keeps the filters in the address without adding a history step.
-  function mount(root, content, { search, replaceUrl }) {
+  function mount(root, content, { search, replaceUrl, api, confirmAction }) {
     const state = parse(search);
     const show = () => { root.innerHTML = page(content, state); };
     root.classList.add("kt-archive");
@@ -349,7 +407,53 @@ const KTArchive = (() => {
         panel.scrollIntoView({ block: "start" });
       } else if (target.tagName === "SELECT" && target.closest("[data-archive-filters]")) updateFilter(target);
     });
-    root.addEventListener("submit", event => event.preventDefault());
+    root.addEventListener("submit", async event => {
+      event.preventDefault();
+      const form = event.target;
+      if (!form.matches("[data-archive-claim], [data-archive-review]") || form.ariaBusy === "true") return;
+      const claim = content.data.claims.pending?.find(c => c.id === Number(form.dataset.archiveReview));
+      let path = "/api/history/claims", body;
+      if (claim) {
+        const status = event.submitter?.value;
+        if (!status) return;
+        const approve = status === "approved";
+        if (!await confirmAction({
+          title: approve ? t("Привязать результаты?", "Link results?") : t("Отклонить заявку?", "Decline request?"),
+          message: `${claim.guestName} → ${claim.userName}`,
+          note: approve ? t("Рейтинг за соответствующие сезоны будет пересчитан.", "Ratings for the affected seasons will be recalculated.") : "",
+          confirmLabel: event.submitter.textContent, danger: !approve
+        })) return;
+        path += "/" + claim.id;
+        body = { status };
+      } else {
+        const player = content.data.players.find(p => p.id === state.player);
+        if (!player?.claimVersion || !form.matches("[data-archive-claim]")) return;
+        body = { identityId: player.id, version: player.claimVersion, note: form.elements.note.value };
+      }
+      const buttons = form.querySelectorAll("button");
+      form.ariaBusy = "true";
+      buttons.forEach(button => { button.disabled = true; });
+      let saved = false;
+      try {
+        await api(path, { method: "POST", body });
+        saved = true;
+        content.data = await api("/api/history");
+        show();
+        if (claim) {
+          const queue = root.querySelector("[data-archive-queue]");
+          if (queue) queue.open = true;
+          root.insertAdjacentHTML("afterbegin", `<div role="status">${claimStatus(body.status)}</div>`);
+        }
+      } catch (error) {
+        form.querySelector("[role=alert]").textContent = saved
+          ? t("Заявка сохранена. Обновите страницу.", "Request saved. Reload the page.")
+          : [404, 409].includes(error.status) ? t("Заявка или запись изменилась. Обновите страницу.", "The request or record has changed. Reload the page.")
+          : error.message;
+        if (!saved) buttons.forEach(button => { button.disabled = false; });
+      } finally {
+        form.ariaBusy = "false";
+      }
+    });
   }
 
   return { load, mount, filterEvents, eventDetail, tabs, profile, destination };

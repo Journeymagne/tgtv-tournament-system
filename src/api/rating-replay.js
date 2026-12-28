@@ -58,7 +58,7 @@ function inferBaseRatings(
 }
 
 function isRankedGame(game, tournamentPolicies) {
-  if (game.sourceType === "challenge") return true;
+  if (game.sourceType === "challenge") return game.ratingPolicy !== "unranked";
   if (game.sourceType === "tournament_match") {
     return game.tournament?.ratingPolicy === "ranked" || tournamentPolicies.get(game.id) === "ranked";
   }
@@ -252,7 +252,7 @@ function outsideRating(game) {
 function isSeasonRankedGame(game, tournamentPolicies) {
   if (outsideRating(game)) return false;
   if (game.result?.isBye || (game.result?.technical && (game.result.winnerId == null || !game.result.scores)) || (game.result?.forfeit && !game.result?.technical)) return false;
-  if (game.sourceType === "challenge") return true;
+  if (game.sourceType === "challenge") return game.ratingPolicy !== "unranked";
   if (!tournamentPolicies) return game.ratingPolicy === "ranked";
   if (game.sourceType === "tournament_match") {
     return game.tournament?.ratingPolicy === "ranked" || tournamentPolicies.get(game.id) === "ranked";

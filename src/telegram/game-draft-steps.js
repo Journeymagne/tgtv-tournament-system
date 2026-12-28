@@ -42,13 +42,13 @@ function completeBase(game, state) {
   return baseFields(game).every(field => state.answered[key(field)]);
 }
 function tieFields(game, state) {
-  if (!completeBase(game, state) || game.sourceType === 'team_match_game') return [];
+  if (!completeBase(game, state) || (game.sourceType === 'team_match_game' && !game.tournament?.requireMatchTiebreakers)) return [];
   const [a, b] = game.players.map(playerId);
   const allowed = scoringFactions(game.tournament, game.players);
   const sa = calculateApprovedOps(state.answers.scores[a], allowed[0]);
   const sb = calculateApprovedOps(state.answers.scores[b], allowed[1]);
   if (sa.total !== sb.total) return [];
-  const forced = game.tournament?.format === 'single_elimination';
+  const forced = game.tournament?.requireMatchTiebreakers || game.tournament?.format === 'single_elimination';
   const fields = forced ? [] : [descriptor('tie')];
   if (!forced && !state.answers.tie) return fields;
   // Ask for APL/roll-off only if the earlier canonical criteria are still tied.
@@ -111,7 +111,8 @@ function resultBody(game, state) {
   if (state.mode !== 'submit' || !completeBase(game, state) ||
       tieFields(game, state).some(field => !state.answered[key(field)])) throw new ValidationError('Draft answers are incomplete');
   const [a, b] = game.players.map(playerId);
-  const enabled = game.sourceType !== 'team_match_game' && (state.answers.tie === true || game.tournament?.format === 'single_elimination');
+  const enabled = game.tournament?.requireMatchTiebreakers === true ||
+    (game.sourceType !== 'team_match_game' && (state.answers.tie === true || game.tournament?.format === 'single_elimination'));
   const apl = Object.fromEntries([a, b].map(id => [id, (state.answers.aplDigits[id]?.[0] || 0) * 10 + (state.answers.aplDigits[id]?.[1] || 0)]));
   const body = { scores: copy(state.answers.scores), killzone: copy(lockedMission(game) ? assignedMission(game) || {} : state.answers.killzone),
     tiebreakers: { enabled, apl, rollOffWinnerId: state.answers.rollOffWinnerId || null } };

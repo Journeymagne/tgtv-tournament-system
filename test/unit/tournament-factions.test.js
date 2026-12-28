@@ -5,6 +5,25 @@ const { normalizeNewTournament, normalizeTournamentPatch } = require("../../src/
 const { rosterForViewer } = require("../../src/domain/tournaments/privacy");
 const { matchParticipant, participantIdentity } = require("../../src/domain/tournaments/results");
 
+test("mandatory match tiebreakers resolve equal VP only, even when the client opts out", () => {
+  const players = [{ userId: 1 }, { userId: 2 }];
+  const tournament = { requireMatchTiebreakers: true };
+  const score = { crit: 4, kill: 0, tac: 0, primary: "crit" };
+  const body = { scores: { 1: score, 2: { ...score, crit: 2 } }, tiebreakers: { enabled: false } };
+  assert.equal(calculateTournamentResult(body, tournament, players).tiebreakers, null);
+  body.scores[2].tac = 3;
+  const result = calculateTournamentResult(body, tournament, players);
+  assert.equal(result.winnerId, 1);
+  assert.equal(result.tiebreakers.decidedBy, "primary");
+  body.scores[2] = score;
+  assert.equal(calculateTournamentResult(body, {}, players).winnerId, null);
+  assert.throws(() => calculateTournamentResult(body, tournament, players), /APL/);
+  body.tiebreakers.apl = { 1: 2, 2: 2 };
+  assert.throws(() => calculateTournamentResult(body, tournament, players), /roll-off/);
+  body.tiebreakers.rollOffWinnerId = 2;
+  assert.equal(calculateTournamentResult(body, tournament, players).winnerId, 2);
+});
+
 test("faction limit defaults to one and applies to every tournament format", () => {
   assert.equal(normalizeNewTournament({}, 1, "default").factionCount, 1);
   for (const body of [{ format: "swiss", swissRoundCount: 3 }, { format: "single_elimination" },
@@ -16,6 +35,20 @@ test("faction limit defaults to one and applies to every tournament format", () 
   for (const factionCount of [0, 4, 1.5, true, null, "invalid"]) {
     assert.throws(() => normalizeTournamentPatch({ factionCount }), /Faction count/);
   }
+});
+
+test("TBD requires a future deadline with a time zone and only applies to individual events", () => {
+  const deadline = new Date(Date.now() + 86400000).toISOString();
+  const team = { participantMode: "team", format: "swiss", swissRoundCount: 3 };
+  assert.equal(normalizeNewTournament({ factionDeadline: deadline }, 1, "cup").factionDeadline, deadline);
+  for (const factionDeadline of ["2035-01-01T12:00", "2035-02-31T12:00:00Z", "2020-01-01T12:00Z", 12]) {
+    assert.throws(() => normalizeTournamentPatch({ factionDeadline }), /deadline/);
+  }
+  assert.throws(() => normalizeTournamentPatch({ ...team, factionDeadline: deadline }), /individual/);
+  assert.throws(() => normalizeTournamentPatch({ factionRevealMode: "always" }), /reveal/);
+  assert.throws(() => normalizeTournamentPatch({ factionsRevealed: true }), /manual/);
+  assert.throws(() => normalizeTournamentPatch({ requireMatchTiebreakers: "true" }), /enabled or disabled/);
+  assert.equal(normalizeTournamentPatch({ factionRevealMode: "first_round" }, { factionsRevealed: true }).factionsRevealed, false);
 });
 
 test("extra registration slots are optional while limits and unique canonical factions are enforced", () => {

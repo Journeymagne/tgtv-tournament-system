@@ -30,19 +30,24 @@
     return true;
   }
 
+  function standingsParticipants(data) {
+    return new Map([...(data.participants || []), ...(data.removedParticipants || [])].map(p => [Number(p.id), p]));
+  }
+
   function buildModel(data = {}) {
     const tournament = data.tournament || {};
     const published = tournament.finalResults ?? data.finalResults;
     if (tournament.status !== 'completed' || !Array.isArray(published) || !published.length) return null;
     const team = tournament.participantMode === 'team';
-    const entities = new Map((team ? data.rosters || [] : data.participants || []).map(entity => [Number(entity.id), entity]));
+    const entities = team ? new Map((data.rosters || []).map(r => [Number(r.id), r])) : standingsParticipants(data);
     const all = [...published].sort((a, b) => number(a.rank) - number(b.rank));
     // A tie on the podium can extend past the ten rows shown in the table.
     const ranked = all.filter((row, index) => index < 10 || number(row.rank) <= 3).map(row => {
       const id = Number(team ? row.rosterId : row.participantId), entity = entities.get(id) || {};
       const teamName = entity.team?.name || entity.teamNameSnapshot || entity.name || '';
       const logo = team && (entity.team && Object.hasOwn(entity.team, 'logoData') ? entity.team.logoData : entity.teamLogoSnapshot);
-      return { id, rank: number(row.rank), name: entity.name || entity.displayName || entity.displayNameSnapshot || entity.teamNameSnapshot || '',
+      return { id, rank: number(row.rank), removed: !team && entity.status === 'removed',
+        name: entity.name || entity.displayName || entity.displayNameSnapshot || entity.teamNameSnapshot || '',
         logo: logoSource(logo), initials: team ? teamName.slice(0, 2).toUpperCase() || '?' : initial(entity.displayName || entity.displayNameSnapshot || entity.name),
         members: team ? (entity.members || []).filter(member => !member.endedAt).map(member => member.displayNameSnapshot || member.name).filter(Boolean) : [],
         tp: number(team ? row.teamTournamentPoints : row.matchPoints), gp: number(team ? row.teamGamePoints : row.totalVp),
@@ -78,15 +83,18 @@
     const model = buildModel(data);
     if (!model) return '';
     const gpLabel = model.team ? 'GP' : 'VP';
+    const name = row => row.removed
+      ? `<s title="${escape(t('tournaments.participant.status.removed'))}">${escape(label(row, t))}</s>`
+      : escape(label(row, t));
     const avatar = row => `<span class="tournament-result-avatar" aria-hidden="true">${row.logo ? `<img src="${escape(row.logo)}" alt="" decoding="async">` : escape(row.initials)}</span>`;
     const card = row => `<section class="tournament-result-card ${row.rank === 1 && !model.sharedPodium ? 'tournament-result-champion' : 'tournament-result-runner'}${row.rank === 1 ? ' is-champion' : ''}">
       <div class="tournament-result-card-heading"><span>${row.rank === 1 ? trophy : ''}${escape(medalLabel(row, t))}</span><strong>${row.tp} TP</strong></div>
       <span class="tournament-result-watermark" aria-hidden="true">${String(row.rank).padStart(2, '0')}</span>
-      ${avatar(row)}<h3>${escape(label(row, t))}</h3>
+      ${avatar(row)}<h3>${name(row)}</h3>
       ${row.rank === 1 && row.members.length ? `<p class="tournament-result-members">${row.members.map(escape).join(' · ')}</p>` : ''}
       <div class="tournament-result-card-footer"><span>${record(row)}</span>${row.showGp ? `<strong>${row.gp} ${gpLabel}</strong>` : ''}</div>
     </section>`;
-    const table = rows => `<div class="tournament-result-table-wrap" data-table-viewport><table class="tournament-result-table"><caption class="visually-hidden">${escape(t(model.team ? 'results.topTeams' : 'results.topPlayers'))}</caption><thead><tr><th scope="col">#</th><th scope="col">${escape(t(model.team ? 'results.roster' : 'results.player'))}</th><th scope="col">TP</th>${model.showGp ? `<th scope="col">${gpLabel}</th>` : ''}<th scope="col">${escape(t('results.wdl'))}</th></tr></thead><tbody>${rows.map(row => `<tr data-result-entry="${row.id}" class="${row.rank === 1 ? 'is-champion' : ''}"><td>${String(row.rank).padStart(2, '0')}</td><th scope="row">${escape(label(row, t))}</th><td>${row.tp}</td>${model.showGp ? `<td>${row.gp}</td>` : ''}<td>${record(row)}</td></tr>`).join('')}</tbody></table></div>`;
+    const table = rows => `<div class="tournament-result-table-wrap" data-table-viewport><table class="tournament-result-table"><caption class="visually-hidden">${escape(t(model.team ? 'results.topTeams' : 'results.topPlayers'))}</caption><thead><tr><th scope="col">#</th><th scope="col">${escape(t(model.team ? 'results.roster' : 'results.player'))}</th><th scope="col">TP</th>${model.showGp ? `<th scope="col">${gpLabel}</th>` : ''}<th scope="col">${escape(t('results.wdl'))}</th></tr></thead><tbody>${rows.map(row => `<tr data-result-entry="${row.id}" class="${row.rank === 1 ? 'is-champion' : ''}"><td>${String(row.rank).padStart(2, '0')}</td><th scope="row">${name(row)}</th><td>${row.tp}</td>${model.showGp ? `<td>${row.gp}</td>` : ''}<td>${record(row)}</td></tr>`).join('')}</tbody></table></div>`;
     const podium = model.sharedPodium
       ? model.podium.map(group => `<div class="tournament-result-place">${group.map(card).join('')}</div>`).join('')
       : `${card(model.entries[0])}<div class="tournament-result-runners">${model.podium.flat().slice(1).map(card).join('')}</div>`;
@@ -154,9 +162,13 @@
     // Changing canvas dimensions resets its context state.
     ctx.textBaseline = 'top';
     ctx.fillStyle = palette.surface; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    function text(value, x, y, size, color = palette.ink, weight = 500, width = 2000, lineHeight = size * 1.3) {
+    function text(value, x, y, size, color = palette.ink, weight = 500, width = 2000, lineHeight = size * 1.3, strike = false) {
       const wrapped = lines(value, width, size, weight); font(size, weight); ctx.fillStyle = color;
-      for (let i = 0; i < wrapped.length; i++) ctx.fillText(wrapped[i], x, y + i * lineHeight);
+      for (let i = 0; i < wrapped.length; i++) {
+        const top = y + i * lineHeight;
+        ctx.fillText(wrapped[i], x, top);
+        if (strike) ctx.fillRect(x, top + size * .56, ctx.measureText(wrapped[i]).width, Math.max(1, size / 16));
+      }
       return wrapped.length * lineHeight;
     }
     function box(x, y, width, height, stroke = palette.line) {
@@ -188,7 +200,7 @@
       box(44, y, heroWidth, podiumHeight, palette.accent);
       text(medalLabel(champion, t).toUpperCase(), 72, y + 25, 11, palette.accent, 700, heroWidth - 150);
       text(`${champion.tp} TP`, 44 + heroWidth - 100, y + 25, 18, palette.ink, 650);
-      text(label(champion, t), 72, y + 76, 58, palette.ink, 750, 445, 65);
+      text(label(champion, t), 72, y + 76, 58, palette.ink, 750, 445, 65, champion.removed);
       circle(champion, 44 + heroWidth - 155, y + 110, 100, true);
       if (champion.members.length) text(champion.members.join(' · '), 72, y + 87 + heroLines.length * 65, 13, palette.muted, 500, heroWidth - 56, 20);
       line(72, y + podiumHeight - 58, heroWidth - 56);
@@ -204,7 +216,7 @@
         text(String(row.rank).padStart(2, '0'), x + 24, runnerY + 18, 29, color, 650);
         circle(row, x + width - 66, runnerY + 19, 38, row.rank === 1);
         text(medalLabel(row, t).toUpperCase(), x + 24, runnerY + 54, 10, color, 600);
-        const nameHeight = text(label(row, t), x + 24, runnerY + 75, 23, palette.ink, 650, width - 48, 28);
+        const nameHeight = text(label(row, t), x + 24, runnerY + 75, 23, palette.ink, 650, width - 48, 28, row.removed);
         if (row.rank === 1 && row.members.length) text(row.members.join(' · '), x + 24, runnerY + 77 + nameHeight, 13, palette.muted, 500, width - 48, 18);
         text(`${row.tp} TP${row.showGp ? ` · ${row.gp} ${model.team ? 'GP' : 'VP'}` : ''}`, x + 24, runnerY + height - 26, 11, palette.muted);
       });
@@ -234,7 +246,7 @@
       line(x, rowY - 8, columnWidth);
       rows.forEach((row, i) => {
         text(String(row.rank).padStart(2, '0'), x + 8, rowY + 4, 12, row.rank === 1 ? palette.accent : palette.muted);
-        text(label(row, t), x + 40, rowY + 3, 14, row.rank === 1 ? palette.accent : palette.ink, 600, columnWidth - 246, 19);
+        text(label(row, t), x + 40, rowY + 3, 14, row.rank === 1 ? palette.accent : palette.ink, 600, columnWidth - 246, 19, row.removed);
         text(row.tp, x + columnWidth - 180, rowY + 3, 14, palette.ink, 700);
         if (model.showGp) text(row.gp, x + columnWidth - 120, rowY + 3, 13);
         text(record(row), x + columnWidth - 70, rowY + 5, 10, palette.muted);
@@ -267,5 +279,5 @@
     try { doc.body.appendChild(link); link.click(); }
     finally { link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
   }
-  return { defaultIndividualTiebreakers, isReady, buildModel, render, createCanvas, download };
+  return { defaultIndividualTiebreakers, isReady, standingsParticipants, buildModel, render, createCanvas, download };
 });

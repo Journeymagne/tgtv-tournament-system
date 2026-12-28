@@ -2,6 +2,15 @@ const { participantIdentity } = require("../../domain/tournaments/results");
 const { registeredFactions } = require("../../domain/tournaments/factions");
 const participants = require("./tournament-participants");
 
+// Preserve prior pairings, including byes, without overwriting a replacement.
+async function freezeEarlierPairings(client, participant, roundNumber) {
+  await client.query(`UPDATE tournament_matches
+    SET participant_snapshots = participant_snapshots || jsonb_build_object($2::int::text, $4::jsonb)
+    WHERE tournament_id=$1 AND round_number < $3 AND $2 IN (participant_a_id,participant_b_id)
+      AND NOT (participant_snapshots ? $2::int::text)`,
+  [participant.tournamentId, participant.id, roundNumber, JSON.stringify(participantIdentity(participant))]);
+}
+
 // Called under the tournament lock. Several swaps may target the same round,
 // so activation takes the last selection and undo restores the first baseline.
 async function changeRoundFactions(client, tournamentId, roundNumber, undo = false) {
@@ -14,15 +23,7 @@ async function changeRoundFactions(client, tournamentId, roundNumber, undo = fal
     if (swap.participant_id) {
       const participant = await participants.lockById(client, swap.participant_id);
       if (!participant || participant.userId !== swap.user_id || participant.tournamentId !== tournamentId) continue;
-      if (!undo) {
-        // Preserve the original side of each past pairing, including byes,
-        // unfinished bracket games and seats previously frozen by replacement.
-        await client.query(`UPDATE tournament_matches
-          SET participant_snapshots = participant_snapshots || jsonb_build_object($2::int::text, $4::jsonb)
-          WHERE tournament_id=$1 AND round_number < $3 AND $2 IN (participant_a_id,participant_b_id)
-            AND NOT (participant_snapshots ? $2::int::text)`,
-        [tournamentId, participant.id, roundNumber, JSON.stringify(participantIdentity(participant))]);
-      }
+      if (!undo) await freezeEarlierPairings(client, participant, roundNumber);
       await participants.update(client, participant.id, { faction: factions[0], factions });
     } else {
       const { rows: [member] } = await client.query(`SELECT factions, faction_snapshot AS faction
@@ -56,4 +57,4 @@ async function supersedeSelections(client, tournament, participantId, memberId) 
         WHERE tournament_id=$1 AND status <> 'not_ready')`, [tournament.id, participantId, memberId]);
 }
 
-module.exports = { changeRoundFactions, supersedeSelections };
+module.exports = { changeRoundFactions, supersedeSelections, freezeEarlierPairings };

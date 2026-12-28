@@ -28,6 +28,8 @@ async function acceptChallenge(client, challenge) {
   const game = await gamesRepo.insert(client, {
     challengeId: challenge.id,
     approvedOpsId: challenge.approvedOpsId,
+    venueMode: challenge.venueMode,
+    ratingPolicy: challenge.ratingPolicy,
     playerIds: [challenge.fromUserId, challenge.toUserId]
   });
   const updated = await challengesRepo.attachGame(client, challenge.id, game.id);
@@ -48,6 +50,9 @@ async function lockPair(client, userIdA, userIdB) {
 }
 
 async function create({ client, user, body }) {
+  const { venueMode = "tts", ratingPolicy = "ranked" } = body;
+  if (!["tts", "irl"].includes(venueMode)) throw new HttpError(400, "Invalid challenge venue");
+  if (!["ranked", "unranked"].includes(ratingPolicy)) throw new HttpError(400, "Invalid challenge rating policy");
   const toUserId = requirePositiveIntId(body.toUserId, 400, "Challenge target user not found");
   const target = await usersRepo.findById(client, toUserId);
   if (!target || target.id === user.id) {
@@ -68,6 +73,8 @@ async function create({ client, user, body }) {
   const challenge = await challengesRepo.insert(client, {
     fromUserId: user.id,
     toUserId: target.id,
+    venueMode,
+    ratingPolicy,
     approvedOpsId: require("../domain/scoring").normalizeApprovedOpsId(body.approvedOpsId),
     shareToken: newShareToken()
   });

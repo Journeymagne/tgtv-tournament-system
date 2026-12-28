@@ -33,11 +33,19 @@ async function conflict(ctx, id) {
 
 function catalog() { return { body: domain.catalog(), headers: { "Cache-Control": "no-cache" } }; }
 
-async function readLog(client, userId, selected = {}) {
-  const companion = (await store.companionGames(client, userId)).map(domain.companionGame);
-  const manual = (await store.manualGames(client, userId)).map(domain.manualGame);
+async function readLog(client, userId, selected = {}, options = {}) {
+  const companion = (await store.companionGames(client, userId, null, options)).map(domain.companionGame);
+  const manual = (await store.manualGames(client, userId, options)).map(domain.manualGame);
   const games = [...companion, ...manual].sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
-  return domain.gameLog(games, userId, selected);
+  return domain.gameLog(games, userId, selected, options);
+}
+async function profile(ctx) {
+  authorize(ctx);
+  const userId = requirePositiveIntId(ctx.params.id, 404, "Игрок не найден.");
+  const playerName = userId <= 2147483647 && await store.playerName(ctx.client, userId);
+  if (!playerName) throw new HttpError(404, "Игрок не найден.");
+  const log = await readLog(ctx.client, userId, domain.filters(ctx.query), { profile: true });
+  return { body: { ...log, accountId: ctx.user.id, playerName }, headers: { "Cache-Control": "no-store" } };
 }
 async function saveNote(ctx) {
   // Unrated games from the table have negative ids in the log.
@@ -50,8 +58,7 @@ async function saveNote(ctx) {
   await store.saveNote(ctx.client, ctx.user.id, gameId, saved);
   return saved;
 }
-// The opponent is a hint for the player's own log. The other account is not
-// notified, does not see the game and keeps its rating.
+// Linking a player never adds the entry to the opponent's log or changes Elo.
 async function manualGame(ctx, options) {
   const game = domain.manualPayload(ctx.body, options);
   if (game.opponentUserId === null) return game;
@@ -84,6 +91,6 @@ const website = (action, { write = true, status = 200 } = {}) => async ctx => {
   authorize(ctx, write);
   return response(ctx, await action(ctx), status);
 };
-module.exports = { catalog, csrfToken, readLog, actions,
+module.exports = { catalog, csrfToken, readLog, actions, profile,
   list: website(actions.list, { write: false }), players: website(actions.players, { write: false }), note: website(actions.note), create: website(actions.create, { status: 201 }),
   update: website(actions.update), remove: website(actions.remove) };

@@ -1,19 +1,26 @@
 const { ValidationError } = require("../../http/io");
 
 // Store an absolute instant; browsers convert the organizer's local date/time.
-function normalizeRoundDeadline(value) {
+function normalizeDeadline(value, subject) {
   if (value === undefined || value === null || value === "") return null;
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)) {
-    throw new ValidationError("Round deadline must be a date and time with a timezone");
+    throw new ValidationError(subject === "Faction"
+      ? "Faction deadline must be a date and time with a timezone"
+      : "Round deadline must be a date and time with a timezone");
   }
+  const invalid = subject === "Faction" ? "Invalid faction deadline" : "Invalid round deadline";
   const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) throw new ValidationError("Invalid round deadline");
+  if (!Number.isFinite(date.getTime())) throw new ValidationError(invalid);
   const [year, month, day] = value.slice(0, 10).split("-").map(Number);
   const calendarDate = new Date(`${value.slice(0, 10)}T00:00:00Z`);
   if (calendarDate.getUTCFullYear() !== year || calendarDate.getUTCMonth() + 1 !== month || calendarDate.getUTCDate() !== day) {
-    throw new ValidationError("Invalid round deadline");
+    throw new ValidationError(invalid);
   }
   return date.toISOString();
+}
+
+function normalizeRoundDeadline(value) {
+  return normalizeDeadline(value, "Round");
 }
 
 function roundDeadlinePatch(tournament, body) {
@@ -22,4 +29,4 @@ function roundDeadlinePatch(tournament, body) {
   return { endsAt: normalizeRoundDeadline(body.endsAt) };
 }
 
-module.exports = { normalizeRoundDeadline, roundDeadlinePatch };
+module.exports = { normalizeDeadline, normalizeRoundDeadline, roundDeadlinePatch };

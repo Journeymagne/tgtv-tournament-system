@@ -127,6 +127,26 @@ test("Studio registrations keep the assigned publication and distinguish same-na
   assert.ok(!html.includes(second));
 });
 
+test("TBD is a choice in the primary picker only and never becomes a submitted faction", () => {
+  const { render, read } = new Function("KTCustomKillTeams", "t", "escapeHtml", "killTeamOptions", "killTeamAliases", "validKillTeamName",
+    ["tournamentFactionFields", "tournamentRegisteredFactions", "factionPicker", "factionsFromForm"].map(extract).join("\n") +
+    ";return {render:tournamentFactionFields, read:factionsFromForm};")(
+      require("../../public/custom-kill-teams"), key => key, String, ["Kasrkin"], new Map(), () => "");
+  const cup = { factionCount: 3 };
+  assert.doesNotMatch(render(cup, "faction"), /value="TBD"/);
+  const html = render(cup, "faction", {}, { allowTbd: true });
+  assert.equal(html.match(/value="TBD"/g)?.length, 1);
+  assert.match(html.split("</select>")[0], /value="TBD" data-pinned data-aliases="tbd"[^>]*>tournaments.registration.tbd/);
+  assert.doesNotMatch(html, /type="checkbox"|value="TBD"[^>]*selected/);
+  const pending = render(cup, "faction", { factions: [], factionDeadline: "2030-01-01" }, { allowTbd: true });
+  assert.match(pending, /value="TBD"[^>]*selected/);
+  let first = "TBD";
+  const form = {querySelector: selector => ({ value: selector.includes("extra-3") ? "" : selector.includes("extra-2") ? "Kasrkin" : first })};
+  assert.deepEqual(read(form, "faction"), []);
+  first = "Kommandos";
+  assert.deepEqual(read(form, "faction"), ["Kommandos", "Kasrkin"]);
+});
+
 test("manual AO 2026 tournament score cards accept an empty Tac Op", () => {
   const render = new Function("t", "escapeHtml", "playerProfileLink", "factionPicker", "killTeamOptions", "opLabels",
     ["normalizeComboOptions", "comboField", "scoreCard"].map(extract).join("\n") + ";return scoreCard;")(

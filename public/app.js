@@ -102,7 +102,7 @@ const state = {
   statisticsSort: { key: "winRate", dir: "desc" },
   statisticsSorts: {},
   statisticsTableViews: {},
-  gameFilters: { playerQuery: "", playerId: "", team: "" },
+  gameFilters: { playerQuery: "", playerId: "", team: "", rating: "" },
   leaderboardTab: "leaderboard",
   leaderboardVenue: "combined",
   leaderboardSeason: "",
@@ -187,6 +187,8 @@ function setLiveContent(element, html, live = false) {
 
 function liveTournamentInterval(data, tab) {
   if (tab === "my-registration") return 10000;
+  if (tab === "participants" && data?.tournament?.checkInEnabled && data.tournament.viewer?.canAdmin &&
+      ["registration_open", "registration_closed", "in_progress"].includes(data.tournament.status)) return 5000;
   if (data?.tournament?.status !== "in_progress") return 0;
   return tab === "matches" || tab === "stats" ? 5000 : tab === "standings" || tab === "preview" ? 15000 : 0;
 }
@@ -228,7 +230,8 @@ function liveRefreshTarget() {
     const game = getKnownGame(state.selectedGameId);
     const matchId = tournamentMatchIdFromGameId(state.selectedGameId);
     const path = matchId ? `tournament-match/${matchId}` : state.selectedGameId;
-    const interval = game && ["open", "pending_confirmation"].includes(game.status) &&
+    const ownChallenge = game?.sourceType === "challenge" && game.status === "completed" && game.playerIds?.includes(state.me?.id);
+    const interval = ownChallenge ? 15000 : game && ["open", "pending_confirmation"].includes(game.status) &&
       (!game.tournament?.status || game.tournament.status === "in_progress") ? 10000 : 0;
     return make("game", state.selectedGameId, interval, `/api/games/${path}`, game, (data) => data.game);
   }
@@ -985,6 +988,9 @@ function notificationTitle(item) {
     ? document.documentElement.lang === "en" ? "Your opponent removed the game from the TTS table" : "Соперник удалил игру со стола TTS"
     : document.documentElement.lang === "en" ? "The game from the TTS table is saved" : "Игра со стола TTS сохранена";
   const unknown = t("notifications.unknownPlayer");
+  if (item.type === "result_change") {
+    return t(item.action === "annul" ? "games.change.annulBy" : "games.change.correctBy", { name: item.actor?.name || unknown });
+  }
   if (item.type === "game_challenge") {
     return t("notifications.challenge.title", { name: item.actor?.name || unknown });
   }
@@ -1001,6 +1007,7 @@ function notificationTitle(item) {
 }
 
 function notificationMetadata(item) {
+  if (item.type === "game_challenge" && item.venueMode) return challengeFormat(item);
   if (['faq_submission','faq_reply','knowthykt_session'].includes(item.type)) return item.excerpt || '';
   if (item.type === "studio_comment") return [item.authorName,item.excerpt].filter(Boolean).join(" · ");
   if (item.type === "studio_review") return item.authorName || "";
@@ -1385,7 +1392,7 @@ async function boot() {
 }
 
 function publicAppRoute(route) {
-  if (!route || route.administrationContext) return false;
+  if (!route || route.administrationContext || route.profileHistory) return false;
   if (route.view === "gameDetail") return !route.gameDetailMode;
   if (route.view === "games") return route.gamesTab !== "analytics" && !route.gameLogAdd;
   if (route.view === "challenge") return Number(route.selectedChallengeUserId) > 0;
@@ -1627,8 +1634,8 @@ function appRouteFromHash(routeSegments = null) {
       statisticsVenue: ["tts", "irl"].includes(subroute) ? subroute : "combined"
     };
   }
-  if (section === "profile") return { view: "profile" };
-  if (section === "players") return { view: "player", selectedPlayerId: Number(subroute) };
+  if (section === "profile") return { view: "profile", ...(subroute === "history" && { profileHistory: true }) };
+  if (section === "players") return { view: "player", selectedPlayerId: Number(subroute), ...(id === "history" && { profileHistory: true }) };
   if (section === "challenge") {
     const selectedChallengeUserId = Number(subroute);
     return {
@@ -1659,6 +1666,10 @@ async function applyAppRoute(route) {
   if (route.adminPeopleTab) state.adminPeopleTab = route.adminPeopleTab;
   state.adminPasswordReset = null;
   state.view = route.view;
+  if (route.profileHistory) {
+    state.profileTabUserId = route.selectedPlayerId || state.me?.id;
+    state.profileTab = "history";
+  } else if (["player", "profile"].includes(route.view) && state.profileTab === "history") state.profileTab = "activity";
   if (route.view === "achievements") { state.achievementCategory = route.achievementCategory; state.selectedAchievementId = route.selectedAchievementId; }
   if (route.view === "documentation") state.documentationPage = route.documentationPage || "";
   state.playerProfile = null;
@@ -1712,7 +1723,8 @@ async function applyAppRoute(route) {
     if (state.gameLogAdd) syncAppHash({ replace: true });
   } else if (route.view === "gameDetail") {
     state.selectedGameId = normalizedGameDetailId(route.selectedGameId);
-    if (state.selectedGameId && !getKnownGame(state.selectedGameId)) {
+    const known = getKnownGame(state.selectedGameId);
+    if (state.selectedGameId && (!known || (known.sourceType === "challenge" && known.playerIds?.includes(state.me?.id)))) {
       const game = await loadGame(state.selectedGameId);
       state.selectedGameId = game?.id || state.selectedGameId;
     }
@@ -1823,8 +1835,9 @@ function appHashForState() {
     if (state.view === "statistics") {
       return state.statisticsVenue === "combined" ? "#/stats" : `#/stats/${state.statisticsVenue}`;
     }
-    if (state.view === "profile") return "#/profile";
-    if (state.view === "player" && state.playerProfile?.user?.id) return `#/players/${encodeURIComponent(state.playerProfile.user.id)}`;
+    const historySuffix = id => state.profileTab === "history" && state.profileTabUserId === id ? "/history" : "";
+    if (state.view === "profile") return "#/profile" + historySuffix(state.me?.id);
+    if (state.view === "player" && state.playerProfile?.user?.id) return `#/players/${encodeURIComponent(state.playerProfile.user.id)}` + historySuffix(state.playerProfile.user.id);
     if (state.view === "challenge") {
       return state.selectedChallengeUserId && state.selectedChallengeUserId !== state.me?.id
         ? `#/challenge/${encodeURIComponent(state.selectedChallengeUserId)}`
@@ -1865,7 +1878,7 @@ function currentNavigationEntry() {
 function navigationContextKeys() {
   return ["tournamentInfoTab", "tournamentSetupTab", "tournamentTableViews", "tournamentMatchViews", "teamTournamentStandingsTabs", "teamProfileTab", "teamProfileTabTeamId", "profileTab", "profileTabUserId", "profileStatistics", "statisticsTab",
     "teamsScope", "teamsQuery", "selectedStatisticsTeam", "selectedSeasonId", "statisticsApprovedOpsId", "statisticsTeamQuery", "statisticsFilters", "statisticsSort", "statisticsSorts", "statisticsTableViews",
-    "gameFilters", "gameLog", "leaderboardPage", "teamLeaderboardPage", "adminUsersPage",
+    "gameFilters", "gameLog", "profileLog", "leaderboardPage", "teamLeaderboardPage", "adminUsersPage",
     "adminUsersQuery", "adminTeamsPage", "adminTeamsQuery", "teamsQuery", "challengeTab"];
 }
 
@@ -2169,6 +2182,7 @@ async function renderPublicTournamentRoute(slug, options = {}) {
       }
     }
     if (window.location.hash === "#my-registration") state.tournamentInfoTab = "my-registration";
+    if (window.location.hash === "#matches") state.tournamentInfoTab = "matches";
     renderPublicTournament(data);
   } catch (err) {
     if (requestId !== publicTournamentRequestId || !isCurrentPublicTournamentRoute(slug)) return;
@@ -2239,7 +2253,8 @@ function renderPublicTournament(data, live = false, registrationSaved = false) {
   state.publicTournamentDetail = data;
   const container = publicTournamentContainer(data);
   const workflow = admin ? adminUi().adminTournamentWorkflow(data) : "";
-  const editButton = state.tournamentInfoTab === "settings" ? "" : tournamentEditButton(tournament, !workflow);
+  const editButton = tournamentCheckInButton(tournament) +
+    (state.tournamentInfoTab === "settings" ? "" : tournamentEditButton(tournament, !workflow));
   setLiveContent(container, `
     <div data-live-view="tournament" class="public-tournament-layout ${state.me ? "embedded-public-tournament" : ""}">
       ${tournamentInfoPanel(data, { publicRoute: true, admin, showBack: true, workflow,
@@ -2298,6 +2313,75 @@ function publicTournamentViewerActions(data) {
     return `<button class="danger-button" data-public-tournament-withdraw="${tournament.id}">${t("tournaments.action.withdraw")}</button>`;
   }
   return "";
+}
+
+function tournamentCheckInButton(tournament) {
+  if (!tournament?.checkInEnabled || typeof tournament.myCheckIn !== "boolean") return "";
+  const checked = tournament.myCheckIn;
+  return `<button type="button" class="small-button tournament-check-in" data-my-check-in="${tournament.id}"
+    aria-pressed="${checked}" title="${t(checked ? "tournaments.undoCheckIn" : "tournaments.checkIn")}">${t(checked ? "tournaments.checkedIn" : "tournaments.checkIn")}</button>`;
+}
+
+function tournamentCheckInPlayers(data) {
+  const entries = data.tournament.participantMode === "team"
+    ? (data.rosters || []).flatMap(activeRosterMembersForUi) : data.participants || [];
+  return entries.filter(player => typeof player.checkedIn === "boolean");
+}
+
+function tournamentCheckInCount(players) {
+  return t("admin.players.checkedInCount", { count: players.filter(p => p.checkedIn).length, total: players.length });
+}
+
+function wireTournamentCheckIns(root, data) {
+  const players = data ? tournamentCheckInPlayers(data) : [];
+  const controls = new Map(players.map(p => [p.id, p]));
+  async function save(id, checkedIn, player) {
+    const mine = !player || player.userId === state.me.id;
+    const member = player || players.find(p => p.userId === state.me.id);
+    const section = data?.tournament.participantMode === "team" ? "roster-members" : "participants";
+    const path = player ? `/api/admin/tournaments/${id}/${section}/${player.id}/check-in` : `/api/tournaments/${id}/check-in`;
+    const boxes = member ? root.querySelectorAll(`[data-check-in-entry="${member.id}"]`) : [];
+    const buttons = mine ? root.querySelectorAll(`[data-my-check-in="${id}"]`) : [];
+    const pending = [...boxes, ...buttons];
+    for (const control of pending) control.disabled = true;
+    try {
+      const body = player ? { checkedIn, expectedUserId: player.userId ?? null } : { checkedIn };
+      const result = await api(path, { method: "PATCH", body });
+      if (member && result.id === member.id) {
+        member.checkedIn = result.checkedIn;
+        const count = root.querySelector("[data-check-in-count]");
+        if (count) count.textContent = tournamentCheckInCount(players);
+      }
+      if (mine) {
+        // A tournament can appear both in My tournaments and the main list.
+        if (data) data.tournament.myCheckIn = result.checkedIn;
+        else if (state.publicTournamentDetail?.tournament?.id === id) state.publicTournamentDetail = null;
+        for (const list of [state.tournaments, state.myTournaments, state.adminTournaments]) {
+          const event = list?.find(item => item.id === id);
+          if (event) event.myCheckIn = result.checkedIn;
+        }
+        for (const button of buttons) {
+          button.setAttribute("aria-pressed", String(result.checkedIn));
+          button.title = t(result.checkedIn ? "tournaments.undoCheckIn" : "tournaments.checkIn");
+          button.textContent = t(result.checkedIn ? "tournaments.checkedIn" : "tournaments.checkIn");
+        }
+      }
+    } catch (err) {
+      window.alert(err.message);
+    } finally {
+      for (const box of boxes) box.checked = member.checkedIn;
+      for (const control of pending) control.disabled = false;
+    }
+  }
+  root.querySelectorAll("[data-my-check-in]").forEach(button => {
+    onLive(button, "click", () => save(Number(button.dataset.myCheckIn), button.getAttribute("aria-pressed") !== "true"));
+  });
+  root.querySelectorAll("[data-check-in-entry]").forEach(input => {
+    const player = controls.get(Number(input.dataset.checkInEntry));
+    if (!player) return;
+    input.checked = player.checkedIn;
+    onLive(input, "change", () => save(data.tournament.id, input.checked, player));
+  });
 }
 
 function tournamentEditButton(tournament, primary = false) {
@@ -2397,24 +2481,31 @@ async function wireMyRegistration(panel, tournament, saved = false) {
   try {
     const model = await api(path);
     if (!panel.isConnected) return;
+    const pending = model.factionDeadline && !model.factions.length;
+    const deadlineHint = model.factionsLocked
+      ? t(pending ? "tournaments.registration.tbdExpired" : "tournaments.registration.factionLocked")
+      : pending ? t("tournaments.registration.tbdPending", { deadline: fmtDate(model.factionDeadline) }) : "";
     panel.innerHTML = `<form class="tournament-registration-form">
-      ${tournamentFactionFields(tournament, "faction", model, { disabled: Boolean(model.swap) })}
+      ${deadlineHint ? `<p class="field-help">${escapeHtml(deadlineHint)}</p>` : ""}
+      ${tournamentFactionFields(tournament, "faction", model, { disabled: Boolean(model.swap || model.factionsLocked), allowTbd: pending && !model.factionsLocked })}
       ${tournamentRegistrationFieldsHtml({ registrationFields: model.fields }, model.answers, Boolean(model.swap))}
-      ${model.swap ? '<div class="row-actions" data-swap-actions></div>' : `<button class="primary-button" type="submit">${t("common.save")}</button>`}
+      ${model.swap ? '<div class="row-actions" data-swap-actions></div>' : model.factionsLocked && !model.fields.length ? "" : `<button class="primary-button" type="submit">${t("common.save")}</button>`}
       <p role="status" aria-live="polite">${saved ? adminLabel("Изменения сохранены", "Changes saved") : ""}</p>
     </form>`;
     const form = panel.querySelector("form");
+    if (pending && !model.factionsLocked) wireDeferredFaction(form, model.factionDeadline);
     if (model.swap) {
       wireRegistrationSwap(form, path, model, () => wireMyRegistration(panel, tournament));
       return;
     }
+    if (model.factionsLocked && !model.fields.length) return;
     form.addEventListener("submit", async event => {
       event.preventDefault();
       const button = form.querySelector('[type="submit"]');
       button.disabled = true;
       try {
         await api(path, { method: "PATCH", body: {
-          version: model.version, factions: factionsFromForm(form, "faction"),
+          version: model.version, factions: model.factionsLocked ? model.factions : factionsFromForm(form, "faction"),
           ...(model.canEditAnswers ? { registrationAnswers: tournamentRegistrationAnswersFromForm(form) } : {})
         } });
         if (!panel.isConnected) return;
@@ -2529,6 +2620,9 @@ function renderTournamentJoinForm(data) {
     return;
   }
   const telegramContact = state.me?.telegramContact || "";
+  const canDefer = Date.parse(tournament.factionDeadline) > Date.now();
+  const hint = canDefer ? t("tournaments.registration.tbdHint", { deadline: fmtDate(tournament.factionDeadline) })
+    : t(tournament.factionDeadline ? "tournaments.registration.tbdClosed" : "tournaments.registration.hint");
   publicTournamentContainer().innerHTML = `
     <div class="public-tournament-layout ${state.me ? "embedded-public-tournament" : ""}">
       <section class="card panel public-tournament-shell tournament-registration-shell">
@@ -2536,7 +2630,7 @@ function renderTournamentJoinForm(data) {
           <div>
             <p class="profile-label">${t("tournaments.registration.title")}</p>
             <h2>${t("tournaments.registration.heading", { name: escapeHtml(tournament.name || t("tournaments.fallbackName")) })}</h2>
-            <p class="muted">${t("tournaments.registration.hint")}</p>
+            <p class="muted">${escapeHtml(hint)}</p>
           </div>
           <div class="row-actions">
             <button class="small-button" type="button" data-tournament-registration-cancel>${t("common.cancel")}</button>
@@ -2554,7 +2648,7 @@ function renderTournamentJoinForm(data) {
               required
             >
           </div>
-          ${tournamentFactionFields(tournament, "faction")}
+          ${tournamentFactionFields(tournament, "faction", {}, { allowTbd: canDefer })}
           ${tournamentRegistrationFieldsHtml(tournament)}
           <button class="primary-button" type="submit">${t("tournaments.registration.submit")}</button>
           <div class="message" data-message></div>
@@ -2564,6 +2658,7 @@ function renderTournamentJoinForm(data) {
   `;
 
   wireComboFields();
+  if (canDefer) wireDeferredFaction(document.querySelector("[data-public-tournament-registration]"), tournament.factionDeadline);
   document.querySelector("[data-tournament-registration-cancel]")?.addEventListener("click", () => {
     renderPublicTournament(data);
   });
@@ -2575,6 +2670,11 @@ function renderTournamentJoinForm(data) {
     const faction = String(formData.get("faction") || "").trim();
     if (!telegram) {
       setMessage(t("tournaments.registration.telegramRequired"), true);
+      return;
+    }
+    const tbd = faction === "TBD";
+    if (tbd && Date.parse(tournament.factionDeadline) <= Date.now()) {
+      setMessage(t("tournaments.registration.tbdClosed"), true);
       return;
     }
     if (!faction) {
@@ -2590,8 +2690,9 @@ function renderTournamentJoinForm(data) {
       state.me = profile.user || state.me;
       await api(`/api/tournaments/${tournament.id}/join`, {
         method: "POST",
-        body: { faction, factions: factionsFromForm(form, "faction"), registrationAnswers: tournamentRegistrationAnswersFromForm(form) }
+        body: { factions: factionsFromForm(form, "faction"), registrationAnswers: tournamentRegistrationAnswersFromForm(form) }
       });
+      if (tbd) state.tournamentInfoTab = "my-registration";
       await renderPublicTournamentRoute(tournament.slug, { force: true });
     } catch (err) {
       setMessage(err.message, true);
@@ -2614,10 +2715,11 @@ function tournamentRegisteredFactions(participant = {}) {
 
 function tournamentFactionsLabel(participant = {}) {
   return participant.factionHidden ? t("tournaments.participant.factionHidden")
+    : participant.tbd ? "TBD"
     : tournamentRegisteredFactions(participant).map(globalThis.KTCustomKillTeams?.display || String).join(" / ") || t("tournaments.participant.factionMissing");
 }
 
-function factionPicker(label, name, choices, selected, placeholder, { optional = false, disabled = false, customAllowed = false } = {}) {
+function factionPicker(label, name, choices, selected, placeholder, { optional = false, disabled = false, customAllowed = false, allowTbd = false } = {}) {
   const current = choices.includes(selected) ? selected : validKillTeamName(selected);
   const labels = KTCustomKillTeams.pickerLabels(choices);
   const aliases = new Map();
@@ -2628,25 +2730,46 @@ function factionPicker(label, name, choices, selected, placeholder, { optional =
   return `<div class="field"><label>${escapeHtml(label)}</label><team-picker${customAllowed ? " data-approved-studio-teams" : ""}>
     <select name="${escapeHtml(name)}" aria-label="${escapeHtml(label)}" ${optional ? "" : "required"} ${disabled ? "disabled" : ""}>
       <option value="">${escapeHtml(placeholder)}</option>
+      ${allowTbd ? `<option value="TBD" data-pinned data-aliases="tbd" ${selected === "TBD" ? "selected" : ""}>${escapeHtml(t("tournaments.registration.tbd"))}</option>` : ""}
       ${choices.map(team => `<option value="${escapeHtml(team)}" data-aliases="${escapeHtml((aliases.get(team) || []).join("|"))}" ${team === current ? "selected" : ""}>${escapeHtml(labels.get(team))}</option>`).join("")}
     </select></team-picker></div>`;
 }
 
-function tournamentFactionFields(tournament = {}, name, participant = {}, { optional = false, disabled = false } = {}) {
+function tournamentFactionFields(tournament = {}, name, participant = {}, { optional = false, disabled = false, allowTbd = false } = {}) {
   const count = tournament.factionCount || 1;
   const factions = tournamentRegisteredFactions(participant);
   return Array.from({ length: count }, (_, index) => {
     const fieldName = index ? `${name}-extra-${index + 1}` : name;
     const label = count > 1 ? t("tournaments.factions.number", { number: index + 1 }) : t("tournaments.field.faction");
     const isOptional = optional || index > 0;
-    const selected = factions[index];
+    const deferred = allowTbd && index === 0;
+    const selected = deferred && participant.factionDeadline && !factions.length ? "TBD" : factions[index];
     const choices = tournament.customAllowed && KTCustomKillTeams.parse(selected) ? [...killTeamOptions, selected] : killTeamOptions;
     return factionPicker(label, fieldName, choices, selected,
-      t(isOptional ? "tournaments.factions.optional" : "tournaments.registration.factionPlaceholder"), { optional: isOptional, disabled, customAllowed: tournament.customAllowed });
+      t(isOptional ? "tournaments.factions.optional" : "tournaments.registration.factionPlaceholder"), { optional: isOptional, disabled, customAllowed: tournament.customAllowed, allowTbd: deferred });
   }).join("") + (count > 1 ? `<p class="field-help">${t("tournaments.factions.hint", { count })}</p>` : "");
 }
 
+function wireDeferredFaction(form, deadline) {
+  const primary = form.elements.faction;
+  const syncExtras = () => {
+    const deferred = primary.value === "TBD";
+    for (const select of form.querySelectorAll('select[name^="faction-extra-"]')) {
+      select.disabled = deferred;
+      select.closest(".field").hidden = deferred;
+    }
+  };
+  primary.addEventListener("change", syncExtras);
+  primary.closest("team-picker").addEventListener("focus", () => {
+    if (Date.now() < Date.parse(deadline)) return;
+    primary.querySelector('[value="TBD"]')?.remove();
+    syncExtras();
+  }, true);
+  syncExtras();
+}
+
 function factionsFromForm(form, name) {
+  if (form.querySelector(`[name="${name}"]`)?.value === "TBD") return [];
   return [name, `${name}-extra-2`, `${name}-extra-3`]
     .map(field => form.querySelector(`[name="${field}"]`)?.value?.trim() || "").filter(Boolean);
 }
@@ -2939,8 +3062,26 @@ function approvedOpsOptionsHtml(selected) {
     `<option value="${pack.id}" ${pack.id === selected ? "selected" : ""}>${pack.name}</option>`).join("");
 }
 
-function challengePackSelect() {
-  return `<label class="field challenge-pack-field"><span>${t("games.field.approvedOpsPack")}</span><select name="challengeApprovedOps">${approvedOpsOptionsHtml(DEFAULT_APPROVED_OPS)}</select></label>`;
+function challengeOptions() {
+  return `
+    <label class="field challenge-pack-field"><span>${t("games.field.approvedOpsPack")}</span>
+      <select name="challengeApprovedOps">${approvedOpsOptionsHtml(DEFAULT_APPROVED_OPS)}</select>
+    </label>
+    <label class="field challenge-pack-field"><span>${t("play.newChallenge.venue")}</span>
+      <select name="challengeVenue"><option value="tts">TTS</option><option value="irl">IRL</option></select>
+    </label>
+    <label class="field challenge-pack-field"><span>${t("admin.tournament.field.ratingPolicy")}</span>
+      <select name="challengeRating">
+        <option value="ranked">${t("tournaments.card.ranked")}</option>
+        <option value="unranked">${t("tournaments.card.unranked")}</option>
+      </select>
+    </label>`;
+}
+
+function challengeFormat(game) {
+  return [game.venueMode === "irl" ? "IRL" : "TTS",
+    t(game.ratingPolicy === "unranked" ? "tournaments.card.unranked" : "tournaments.card.ranked"),
+    approvedOpsPacks[game.approvedOpsId]?.name].filter(Boolean).join(" · ");
 }
 
 function latestSeason() {
@@ -3064,7 +3205,11 @@ function tournamentCompactHeaderMarkup(data, options = {}) {
       [t("tournaments.field.teamSize"), tournament.teamSize || teamSizeFor(tournament)],
       [t("admin.tournament.field.pairingType"), pairingTypeLabels[tournament.pairingType] ? t(pairingTypeLabels[tournament.pairingType]) : tournament.pairingType || "—"]
     ] : []),
-    ...(tournament.format === "swiss" ? [[t("admin.tournament.field.pairingMode"), tournament.pairingMode === "by_tp" ? "By TP" : "Backet Random"]] : [])
+    ...(tournament.format === "swiss" ? [[t("admin.tournament.field.pairingMode"), tournament.pairingMode === "by_tp" ? "By TP" : "Backet Random"]] : []),
+    ...(tournament.requireMatchTiebreakers ? [[t("admin.tournament.field.requireMatchTiebreakers"), t("admin.tournament.field.enabled")]] : []),
+    ...(tournament.factionDeadline && !tournament.startedAt ? [[t("tournaments.registration.factionDeadline"), fmtDate(tournament.factionDeadline)]] : []),
+    ...(tournament.factionRevealMode && !tournament.startedAt ? [[t("admin.tournament.field.factionRevealMode"),
+      t("admin.tournament.reveal." + tournament.factionRevealMode)]] : [])
   ];
   const count = isTeam ? (data.rosters || []).filter(roster => roster.status !== "withdrawn").length
     : listedTournamentParticipants(data.participants || []).length;
@@ -3115,7 +3260,8 @@ function roundPairingsText(round) {
   }
   return round.matches.filter(match => match.participantA || match.participantB).map(match => {
     if (match.isBye) return `${playerLabel(match.participantA || match.participantB)} vs ${t("tournaments.match.byeUpper")}`;
-    return `${playerLabel(match.participantA)} vs ${playerLabel(match.participantB)}`;
+    const pair = `${playerLabel(match.participantA)} vs ${playerLabel(match.participantB)}`;
+    return match.doubleForfeit ? `${pair} — ${t("tournaments.match.doubleForfeit")}` : pair;
   }).join("\n");
 }
 
@@ -3280,7 +3426,7 @@ function displayedStandings(data) {
 
 function publicStandingsTable(data) {
   const standings = displayedStandings(data);
-  const participants = new Map((data.participants || []).map((item) => [item.id, item]));
+  const participants = TGTVTournamentResults.standingsParticipants(data);
   const tiebreakerColumns = (data.tournament?.tiebreakerOrder || [])
     .filter((key, index, order) => order.indexOf(key) === index)
     .map((key) => {
@@ -3313,10 +3459,11 @@ function publicStandingsTable(data) {
         <tbody>
           ${standings.map((row) => {
             const participant = participants.get(row.participantId);
+            const name = tournamentParticipantProfileLink(participant, t("tournaments.player.fallback"));
             return `
               <tr>
                 <td class="rank">${row.rank}</td>
-                <td>${tournamentParticipantProfileLink(participant, t("tournaments.player.fallback"))}</td>
+                <td>${participant?.status === "removed" ? `<s title="${escapeHtml(tournamentParticipantStatusLabel("removed"))}">${name}</s>` : name}</td>
                 <td>${escapeHtml(tournamentFactionsLabel(participant || {}))}</td>
                 <td>${row.matchPoints}</td>
                 <td>${row.wins}-${row.draws}-${row.losses}</td>
@@ -3387,6 +3534,23 @@ function tournamentRoundMatchCounts(round, tournament = {}) {
   return counts;
 }
 
+function tournamentRoundMissionMarkup(round, tournament) {
+  const team = tournament.participantMode === "team";
+  const mission = round.metadata?.mission || round.mission || {};
+  const assignments = team || (mission.killzone && mission.critOp) ? [] : (round.matches || [])
+    .filter(match => !match.isBye && match.status !== "cancelled")
+    .map(matchPreviewMission);
+  const tables = team ? round.tables || round.metadata?.tables || [] : assignments;
+  const missions = team ? round.metadata?.missions || round.missions || [] : assignments;
+  const distinct = values => [...new Set(values.filter(Boolean))].join(", ") || "—";
+  const killzone = mission.killzone || distinct(tables.map(table => table.killzone));
+  const critOp = mission.critOp || distinct(missions.map(item => typeof item === "string" ? item : item.critOp));
+  return `<div class="round-setup-tools tournament-round-mission">
+    <span><b class="muted">${t("games.result.killzoneLabel")}:</b> ${escapeHtml(killzone)}</span>
+    <span><b class="muted">${t(team ? "teams.pairing.pool" : "op.crit")}:</b> ${escapeHtml(critOp)}</span>
+  </div>`;
+}
+
 function tournamentRoundProgressMarkup(round, tournament = {}) {
   const counts = tournamentRoundMatchCounts(round, tournament);
   return `<p class="round-match-summary" aria-live="polite" aria-atomic="true">${escapeHtml(plural("tournaments.round.matchCount", counts.total))} (<span class="match-result-state" data-result-state="completed">${escapeHtml(t("tournaments.round.playedCount", { count: counts.completed }))}</span>, <span class="match-result-state" data-result-state="pending">${escapeHtml(t("tournaments.round.pendingCount", { count: counts.pending }))}</span>, <span class="match-result-state" data-result-state="unplayed">${escapeHtml(t("tournaments.round.unplayedCount", { count: counts.unplayed }))}</span>)</p>`;
@@ -3440,6 +3604,7 @@ function tournamentRoundsTabbedMarkup(rounds, matchMarkup, selectionKey = "", to
             <span class="status ${round.status === "active" ? "pending" : round.status === "completed" ? "completed" : ""}">${escapeHtml(tournamentMatchStatusLabel(round.status, tournament, round.roundNumber))}</span>
           </div>
           <p class="tournament-round-deadline"><strong>${t("tournaments.round.deadline")}:</strong> ${tournamentRoundDeadlineMarkup(round)}</p>
+          ${tournamentRoundMissionMarkup(round, tournament)}
           ${tournamentRoundProgressMarkup(round, tournament)}
           <div class="tournament-round-search">
             <div class="field">
@@ -3469,18 +3634,29 @@ function tournamentGameDetailsLink(gameId) {
 function publicMatchMarkup(match, tournament = {}, actions = publicMatchActions(match, tournament)) {
   const score = publicMatchScore(match, tournament);
   const mission = matchPreviewMission(match);
-  const meta = [score, matchSetupMeta(match, mission)].filter(Boolean).join(" / ");
+  const meta = matchSetupMeta(match, mission);
+  const name = player => {
+    const link = tournamentParticipantProfileLink(player);
+    const nick = match.doubleForfeit || player?.status === "removed" ? `<s>${link}</s>` : link;
+    if (!player || player.factionHidden) return nick;
+    const result = match.result || match.pendingResult?.result;
+    const playerScore = result?.scoresByParticipantId?.[player.id] ?? result?.scores?.[player.resultKey ?? player.userId ?? -player.id];
+    const played = !result?.technical && playerScore?.faction;
+    const faction = played ? globalThis.KTCustomKillTeams?.display(played) || played
+      : player.factions?.length || player.faction ? tournamentFactionsLabel(player) : "";
+    return faction ? `${nick} <small class="muted">(${escapeHtml(faction)})</small>` : nick;
+  };
   return `
     <details class="row-card tournament-match-disclosure" data-match-disclosure="${match.id}" ${state.tournamentMatchViews?.[tournament.id]?.expanded?.[match.id] ? "open" : ""}>
       <summary>
         <div class="row-main">
-          <div class="row-title">${tournamentParticipantProfileLink(match.participantA)} vs ${match.isBye ? t("tournaments.match.byeUpper") : tournamentParticipantProfileLink(match.participantB)}</div>
+          <div class="row-title">${name(match.participantA)} vs ${match.isBye ? t("tournaments.match.byeUpper") : name(match.participantB)}</div>
           ${score ? `<div class="row-meta">${escapeHtml(score)}</div>` : ""}
         </div>
         <span class="status ${match.status === "active" || match.status === "pending_confirmation" ? "pending" : match.status === "completed" ? "completed" : ""}">${escapeHtml(tournamentMatchStatusLabel(match.status, tournament, match.roundNumber))}</span>
       </summary>
       <div class="tournament-match-content">
-        <div class="row-meta">${escapeHtml(meta)}</div>
+        ${meta ? `<div class="row-meta">${escapeHtml(meta)}</div>` : ""}
         ${match.isBye ? "" : teamTableImageMarkup(match.table?.imageId ? match.table : mission)}
         ${pairingWarningsMarkup(match.pairingWarnings)}
         <div class="row-actions">
@@ -3513,13 +3689,17 @@ function publicMatchActions(match, tournament = {}) {
 
 function publicMatchScore(match, tournament) {
   if (match.isBye) return t("tournaments.match.bye");
+  if (match.doubleForfeit) return t("tournaments.match.doubleForfeit");
+  if (match.status === "not_ready" && [match.participantA, match.participantB].some(p => p?.status === "removed")) {
+    return t("tournaments.match.playerRemoved");
+  }
   if (match.status === "not_ready" && tournament?.status === "registration_closed") return "";
   const result = match.result || match.pendingResult?.result;
   const a = match.participantA;
   const b = match.participantB;
   if (!result || !a || !b) return t("tournaments.match.waitingForResult");
-  const scoreA = result.scoresByParticipantId?.[a.id] ?? result.scores?.[a.userId ?? -a.id] ?? {};
-  const scoreB = result.scoresByParticipantId?.[b.id] ?? result.scores?.[b.userId ?? -b.id] ?? {};
+  const scoreA = result.scoresByParticipantId?.[a.id] ?? result.scores?.[a.resultKey ?? a.userId ?? -a.id] ?? {};
+  const scoreB = result.scoresByParticipantId?.[b.id] ?? result.scores?.[b.resultKey ?? b.userId ?? -b.id] ?? {};
   const totalA = Number(scoreA.total || 0);
   const totalB = Number(scoreB.total || 0);
   const winnerParticipantId = match.result ? match.winnerParticipantId : match.pendingResult?.winnerParticipantId;
@@ -3536,7 +3716,13 @@ function matchPreviewMission(match) {
   const recorded = match.result?.killzone || match.pendingResult?.result?.killzone;
   if (mission.layout) return mission;
   const assignedLayout = table?.deployment || table?.layout;
-  if (assignedLayout) return { ...mission, killzone: table.killzone || mission.killzone, layout: assignedLayout };
+  if (assignedLayout && (!mission.killzone || table.killzone === mission.killzone)) {
+    return { ...mission, killzone: table.killzone || mission.killzone, layout: assignedLayout };
+  }
+  if (mission.killzone && recorded?.killzone && mission.killzone !== recorded.killzone &&
+      !TGTVMapCatalog.mapsFor(mission.killzone).some(map => map.set === TGTVMapCatalog.editionName(recorded.killzone))) {
+    return mission;
+  }
   return {
     killzone: (recorded?.layout && recorded.killzone) || mission.killzone || table?.killzone || recorded?.killzone,
     layout: recorded?.layout,
@@ -3763,6 +3949,7 @@ function renderTournaments(live = false) {
 }
 
 function wireTournamentCards(container) {
+  wireTournamentCheckIns(container);
   container.querySelectorAll("[data-tournament-open]").forEach(button => {
     onLive(button, "click", () => navigateToPublicTournament(button.dataset.tournamentOpen));
   });
@@ -3850,7 +4037,7 @@ function publicTournamentCard(tournament) {
         <div class="tournament-card-buttons">
           ${tournament.historyKey ? historyTournamentLink(tournament) : `
             <a href="/tournaments/${escapeHtml(tournament.slug)}" data-app-link class="primary-button" data-tournament-open="${escapeHtml(tournament.slug)}">${t("tournaments.card.open")}</a>
-            ${tournamentEditButton(tournament)}`}
+            ${tournamentCheckInButton(tournament)}${tournamentEditButton(tournament)}`}
         </div>
       </div>
     </div>
@@ -3907,7 +4094,7 @@ async function handleSharedChallengeHash() {
       throw new Error(t("play.share.wrongRecipient"));
     }
     const opponentName = challenge.from?.name || t("games.review.opponentFallback");
-    if (!await confirmAction({ message: t("dialog.play.acceptChallenge", { name: opponentName }), confirmLabel: t("play.action.accept"), danger: false })) {
+    if (!await confirmAction({ message: t("dialog.play.acceptChallenge", { name: opponentName, format: challengeFormat(challenge) }), confirmLabel: t("play.action.accept"), danger: false })) {
       clearSharedChallengeHash();
       state.sharedChallengeTokenHandled = "";
       return;
@@ -4394,7 +4581,7 @@ async function loadTournamentArchive() {
   state.tournamentArchive = null;
   try {
     tournamentArchiveUiPromise ??= loadTournamentAssets(
-      ["history/history.css", "history/history.js"], "tournaments-1.10.47",
+      ["history/history.css", "history/history.js"], "tournaments-1.10.58",
       "KTArchive", adminLabel("Не удалось загрузить архив", "Could not load the archive")
     ).catch(error => { tournamentArchiveUiPromise = null; throw error; });
     archive.ui = await tournamentArchiveUiPromise;
@@ -4418,6 +4605,7 @@ function mountTournamentArchive(container) {
     container.innerHTML = `<section class="card panel"><p role="alert">${escapeHtml(archive.error)}</p><button type="button" class="small-button">${t("providers.retry")}</button></section>`;
     container.querySelector("button").onclick = handleHashNavigation;
   } else archive.ui.mount(container, archive.content, {
+    api, confirmAction,
     search: archive.search,
     replaceUrl: url => {
       pushAppLocation(url, { replace: true });
@@ -4456,8 +4644,8 @@ async function renderCalendar() {
     if (!calendarUiPromise) {
       if (!calendarUiPromise) calendarUiPromise = new Promise((resolve, reject) => {
         const stylesheet = document.createElement('link');
-        stylesheet.rel = 'stylesheet'; stylesheet.href = '/calendar.css?v=1.8.6';
-        const script = document.createElement('script'); script.src = '/calendar.js?v=1.8.6';
+        stylesheet.rel = 'stylesheet'; stylesheet.href = '/calendar.css?v=1.10.58';
+        const script = document.createElement('script'); script.src = '/calendar.js?v=1.10.58';
         const failed=()=>{stylesheet.remove();script.remove();reject(new Error(t('calendar.loadError')));};
         const stylesReady = new Promise((done, fail) => { stylesheet.onload=done; stylesheet.onerror=()=>{failed();fail(new Error(t('calendar.loadError')));}; });
         const scriptReady = window.TGTV_CALENDAR ? Promise.resolve() : new Promise((done, fail)=>{script.onload=done;script.onerror=()=>{failed();fail(new Error(t('calendar.loadError')));};});
@@ -4491,7 +4679,7 @@ function loadAdminUi() {
   if (adminUiPromise) return adminUiPromise;
   adminUiPromise = new Promise((resolve) => {
     const script = document.createElement("script");
-    script.src = "/admin.js?v=tournaments-1.10.47";
+    script.src = "/admin.js?v=tournaments-1.10.58";
     // Resolves either way: a failed load leaves the placeholder below in
     // charge, so the rest of the page still renders for the administrator.
     script.onload = () => resolve(window.TGTV_ADMIN || null);
@@ -4659,7 +4847,8 @@ function renderPlay(live = false) {
   const incoming = state.challenges.filter((item) => item.status === "pending" && item.toUserId === state.me?.id);
   const outgoing = state.challenges.filter((item) => item.status === "pending" && item.fromUserId === state.me?.id);
   const openGames = state.games.filter(game => ["open", "pending_confirmation"].includes(game.status));
-  const completedGames = state.games.filter(game => game.status === "completed").slice(0, 8);
+  const changes = state.games.filter(game => game.resultChange);
+  const completedGames = state.games.filter(game => game.status === "completed" && !game.resultChange).slice(0, 8);
 
   setLiveContent(content, `
     <section class="card panel" data-live-view="play" data-live-preserve>
@@ -4679,6 +4868,11 @@ function renderPlay(live = false) {
     </section>
 
     <div data-captain-pairings>${teamPairingsPanelMarkup(teamPairings)}</div>
+
+    ${changes.length ? `<section class="card panel">
+      <div class="panel-header"><h2>${t("games.change.title")}</h2></div>
+      <div class="list">${changes.map(gameCard).join("")}</div>
+    </section>` : ""}
 
     <section class="grid-2">
       <div class="card panel">
@@ -4773,7 +4967,8 @@ function challengeCard(challenge) {
     <div class="row-card ${focused ? "notification-target-highlight" : ""}" data-challenge-card="${challenge.id}" tabindex="-1">
       <div class="row-main">
         <div class="row-title">${escapeHtml(direction)}</div>
-        <div class="row-meta">${escapeHtml(t("profile.matchmaking.ratingElo", { rating: other?.rating || "-" }))} &middot; ${fmtDate(challenge.createdAt)}</div>
+        <div class="row-meta">${escapeHtml(challengeFormat(challenge))}</div>
+        <div class="row-meta">${escapeHtml(t("profile.matchmaking.ratingElo", { rating: other?.ratings?.[challenge.venueMode] ?? other?.rating ?? "-" }))} &middot; ${fmtDate(challenge.createdAt)}</div>
       </div>
       <div class="row-actions">${actions}</div>
     </div>
@@ -4904,6 +5099,8 @@ function gameCard(game) {
     <div class="row-card">
       <div class="row-main">
         <div class="row-title">${title}</div>
+        ${game.sourceType === "challenge" ? `<div class="row-meta">${escapeHtml(challengeFormat(game))}</div>` : ""}
+        ${game.resultChange ? `<strong>${t(game.resultChange.requestedBy === state.me?.id ? "games.change.waiting" : "games.change.review")}</strong>` : ""}
         <div class="row-meta">${escapeHtml(meta)}</div>
       </div>
       <div class="row-actions game-row-actions">
@@ -5014,7 +5211,8 @@ function renderFeedback() {
       renderFeedback();
     });
   });
-  document.querySelector("[data-feedback-form]")?.addEventListener("submit", submitFeedback);
+  const form = document.querySelector("[data-feedback-form]");
+  if (form) wireFeedbackForm(form);
   adminUi().wireFeedbackAdminActions();
   wirePaginationControls();
 }
@@ -5029,6 +5227,13 @@ function feedbackFormMarkup() {
       <div class="field">
         <label>${t("feedback.form.descriptionLabel")}</label>
         <textarea name="description" maxlength="1200" rows="6" placeholder="${t("feedback.form.descriptionPlaceholder")}" required></textarea>
+      </div>
+      <div class="field">
+        <label for="feedback-images">${t("feedback.screenshots")}</label>
+        <input id="feedback-images" type="file" accept="image/png,image/jpeg,image/webp" multiple>
+        <span class="field-help">${t("feedback.attachHelp")}</span>
+        <div class="feedback-images" data-attachments aria-live="polite"></div>
+        <span class="message error" data-attachment-error role="alert" hidden></span>
       </div>
       <button class="primary-button" type="submit">${t("feedback.form.submit")}</button>
     </form>
@@ -5049,6 +5254,10 @@ function feedbackInboxMarkup() {
             <div class="row-meta">${escapeHtml(item.user?.name || t("feedback.inbox.deletedPlayer"))} &middot; ${fmtDate(item.createdAt)}</div>
             ${item.status === "resolved" ? `<div class="row-meta">${item.resolvedByUser?.name ? t("feedback.inbox.resolvedBy", { name: escapeHtml(item.resolvedByUser.name) }) : t("feedback.inbox.resolvedLabel")}${item.resolvedAt ? ` &middot; ${fmtDate(item.resolvedAt)}` : ""}</div>` : ""}
             <p class="feedback-description">${escapeHtml(item.description)}</p>
+            ${item.screenshotCount ? `<div class="feedback-images">${Array.from({length: item.screenshotCount}, (_, i) => {
+              const url = `/api/admin/feedback/${item.id}/screenshots/${i+1}`;
+              return `<a href="${url}" target="_blank" rel="noopener"><img src="${url}" loading="lazy" alt="${t("feedback.screenshot", {number:i+1})}"></a>`;
+            }).join("")}</div>` : ""}
           </div>
           <div class="row-actions">
             <span class="status ${item.status === "resolved" ? "completed" : "open"}">${item.status === "resolved" ? t("feedback.status.resolved") : t("feedback.status.open")}</span>
@@ -5061,7 +5270,74 @@ function feedbackInboxMarkup() {
   `;
 }
 
-async function submitFeedback(event) {
+async function compressFeedbackImage(file) {
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 20 * 1024 * 1024) throw new Error();
+  const source = await window.createImageBitmap(file);
+  try {
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d", {alpha:false});
+    for (const [size, quality] of [[1920, .88], [1600, .8], [1280, .72], [960, .65], [640, .55]]) {
+      const ratio = Math.min(1, size / Math.max(source.width, source.height));
+      canvas.width = Math.max(1, Math.round(source.width * ratio));
+      canvas.height = Math.max(1, Math.round(source.height * ratio));
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(source, 0, 0, canvas.width, canvas.height);
+      const jpeg = canvas.toDataURL("image/jpeg", quality);
+      if (jpeg.startsWith("data:image/jpeg;base64,") && jpeg.length <= 23 + 240 * 1024 * 4 / 3) return jpeg;
+    }
+    throw new Error();
+  } finally { source.close(); }
+}
+
+function wireFeedbackForm(form) {
+  const picker = form.querySelector("#feedback-images"), submit = form.querySelector('[type="submit"]');
+  const previews = form.querySelector("[data-attachments]"), error = form.querySelector("[data-attachment-error]");
+  const images = [];
+  function renderImages() {
+    previews.innerHTML = images.map((image, index) => `<button class="small-button" type="button"
+      aria-label="${t("feedback.removeImage", {number:index + 1})}"><img src="${image}" alt="">×</button>`).join("");
+    previews.querySelectorAll("button").forEach((button, index) => button.onclick = () => {
+      images.splice(index, 1);
+      error.hidden = true;
+      renderImages();
+    });
+  }
+  async function attach(files) {
+    if (!files.length || submit.disabled) return;
+    submit.disabled = picker.disabled = true;
+    error.hidden = true;
+    try {
+      for (const file of files) {
+        if (images.length === 3) {
+          error.textContent = t("feedback.imageLimit");
+          error.hidden = false;
+          break;
+        }
+        images.push(await compressFeedbackImage(file));
+        renderImages();
+      }
+    } catch {
+      error.textContent = t("feedback.imageError");
+      error.hidden = false;
+    } finally { submit.disabled = picker.disabled = false; }
+  }
+  picker.onchange = () => { const files = [...picker.files]; picker.value = ""; void attach(files); };
+  form.onpaste = event => {
+    const files = Array.from(event.clipboardData?.files || []).filter(file => file.type.startsWith("image/"));
+    if (files.length) { event.preventDefault(); void attach(files); }
+  };
+  form.onreset = () => { images.length = 0; error.hidden = true; renderImages(); };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    submit.disabled = picker.disabled = true;
+    try { await submitFeedback(event, images); }
+    finally { submit.disabled = picker.disabled = false; }
+  };
+}
+
+async function submitFeedback(event, screenshots) {
   event.preventDefault();
   const formElement = event.currentTarget;
   const form = new FormData(formElement);
@@ -5071,6 +5347,7 @@ async function submitFeedback(event) {
       body: {
         screen: form.get("screen"),
         description: form.get("description"),
+        screenshots,
         expectedAccountId: state.me?.id
       }
     });
@@ -5554,6 +5831,7 @@ function profileSectionsMarkup(user, { activity, settings }) {
     { id: "activity", label: t("profile.tab.activity"), content: activity },
     { id: "statistics", label: t("profile.tab.statistics"), content: `<div data-profile-statistics="${Number(user.id)}"></div>` }
   ];
+  if (state.me) tabs.push({ id: "history", label: t("nav.games"), content: `<div data-profile-log="${Number(user.id)}"></div>` });
   if (canViewSettings) tabs.push({ id: "settings", label: t("profile.tab.settings"), content: settings });
   if (state.profileTabUserId !== user.id || !tabs.some(tab => tab.id === state.profileTab)) state.profileTab = "activity";
   state.profileTabUserId = user.id;
@@ -5580,6 +5858,8 @@ function wireProfileTabs() {
     }
     for (const panel of panels) panel.hidden = panel.dataset.profilePanel !== state.profileTab;
     renderProfileStatistics();
+    void renderProfileLog();
+    syncAppHash({ replace: true });
     rememberNavigationContext();
   };
   buttons.forEach((button, index) => {
@@ -5597,6 +5877,29 @@ function wireProfileTabs() {
     });
   });
   renderProfileStatistics();
+  void renderProfileLog();
+}
+
+async function renderProfileLog() {
+  const panel = document.querySelector("[data-profile-log]");
+  if (!panel || !state.me || state.profileTab !== "history" || panel.hasChildNodes()) return;
+  const playerId = Number(panel.dataset.profileLog);
+  const userId = state.me.id;
+  panel.textContent = t("common.loading");
+  try {
+    const ui = await gameLogAssets();
+    if (!panel.isConnected || state.me?.id !== userId) return;
+    if (state.profileLog?.playerId !== playerId || state.profileLog.userId !== userId) {
+      state.profileLog = { playerId, userId, view: ui.emptyView() };
+    }
+    const context = { userId, profileId: playerId === userId ? null : playerId, tab: "history",
+      view: state.profileLog.view, locale: i18n.getLocale(), remember: rememberNavigationContext, confirm: confirmAction };
+    const current = await ui.load(context);
+    if (current && panel.isConnected && state.me?.id === userId) ui.mount(panel, context);
+  } catch {
+    panel.innerHTML = `<p role="alert">${t("games.log.loadError")}</p><button type="button" class="small-button">${t("providers.retry")}</button>`;
+    panel.querySelector("button").onclick = () => { panel.replaceChildren(); void renderProfileLog(); };
+  }
 }
 
 // Each request is kept for a minute, so a rerender of the profile, a filter tried
@@ -5942,13 +6245,13 @@ function latestActiveMatchmakingItem(stats) {
     ...stats.pendingIncoming.map((challenge) => ({
       type: "challenge",
       title: t("profile.matchmaking.challengeFrom", { name: challenge.from?.name || t("tournaments.player.fallback") }),
-      meta: `${t("profile.matchmaking.ratingElo", { rating: challenge.from?.rating || "-" })} · ${fmtDate(challenge.createdAt)}`,
+      meta: `${challengeFormat(challenge)} · ${t("profile.matchmaking.ratingElo", { rating: challenge.from?.ratings?.[challenge.venueMode] ?? challenge.from?.rating ?? "-" })} · ${fmtDate(challenge.createdAt)}`,
       at: challenge.updatedAt || challenge.createdAt
     })),
     ...stats.pendingOutgoing.map((challenge) => ({
       type: "challenge",
       title: t("profile.matchmaking.youChallenged", { name: challenge.to?.name || t("tournaments.player.fallback") }),
-      meta: `${t("profile.matchmaking.ratingElo", { rating: challenge.to?.rating || "-" })} · ${fmtDate(challenge.createdAt)}`,
+      meta: `${challengeFormat(challenge)} · ${t("profile.matchmaking.ratingElo", { rating: challenge.to?.ratings?.[challenge.venueMode] ?? challenge.to?.rating ?? "-" })} · ${fmtDate(challenge.createdAt)}`,
       at: challenge.updatedAt || challenge.createdAt
     }))
   ];
@@ -5989,7 +6292,7 @@ function renderPlayerProfile() {
     ? ""
     : activeGame
       ? `<a href="/tournament#/games/game/${activeGame.id}" data-app-link class="primary-button game-challenge-button" data-profile-game="${activeGame.id}">${t("profile.playerProfile.openGame")}</a>`
-      : `${pendingChallenge ? "" : challengePackSelect()}<button class="primary-button game-challenge-button" data-profile-challenge="${user.id}" ${pendingChallenge ? "disabled" : ""}>${pendingChallenge ? t("profile.playerProfile.challengePending") : t("profile.playerProfile.challengeToPlay")}</button>`;
+      : `${pendingChallenge ? `<span class="row-meta">${escapeHtml(challengeFormat(pendingChallenge))}</span>` : challengeOptions()}<button class="primary-button game-challenge-button" data-profile-challenge="${user.id}" ${pendingChallenge ? "disabled" : ""}>${pendingChallenge ? t("profile.playerProfile.challengePending") : t("profile.playerProfile.challengeToPlay")}</button>`;
 
   content.innerHTML = `
     <section class="card panel profile-hero">
@@ -6051,7 +6354,7 @@ function renderPlayerProfile() {
     const button = event.currentTarget;
     button.disabled = true;
     try {
-      await sendChallengeToUser(Number(button.dataset.profileChallenge), button.previousElementSibling?.querySelector("select")?.value);
+      await sendChallengeToUser(Number(button.dataset.profileChallenge), button.parentElement);
       await loadPlayerProfile(user.id);
       renderShell();
       setPlayerProfileMessage(t("profile.playerProfile.challengeSent"));
@@ -6316,8 +6619,13 @@ async function openPlayerProfile(userId) {
   renderShell();
 }
 
-async function sendChallengeToUser(userId, approvedOpsId = DEFAULT_APPROVED_OPS) {
-  await api("/api/challenges", { method: "POST", body: { toUserId: Number(userId), approvedOpsId } });
+async function sendChallengeToUser(userId, options) {
+  await api("/api/challenges", { method: "POST", body: {
+    toUserId: Number(userId),
+    approvedOpsId: options.querySelector("[name=challengeApprovedOps]").value,
+    venueMode: options.querySelector("[name=challengeVenue]").value,
+    ratingPolicy: options.querySelector("[name=challengeRating]").value
+  } });
   await refresh();
 }
 
@@ -6384,15 +6692,17 @@ async function loadGamesSection() {
 
 let gameLogUiPromise;
 let gameLogError = "";
+function gameLogAssets() {
+  return gameLogUiPromise ??= loadTournamentAssets(
+    ["tournament-game-log.css", "tournament-game-log.js"], "tournaments-1.10.58",
+    "KTGameLog", t("games.log.loadError")
+  ).catch(error => { gameLogUiPromise = null; throw error; });
+}
 // Loaded before the render, like the tournament archive, so Back returns to the same place in the list.
 async function loadGameLog() {
   gameLogError = "";
   try {
-    gameLogUiPromise ??= loadTournamentAssets(
-      ["tournament-game-log.css", "tournament-game-log.js"], "tournaments-1.10.47",
-      "KTGameLog", t("games.log.loadError")
-    ).catch(error => { gameLogUiPromise = null; throw error; });
-    const ui = await gameLogUiPromise;
+    const ui = await gameLogAssets();
     if (state.me) await ui.load(gameLogContext(ui));
   } catch (error) { gameLogError = error.message; }
 }
@@ -6530,7 +6840,8 @@ async function openGameDetail(gameId) {
   if (state.publicTournamentDetail?.management && state.me && canManageTournamentUi(state.publicTournamentDetail.tournament) &&
       tournamentSlugFromLocation() === state.publicTournamentDetail.tournament.slug) state.administrationContext = true;
   let id = normalizedGameDetailId(gameId);
-  if (!getKnownGame(id) || state.administrationContext) {
+  const known = getKnownGame(id);
+  if (!known || state.administrationContext || (known.sourceType === "challenge" && known.playerIds?.includes(state.me?.id))) {
     const game = await loadGame(id);
     id = normalizedGameDetailId(game?.id || gameId);
   }
@@ -6576,6 +6887,13 @@ function renderGames(live = false) {
             <option value="">${t("games.filter.allTeams")}</option>
             ${killTeamOptions.map((team) => `<option value="${escapeHtml(team)}" ${state.gameFilters.team === team ? "selected" : ""}>${escapeHtml(team)}</option>`).join("")}
           </select></team-picker>
+        </div>
+        <div class="field compact-field">
+          <label for="games-rating">${t("tournaments.card.rating")}</label>
+          <select id="games-rating" data-games-rating-filter>
+            <option value="">${t("profile.statistics.allGames")}</option>
+            ${["ranked", "unranked"].map(key => `<option value="${key}" ${state.gameFilters.rating === key ? "selected" : ""}>${t("games.filter." + key)}</option>`).join("")}
+          </select>
         </div>
       </div>
       <div class="filter-summary" data-games-filter-summary aria-live="polite">${gamesFilterSummary()}</div>
@@ -6720,8 +7038,8 @@ function wireGameFilters() {
     event.preventDefault();
     chooseGamePlayerSuggestion(button);
   });
-  document.querySelector("[data-games-team-filter]")?.addEventListener("change", (event) => {
-    state.gameFilters.team = event.target.value;
+  for (const key of ["team", "rating"]) document.querySelector(`[data-games-${key}-filter]`)?.addEventListener("change", (event) => {
+    state.gameFilters[key] = event.target.value;
     state.gamesPage = 1;
     reloadGamesPage();
   });
@@ -7702,6 +8020,60 @@ function challengeTeamCard(item, wildcard = false, userId = null) {
   `;
 }
 
+function canChangeChallengeResult(game) {
+  return game.sourceType === "challenge" && game.status === "completed" && game.result &&
+    !game.result.historicalKey && game.players?.every(player => player.hasProfile !== false) &&
+    game.players.some(player => (player.userId ?? player.id) === state.me?.id);
+}
+
+function challengeChangePanel(game) {
+  const pending = game.resultChange;
+  const proposed = pending.result;
+  const mine = pending.requestedBy === state.me?.id;
+  const actor = game.players.find(player => player.id === pending.requestedBy);
+  const title = t(proposed ? "games.change.correctBy" : "games.change.annulBy", { name: actor?.name });
+  return `
+    <section class="killzone-panel">
+      <h3>${escapeHtml(title)}</h3>
+      ${proposed ? `
+        <div class="result-headline">${escapeHtml(resultHeadline(game, proposed))}</div>
+        ${killzoneReview(proposed, game)}
+        <div class="score-grid">${game.players.map(player => reviewScoreCard(player, proposed.scores[player.id])).join("")}</div>
+        ${proposed.tiebreakers?.enabled ? tieBreakerReview(game, proposed) : ""}
+      ` : `<p>${t("games.change.annulHint")}</p>`}
+      ${mine ? `<p class="muted">${t("games.change.waiting")}</p>` : ""}
+      <div class="review-actions">
+        ${mine ? `<button class="small-button" data-change-withdraw>${t("games.change.withdraw")}</button>` : `
+          <button class="${proposed ? "primary-button" : "danger-button"}" data-change-approve>${t(proposed ? "games.change.accept" : "games.change.confirmAnnul")}</button>
+          <button class="small-button" data-change-reject>${t("games.review.action.reject")}</button>`}
+      </div>
+    </section>`;
+}
+
+async function submitChallengeChange(game, action, result = {}) {
+  try {
+    await api(`/api/games/${game.id}/result-change`, { method: "POST",
+      body: { ...result, action, expectedResultRevision: game.resultRevision } });
+    await refresh();
+    if (action === "approve") {
+      await loadTop();
+      await loadGames();
+    }
+    await loadGame(game.id);
+    state.gameDetailMode = "";
+    syncAppHash({ replace: true });
+    renderGameDetail();
+  } catch (err) {
+    if (err.status === 409) {
+      await loadGame(game.id);
+      state.gameDetailMode = "";
+      syncAppHash({ replace: true });
+      renderGameDetail();
+    }
+    setMessage(err.message, true);
+  }
+}
+
 function renderGameDetail(live = false) {
   const content = document.querySelector("[data-content]");
   const game = getKnownGame(state.selectedGameId);
@@ -7717,7 +8089,8 @@ function renderGameDetail(live = false) {
   const isTeamTournamentGame = game.sourceType === "team_match_game";
   const tournament = game.tournament || {};
   const match = game.tournamentMatch || {};
-  const statusLabel = game.technicalDraw ? adminLabel("Техническая ничья", "Technical draw") :
+  const statusLabel = game.status === "cancelled" ? t("play.game.status.cancelled") :
+    game.technicalDraw ? adminLabel("Техническая ничья", "Technical draw") :
     game.status === "completed" ? t("play.game.status.completed") : game.status === "pending_confirmation" ? t("play.game.status.pending") : t("play.game.status.active");
   const submitter = game.players?.find((player) => ("userId" in player ? player.userId : player.id) === (game.pendingResult?.submittedBy ?? game.submittedBy));
   const isParticipant = game.players?.some((player) => Number("userId" in player ? player.userId : player.id) === state.me?.id);
@@ -7732,10 +8105,14 @@ function renderGameDetail(live = false) {
         ? `<button class="primary-button" data-game-review="${game.id}">${t("play.action.reviewResult")}</button>`
         : "";
   const archivedChallenge = game.sourceType === "challenge" && game.players?.some(player => player.hasProfile === false);
-  const adminAction = !historical && state.administrationContext && canManageGameUi(game)
+  const canChange = canChangeChallengeResult(game);
+  const changeActions = canChange && !game.resultChange && !state.administrationContext
+    ? `<button class="small-button" data-change-correct>${t("games.change.correct")}</button>
+       <button class="danger-button" data-change-annul>${t("games.change.annul")}</button>` : "";
+  const adminAction = !historical && game.status !== "cancelled" && state.administrationContext && canManageGameUi(game)
     // Keep the participant workflow (and opponent confirmation) for admins playing a game.
     ? `${playerAction || archivedChallenge || game.canEditResult === false ? "" : `<button class="primary-button" data-admin-edit-game="${game.id}">${result ? t("play.action.editResult") : t("play.action.enterResult")}</button>`}
-       ${state.me?.isAdmin && !game.technicalDraw && game.status === "completed" && (game.sourceType === "challenge" || tournament.ratingPolicy === "ranked" || game.elo) ? `<button class="small-button" data-admin-recalculate-rating="${game.id}">${t("games.detail.recalculateRating")}</button>` : ""}
+       ${state.me?.isAdmin && !game.technicalDraw && game.status === "completed" && (game.sourceType === "challenge" ? game.ratingPolicy !== "unranked" : tournament.ratingPolicy === "ranked" || game.elo) ? `<button class="small-button" data-admin-recalculate-rating="${game.id}">${t("games.detail.recalculateRating")}</button>` : ""}
        ${!isTournamentGame && game.status === "pending_confirmation" && game.pendingResult?.result ? `<button class="small-button" data-admin-confirm-game="${game.id}" data-result-revision="${game.resultRevision}">${t("games.detail.forceConfirm")}</button>` : ""}
        ${!isTournamentGame && !isTeamTournamentGame && ["open", "pending_confirmation"].includes(game.status) ? `<button class="danger-button" data-admin-delete-game="${game.id}">${t("games.detail.deleteGame")}</button>` : ""}`
     : "";
@@ -7749,6 +8126,7 @@ function renderGameDetail(live = false) {
         <div>
           <p class="game-detail-eyebrow">${detailTitle}</p>
           <h2>${gamePlayerLinks(game)}</h2>
+          ${game.sourceType === "challenge" ? `<p class="muted">${escapeHtml(challengeFormat(game))}</p>` : ""}
           ${playedAt ? `<p class="muted game-detail-date"><time datetime="${escapeHtml(playedAt)}">${fmtDate(playedAt)}</time></p>` : ""}
         </div>
         <span class="status ${game.status === "completed" ? "completed" : game.status === "pending_confirmation" ? "pending" : "open"}">${statusLabel}</span>
@@ -7760,8 +8138,9 @@ function renderGameDetail(live = false) {
           ${gameTeamMatchId(game) ? `<a href="/tournament#/team-matches/${gameTeamMatchId(game)}" data-app-link class="small-button" data-detail-team-match="${gameTeamMatchId(game)}">${t("games.detail.teamMatch")}</a>` : ""}
           ${tournamentAction}
         </div>
-        ${playerAction || adminAction ? `<div class="row-actions game-detail-actions">
+        ${playerAction || adminAction || changeActions ? `<div class="row-actions game-detail-actions">
           ${playerAction}
+          ${changeActions}
           ${adminAction}
         </div>` : ""}
       </div>
@@ -7778,6 +8157,7 @@ function renderGameDetail(live = false) {
       ` : ""}
       ${!result && game.teamTournamentGame?.mission ? killzoneReview({ killzone: game.teamTournamentGame.mission }, game) : ""}
       ${teamTableImageMarkup(game.teamTournamentGame?.mission)}
+      ${canChange && game.resultChange ? `<h3>${t("games.change.current")}</h3>` : ""}
       ${result ? `
         <div class="result-headline">${escapeHtml(resultHeadline(game, result))}</div>
         ${submitter ? `<p class="muted">${t("games.detail.submittedBy", { name: escapeHtml(submitter.name) })}${game.submittedAt ? ` &middot; ${fmtDate(game.submittedAt)}` : ""}</p>` : ""}
@@ -7789,13 +8169,23 @@ function renderGameDetail(live = false) {
         ${result.tiebreakers?.enabled ? tieBreakerReview(game, result) : ""}
         ${game.elo ? eloReview(game) : ""}
       ` : `
-        <div class="empty">${t("games.detail.noResult")}</div>
+        <div class="empty">${t(game.status === "cancelled" ? "games.change.cancelled" : "games.detail.noResult")}</div>
       `}
+      ${canChange && game.resultChange ? challengeChangePanel(game) : ""}
       <div class="message" data-message></div>
     </section>
   `, live);
 
   onLive(document.querySelector("[data-back-games]"), "click", () => navigateBack(gameBackFallback(game), { tournamentTab: "matches" }));
+  onLive(document.querySelector("[data-change-correct]"), "click", () => renderResultForm(game.id));
+  onLive(document.querySelector("[data-change-annul]"), "click", async () => {
+    if (await confirmAction({ message: t("games.change.annulPrompt"), confirmLabel: t("games.change.send") })) {
+      await submitChallengeChange(game, "annul");
+    }
+  });
+  for (const action of ["approve", "reject", "withdraw"]) {
+    onLive(document.querySelector(`[data-change-${action}]`), "click", () => submitChallengeChange(game, action));
+  }
   onLive(document.querySelector("[data-detail-team-match]"), "click", () => openTeamPairing(gameTeamMatchId(game)));
   onLive(document.querySelector("[data-admin-edit-game]"), "click", () => {
     renderResultForm(game.id, { adminEdit: true });
@@ -7934,8 +8324,8 @@ function renderSearchResults(box) {
         <div class="row-title">${escapeHtml(user.name)}</div>
         <div class="row-meta">${escapeHtml(searchResultMeta(user))}</div>
       </div>
-      <div class="row-actions">
-        ${challengePackSelect()}
+      <div class="game-challenge-actions">
+        ${challengeOptions()}
         <button class="primary-button" data-challenge-user="${user.id}">${t("play.search.challengeAction")}</button>
       </div>
     </div>
@@ -7944,7 +8334,7 @@ function renderSearchResults(box) {
   document.querySelectorAll("[data-challenge-user]").forEach((button) => {
     button.addEventListener("click", async () => {
       try {
-        await sendChallengeToUser(Number(button.dataset.challengeUser), button.previousElementSibling?.querySelector("select")?.value);
+        await sendChallengeToUser(Number(button.dataset.challengeUser), button.parentElement);
         renderShell();
       } catch (err) {
         box.innerHTML = `<div class="empty">${escapeHtml(err.message)}</div>`;
@@ -8052,7 +8442,8 @@ function renderResultForm(gameId, options = {}) {
   state.view = "gameDetail";
   state.selectedGameId = game.id;
   state.gameDetailMode = adminEdit ? "edit" : "result";
-  if (!adminEdit && (["completed", "cancelled"].includes(game.status) || (game.sourceType === "team_match_game" && !teamGameResultPermissions(game).canSubmit))) {
+  const correction = !adminEdit && canChangeChallengeResult(game) && !game.resultChange;
+  if (!adminEdit && !correction && (["completed", "cancelled"].includes(game.status) || (game.sourceType === "team_match_game" && !teamGameResultPermissions(game).canSubmit))) {
     state.gameDetailMode = "";
     syncAppHash({ replace: true });
     renderGameDetail();
@@ -8060,22 +8451,23 @@ function renderResultForm(gameId, options = {}) {
   }
   syncAppHash();
   const content = document.querySelector("[data-content]");
-  const existingResult = adminEdit
+  const existingResult = adminEdit || correction
     ? game.result || game.pendingResult?.result || null
     : game.pendingResult?.submittedBy === state.me?.id ? game.pendingResult.result : null;
   const pack = opsForGame(game);
   const manualTournamentResult = adminEdit && ["tournament_match", "team_match_game"].includes(game.sourceType);
   const technicalWin = manualTournamentResult || canRecordTechnicalWin(game);
   const missionLocked = Boolean(game.teamTournamentGame?.missionLocked);
-  const allowTiebreakers = game.sourceType !== "team_match_game";
+  const allowTiebreakers = game.sourceType !== "team_match_game" || game.tournament?.requireMatchTiebreakers;
   const missionDefaults = missionLocked ? game.teamTournamentGame.mission : existingResult?.killzone || game.teamTournamentGame?.mission || {};
   const canExitFromForm = !["tournament_match", "team_match_game"].includes(game.sourceType) && !adminEdit && (game.status === "open" || (game.status === "pending_confirmation" && game.pendingResult?.submittedBy === state.me?.id));
   content.innerHTML = `
     <section class="card panel">
       <div class="panel-header">
         <div>
-          <h2>${adminEdit ? t("games.result.editTitle") : t("games.result.title")}</h2>
-          <p class="muted">${gameResultFormHint(game, adminEdit)}</p>
+          <h2>${adminEdit || correction ? t("games.result.editTitle") : t("games.result.title")}</h2>
+          ${game.sourceType === "challenge" ? `<p>${escapeHtml(challengeFormat(game))}</p>` : ""}
+          <p class="muted">${correction ? t("games.change.hint") : gameResultFormHint(game, adminEdit)}</p>
         </div>
         <div class="row-actions">
           ${canExitFromForm ? `<button class="danger-button" type="button" data-exit-game="${game.id}">${game.status === "pending_confirmation" ? t("play.action.deletePending") : t("play.action.exitGame")}</button>` : ""}
@@ -8150,7 +8542,7 @@ function renderResultForm(gameId, options = {}) {
           <div class="tiebreaker-live" data-result-preview></div>
         </section>
         ${debugRandomResultButtonMarkup()}
-        <button class="primary-button" type="submit">${adminEdit ? t("games.result.saveAction") : t("games.result.submitAction")}</button>
+        <button class="primary-button" type="submit">${correction ? t("games.change.send") : adminEdit ? t("games.result.saveAction") : t("games.result.submitAction")}</button>
       </form>
       <div class="message" data-message></div>
     </section>
@@ -8162,7 +8554,7 @@ function renderResultForm(gameId, options = {}) {
   });
   const refreshResultPreview = () => {
     updateTotals();
-    updateTiebreakerMenu();
+    updateTiebreakerMenu(game);
     updateResultPreview(game);
   };
   document.querySelectorAll("[data-score-input], [data-primary-input], [data-tiebreaker-input]").forEach((input) => {
@@ -8179,6 +8571,7 @@ function renderResultForm(gameId, options = {}) {
     refreshResultPreview();
   });
   const saveResult = async (result, asManager = adminEdit) => {
+    if (correction) return submitChallengeChange(game, "correct", result);
     try {
       const path = asManager ? `/api/admin/games/${game.id}/result` : `/api/games/${game.id}/result`;
       const submitted = await api(path, { method: "POST", body: {
@@ -8234,6 +8627,7 @@ function renderResultReview(gameId) {
       <div class="panel-header">
         <div>
           <h2>${t("games.review.title")}</h2>
+          ${game.sourceType === "challenge" ? `<p>${escapeHtml(challengeFormat(game))}</p>` : ""}
           <p class="muted">${t("games.review.submittedBy", { name: escapeHtml(submitter?.name || pending.submittedByName || t("games.review.opponentFallback")) })}</p>
         </div>
         <button class="ghost-button" data-back>${t("games.result.back")}</button>
@@ -8466,7 +8860,7 @@ function renderTournamentResultForm(data, match, options = {}) {
   });
   const refreshResultPreview = () => {
     updateTotals();
-    updateTiebreakerMenu();
+    updateTiebreakerMenu(game);
     updateResultPreview(game);
   };
   document.querySelectorAll("[data-score-input], [data-primary-input], [data-tiebreaker-input]").forEach((input) => {
@@ -9200,10 +9594,20 @@ function optionsHtml(options, selected) {
   `).join("");
 }
 
-function updateTiebreakerMenu() {
+function updateTiebreakerMenu(game) {
   const checkbox = document.querySelector("[data-tiebreaker-enabled]");
   const menu = document.querySelector("[data-tiebreaker-menu]");
   if (!checkbox || !menu) return;
+  if (game.tournament?.requireMatchTiebreakers || game.tournament?.format === "single_elimination") {
+    const [a, b] = game.players.map(player => scoreFromForm(player.id));
+    checkbox.disabled = true;
+    checkbox.checked = Boolean(a.primary && b.primary && a.total === b.total);
+    checkbox.closest("label").hidden = !checkbox.checked;
+    const needApl = checkbox.checked && KTMatchRules.needsApl(a, b);
+    menu.querySelector(".tiebreaker-grid").hidden = !needApl;
+    const [left, right] = [...menu.querySelectorAll('input[name^="apl-"]')].map(input => Number(input.value));
+    menu.querySelector('[name="rollOffWinnerId"]').closest(".field").hidden = !needApl || left !== right;
+  }
   menu.hidden = !checkbox.checked;
 }
 
@@ -9838,14 +10242,18 @@ function tournamentParticipantHasMatch(data, participantId) {
   );
 }
 
+function participantResultPending(data, participantId) {
+  return (data.rounds || []).some(round => (round.matches || []).some(match =>
+    [match.participantAId, match.participantBId].includes(participantId) && match.status === "pending_confirmation"));
+}
+
 function canRemoveTournamentParticipant(data, participant) {
   const tournament = data.tournament || {};
   if (!participant || ["withdrawn", "removed"].includes(participant.status)) return false;
   if (["completed", "cancelled"].includes(tournament.status)) return false;
   if (tournament.status !== "in_progress") return true;
   if (tournament.format === "swiss" && tournament.participantMode !== "team") {
-    return !(data.rounds || []).some(round => (round.matches || []).some(match =>
-      [match.participantAId, match.participantBId].includes(participant.id) && match.status === "pending_confirmation"));
+    return !participantResultPending(data, participant.id);
   }
   return participant.status === "pending_placement" && !tournamentParticipantHasMatch(data, participant.id);
 }
@@ -11069,7 +11477,7 @@ async function fetchLiveRefresh(target) {
 
 document.addEventListener("input", event => {
   const form = event.target.closest?.("form, .tournament-participant-admin");
-  if (event.target.matches?.("[data-registration-paid]")) return;
+  if (event.target.matches?.("[data-registration-paid], [data-check-in-entry]")) return;
   if (form && (state.view === "tournaments" || tournamentSlugFromLocation())) form.dataset.liveDirty = "1";
 }, true);
 
@@ -11268,6 +11676,7 @@ async function refreshTournamentParticipantView(tournament) {
 }
 
 function wireTournamentInfoControls(data, options = {}) {
+  if (data?.tournament?.checkInEnabled) wireTournamentCheckIns(document, data);
   const pairingsButton = document.querySelector("[data-round-pairings-text]");
   onLive(pairingsButton, "click", async () => {
     const text = roundPairingsText(tournamentPreviewRound(data.rounds));
@@ -11294,9 +11703,9 @@ function wireTournamentInfoControls(data, options = {}) {
   if (document.querySelector("[data-admin-tournament-table-add]")) {
     adminUi().wireTournamentTableAdminControls();
   }
-  if (document.querySelector("[data-admin-tournament-add-participant]")) {
+  if (document.querySelector("[data-participant-list]")) {
     wireComboFields();
-    adminUi().wireTournamentParticipantAdminControls();
+    adminUi().wireTournamentParticipantAdminControls(data);
   }
   // Bind every row's profile links before restoring filters that hide some rows.
   wireTournamentDataTables(data);
@@ -11309,7 +11718,8 @@ function wireTournamentTabButtons(root, data, options) {
       state.tournamentInfoTab = tab;
       if (options.publicRoute && tab === "my-registration") {
         pushAppLocation(tournamentPublicPath(data.tournament.slug) + "#my-registration", { replace: true });
-      } else if (options.publicRoute && (window.location.hash === "#my-registration" || (window.location.hash === "#settings" && tab !== "settings"))) {
+      } else if (options.publicRoute && (window.location.hash === "#my-registration" || (window.location.hash === "#matches" && tab !== "matches") ||
+        (window.location.hash === "#settings" && tab !== "settings"))) {
         pushAppLocation(tournamentPublicPath(data.tournament.slug), { replace: true });
       }
       const origin = navigationUrl();
@@ -11358,7 +11768,7 @@ function wireTournamentDataTables(data) {
 
   const individualTable = document.querySelector(".individual-standings-table");
   if (individualTable) {
-    const participants = new Map((data.participants || []).map(person => [person.id, person]));
+    const participants = TGTVTournamentResults.standingsParticipants(data);
     const metadata = displayedStandings(data).map(row => ({ factions: factionsFor(participants.get(row.participantId)) }));
     enhance(".individual-standings-table", "individualStandings", {
       types: { 1: "text", 2: "text", 4: "record" }, ascendingColumns: [0], defaultSort: { column: 0, direction: "asc" },
@@ -11504,13 +11914,23 @@ function renderRoundSetupModal(preview) {
           </div>
           <button class="ghost-button" type="button" data-round-setup-close>${t("common.cancel")}</button>
         </div>
-        <form class="round-setup-form" data-round-setup-form>
+        <form class="round-setup-form${preview.activePairings ? " active-pairings" : ""}" data-round-setup-form>
           ${tournament.venueMode === "tts" && !preview.tableOnly ? roundDeadlineField(round) : ""}
+          ${preview.activePairings ? roundMissionFields(tournament, round, true) : ""}
           ${!preview.tableOnly ? `<div class="round-setup-tools">
             ${preview.prepared ? '<strong data-round-setup-summary aria-live="polite"></strong>' : ""}
             <button class="small-button" type="button" data-round-setup-shuffle>${t("admin.roundSetup.shuffle")}</button>
           </div>` : ""}
-          ${preview.activePairings ? `<div class="field-help" data-round-setup-unassigned></div>${preview.lockedMatches.length ? `<section class="admin-subpanel"><h3>${t("admin.round.lockedPairings")}</h3><div class="list">${preview.lockedMatches.map(match => `<div class="row-card compact-row-card"><div class="row-main"><div class="row-title">${escapeHtml(match.participantA?.displayName || "—")} vs ${match.isBye ? t("tournaments.match.byeUpper") : escapeHtml(match.participantB?.displayName || "—")}</div><div class="row-meta">${escapeHtml(tournamentMatchStatusLabel(match.status))}</div></div></div>`).join("")}</div></section>` : ""}` : ""}
+          ${preview.activePairings ? `<div class="field-help" data-round-setup-unassigned></div>${preview.lockedMatches.length ? `<section class="admin-subpanel"><h3>${t("admin.round.lockedPairings")}</h3><div class="list">${preview.lockedMatches.map(match => {
+            const side = player => {
+              const name = escapeHtml(player?.displayName || "—");
+              return match.doubleForfeit || player?.status === "removed" ? `<s>${name}</s>` : name;
+            };
+            const label = match.doubleForfeit ? t("tournaments.match.doubleForfeit") : tournamentMatchStatusLabel(match.status);
+            return `<div class="row-card compact-row-card"><div class="row-main">
+              <div class="row-title">${side(match.participantA)} vs ${match.isBye ? t("tournaments.match.byeUpper") : side(match.participantB)}</div>
+              <div class="row-meta">${escapeHtml(label)}</div></div></div>`;
+          }).join("")}</div></section>` : ""}` : ""}
           <div class="round-setup-list" data-round-setup-list>
             ${(preview.tableOnly ? [] : round.matches || []).map((match, index) =>
               match.isBye ? `<input type="hidden" data-round-bye-index="${index}" value="${match.participantAId || ""}">`
@@ -11519,10 +11939,12 @@ function renderRoundSetupModal(preview) {
           </div>
           ${tournament.format === "swiss" && !preview.teamRound && !preview.tableOnly ? `<div><button class="small-button" type="button" data-round-setup-add-empty>${t("admin.roundSetup.addEmpty")}</button></div>` : ""}
           ${preview.activePairings ? "" : preview.tableOnly ? teamTableSetupFields(tables, tournament.venueMode, preview.lines === false && tournament.venueMode === "tts" && tournament.pairingType !== "sword_shield_classic") : preview.teamRound ? teamRoundMissionFields(tables, round, preview.reuseLines, tournament) : roundMissionFields(tournament, round)}
-          <div class="row-actions">
-            <button class="primary-button" type="submit">${t(preview.activePairings || preview.tableOnly ? "common.save" : preview.prepared ? "admin.roundSetup.prepareSubmit" : preview.restoredDraft ? "admin.roundSetup.regenerateSubmit" : "admin.roundSetup.submit")}</button>
+          <div class="round-setup-footer">
+            <div class="row-actions">
+              <button class="primary-button" type="submit">${t(preview.activePairings || preview.tableOnly ? "common.save" : preview.prepared ? "admin.roundSetup.prepareSubmit" : preview.restoredDraft ? "admin.roundSetup.regenerateSubmit" : "admin.roundSetup.submit")}</button>
+            </div>
+            <div class="message" data-round-setup-message role="status"></div>
           </div>
-          <div class="message" data-round-setup-message role="status"></div>
         </form>
       </section>
     </div>
@@ -11697,19 +12119,20 @@ function teamRoundSetupRosterSelect(name, selectedId = "") {
   return `<div class="field"><label>${name === "rosterAId" ? t("teams.tournament.rosterA") : t("teams.tournament.rosterB")}</label><team-picker><select name="${name}" ${allowBye ? "" : "required"}><option value="" ${!selectedId ? "selected" : ""}>${t(allowBye ? "teams.pairing.bye" : "games.result.notSelected")}</option>${rosters.map((roster) => `<option value="${roster.id}" ${Number(selectedId) === roster.id ? "selected" : ""}>${escapeHtml(roster.name)}</option>`).join("")}</select></team-picker></div>`;
 }
 
-function roundMissionFields(tournament, round) {
+function roundMissionFields(tournament, round, activePairings = false) {
   const mission = round.mission || {};
-  const killzoneField = tournament.venueMode === "tts" ? `
+  const useTables = tournament.venueMode === "irl";
+  const killzoneField = activePairings || tournament.venueMode === "tts" ? `
     <div class="field">
-      <label>${t("games.result.killzoneLabel")}</label>
-      <select name="roundKillzone">
-        <option value="">${t("games.result.notSelected")}</option>
+      <label for="round-killzone">${t("games.result.killzoneLabel")}</label>
+      <select id="round-killzone" name="roundKillzone">
+        <option value="">${t(useTables ? "admin.round.tableMaps" : "games.result.notSelected")}</option>
         ${killzoneOptionsHtml(mission.killzone)}
       </select>
     </div>
     <div class="field">
-      <label>${t("games.result.layoutLabel")}</label>
-      <select name="roundLayout">
+      <label for="round-layout">${t("games.result.layoutLabel")}</label>
+      <select id="round-layout" name="roundLayout" ${useTables && !mission.killzone ? "disabled" : ""}>
         <option value="">${t("games.result.notSelected")}</option>
         ${mapLayoutNumbers(mission.killzone).map(layout => `<option value="${layout}" ${Number(mission.layout) === layout ? "selected" : ""}>${layout}</option>`).join("")}
       </select>
@@ -11717,15 +12140,17 @@ function roundMissionFields(tournament, round) {
   ` : "";
   return `
     <section class="admin-subpanel">
-      <div class="grid-2">
-        ${killzoneField}
+      ${activePairings ? `<span class="field-help">${t("admin.round.missionHint")}</span>` : ""}
+      <div class="${activePairings ? "killzone-grid" : "grid-2"}">
+        ${activePairings ? "" : killzoneField}
         <div class="field">
-          <label>${t("op.crit")}</label>
-          <select name="roundCritOp">
+          <label for="round-crit-op">${t("op.crit")}</label>
+          <select id="round-crit-op" name="roundCritOp">
             <option value="">${t("games.result.notSelected")}</option>
             ${optionsHtml(opsForGame(tournament).critOpOptions, mission.critOp || "")}
           </select>
         </div>
+        ${activePairings ? killzoneField : ""}
       </div>
     </section>
   `;
@@ -11879,6 +12304,19 @@ function wireRoundSetupModal(tournament, tables, preview = {}) {
     help.textContent = unassigned.length ? t("admin.round.unassigned", { names: unassigned.map(p => p.displayName).join(", ") }) : t("admin.round.allAssigned");
   };
   wireTeamTableImages(document.querySelector("[data-round-setup-form]"));
+  function syncTableMaps() {
+    if (!preview.activePairings || tournament.venueMode !== "irl") return;
+    const { roundKillzone, roundLayout } = form.elements;
+    roundLayout.disabled = !roundKillzone.value;
+    if (roundLayout.disabled) roundLayout.value = "";
+    form.classList.toggle("has-round-map", Boolean(roundKillzone.value));
+    const tableNames = new Map(tables.map(table => [String(table.id), t("tournaments.match.table", { number: table.tableNumber })]));
+    for (const option of form.querySelectorAll('select[name="tableId"] option[data-killzone]')) {
+      option.label = roundKillzone.value ? tableNames.get(option.value) : option.text;
+    }
+  }
+  form.querySelector('[name="roundKillzone"]')?.addEventListener("change", syncTableMaps);
+  syncTableMaps();
   document.querySelector("[data-team-lines-edit]")?.addEventListener("click", () => {
     const editor = document.querySelector("[data-team-lines-editor]");
     if (!editor) return;
@@ -11912,6 +12350,7 @@ function wireRoundSetupModal(tournament, tables, preview = {}) {
       "beforeend",
       roundSetupMatchRow({}, tournament, tables, preview.participants, tournament.format === "swiss")
     );
+    syncTableMaps();
     updatePlayers();
   });
   document.querySelector("[data-round-setup-list]")?.addEventListener("click", (event) => {
@@ -11960,16 +12399,9 @@ function wireRoundSetupModal(tournament, tables, preview = {}) {
           ? `/api/admin/tournaments/${tournament.id}/rounds/${preview.round.id}/tables`
           : `/api/admin/tournaments/${tournament.id}/rounds/next`, {
           method: preview.activePairings || preview.tableOnly ? "PATCH" : "POST",
-          body: preview.activePairings
-            ? { expectedRevision: preview.revision, removedMatchIds: [...removedMatchIds], ...roundDeadlinePayload(event.currentTarget), matchups: [...event.currentTarget.querySelectorAll(".round-setup-match-row")].map(row => ({
-                matchId: row.dataset.roundMatchId || null,
-                participantAId: row.querySelector('[name="participantAId"]').value || null,
-                participantBId: row.querySelector('[name="participantBId"]').value || null,
-                tableId: row.querySelector('[name="tableId"]')?.value || null
-              })) }
-            : preview.tableOnly
+          body: preview.tableOnly
             ? { tables: teamTableSetupPayload(event.currentTarget), expectedUpdatedAt: preview.round.updatedAt }
-            : roundSetupPayload(event.currentTarget, tournament)
+            : roundSetupPayload(event.currentTarget, tournament, preview, removedMatchIds)
         });
         if (result === null) return;
       } finally { submit.disabled = false; }
@@ -12054,9 +12486,10 @@ function roundDeadlinePayload(form) {
   return form.elements.roundEndsAt ? { endsAt: datetimeLocalToIso(form.elements.roundEndsAt.value) || null } : {};
 }
 
-function roundSetupPayload(form, tournament) {
+function roundSetupPayload(form, tournament, preview = {}, removedMatchIds = []) {
   const rows = Array.from(form.querySelectorAll(".round-setup-match-row"));
-  const deadline = roundDeadlinePayload(form);
+  const endsAt = form.elements.roundEndsAt;
+  const deadline = preview.activePairings && endsAt && endsAt.value === endsAt.defaultValue ? {} : roundDeadlinePayload(form);
   if (tournament.participantMode === "team") {
     return {
       ...deadline,
@@ -12069,21 +12502,37 @@ function roundSetupPayload(form, tournament) {
       }))
     };
   }
-  const matchups = rows.map((row) => ({
-    participantAId: row.querySelector('[name="participantAId"]')?.value || "",
-    participantBId: row.querySelector('[name="participantBId"]')?.value || "",
-    tableId: tournament.venueMode === "irl" ? row.querySelector('[name="tableId"]')?.value || row.dataset.resolvedTableId || "" : ""
-  }));
+  const matchups = rows.map(row => {
+    const table = row.querySelector('[name="tableId"]')?.value || (preview.activePairings ? "" : row.dataset.resolvedTableId);
+    return {
+      ...(preview.activePairings ? { matchId: row.dataset.roundMatchId || null } : {}),
+      participantAId: row.querySelector('[name="participantAId"]')?.value || "",
+      participantBId: row.querySelector('[name="participantBId"]')?.value || "",
+      tableId: tournament.venueMode === "irl" ? table || "" : ""
+    };
+  });
+  const mission = {
+    killzone: form.elements.roundKillzone?.value || "",
+    ...(form.elements.roundLayout ? { layout: form.elements.roundLayout.value || "" } : {}),
+    critOp: form.elements.roundCritOp?.value || ""
+  };
+  if (preview.activePairings) {
+    const previous = preview.round.mission || {};
+    const changes = {};
+    if (mission.critOp !== (previous.critOp || "")) changes.critOp = mission.critOp;
+    if (mission.killzone !== TGTVMapCatalog.editionName(previous.killzone || "") || mission.layout !== String(previous.layout || "")) {
+      changes.killzone = mission.killzone;
+      changes.layout = mission.layout;
+    }
+    return { ...deadline, expectedRevision: preview.revision, removedMatchIds: [...removedMatchIds],
+      ...(Object.keys(changes).length ? { mission: changes } : {}), matchups };
+  }
   const byes = [...form.querySelectorAll("[data-round-bye-index]")];
   for (const bye of byes) matchups.splice(Number(bye.dataset.roundByeIndex), 0, {});
   return {
     ...deadline,
     ...(byes.length ? { byeParticipantId: Number(byes[0].value) } : {}),
-    mission: {
-      killzone: tournament.venueMode === "tts" ? form.elements.roundKillzone?.value || "" : "",
-      ...(tournament.venueMode === "tts" && form.elements.roundLayout ? { layout: form.elements.roundLayout.value || "" } : {}),
-      critOp: form.elements.roundCritOp?.value || ""
-    },
+    mission,
     matchups
   };
 }
@@ -12244,6 +12693,11 @@ function updateTournamentParticipantModeFields(form) {
   form.querySelectorAll("[data-individual-mode-field]").forEach((field) => {
     field.hidden = isTeam;
   });
+  const tbd = form.elements.tbdEnabled;
+  if (tbd) {
+    form.querySelector("[data-faction-deadline]").hidden = !tbd.checked;
+    form.elements.factionDeadline.disabled = isTeam || tbd.disabled || !tbd.checked;
+  }
   const type = form.elements.pairingType;
   const doubles = isTeam && type?.value === "doubles";
   const wtcDoubles = isTeam && type?.value === "wtc_doubles";

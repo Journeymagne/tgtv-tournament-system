@@ -3,11 +3,26 @@
 // view it should restore and calls load() before mount(), like the archive.
 window.KTGameLog = (() => {
   "use strict";
-  const PAGE = 30, FILTERS = ["team", "season", "venue", "source"], OPS = ["crit", "tac", "kill"];
+  const PAGE = 30, FILTERS = ["team", "season", "venue", "source", "rating"], OPS = ["crit", "tac", "kill"];
   const OP_NAMES = { crit: "Crit Op", tac: "Tac Op", kill: "Kill Op" };
   const LETTERS = { wins: "W", draws: "D", losses: "L" };
   const copy = {
     heading: ["История игр", "Game history"],
+    analyticsHeading: ["Аналитика игр", "Game analytics"],
+    profileIntro: ["Турниры, челленджи и игры, которые игрок добавил вручную.", "Tournaments, challenges and games the player added by hand."],
+    profileEmpty: ["У игрока пока нет игр.", "This player has no games yet."],
+    profileSearch: ["Соперник, команда, турнир", "Opponent, team, tournament"],
+    rating: ["Рейтинг", "Rating"], ranked: ["Рейтинговые", "Ranked"], rankedGame: ["Рейтинговая", "Ranked"], unranked: ["Без рейтинга", "Unranked"],
+    filterGames: ["Фильтры игр", "Filter games"], year: ["Год", "Year"],
+    highlights: ["Главное", "Highlights"], results: ["Результаты", "Match results"],
+    favoriteTeam: ["Любимый киллтим", "Favorite team"], firstGame: ["Первая игра с датой", "First game recorded"],
+    topMap: ["Любимая карта", "Most played map"], topVenue: ["Чаще играли", "Most popular venue"],
+    wins: ["Победы", "Wins"], draws: ["Ничьи", "Draws"], losses: ["Поражения", "Losses"],
+    detailed: ["С разбивкой очков · {counted} из {total}", "Point breakdown · {counted} of {total} games"],
+    weighted: ["Взвешенное среднее · от 3 игр", "Weighted averages · 3+ games"],
+    opDetails: ["Все очки за операции", "All operation scores"],
+    bestCrit: ["Лучший Crit Op", "Best Crit Op"], bestTac: ["Лучший Tac Op", "Best Tac Op"], bestPrimary: ["Лучший Primary", "Best Primary"],
+    played: ["Игр · {count}", "Games · {count}"],
     intro: ["Турнирные игры и челленджи попадают сюда сами. Остальные добавьте вручную.", "Tournament games and challenges appear here on their own. Add the rest by hand."],
     add: ["Добавить игру", "Add a game"], retry: ["Повторить", "Try again"], loading: ["Загружаем игры…", "Loading games…"],
     filters: ["Фильтры", "Filters"], team: ["Киллтим", "Kill team"], season: ["Сезон", "Season"], venue: ["Площадка", "Venue"], source: ["Источник", "Source"],
@@ -21,21 +36,21 @@ window.KTGameLog = (() => {
     rejectRated: ["Она исчезнет и у соперника, рейтинг обоих вернётся к прежнему. Со стола её можно отправить снова.", "It also disappears for your opponent, and both ratings return to what they were. It can be sent from the table again."],
     history: ["История", "History"], analytics: ["Аналитика", "Analytics"], search: ["Поиск", "Search"], searchPlaceholder: ["Соперник, команда, турнир, заметка", "Opponent, team, tournament, note"], sort: ["Порядок", "Order"],
     newest: ["Сначала новые", "Newest first"], oldest: ["Сначала старые", "Oldest first"], margin: ["Крупные победы", "Biggest wins"], defeat: ["Крупные поражения", "Biggest losses"],
-    games: ["Игры", "Games"], record: ["W-D-L", "W-D-L"], winRate: ["Винрейт", "Win rate"], averageScore: ["Средний счёт", "Average score"], bestStreak: ["Лучшая серия побед", "Best win streak"], recent: ["Последние 5 игр", "Last 5 games"], recentNote: ["самая новая справа", "newest on the right"],
+    games: ["Игры", "Games"], winRate: ["Винрейт", "Win rate"], averageScore: ["Средний счёт", "Average score"], bestStreak: ["Лучшая серия побед", "Best win streak"], recent: ["Последние 5 игр", "Last 5 games"],
     result: ["Итог", "Result"], score: ["Счёт", "Score"], teams: ["Команды", "Teams"], opponent: ["Соперник", "Opponent"], map: ["Карта и Crit Op", "Map and Crit Op"], date: ["Дата", "Date"],
     fromRegistration: ["Команда взята из заявки на турнир.", "The kill team comes from the tournament registration."], unknownTeam: ["Команда не записана", "Team not recorded"], unknownPlayer: ["Без имени", "No name"], technical: ["Технический результат", "Technical result"], hasNote: ["есть заметка", "has a note"], versus: ["против", "vs"],
     empty: ["Пока нет игр. Сыграйте турнир или челлендж в компаньоне либо добавьте игру вручную.", "No games yet. Play a tournament or a challenge in Companion, or add a game by hand."],
     noMatches: ["По этим фильтрам игр нет.", "No games match these filters."], reset: ["Сбросить", "Reset"], more: ["Показать ещё {count}", "Show {count} more"],
-    activity: ["Игры по месяцам", "Games by month"], activityHint: ["Последние 12 месяцев с играми по фильтрам.", "The 12 months up to your latest filtered game."],
+    activity: ["Игры по месяцам", "Games by month"],
     ownTeams: ["Мои киллтимы", "My kill teams"], ownTeamsHint: ["Лучшие операции выбраны по взвешенному среднему, минимум три игры. Нажмите на команду, чтобы увидеть матчапы.", "Best operations use a weighted average over at least three games. Select a team to see its matchups."],
     bestOps: ["Лучшие операции", "Best operations"], average: ["Ср. счёт", "Avg score"], noMatchups: ["Матчапов пока нет: зеркальные игры не учитываются.", "No matchups yet: mirror games are not counted."], against: ["Против", "Against"],
-    opsAverage: ["Средние очки", "Average points"], opsHint: ["Посчитано по играм с разбивкой очков: {counted} из {total}.", "Based on games with a point breakdown: {counted} of {total}."], opsAll: ["Посчитано по всем играм.", "Based on every game."],
+    opsAverage: ["Средние очки", "Average points"],
     opsEmpty: ["Пока нет игр с разбивкой очков.", "No games with a point breakdown yet."], primary: ["Primary", "Primary"], primaryPoints: ["Бонус Primary", "Primary bonus"], opScale: ["Средние очки из {max}. Сначала самые частые.", "Average points out of {max}. Most played first."],
     gamesShort: ["Игр: {count} · W: {wins}", "Games: {count} · W: {wins}"], tableEmpty: ["Пока недостаточно данных.", "Not enough data yet."],
     close: ["Закрыть", "Close"], total: ["Итог", "Total"], you: ["Вы", "You"], tournamentName: ["Турнир", "Tournament"], round: ["раунд {round}", "round {round}"], layout: ["схема {layout}", "layout {layout}"], pack: ["Набор", "Pack"], onlyTotal: ["Для этой игры сохранён только итоговый счёт.", "Only the final score is recorded for this game."],
     note: ["Заметка", "Note"], noteHint: ["Заметку видите только вы.", "Only you can see this note."], teamHint: ["В турнире команда не записана. Ваш выбор видите только вы, он учитывается в аналитике этого раздела.", "The tournament has no kill team for this game. Only you can see your choice. It counts in the analytics of this section."],
     openPage: ["Страница игры", "Game page"], edit: ["Изменить", "Edit"], remove: ["Удалить", "Delete"], removeTitle: ["Удалить игру?", "Delete this game?"], removeText: ["Добавленную вручную игру нельзя будет вернуть.", "A game added by hand cannot be restored."], removed: ["Игра удалена.", "Game deleted."],
-    formAdd: ["Новая игра", "New game"], formEdit: ["Изменить игру", "Edit game"], formHint: ["Добавленные вручную игры видите только вы. На Elo они не влияют.", "Only you can see games added by hand. They do not affect Elo."], optional: ["Необязательно", "Optional"], undated: ["Дата не указана", "No date"], choose: ["Выберите", "Choose"],
+    formAdd: ["Новая игра", "New game"], formEdit: ["Изменить игру", "Edit game"], formHint: ["Другие игроки увидят игру в вашем профиле. Заметка видна только вам. Игра не влияет на Elo.", "Other players can see this game on your profile. Only you can see your note. The game does not affect Elo."], optional: ["Необязательно", "Optional"], undated: ["Дата не указана", "No date"], choose: ["Выберите", "Choose"],
     opponentFree: ["Выберите игрока Companion или впишите любое имя.", "Pick a Companion player or type any name."], opponentLinked: ["Выбран игрок Companion.", "Companion player selected."],
     playedOn: ["Дата игры", "Date played"], approvedOps: ["Approved Ops", "Approved Ops"], ownTeam: ["Ваш киллтим", "Your kill team"], opponentTeam: ["Киллтим соперника", "Opponent's kill team"], opponentName: ["Имя соперника", "Opponent's name"], killzone: ["Карта", "Map"], notChosen: ["Не указано", "Not specified"],
     critPoints: ["Очки Crit", "Crit points"], tacPoints: ["Очки Tac", "Tac points"], killPoints: ["Очки Kill", "Kill points"], opponentScore: ["Счёт соперника", "Opponent's score"],
@@ -56,13 +71,13 @@ window.KTGameLog = (() => {
   // The application owns the view (filters, order, opened rows), so Back and a
   // page reload restore it. The answer of the server stays here.
   const emptyView = () => ({ filters: Object.fromEntries(FILTERS.map(key => [key, ""])), search: "", sort: "newest", shown: PAGE, open: [] });
-  let context = null, view = emptyView(), root = null, dialog = null;
+  let context = null, view = emptyView(), root = null, dialog = null, filtersOpen = false;
   let log = { user: null, data: null, table: null, catalog: null, csrf: "", error: "", serial: 0 };
   const part = name => root.querySelector(`[data-gl="${name}"]`);
   const filtered = () => Boolean(view.search.trim()) && context.tab === "history" || Object.values(view.filters).some(Boolean);
 
   function adopt(next) {
-    if (log.user !== next.userId) {
+    if (log.user !== next.userId || context?.profileId !== next.profileId) {
       dialog?.close();
       log = { user: next.userId, data: null, table: null, catalog: null, csrf: "", error: "", serial: log.serial + 1 };
     }
@@ -88,14 +103,14 @@ window.KTGameLog = (() => {
     return error.status ? t("failed") : error.message;
   }
   async function api(path = "", { method = "GET", body } = {}) {
-    const user = log.user, headers = { Accept: "application/json" };
+    const activeLog = log, user = log.user, headers = { Accept: "application/json" };
     if (body) Object.assign(headers, { "Content-Type": "application/json", "X-CSRF-Token": log.csrf, "X-Gamelog-Account": String(user) });
     let response;
     try { response = await fetch("/api/gamelog" + path, { method, headers, body: body && JSON.stringify(body), credentials: "same-origin", cache: "no-store" }); }
     catch { throw Error(t("network")); }
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw Object.assign(Error(result.error || ""), { status: response.status });
-    if (user !== log.user || result.accountId != null && result.accountId !== user) throw Object.assign(Error(""), { status: 401 });
+    if (log !== activeLog || result.accountId != null && result.accountId !== user) throw Object.assign(Error(""), { status: 401 });
     if (result.csrfToken) log.csrf = result.csrfToken;
     return result;
   }
@@ -119,47 +134,90 @@ window.KTGameLog = (() => {
     const serial = ++log.serial;
     const query = new URLSearchParams(Object.entries(view.filters).filter(([, value]) => value));
     try {
-      const [data, table] = await Promise.all([api(query.size ? "?" + query : ""), tableGames().catch(() => null)]);
-      if (serial !== log.serial) return;
+      const path = context.profileId ? "/players/" + context.profileId : "";
+      // Only the player's own history shows games that can still be taken back.
+      const [data, table] = await Promise.all([api(path + (query.size ? "?" + query : "")), context.profileId ? null : tableGames().catch(() => null)]);
+      if (serial !== log.serial) return false;
       log.data = data; log.error = "";
       // The history opens even when the games from the table cannot be loaded.
       if (table) log.table = table;
     } catch (error) {
-      if (serial === log.serial) log.error = explain(error);
+      if (serial !== log.serial) return false;
+      log.error = explain(error);
     }
+    return true;
   }
   // Loads again without leaving the section: after a filter, a saved game or Retry.
   async function refresh() {
     const target = root;
     context.remember();
     target.setAttribute("aria-busy", "true");
-    await load(context);
+    const current = await load(context);
     target.removeAttribute("aria-busy");
-    if (target === root) render();
+    if (current && target === root) render();
   }
 
-  const metric = (label, value, note = "") => `<div><dt>${esc(label)}</dt><dd>${esc(value)}${note ? `<span class="kt-metric-note">${esc(note)}</span>` : ""}</dd></div>`;
+  const metric = (label, value) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`;
   const rate = row => row.games ? Math.round(row.wins / row.games * 100) + "%" : "—";
-  const section = (title, hint, body) => `<section class="team-detail-section"><div class="panel-header"><div><h3>${esc(title)}</h3><p class="muted">${esc(hint)}</p></div></div>${body}</section>`;
+  const section = (title, hint, body) => `<section class="gl-block"><div class="gl-heading"><h3>${esc(title)}</h3><span>${esc(hint)}</span></div>${body}</section>`;
   const field = (name, label, control, className = "") => `<div class="field ${className}"><label for="gl-${name}">${esc(label)}</label>${control}</div>`;
 
   function filtersMarkup() {
     const { options } = log.data, { filters } = view;
     const keep = (list, value) => !value || list.some(item => item.id === value) ? list : [...list, { id: value, name: value }];
     const select = (name, label, items, value) => field("filter-" + name, label, `<select id="gl-filter-${name}" name="${name}">${items.map(([id, text]) => option(id, text, value)).join("")}</select>`);
-    return `${context.tab === "history" ? field("filter-search", t("search"), `<input type="search" id="gl-filter-search" name="search" autocomplete="off" value="${esc(view.search)}" placeholder="${esc(t("searchPlaceholder"))}">`, "gl-search") : ""}
+    const history = context.tab === "history";
+    const reset = `<button type="reset" class="small-button gl-reset">${esc(t("reset"))}</button>`;
+    return `${history ? `<div class="gl-search-row">${field("filter-search", t("search"), `<input type="search" id="gl-filter-search" name="search" autocomplete="off" value="${esc(view.search)}" placeholder="${esc(t(context.profileId ? "profileSearch" : "searchPlaceholder"))}">`, "gl-search")}
+      ${filterButton()}${reset}</div>` : ""}
+      <div id="gl-options" class="gl-options" ${filtersOpen ? "" : "hidden"}>
+      ${history ? "" : `<div class="gl-heading"><strong>${esc(t("filterGames"))}</strong><button type="button" class="dialog-close-button" data-dismiss aria-label="${esc(t("close"))}">×</button></div>`}
       ${select("team", t("team"), [["", t("allTeams")], ...keep(options.teams, filters.team).map(item => [item.id, item.games ? `${item.name} · ${item.games}` : item.name])], filters.team)}
       ${select("season", t("season"), [["", t("allSeasons")], ...keep(options.seasons, filters.season).map(item => [item.id, item.name])], filters.season)}
       ${select("venue", t("venue"), [["", t("allVenues")], ["tts", "TTS"], ["irl", t("irl")]], filters.venue)}
       ${select("source", t("source"), [["", t("allSources")], ...["tournament", "challenge", "table", "manual"].map(key => [key, t(key)])], filters.source)}
-      ${context.tab === "history" ? select("sort", t("sort"), ["newest", "oldest", "margin", "defeat"].map(key => [key, t(key)]), view.sort) : ""}
-      <button type="reset" class="small-button gl-reset">${esc(t("reset"))}</button>`;
+      ${select("rating", t("rating"), [["", t("allSources")], ["ranked", t("ranked")], ["unranked", t("unranked")]], filters.rating)}
+      ${history ? select("sort", t("sort"), ["newest", "oldest", "margin", "defeat"].map(key => [key, t(key)]), view.sort) : reset}
+      </div>`;
+  }
+  function filterButton() {
+    const count = FILTERS.filter(name => view.filters[name]).length;
+    return `<button type="button" class="small-button gl-filter-button" data-filters aria-expanded="${filtersOpen}" aria-controls="gl-options">
+      <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M1 2h14L9 9v5l-2-1V9Z"/></svg>
+      ${esc(t("filters"))}${count ? " · " + count : ""}</button>`;
+  }
+  function showFilters(open) {
+    filtersOpen = open;
+    root.querySelector("[data-filters]").setAttribute("aria-expanded", String(open));
+    root.querySelector("#gl-options").hidden = !open;
+  }
+  const averageScore = data => data.score.games ? `${number(data.score.own)} : ${number(data.score.opponent)}` : "—";
+  function mostPlayed(games, key) {
+    const counts = new Map();
+    for (const game of games) if (game[key]) counts.set(game[key], (counts.get(game[key]) || 0) + 1);
+    return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
   }
   function summaryMarkup() {
-    const data = log.data.statistics;
-    return data.games ? `<dl class="kt-metric-strip">${metric(t("games"), data.games)}${metric(t("record"), record(data))}${metric(t("winRate"), rate(data))}
-      ${metric(t("averageScore"), data.score.games ? `${number(data.score.own)} : ${number(data.score.opponent)}` : "—")}
-      ${metric(t("bestStreak"), data.bestStreak)}${metric(t("recent"), data.recent.map(item => LETTERS[item]).join("\u00a0"), t("recentNote"))}</dl>` : "";
+    const { games, statistics: data } = log.data;
+    if (!data.games) return "";
+    const analytics = context.tab === "analytics";
+    const outcomes = Object.keys(LETTERS);
+    const first = games.findLast(game => game.playedAt);
+    const recent = games.slice(0, 5).map(game => `<div>${resultBadge(game)}<small>${game.playedAt
+      ? esc(new Date(game.playedAt).toLocaleDateString(locale(), { day: locale() === "ru" ? "2-digit" : "numeric", month: locale() === "ru" ? "2-digit" : "short", timeZone: "Asia/Yerevan" })) : "—"}</small></div>`).join("");
+    const topVenue = mostPlayed(games, "venue");
+    const highlights = analytics
+      ? metric(t("favoriteTeam"), data.teams[0]?.name || "—") + metric(t("bestStreak"), data.bestStreak) + metric(t("firstGame"), first ? day(first) : "—")
+      : metric(t("averageScore"), averageScore(data)) + metric(t("bestStreak"), data.bestStreak) +
+        metric(t("topMap"), mostPlayed(games, "killzone") || "—") + metric(t("topVenue"), topVenue === "irl" ? t("irl") : topVenue || "—");
+    return `<div class="gl-block gl-overview ${analytics ? "gl-expanded" : ""}">
+      <section><h3>${esc(t("results"))}</h3><div class="gl-record">
+        <div><strong>${rate(data)}</strong> ${esc(t("winRate"))}</div><div><b>${data.games}</b> ${esc(t("games"))}</div></div>
+        <div class="gl-ratio" aria-hidden="true">${outcomes.map(key => `<i data-outcome="${key}" style="flex:${data[key]}"></i>`).join("")}</div>
+        <div class="gl-legend">${outcomes.map(key => `<span data-outcome="${key}">${esc(t(key))} <b>${data[key]}</b></span>`).join("")}</div>
+        ${analytics ? `<div class="gl-recent">${esc(t("recent"))}<div>${recent}</div></div>` : ""}</section>
+      ${analytics ? `<section data-gl="months">${monthsMarkup(data.months)}</section>` : ""}
+      <section class="gl-highlights"><h3>${esc(t("highlights"))}</h3><dl>${highlights}</dl></section></div>`;
   }
 
   const margin = game => game.own.total == null || game.other.total == null ? 0 : game.own.total - game.other.total;
@@ -178,51 +236,74 @@ window.KTGameLog = (() => {
   const title = game => teamless(game) ? game.opponent.name : `${game.team || t("unknownTeam")} ${t("versus")} ${game.opponentTeam || t("unknownTeam")}`;
   function gamesMarkup() {
     const games = selectedGames(), visible = games.slice(0, view.shown), rest = games.length - visible.length;
-    if (!games.length) return `<div class="empty">${esc(t(filtered() ? "noMatches" : "empty"))}</div>`;
+    if (!games.length) return `<div class="empty">${esc(t(filtered() ? "noMatches" : context.profileId ? "profileEmpty" : "empty"))}</div>`;
     return `<div class="list">${visible.map(game => `<button type="button" class="row-card gl-game" data-game="${esc(game.id)}">
         ${resultBadge(game)}
         <span class="row-main"><span class="row-title">${esc(title(game))}</span>
           <span class="row-meta">${[!teamless(game) && (game.opponent.name || t("unknownPlayer")), game.tournament?.name || t(game.source + "One"), game.note && t("hasNote")].filter(Boolean).map(esc).join(" · ")}</span></span>
         <span class="gl-map">${esc(game.killzone || "")}${game.critOp ? `<small>${esc(game.critOp)}</small>` : ""}</span>
-        <span class="gl-date">${esc(day(game))}${game.venue ? `<small>${venue(game)}</small>` : ""}</span>
+        <span class="gl-date">${esc(day(game))}<small>${[game.venue && venue(game), esc(t(game.rating === "ranked" ? "rankedGame" : "unranked"))].filter(Boolean).join(" · ")}</small></span>
         <span class="gl-score">${score(game)}</span></button>`).join("")}</div>
       ${rest > 0 ? `<div class="gl-more"><button type="button" class="small-button" data-more>${esc(t("more", { count: Math.min(PAGE, rest) }))}</button></div>` : ""}`;
   }
 
   function monthsMarkup(months) {
-    if (!months.length) return "";
-    const counts = new Map(months.map(item => [item.month, item.games])), [year, month] = months.at(-1).month.split("-").map(Number);
-    const range = Array.from({ length: 12 }, (_, index) => new Date(Date.UTC(year, month - 12 + index, 1)))
+    const years = [...new Set(months.map(row => row.month.slice(0, 4)))].reverse();
+    const year = years.includes(view.year) ? view.year : years[0];
+    const heading = `<h3>${esc(t("activity"))}</h3>`;
+    if (!year) return heading + `<p class="muted">${esc(t("undated"))}</p>`;
+    const counts = new Map(months.map(item => [item.month, item.games]));
+    const range = Array.from({ length: 12 }, (_, index) => new Date(Date.UTC(Number(year), index, 1)))
       .map(date => ({ date, games: counts.get(date.toISOString().slice(0, 7)) || 0 }));
     const max = Math.max(...range.map(item => item.games));
-    return section(t("activity"), t("activityHint"), `<div class="gl-months" role="list">${range.map(({ date, games }) => {
-      const full = date.toLocaleDateString(locale(), { month: "long", year: "numeric", timeZone: "UTC" });
-      return `<div class="gl-month" role="listitem" tabindex="0" title="${esc(full)}: ${games}" aria-label="${esc(full)}: ${games}"><b>${games || ""}</b><i style="height:${games / max * 88}px"></i><span>${esc(date.toLocaleDateString(locale(), { month: "short", timeZone: "UTC" }).replace(".", ""))}<br>${date.getUTCMonth() === 0 ? date.getUTCFullYear() : ""}</span></div>`;
-    }).join("")}</div>`);
+    return `<div class="gl-heading">${heading}<select data-year aria-label="${esc(t("year"))}">${years.map(value => option(value, value, year)).join("")}</select></div>
+      <div class="gl-months" role="list">${range.map(({ date, games }) => {
+        const full = date.toLocaleDateString(locale(), { month: "long", year: "numeric", timeZone: "UTC" });
+        const label = date.toLocaleDateString(locale(), { month: "short", timeZone: "UTC" }).replace(".", "");
+        return `<div class="gl-month" role="listitem" title="${esc(full)} · ${games}" aria-label="${esc(full)} · ${games}">
+          <b>${games}</b><i class="${games === max ? "gl-peak" : ""}" style="height:${games / max * 75}%"></i><span><span class="gl-month-long">${esc(label)}</span><span class="gl-month-short">${date.getUTCMonth() + 1}</span></span></div>`;
+      }).join("")}</div>`;
   }
   const opName = name => OP_NAMES[name] || name;
+  function teamDetails(team) {
+    const averages = OPS.map(key => metric(OP_NAMES[key], number(team.own[key]))).join("");
+    const best = [[team.best.critOp, "bestCrit"], [team.best.tacOp, "bestTac"], [team.best.primary, "bestPrimary"]]
+      .map(([item, label]) => metric(t(label), item ? `${opName(item.name)}, ${number(item.avgPoints)}` : "—")).join("");
+    return `<div class="gl-team-details"><dl>${averages}</dl><dl>${best}</dl></div>`;
+  }
   function teamsMarkup(teams) {
-    const bestOf = ({ critOp, tacOp, primary }) => [[critOp, "Crit"], [tacOp, "Tac"], [primary, "Primary"]].filter(([item]) => item)
-      .map(([item, label]) => `<small>${label}: ${esc(opName(item.name))}, ${number(item.avgPoints)}</small>`).join("") || "—";
+    const headers = label => `<tr><th>${esc(t(label))}</th><th class="gl-num">${esc(t("games"))}</th><th class="gl-num">${esc(t("winRate"))}</th><th class="gl-num">W-D-L</th><th class="gl-num gl-optional">${esc(t("average"))}</th></tr>`;
+    const values = row => `<td class="gl-num" data-label="${esc(t("games"))}">${row.games}</td><td class="gl-num" data-label="${esc(t("winRate"))}">${rate(row)}</td><td class="gl-num" data-label="W-D-L">${record(row)}</td><td class="gl-num gl-optional" data-label="${esc(t("average"))}">${number(row.avgPoints)}</td>`;
     const rows = teams.map((team, index) => {
       const open = view.open.includes(team.name), id = "matchups-" + index;
-      const matchups = team.matchups.length ? `<table class="gl-table"><thead><tr><th>${esc(t("against"))}</th><th class="gl-num">${esc(t("games"))}</th><th class="gl-num">W-D-L</th><th class="gl-num">${esc(t("winRate"))}</th><th class="gl-num gl-optional">${esc(t("average"))}</th></tr></thead><tbody>
-        ${team.matchups.map(row => `<tr><td>${esc(row.name)}</td><td class="gl-num">${row.games}</td><td class="gl-num">${record(row)}</td><td class="gl-num">${rate(row)}</td><td class="gl-num gl-optional">${number(row.avgPoints)}</td></tr>`).join("")}</tbody></table>`
+      const matchups = team.matchups.length ? `<table class="gl-table"><thead>${headers("against")}</thead><tbody>
+        ${team.matchups.map(row => `<tr><td>${esc(row.name)}</td>${values(row)}</tr>`).join("")}</tbody></table>`
         : `<p class="gl-hint">${esc(t("noMatchups"))}</p>`;
-      return `<tr><td><button type="button" class="gl-toggle" data-team="${esc(team.name)}" aria-expanded="${open}" aria-controls="${id}">${esc(team.name)}</button></td><td class="gl-num">${team.games}</td><td class="gl-num">${record(team)}</td><td class="gl-num">${rate(team)}</td><td class="gl-num gl-optional">${number(team.avgPoints)}</td><td class="gl-optional">${bestOf(team.best)}</td></tr>
-        <tr class="gl-matchups" id="${id}" ${open ? "" : "hidden"}><td colspan="6">${matchups}</td></tr>`;
+      return `<tr><td><button type="button" class="gl-toggle" data-team="${esc(team.name)}" aria-expanded="${open}" aria-controls="${id}">${esc(team.name)}</button></td>${values(team)}</tr>
+        <tr class="gl-matchups" id="${id}" ${open ? "" : "hidden"}><td colspan="5">${teamDetails(team)}${matchups}</td></tr>`;
     }).join("");
-    return section(t("ownTeams"), t("ownTeamsHint"), `<div>${teams.length ? `<div class="table-wrap"><table class="gl-table gl-team-table"><thead><tr><th>${esc(t("team"))}</th><th class="gl-num">${esc(t("games"))}</th><th class="gl-num">W-D-L</th><th class="gl-num">${esc(t("winRate"))}</th><th class="gl-num gl-optional">${esc(t("average"))}</th><th class="gl-optional">${esc(t("bestOps"))}</th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">${esc(t("tableEmpty"))}</div>`}</div>`);
+    return section(t("ownTeams"), "", `<p class="gl-hint">${esc(t("ownTeamsHint"))}</p>` + (teams.length ?
+      `<div class="table-wrap"><table class="gl-table gl-team-table"><thead>${headers("team")}</thead><tbody>${rows}</tbody></table></div>`
+      : `<div class="empty">${esc(t("tableEmpty"))}</div>`));
   }
+  const bar = (value, max) => `<div class="gl-bar" aria-hidden="true"><i style="width:${value / max * 100}%"></i></div>`;
   const opsMarkup = (title, rows, max) => section(title, t("opScale", { max }), `<div>${rows.length ? `<ul class="gl-ops">${[...rows].sort((a, b) => b.games - a.games || b.avgPoints - a.avgPoints).map(row =>
-    `<li><span>${esc(opName(row.name))}</span><strong>${number(row.avgPoints)}</strong><div class="gl-bar" aria-hidden="true"><i style="width:${row.avgPoints / max * 100}%"></i></div><small>${esc(t("gamesShort", { count: row.games, wins: row.wins }))}</small></li>`).join("")}</ul>` : `<div class="empty">${esc(t("tableEmpty"))}</div>`}</div>`);
+    `<li><span>${esc(opName(row.name))}</span><strong>${number(row.avgPoints)}</strong>${bar(row.avgPoints, max)}<small>${esc(t("gamesShort", { count: row.games, wins: row.wins }))}</small></li>`).join("")}</ul>` : `<div class="empty">${esc(t("tableEmpty"))}</div>`}</div>`);
   function analyticsMarkup() {
     const data = log.data.statistics;
     if (!data.games) return `<div class="empty">${esc(t(filtered() ? "noMatches" : "empty"))}</div>`;
-    return monthsMarkup(data.months) + teamsMarkup(data.teams) +
-      `${section(t("opsAverage"), data.own.games ? data.own.games < data.games ? t("opsHint", { counted: data.own.games, total: data.games }) : t("opsAll") : t("opsEmpty"),
-        data.own.games ? `<dl class="kt-metric-strip">${OPS.map(key => metric(OP_NAMES[key], number(data.own[key]))).join("")}${metric(t("primaryPoints"), number(data.own.primary))}</dl>` : "")}` +
-      (data.own.games ? `<div class="gl-columns">${opsMarkup("Tac Op", data.tacOps, 6)}${opsMarkup("Crit Op", data.critOps, 6)}${opsMarkup("Primary", data.primaries, 3)}</div>` : "");
+    const breakdown = data.own.games ? t("detailed", { counted: data.own.games, total: data.games }) : t("opsEmpty");
+    const averages = [...OPS, "primary"].map(key => {
+      const max = key === "primary" ? 3 : 6;
+      return `<div><dt>${esc(OP_NAMES[key] || t("primaryPoints"))}</dt><dd>${number(data.own[key])} <small>/ ${max}</small></dd>${bar(data.own[key], max)}</div>`;
+    }).join("");
+    const best = [[data.best.critOp, "bestCrit", 6], [data.best.tacOp, "bestTac", 6], [data.best.primary, "bestPrimary", 3]]
+      .map(([item, label, max]) => `<div><dt>${esc(t(label))}${item ? " · " + esc(t("played", { count: item.games })) : ""}</dt>
+        <dd>${item ? `<strong>${esc(opName(item.name))}</strong><b>${number(item.avgPoints)} / ${max}</b>` : "—"}</dd>${bar(item?.avgPoints || 0, max)}</div>`).join("");
+    return section(t("opsAverage"), breakdown, `<dl class="gl-averages">${metric(t("averageScore"), averageScore(data))}${averages}</dl>`) +
+      (data.own.games ? section(t("bestOps"), t("weighted"), `<dl class="gl-best">${best}</dl>
+        <details class="gl-breakdown"><summary>${esc(t("opDetails"))}</summary><div class="gl-columns">${opsMarkup("Crit Op", data.critOps, 6)}${opsMarkup("Tac Op", data.tacOps, 6)}${opsMarkup("Primary", data.primaries, 3)}</div></details>`) : "") +
+      teamsMarkup(data.teams);
   }
 
   // The cards of the game page, so a game looks the same wherever it is opened.
@@ -256,7 +337,8 @@ window.KTGameLog = (() => {
   function renderBody() { part("body").innerHTML = context.tab === "analytics" ? analyticsMarkup() : gamesMarkup(); }
   function render() {
     const ready = Boolean(log.data);
-    part("add").hidden = !ready;
+    part("add").hidden = !ready || Boolean(context.profileId);
+    part("tools").innerHTML = ready && context.tab === "analytics" ? filterButton() : "";
     part("status").innerHTML = log.error ? `<div class="empty gl-error" role="alert">${esc(log.error)} <button type="button" class="small-button" data-retry>${esc(t("retry"))}</button></div>`
       : ready ? "" : `<div class="empty">${esc(t("loading"))}</div>`;
     if (!ready) return;
@@ -289,7 +371,7 @@ window.KTGameLog = (() => {
     if (!game || game.teamEditable && !await loadCatalog()) return;
     const detailed = [game.own, game.other].some(side => side.crit != null);
     const opponent = game.opponent.userId ? `<a class="gl-link" data-app-link data-app-route href="/tournament#/players/${game.opponent.userId}">${esc(game.opponent.name)}</a>` : esc(game.opponent.name || t("unknownPlayer"));
-    const facts = [
+    const facts = [[t("rating"), esc(t(game.rating === "ranked" ? "rankedGame" : "unranked"))],
       game.tournament && [t("tournamentName"), `<a class="gl-link" data-app-link data-app-route href="/tournaments/${encodeURIComponent(game.tournament.slug)}">${esc(game.tournament.name)}</a>${game.tournament.round ? ", " + esc(t("round", { round: game.tournament.round })) : ""}`],
       !game.tournament && [t("source"), esc(t(game.source + "One"))], game.venue && [t("venue"), venue(game)]].filter(Boolean);
     const mission = [game.killzone && `${t("killzone")}: ${game.killzone}`, game.critOp && `Crit Op: ${game.critOp}`, game.layout && t("layout", { layout: game.layout })].filter(Boolean).join(" / ");
@@ -297,11 +379,11 @@ window.KTGameLog = (() => {
     const page = game.gameId > 0 ? `<a class="small-button gl-start" href="/tournament#/games/game/${game.gameId}" data-app-link data-app-route>${esc(t("openPage"))}</a>` : "";
     const element = openDialog(`${LETTERS[game.outcome]} · ${score(game)}`, day(game),
       `${mission ? `<div class="killzone-review">${esc(mission)}</div>` : ""}
-      <div class="score-grid">${scoreCard(esc(t("you")), game.team, game.own)}${scoreCard(opponent, game.opponentTeam, game.other)}</div>
+      <div class="score-grid">${scoreCard(esc(context.profileId ? log.data.playerName : t("you")), game.team, game.own)}${scoreCard(opponent, game.opponentTeam, game.other)}</div>
       ${game.teamFromRegistration || game.opponentTeamFromRegistration ? `<p class="field-help">${esc(t("fromRegistration"))}</p>` : ""}
       ${game.technical ? `<p class="field-help">${esc(t("technical"))}</p>` : detailed ? "" : `<p class="field-help">${esc(t("onlyTotal"))}</p>`}
       <dl class="gl-facts">${facts.map(([label, value]) => `<dt>${esc(label)}</dt><dd>${value}</dd>`).join("")}</dl>` +
-      (game.manualId ? `${game.note ? `<p class="gl-note">${esc(game.note)}</p>` : ""}<p class="gl-error" data-error role="alert"></p><div class="row-actions"><button type="button" class="danger-button gl-start" data-remove>${esc(t("remove"))}</button><button type="button" class="primary-button" data-edit>${esc(t("edit"))}</button></div>`
+      (context.profileId ? page : game.manualId ? `${game.note ? `<p class="gl-note">${esc(game.note)}</p>` : ""}<p class="gl-error" data-error role="alert"></p><div class="row-actions"><button type="button" class="danger-button gl-start" data-remove>${esc(t("remove"))}</button><button type="button" class="primary-button" data-edit>${esc(t("edit"))}</button></div>`
         : `${game.teamEditable ? teamField("team-own", t("ownTeam"), game.teamKey) + `<p class="field-help">${esc(t("teamHint"))}</p>` : ""}${field("game-note", t("note"), `<textarea id="gl-game-note" maxlength="2000">${esc(game.note)}</textarea>`)}<p class="field-help">${esc(t("noteHint"))}</p>${sent ? `<p class="field-help">${esc(t("undoHint"))}</p>` : ""}<p class="gl-error" data-error role="alert"></p><div class="row-actions">${page}${sent ? `<button type="button" class="danger-button${page ? "" : " gl-start"}" data-reject>${esc(t("notMine"))}</button>` : ""}<button type="button" class="primary-button" data-save-note>${esc(t("save"))}</button></div>`));
     element.querySelector("[data-reject]")?.addEventListener("click", async () => { if (await removeTableGame(element, sent)) element.close(); });
     element.querySelector("[data-edit]")?.addEventListener("click", () => void openForm(game));
@@ -376,12 +458,16 @@ window.KTGameLog = (() => {
   function mount(container, next) {
     adopt(next);
     root = container;
+    filtersOpen = false;
     root.innerHTML = `<section class="card panel gl-panel" data-ui-skip>
-      <div class="panel-header"><div><h2>${esc(t("heading"))}</h2><p class="muted">${esc(t("intro"))}</p></div>
-        <div class="row-actions"><button type="button" class="primary-button" data-gl="add" hidden>${esc(t("add"))}</button></div></div>
+      <div class="gl-top">
+        <div class="panel-header"><div><h2>${esc(t(context.tab === "analytics" ? "analyticsHeading" : "heading"))}</h2>
+          <p class="muted">${esc(t(context.profileId ? "profileIntro" : "intro"))}</p></div>
+          <div class="row-actions"><button type="button" class="primary-button" data-gl="add" hidden>${esc(t("add"))}</button><span data-gl="tools"></span></div></div>
+        <form class="gl-filters" data-gl="filters" data-tab="${context.tab}" aria-label="${esc(t("filters"))}"></form>
+      </div>
       <div data-gl="status" aria-live="polite"></div>
       <div data-gl="waiting"></div>
-      <form class="gl-filters" data-gl="filters" data-tab="${context.tab}" aria-label="${esc(t("filters"))}"></form>
       <div data-gl="summary"></div><div data-gl="body" class="gl-body"></div></section>`;
     const filters = part("filters");
     filters.addEventListener("submit", event => event.preventDefault());
@@ -399,9 +485,24 @@ window.KTGameLog = (() => {
       Object.assign(view, emptyView(), { open: view.open });
       void refresh();
     });
+    root.firstElementChild.addEventListener("change", event => {
+      if (!event.target.matches("[data-year]")) return;
+      view.year = event.target.value;
+      part("months").innerHTML = monthsMarkup(log.data.statistics.months);
+      part("months").querySelector("select").focus();
+      context.remember();
+    });
+    root.firstElementChild.addEventListener("keydown", event => {
+      if (event.key === "Escape" && filtersOpen) {
+        showFilters(false);
+        root.querySelector("[data-filters]").focus();
+      }
+    });
     root.firstElementChild.addEventListener("click", event => {
       const target = event.target;
-      if (target.closest("[data-gl=add]")) void openForm();
+      if (target.closest("[data-filters]")) showFilters(!filtersOpen);
+      else if (target.closest("[data-dismiss]")) { showFilters(false); root.querySelector("[data-filters]").focus(); }
+      else if (target.closest("[data-gl=add]") && !context.profileId) void openForm();
       else if (target.closest("[data-retry]")) void refresh();
       else if (target.closest("[data-reject]")) {
         const card = target.closest("[data-waiting]"), item = log.table.waiting.find(game => game.id === Number(card.dataset.waiting));
@@ -419,6 +520,9 @@ window.KTGameLog = (() => {
     render();
     if (context.add && log.data) void openForm();
   }
+  document.addEventListener("pointerdown", event => {
+    if (root?.isConnected && filtersOpen && context.tab === "analytics" && !event.target.closest("#gl-options, [data-filters]")) showFilters(false);
+  });
   // Back leaves the page behind an open game, so the game closes with it.
   window.addEventListener("popstate", () => dialog?.close());
   window.addEventListener("kt:session", event => { if ((event.detail.user?.id ?? null) !== log.user) dialog?.close(); });

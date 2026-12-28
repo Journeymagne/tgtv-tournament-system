@@ -3,9 +3,9 @@ const { isPlatformAdmin, canManageTournament } = require('../../domain/access');
 
 const COLUMNS = `e.id,e.name,e.provider_id,p.archived_at AS provider_archived_at,${providerSummarySql('e.provider_id')},to_char(e.event_date,'YYYY-MM-DD') AS date,
   to_char(e.start_time,'HH24:MI') AS time,e.time_zone,e.city,e.venue,e.address,e.tournament_type,
-  CASE WHEN e.provider_id IS NOT NULL THEN to_char(
+  to_char(
     ((e.event_date + COALESCE(e.start_time,TIME '00:00')) AT TIME ZONE e.time_zone) AT TIME ZONE 'UTC',
-    'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') END AS starts_at,
+    'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS starts_at,
   e.participant_limit,e.entry_fee,e.tournament_id,e.swiss_round_count,e.team_size,e.auto_created,
   CASE WHEN e.provider_id IS NULL THEN (
     SELECT jsonb_build_object('id', u.id, 'name', u.name) FROM accounts.users u WHERE u.id=e.created_by
@@ -57,7 +57,7 @@ async function list(client, range, user = null) {
     WHERE e.event_date >= $1::date AND e.event_date < $2::date
       AND (NOT e.auto_created OR (t.id IS NOT NULL AND ($4::boolean OR t.status=ANY($5::text[]) OR t.id=ANY($6::int[]))))
     ORDER BY e.event_date,e.start_time NULLS LAST,e.id`, [range.from, range.until, user?.id || null, isPlatformAdmin(user), PUBLISHED_STATUSES, user?.managedTournamentIds || []]);
-  return rows.map(row => view(row, user));
+  return rows.map(row => range.forSubscription ? { ...view(row), startsAt: row.starts_at } : view(row, user));
 }
 async function find(client, id, user = false, lock = false) {
   const { rows } = await client.query(`SELECT ${COLUMNS} FROM ${FROM} WHERE e.id=$1${lock ? ' FOR UPDATE OF e' : ''}`, [id]);

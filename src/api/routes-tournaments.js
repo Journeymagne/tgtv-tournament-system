@@ -9,6 +9,7 @@ const tournaments = require("./tournaments");
 const calendar = require('./calendar-events');
 const myRegistration = require("./my-registration");
 const tournamentRegistration = require("./tournament-registration");
+const checkIn = require("./tournament-check-in");
 const playerTeams = require("./player-teams");
 const teamTournaments = require("./team-tournaments");
 const tournamentTableImages = require("./tournament-table-images");
@@ -33,6 +34,9 @@ module.exports = [
   {method:'GET',path:'/api/admin/tournaments/:id/audit',handler:tournaments.auditPage,auth:'user',permission:'tournament.manage'},
   { method: "GET", path: "/api/admin/tournaments/:id/registration-answers/:kind/:entryId", handler: tournamentRegistration.getAnswers, auth: "user", permission: "tournament.manage" },
   { method: "GET", path: "/api/tournaments/:id/my-registration", handler: myRegistration.get, auth: "user", permission: "tournament.participate" },
+  { method: "PATCH", path: "/api/tournaments/:id/check-in", handler: checkIn.self, auth: "user", permission: "tournament.participate", tx: true },
+  { method: "PATCH", path: "/api/admin/tournaments/:id/participants/:entryId/check-in", handler: checkIn.participant, auth: "user", permission: "tournament.manage", tx: true },
+  { method: "PATCH", path: "/api/admin/tournaments/:id/roster-members/:entryId/check-in", handler: checkIn.member, auth: "user", permission: "tournament.manage", tx: true },
   { method: "POST", path: "/api/tournaments/:id/my-registration/swap", handler: myRegistration.swap, auth: "user", permission: "tournament.participate", tx: true },
   { method: "PATCH", path: "/api/tournaments/:id/my-registration", handler: myRegistration.update, auth: "user", tx: true },
   ...require("./miniapp").routes,
@@ -97,6 +101,7 @@ module.exports = [
   { method: "GET", path: "/api/games/:id/pre-match", handler: require("./pre-match").get, auth: "none", loadUser: true },
   { method: "POST", path: "/api/games/:id/pre-match", handler: require("./pre-match").change, auth: "user", tx: true },
   { method: "POST", path: "/api/games/:id/result", handler: games.submitResult, auth: "user", tx: true },
+  { method: "POST", path: "/api/games/:id/result-change", handler: games.changeChallengeResult, auth: "user", tx: true },
   { method: "POST", path: "/api/games/:id/exit", handler: games.exitGame, auth: "user", tx: true },
   {
     method: "POST",
@@ -147,6 +152,8 @@ module.exports = [
     auth: "user",
     tx: true
   },
+  { method: 'GET', path: '/api/calendar-events/subscription.ics', handler: calendar.feed, auth: 'none' },
+  { method: 'GET', path: '/api/calendar-events/subscriptions', handler: calendar.subscriptions, auth: 'none' },
   { method: 'GET', path: '/api/calendar-events', handler: calendar.list, auth: 'none', loadUser: true },
   { method: 'GET', path: '/api/admin/calendar-events/:id', handler: calendar.getAdmin, auth: 'user', permission:'calendar.manage' },
   { method: 'POST', path: '/api/admin/calendar-events', handler: calendar.create, auth: 'user', permission:'calendar.manage', tx: true },
@@ -323,6 +330,13 @@ module.exports = [
     method: "DELETE",
     path: "/api/admin/tournaments/:id/participants/:participantId",
     handler: tournaments.removeParticipant,
+    auth: "admin",
+    tx: true
+  },
+  {
+    method: "POST",
+    path: "/api/admin/tournaments/:id/participants/:participantId/restore",
+    handler: tournaments.restoreParticipant,
     auth: "admin",
     tx: true
   },

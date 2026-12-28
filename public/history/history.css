@@ -47,6 +47,17 @@ form.archive-filters .archive-reset { grid-column: -2; grid-row: 1; }
 .status.archive-place.place-3 { background: #d59a67; color: #1c0f04; }
 .archive-person > :last-child { grid-column: -2; color: var(--muted); text-align: right; }
 .archive-person .row-meta:empty { display: none; }
+.archive-claim, .archive-claims { margin-block: 16px; }
+.archive-claim { display: grid; gap: 10px; padding: 16px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; }
+.archive-claim :is(h3, p, .field) { margin: 0; }
+.archive-claim .field textarea { min-height: 76px; padding-block: 10px; }
+.archive-claim button { justify-self: start; }
+.archive-claims .row-card { margin-top: 10px; flex-flow: row wrap; overflow-wrap: anywhere; }
+.archive-claims .row-main { flex: 1 1 300px; min-width: 0; }
+.archive-claims .status { height: auto; min-height: 28px; white-space: normal; }
+.archive-claims .text-link-button { text-align: left; white-space: normal; }
+.archive-claims .row-actions { margin-left: auto; }
+.kt-archive [role=alert] { color: var(--danger); }
 .archive-count { font-size: 17px; font-weight: 900; text-align: right; }
 .kt-archive small { display: block; color: var(--muted); font-size: 13px; font-weight: 400; }
 .kt-archive small:empty { display: none; }

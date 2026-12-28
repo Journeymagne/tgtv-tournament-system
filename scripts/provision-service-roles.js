@@ -45,7 +45,7 @@ async function provision() {
       GRANT USAGE ON SCHEMA knowthykt,studio TO kt_tournaments;
       GRANT SELECT ON studio.approved_kill_teams TO kt_tournaments;
       GRANT USAGE ON SCHEMA tournaments TO kt_gamelog;
-      GRANT SELECT ON tournaments.game_log_games TO kt_gamelog;
+      GRANT SELECT ON tournaments.game_log_games,tournaments.game_log_with_rating TO kt_gamelog;
       GRANT USAGE ON SCHEMA gamelog TO kt_tournaments;
       GRANT SELECT,INSERT,UPDATE,DELETE ON gamelog.manual_games,gamelog.game_notes TO kt_tournaments;
       GRANT SELECT ON knowthykt.public_progress TO kt_tournaments;

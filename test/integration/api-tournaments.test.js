@@ -543,6 +543,94 @@ test("solo confirmation uses the opposing player and keeps a submitted score pen
   const immediate = await gamesApi.submitResult({ client, user: { id: immediateMatch.participantA.userId },
     params: { id: String(immediateMatch.gameId) }, body: { scores: scores(immediateMatch.participantA.userId, immediateMatch.participantB.userId) } });
   assert.equal(immediate.game.status, "completed");
+  const roster = (await tournamentsApi.getAdmin({ client, user: root, params: { id: tournament.id } })).participants;
+  assert.deepEqual(roster.find(p => p.id === immediateMatch.participantBId).factions, []);
+});
+
+test("confirmed and judge-saved kill teams follow the player into the next Swiss pairing and game", async () => {
+  const { started, params } = await reviewSoloCup(4, { requireResultConfirmation: true }, ["Deathwatch"]);
+  const ctx = { client, params, user: root };
+  const [first, other] = started.rounds[0].matches;
+  const a = first.participantA.userId, b = first.participantB.userId;
+  const report = { scores: scores(a, b) };
+  report.scores[a].faction = "Scout Squad";
+  const pending = await gamesApi.submitResult({ client, user: { id: b }, params: { id: String(first.gameId) }, body: report });
+  assert.equal(pending.game.status, "pending_confirmation");
+  const detail = () => tournamentsApi.getAdmin(ctx);
+  const registration = (view, id) => view.participants.find(p => p.userId === id).factions;
+  assert.deepEqual(registration(await detail(), a), ["Deathwatch"]);
+  const confirmed = await gamesApi.respondToResult({ client, user: { id: a }, params: { id: String(first.gameId), action: "confirm-result" } });
+  assert.equal(confirmed.game.players.find(p => p.id === a).faction, "Scout Squad");
+  assert.deepEqual(registration(await detail(), a), ["Scout Squad"]);
+  const save = (match, body) => tournamentsApi.saveMatchResultAdmin({ ...ctx, params: { ...params, matchId: String(match.id) }, body });
+  await save(other, { scores: scores(other.participantA.userId, other.participantB.userId) });
+  const next = await tournamentsApi.generateNextRoundAdmin(ctx);
+  const pairing = (round, id) => round.matches.find(m => [m.participantA.userId, m.participantB.userId].includes(id));
+  const side = (round, id) => {
+    const match = pairing(round, id);
+    return [match.participantA, match.participantB].find(p => p.userId === id);
+  };
+  for (const [id, faction] of [[a, "Scout Squad"], [b, "Legionaries"], [other.participantA.userId, "Kasrkin"]]) {
+    const round = next.rounds[1];
+    assert.deepEqual(side(round, id).factions, [faction]);
+    const { game } = await gamesApi.getOne({ client, user: { id }, params: { id: String(pairing(round, id).gameId) } });
+    assert.equal(game.players.find(p => p.id === id).faction, faction);
+  }
+  for (const match of next.rounds[1].matches) {
+    const body = { scores: scores(match.participantA.userId, match.participantB.userId) };
+    if (body.scores[a]) body.scores[a].faction = "Deathwatch";
+    await save(match, body);
+  }
+  const third = await tournamentsApi.generateNextRoundAdmin(ctx);
+  assert.deepEqual(third.rounds.map(round => side(round, a).faction), ["Scout Squad", "Deathwatch", "Deathwatch"]);
+  assert.equal(pairing(third.rounds[0], a).result.scores[a].faction, "Scout Squad");
+});
+
+test("judge corrections follow the winner into the bracket, while a score edit preserves a newer registration", async () => {
+  const { started, params } = await reviewSoloCup(8, { format: "single_elimination", singleEliminationSize: 8 }, ["Deathwatch"]);
+  const [first, second] = started.rounds[0].matches;
+  const save = (m, body) => tournamentsApi.saveMatchResultAdmin({ client, user: root, params: { ...params, matchId: String(m.id) }, body });
+  const winner = first.participantA;
+  const body = { scores: scores(winner.userId, first.participantB.userId) };
+  await save(first, body);
+  body.scores[winner.userId].faction = "Scout Squad";
+  await save(first, body);
+  await tournamentsApi.updateParticipant({ client, user: root, params: { ...params, participantId: String(first.participantBId) },
+    body: { factions: ["Kommandos"] } });
+  body.scores[winner.userId].kill = 5;
+  const edited = await save(first, body);
+  assert.equal(edited.participants.find(p => p.id === first.participantBId).faction, "Kommandos");
+  const next = await save(second, { scores: scores(second.participantA.userId, second.participantB.userId) });
+  const child = next.rounds[1].matches.find(m => [m.participantAId, m.participantBId].includes(winner.id));
+  const { game } = await gamesApi.getOne({ client, user: root, params: { id: String(child.gameId) } });
+  assert.equal(game.players.find(p => p.id === winner.userId).faction, "Scout Squad");
+});
+
+test("result factions do not overwrite replacement players, registered choices or Swap restrictions", async () => {
+  const { started, params } = await reviewSoloCup(4, { requireResultConfirmation: true }, ["Deathwatch"]);
+  const [match, other] = started.rounds[0].matches;
+  const ctx = { client, params: { ...params, matchId: String(match.id) } };
+  const a = match.participantA, b = match.participantB;
+  await tournamentsApi.submitResult({ ...ctx, user: { id: a.userId }, body: { scores: scores(a.userId, b.userId) } });
+  const replacement = await createUser("Next player");
+  await tournamentsApi.updateParticipant({ client, user: root, params: { ...params, participantId: String(a.id) },
+    body: { userId: replacement.id, factions: ["Kommandos"] } });
+  const confirmed = await tournamentsApi.confirmResult({ ...ctx, user: { id: b.userId } });
+  assert.deepEqual(confirmed.participants.find(p => p.id === a.id).factions, ["Kommandos"]);
+  assert.deepEqual(confirmed.participants.find(p => p.id === b.id).factions, ["Legionaries"]);
+  assert.equal(confirmed.rounds[0].matches.find(m => m.id === match.id).participantA.faction, "Kasrkin");
+  const technical = await tournamentsApi.saveMatchResultAdmin({ client, user: root, params: { ...params, matchId: String(other.id) },
+    body: { technicalWinnerId: other.participantA.userId } });
+  assert.deepEqual(technical.participants.find(p => p.id === other.participantAId).factions, ["Deathwatch"]);
+  for (const options of [{ factionCount: 2 }, { swapLimit: 1 }]) {
+    const factions = options.swapLimit ? ["Deathwatch"] : ["Kasrkin", "Legionaries"];
+    const cup = await reviewSoloCup(4, options, factions);
+    const game = cup.started.rounds[0].matches[0];
+    const save = tournamentsApi.saveMatchResultAdmin({ client, user: root, params: { ...cup.params, matchId: String(game.id) },
+      body: { scores: scores(game.participantA.userId, game.participantB.userId) } });
+    if (options.swapLimit) await assert.rejects(save, { status: 400 });
+    else for (const p of (await save).participants) assert.deepEqual(p.factions, factions);
+  }
 });
 
 test("tournament match routes confirm, reject, judge save and publish only the reviewed revision", async () => {
@@ -874,7 +962,209 @@ test("Swiss redraw uses the automatic draw without saving and excludes locked ma
   }
 });
 
-test("Swiss generation uses the displayed standings after opponents leave", async () => {
+function leaveSwiss(params, participant) {
+  const { userId, displayName, isProxy } = participant;
+  return tournamentsApi.removeParticipant({ client, user: root, params: { ...params, participantId: String(participant.id) },
+    body: { expectedIdentity: { userId, displayName, isProxy } } });
+}
+
+function restoreSwiss(params, participant, user = root) {
+  return tournamentsApi.restoreParticipant({ client, user, params: { ...params, participantId: String(participant.id) },
+    body: { expectedRemovedAt: participant.removedAt } });
+}
+
+test("Swiss double forfeit closes the unplayed pairing, with two reversible losses and no game or Elo", async () => {
+  const { tournament, started, params } = await reviewSoloCup(4);
+  const [match, other] = started.rounds[0].matches;
+  const matchParams = { ...params, matchId: String(match.id) };
+  const get = () => tournamentsApi.getAdmin({ client, user: root, params });
+  await tournamentsApi.saveMatchResultAdmin({ client, user: root, params: { ...params, matchId: String(other.id) },
+    body: { scores: scores(other.participantA.userId, other.participantB.userId) } });
+  const played = (await get()).rounds[0].matches[1];
+  const a = (await leaveSwiss(params, match.participantA)).participant;
+  const single = (await get()).rounds[0].matches[0];
+  assert.equal(single.participantA.status, "removed");
+  assert.equal(single.participantB.id, match.participantBId);
+  assert.equal(single.status, "not_ready");
+  assert.equal(single.gameId, null);
+  const b = (await leaveSwiss(params, match.participantB)).participant;
+  const detail = await tournamentsApi.getPublic({ client, user: null, params: { slug: tournament.slug } });
+  const closed = detail.rounds[0].matches[0];
+  assert.equal(detail.rounds[0].status, "completed");
+  assert.equal(closed.status, "completed");
+  assert.equal(closed.doubleForfeit, true);
+  assert.equal(closed.winnerParticipantId, null);
+  assert.deepEqual(closed.matchPoints, { [a.id]: 0, [b.id]: 0 });
+  assert.equal(closed.gameId, null);
+  assert.equal((await client.query("SELECT id FROM games WHERE source_type='tournament_match' AND source_id=$1", [match.id])).rowCount, 0);
+  for (const side of [closed.participantA, closed.participantB]) {
+    assert.equal(side.status, "removed");
+    const row = detail.standings.find(item => item.participantId === side.id);
+    assert.deepEqual([row.wins, row.draws, row.losses, row.matchPoints], [0, 0, 1, 0]);
+    assert.equal((await usersRepo.findById(client, side.userId)).rating, 1000);
+  }
+  const recalculated = await tournamentsApi.recalculateStandingsAdmin({ client, user: root, params, body: {} });
+  assert.deepEqual(recalculated.standings, detail.standings);
+  await assert.rejects(tournamentsApi.previewMatchResetAdmin({ client, user: root, params: matchParams }), { status: 409 });
+  await assert.rejects(tournamentsApi.saveMatchResultAdmin({ client, user: root, params: matchParams,
+    body: { scores: scores(a.userId, b.userId) } }), { status: 409 });
+  await assert.rejects(restoreSwiss(params, { ...a, removedAt: "stale" }), { status: 409 });
+  const viewer = await createUser("Returning judge");
+  const { startApiServer, createClient } = require("../helpers/client");
+  const server = await startApiServer(require("../../src/http/router").createRouter(require("../../src/api/routes"), {
+    withClient: fn => fn(client), withTransaction: fn => inTransaction(client, () => fn(client)), loadUser: async () => viewer
+  }));
+  try {
+    const http = createClient(server.baseUrl);
+    const path = `/api/admin/tournaments/${tournament.id}/participants/${b.id}/restore`;
+    const payload = { expectedRemovedAt: b.removedAt };
+    assert.equal((await http.post(path, payload)).status, 403);
+    await client.query("INSERT INTO tournament_judges(tournament_id,user_id,granted_by) VALUES ($1,$2,$3)",
+      [tournament.id, viewer.id, root.id]);
+    const response = await http.post(path, payload);
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+  } finally { await server.close(); }
+  const partial = await get();
+  assert.equal(partial.rounds[0].status, "active");
+  assert.equal(partial.rounds[0].matches[0].status, "not_ready");
+  assert.equal(partial.rounds[0].matches[0].participantA.status, "removed");
+  assert.equal(partial.rounds[0].matches[0].participantB.status, "active");
+  assert.equal(partial.standings.find(row => row.participantId === a.id).losses, 0);
+  await restoreSwiss(params, a);
+  await assert.rejects(restoreSwiss(params, a), { status: 409 });
+  const restored = await get();
+  assert.deepEqual(restored.removedParticipants, []);
+  assert.deepEqual(restored.rounds[0].matches[1], played);
+  const reopened = restored.rounds[0].matches[0];
+  assert.equal(reopened.status, "active");
+  assert.equal(reopened.matchPoints, null);
+  assert.equal(reopened.id, match.id);
+  assert.deepEqual(reopened.mission, match.mission);
+  assert.deepEqual((await gamesRepo.findById(client, reopened.gameId)).playerIds, [a.userId, b.userId]);
+  await tournamentsApi.saveMatchResultAdmin({ client, user: root, params: matchParams, body: { scores: scores(a.userId, b.userId) } });
+  assert.equal((await get()).rounds[0].status, "completed");
+});
+
+test("Swiss double forfeit stays in history when a participant returns after another draw", async () => {
+  const { started, params } = await reviewSoloCup(6);
+  const [match, ...others] = started.rounds[0].matches;
+  const b = (await leaveSwiss(params, match.participantB)).participant;
+  const a = (await leaveSwiss(params, match.participantA)).participant;
+  for (const m of others) await tournamentsApi.saveMatchResultAdmin({ client, user: root,
+    params: { ...params, matchId: String(m.id) }, body: { scores: scores(m.participantA.userId, m.participantB.userId) } });
+  const next = await tournamentsApi.generateNextRoundAdmin({ client, user: root, params });
+  const draw = next.rounds[1];
+  assert.ok(draw.matches.every(m => ![m.participantAId, m.participantBId].some(id => [a.id, b.id].includes(id))));
+  await restoreSwiss(params, a);
+  const current = await tournamentsApi.getAdmin({ client, user: root, params });
+  assert.deepEqual(current.rounds[1], draw);
+  assert.equal(current.rounds[0].matches[0].doubleForfeit, true);
+  assert.equal(current.standings.find(row => row.participantId === a.id).losses, 1);
+  assert.equal(current.participants.find(p => p.id === a.id).status, "active");
+  for (const m of draw.matches) await tournamentsApi.saveMatchResultAdmin({ client, user: root,
+    params: { ...params, matchId: String(m.id) }, body: { scores: scores(m.participantA.userId, m.participantB.userId) } });
+  const third = await tournamentsApi.generateNextRoundAdmin({ client, user: root, params });
+  assert.ok(third.rounds[2].matches.some(m => [m.participantAId, m.participantBId].includes(a.id)));
+});
+
+async function vacateLegacySeat(params, match, seat) {
+  const matchesRepo = require("../../src/db/repositories/tournament-matches");
+  const before = await matchesRepo.findById(client, match.id);
+  const id = before[seat];
+  await leaveSwiss(params, match.participantAId === id ? match.participantA : match.participantB);
+  const after = await matchesRepo.update(client, match.id, { [seat]: null });
+  await client.query("UPDATE tournament_audit_events SET metadata=$1 WHERE event_type='participant_remove' AND entity_id=$2",
+    [{ changedMatches: [{ before, after }] }, id]);
+  return after;
+}
+
+test("Swiss removal migration restores a cleaned-up empty match once and leaves other results intact", async () => {
+  const { started, params } = await reviewSoloCup(4);
+  const [match, other] = started.rounds[0].matches;
+  await tournamentsApi.saveMatchResultAdmin({ client, user: root, params: { ...params, matchId: String(other.id) },
+    body: { scores: scores(other.participantA.userId, other.participantB.userId) } });
+  await vacateLegacySeat(params, match, "participantBId");
+  const empty = await vacateLegacySeat(params, match, "participantAId");
+  const repo = require("../../src/db/repositories/tournament-matches");
+  const played = await repo.findById(client, other.id);
+  await repo.remove(client, match.id);
+  await client.query("UPDATE tournament_rounds SET status='completed', completed_at=NOW() WHERE id=$1", [empty.roundId]);
+  const event = await require("../../src/db/repositories/tournament-audit-events").insert(client, {
+    tournamentId: empty.tournamentId, entityType: "round", entityId: empty.roundId, eventType: "round_pairings_edit",
+    before: { matches: [empty, played] }, after: { status: "completed", matches: [played] },
+    metadata: { reason: "requested_empty_pairing_removal", removedMatchIds: [empty.id] }
+  });
+  const repair = require("../../src/db/migrations/232_swiss_double_forfeit");
+  const apply = () => inTransaction(client, () => repair.up(client));
+  await apply();
+  assert.equal(await repo.findById(client, match.id), null);
+  await client.query(`UPDATE tournament_audit_events SET metadata=metadata || '{"source":"server_maintenance"}' WHERE id=$1`, [event.id]);
+  await apply();
+  await apply();
+  const restored = await repo.findById(client, match.id);
+  assert.equal(restored.doubleForfeit, true);
+  assert.deepEqual([restored.participantAId, restored.participantBId], [match.participantAId, match.participantBId]);
+  assert.deepEqual(restored.matchPoints, { [match.participantAId]: 0, [match.participantBId]: 0 });
+  assert.equal(restored.gameId, null);
+  assert.equal(restored.bracketPosition, empty.bracketPosition);
+  assert.deepEqual(restored.mission, empty.mission);
+  assert.deepEqual(await repo.findById(client, other.id), played);
+  const detail = await tournamentsApi.getAdmin({ client, user: root, params });
+  assert.equal(detail.rounds[0].status, "completed");
+  assert.equal(detail.rounds[0].matches.length, 2);
+  for (const id of [match.participantAId, match.participantBId]) {
+    assert.equal(detail.standings.find(s => s.participantId === id).losses, 1);
+  }
+});
+
+test("Swiss removal migration recovers only current, unchanged vacancies from the removal log", async () => {
+  const { started, params } = await reviewSoloCup(6);
+  const [both, single, edited] = started.rounds[0].matches;
+  const vacate = (match, seat) => vacateLegacySeat(params, match, seat);
+  await vacate(both, "participantBId");
+  await vacate(both, "participantAId");
+  await vacate(single, "participantAId");
+  await vacate(edited, "participantBId");
+  await client.query("UPDATE tournament_matches SET updated_at=updated_at+interval '1 minute' WHERE id=$1", [edited.id]);
+  const repair = require("../../src/db/migrations/232_swiss_double_forfeit");
+  await inTransaction(client, () => repair.up(client));
+  const { rounds } = await tournamentsApi.getAdmin({ client, user: root, params });
+  const [first, second, third] = rounds[0].matches;
+  assert.equal(first.doubleForfeit, true);
+  assert.deepEqual([first.participantAId, first.participantBId], [both.participantAId, both.participantBId]);
+  assert.equal(second.participantAId, single.participantAId);
+  assert.equal(second.status, "not_ready");
+  assert.equal(third.participantBId, null);
+  assert.equal(rounds[0].status, "active");
+});
+
+test("Swiss restore preserves a manual reassignment and refuses a duplicate account or a closed event", async () => {
+  const { started, params } = await reviewSoloCup(4);
+  const [first, second] = started.rounds[0].matches;
+  const a = (await leaveSwiss(params, first.participantA)).participant;
+  const b = (await leaveSwiss(params, second.participantB)).participant;
+  const ctx = { client, user: root, params: { ...params, roundId: String(first.roundId) } };
+  const preview = await tournamentsApi.getActivePairingsAdmin(ctx);
+  assert.equal(preview.round.matches[0].participantAId, null);
+  await tournamentsApi.updateActivePairingsAdmin({ ...ctx, body: editablePairingBody(preview) });
+  const still = await tournamentsApi.getAdmin({ client, user: root, params });
+  assert.equal(still.rounds[0].matches[0].participantA.status, "removed");
+  const form = editablePairingBody(await tournamentsApi.getActivePairingsAdmin(ctx));
+  form.matchups[0].participantAId = second.participantAId;
+  form.matchups[1].participantAId = null;
+  const edited = await tournamentsApi.updateActivePairingsAdmin({ ...ctx, body: form });
+  const original = edited.rounds[0].matches[0];
+  await restoreSwiss(params, a);
+  const current = await tournamentsApi.getAdmin({ client, user: root, params });
+  assert.deepEqual(current.rounds[0].matches[0], original);
+  assert.equal(current.rounds[0].matches.length, 1);
+  await tournamentsApi.addParticipant({ client, user: root, params, body: { userId: b.userId } });
+  await assert.rejects(restoreSwiss(params, b), { status: 409 });
+  await client.query("UPDATE tournaments SET status='cancelled' WHERE id=$1", [started.tournament.id]);
+  await assert.rejects(restoreSwiss(params, b), { status: 409 });
+});
+
+test("Swiss keeps removed players ranked, but only pairs the remaining field", async () => {
   const { started, params } = await reviewSoloCup(6, { pairingMode: "by_tp", tiebreakerOrder: ["vp_diff"] });
   const matches = started.rounds[0].matches;
   for (const [index, match] of matches.entries()) await tournamentsApi.saveMatchResultAdmin({ client, user: root,
@@ -882,13 +1172,18 @@ test("Swiss generation uses the displayed standings after opponents leave", asyn
       [match.participantA.userId]: { crit: 4, kill: 3, tac: 3, primary: "crit" },
       [match.participantB.userId]: { crit: 2, kill: index ? 2 : 3, tac: index ? 3 : 4, primary: "crit" }
     } } });
+  const before = await tournamentsApi.getAdmin({ client, user: root, params });
   for (const match of matches.slice(0, 2)) {
     const p = match.participantB;
     await tournamentsApi.removeParticipant({ client, user: root, params: { ...params, participantId: String(p.id) },
       body: { expectedIdentity: { userId: p.userId, displayName: p.displayName, isProxy: false } } });
   }
   const view = await tournamentsApi.getAdmin({ client, user: root, params });
-  assert.deepEqual(view.standings.map(row => row.participantId), [matches[1].participantAId, matches[2].participantAId, matches[0].participantAId, matches[2].participantBId]);
+  assert.deepEqual(view.standings, before.standings);
+  assert.notEqual(view.standingsRevision, before.standingsRevision);
+  assert.equal(view.participants.length, 4);
+  assert.deepEqual(view.removedParticipants.map(p => p.id), matches.slice(0, 2).map(m => m.participantBId));
+  assert.deepEqual(view.standings.map(row => row.rank), [1, 1, 3, 4, 5, 5]);
   const next = await tournamentsApi.generateNextRoundAdmin({ client, user: root, params });
   assert.deepEqual(next.rounds.at(-1).matches.map(m => [m.participantAId, m.participantBId]), [
     [matches[1].participantAId, matches[2].participantAId], [matches[0].participantAId, matches[2].participantBId]
@@ -1319,6 +1614,37 @@ test("individual publication preserves shared places, all medals and the same ra
   assert.deepEqual(rows, standings.map(row => ({ place: row.rank, id: row.participantId })).sort((a, b) => a.id - b.id));
   const recalculated = await tournamentsApi.recalculateStandingsAdmin({ client, user: root, params, body: { replacePublished: true, standingsRevision: published.standingsRevision } });
   assert.deepEqual(recalculated.finalResults, published.finalResults);
+});
+
+test("a removed Swiss winner retains their place through publication and recalculation", async () => {
+  const { tournament, started, params } = await reviewSoloCup(4, { swissRoundCount: 1 });
+  for (const match of started.rounds[0].matches) {
+    await tournamentsApi.saveMatchResultAdmin({ client, user: root, params: { ...params, matchId: String(match.id) },
+      body: { scores: scores(match.participantA.userId, match.participantB.userId) } });
+  }
+  const before = await tournamentsApi.getAdmin({ client, user: root, params });
+  const p = started.rounds[0].matches[0].participantA;
+  await tournamentsApi.removeParticipant({ client, user: root, params: { ...params, participantId: String(p.id) },
+    body: { expectedIdentity: { userId: p.userId, displayName: p.displayName, isProxy: false } } });
+  const participantIds = before.standings.map(row => row.participantId);
+  await assert.rejects(tournamentsApi.publishFinalStandingsAdminRoute({ client, user: root, params,
+    body: { participantIds, standingsRevision: before.standingsRevision } }), { status: 409 });
+  const current = await tournamentsApi.getAdmin({ client, user: root, params });
+  const published = await tournamentsApi.publishFinalStandingsAdminRoute({ client, user: root, params,
+    body: { participantIds, standingsRevision: current.standingsRevision } });
+  assert.deepEqual(published.finalResults, before.standings);
+  const recalculated = await tournamentsApi.recalculateStandingsAdmin({ client, user: root, params,
+    body: { replacePublished: true, standingsRevision: published.standingsRevision } });
+  assert.deepEqual(recalculated.finalResults, before.standings);
+  const detail = await tournamentsApi.getPublic({ client, user: null, params: { slug: tournament.slug } });
+  assert.equal(detail.participants.some(player => player.id === p.id), false);
+  assert.equal(detail.removedParticipants[0].status, "removed");
+  assert.equal(detail.removedParticipants[0].displayName, p.displayName);
+  assert.equal(detail.finalResults.find(row => row.participantId === p.id).rank, 1);
+  assert.equal(Object.hasOwn(detail.removedParticipants[0], "paid"), false);
+  const medals = await client.query(`SELECT a.place FROM achievements a
+    JOIN achievement_awards w ON w.achievement_id=a.id WHERE a.tournament_id=$1 AND w.user_id=$2`, [tournament.id, p.userId]);
+  assert.deepEqual(medals.rows, [{ place: 1 }]);
 });
 
 test("individual Excel export uses persisted results, is admin-only and rejects team events", async () => {
@@ -1837,6 +2163,8 @@ test("закрытие регистрации автоматически упл�
       [participants[3].id, 3]
     ]
   );
+  assert.deepEqual(view.removedParticipants, []);
+  assert.equal(view.standings.some(row => row.participantId === participants[1].id), false);
 });
 
 test("администратор может вручную перегенерировать contiguous-сиды до старта", async () => {
@@ -2312,6 +2640,7 @@ test("Swiss late participant can be removed before placement after tournament st
     params: { id: String(tournament.id) }
   });
   assert.equal(view.participants.some((participant) => participant.id === late.id), false);
+  assert.equal(view.standings.some(row => row.participantId === late.id), false);
 
   await assert.rejects(
     () =>
@@ -3747,6 +4076,206 @@ test("running solo replacement keeps standings and historical identity while new
   assert.ok((await gamesRepo.findById(client, next.gameId)).playerIds.includes(replacement.id));
 });
 
+test("a Swiss proxy keeps one ranked seat, opponents and points for its eventual successor", async () => {
+  const { tournament, started, params } = await reviewSoloCup(4);
+  const first = started.rounds[0].matches[0];
+  const player = first.participantA;
+  const seat = { ...params, participantId: String(player.id) };
+  const get = () => tournamentsApi.getAdmin({ client, user: root, params });
+  for (const match of started.rounds[0].matches) {
+    await tournamentsApi.saveMatchResultAdmin({ client, user: root, params: { ...params, matchId: String(match.id) },
+      body: { scores: scores(match.participantA.userId, match.participantB.userId) } });
+  }
+  const before = (await get()).standings.find(row => row.participantId === player.id);
+  const judge = { ...(await createUser("Proxy judge")), managedTournamentIds: [tournament.id] };
+  const { participant: proxy } = await tournamentsApi.updateParticipant({ client, user: judge, params: seat, body: { proxy: true } });
+  const view = await tournamentsApi.getPublic({ client, user: null, params: { slug: tournament.slug } });
+  const [owner] = view.removedParticipants;
+  assert.equal(owner.userId, player.userId);
+  assert.equal(owner.proxySeatId, proxy.id);
+  assert.equal(owner.status, "removed");
+  assert.equal(proxy.status, "active");
+  assert.equal(proxy.seed, player.seed);
+  assert.equal(view.participants.length, 4);
+  assert.equal(view.standings.length, 4);
+  assert.ok(!view.standings.some(row => row.participantId === proxy.id));
+  assert.deepEqual(view.standings.find(row => row.participantId === owner.id), { ...before, participantId: owner.id });
+  assert.equal(view.rounds[0].matches[0].participantA.userId, player.userId);
+  const next = await tournamentsApi.generateNextRoundAdmin({ client, user: root, params });
+  const match = next.rounds[1].matches.find(m => m.participantA.isProxy || m.participantB.isProxy);
+  const opponent = match.participantA.isProxy ? match.participantB : match.participantA;
+  assert.notEqual(opponent.id, first.participantB.id);
+  await tournamentsApi.saveMatchResultAdmin({ client, user: root, params: { ...params, matchId: String(match.id) },
+    body: { scores: scores(-proxy.id, opponent.userId) } });
+  const successor = await createUser("Permanent successor");
+  await tournamentsApi.updateParticipant({ client, user: judge, params: seat, body: { userId: successor.id } });
+  const after = await get();
+  assert.deepEqual(after.removedParticipants, []);
+  assert.equal(after.participants.length, 4);
+  assert.ok(!after.participants.some(p => p.isProxy || p.userId === player.userId));
+  assert.equal(after.participants.find(p => p.id === proxy.id).userId, successor.id);
+  assert.equal(after.standings.find(row => row.participantId === proxy.id).matchPoints, 6);
+  assert.equal(after.rounds[0].matches[0].participantA.userId, player.userId);
+  const played = after.rounds[1].matches.find(m => m.id === match.id);
+  assert.ok([played.participantA, played.participantB].some(p => p.isProxy && p.userId === null));
+  assert.equal((await gamesRepo.listCompletedForUser(client, successor.id)).length, 0);
+  assert.equal((await gamesRepo.listCompletedForUser(client, player.userId)).length, 1);
+  await assert.rejects(() => restoreSwiss(params, owner), err => err.status === 404);
+  await assert.rejects(() => leaveSwiss(params, proxy), err => err.status === 409);
+});
+
+test("returning replaces the proxy at capacity, with the original private registration and no duplicate draw", async () => {
+  const { started, params } = await reviewSoloCup(4, { registrationLimit: 4 });
+  const match = started.rounds[0].matches[0], player = match.participantA;
+  const seat = { ...params, participantId: String(player.id) };
+  const registration = transactionalApi(require("../../src/api/tournament-registration"));
+  const answers = id => registration.getAnswers({ client, user: root, params: { ...params, kind: "participants", entryId: String(id) } });
+  const get = () => tournamentsApi.getAdmin({ client, user: root, params });
+  const swap = body => tournamentsApi.updateParticipant({ client, user: root, params: seat, body });
+  const form = [{ label: "Contact", value: "private" }];
+  await client.query("UPDATE tournament_participants SET paid=true, registration_answers=$2 WHERE id=$1", [player.id, JSON.stringify(form)]);
+  const { participant: proxy } = await swap({ proxy: true });
+  const view = await get();
+  const [owner] = view.removedParticipants;
+  assert.equal(owner.paid, true);
+  assert.deepEqual((await answers(owner.id)).answers, form);
+  assert.deepEqual((await answers(proxy.id)).answers, []);
+  assert.equal(view.participants.find(p => p.isProxy).paid, undefined);
+  await assert.rejects(() => registration.participantPayment({ client, user: root, params: seat, body: { paid: true } }), err => err.status === 409);
+  for (const body of [{ proxy: true }, { faction: "Kasrkin" }, { userId: match.participantB.userId }]) {
+    await assert.rejects(() => swap(body), err => err.status === 409);
+  }
+  await assert.rejects(() => restoreSwiss(params, owner, { id: player.userId }), err => err.status === 403);
+  const { participant: returned } = await restoreSwiss(params, owner);
+  assert.equal(returned.paid, true);
+  assert.equal(returned.userId, player.userId);
+  assert.equal(returned.id, player.id);
+  assert.deepEqual((await answers(returned.id)).answers, form);
+  assert.deepEqual((await get()).removedParticipants, []);
+  assert.deepEqual((await gamesRepo.findById(client, match.gameId)).playerIds, [player.userId, match.participantB.userId]);
+  await swap({ proxy: true });
+  const { participant: successor } = await swap({ userId: (await createUser("Fresh registration")).id });
+  assert.equal(successor.paid, false);
+  assert.deepEqual((await answers(successor.id)).answers, []);
+});
+
+test("a guest can return via their proxy before start and deleting a proxy never restores it as a player", async () => {
+  const tournament = await createPublishedTournament({ format: "swiss", swissRoundCount: 2 });
+  const guest = await addUnregisteredParticipant(tournament, "Local guest");
+  const params = { id: String(tournament.id) };
+  const get = () => tournamentsApi.getAdmin({ client, user: root, params });
+  const substitute = () => tournamentsApi.updateParticipant({ client, user: root,
+    params: { ...params, participantId: String(guest.id) }, body: { proxy: true } });
+  await substitute();
+  await assert.rejects(() => addUnregisteredParticipant(tournament, guest.displayName), err => err.status === 409);
+  const { participant } = await restoreSwiss(params, (await get()).removedParticipants[0]);
+  assert.equal(participant.displayName, guest.displayName);
+  assert.equal(participant.status, "joined");
+  for (const name of ["Red", "Blue", "Green"]) await addUserParticipant(tournament, await createUser(name));
+  const started = await closeAndStart(tournament);
+  const match = started.rounds[0].matches.find(m => [m.participantAId, m.participantBId].includes(guest.id));
+  const { participant: proxy } = await substitute();
+  await leaveSwiss(params, proxy);
+  const after = await get();
+  assert.equal(after.participants.length, 3);
+  assert.equal(after.removedParticipants.length, 1);
+  assert.equal(after.removedParticipants[0].displayName, guest.displayName);
+  assert.equal(after.removedParticipants[0].isProxy, false);
+  assert.equal(after.rounds[0].matches.find(m => m.id === match.id).status, "not_ready");
+  await restoreSwiss(params, after.removedParticipants[0]);
+  assert.equal((await get()).rounds[0].matches.find(m => m.id === match.id).status, "active");
+});
+
+test("an unreplaced proxy has no separate place in published results or the round export", async () => {
+  const { tournament, started, params } = await reviewSoloCup(4, { swissRoundCount: 1 });
+  const player = started.rounds[0].matches[0].participantA;
+  await tournamentsApi.updateParticipant({ client, user: root, params: { ...params, participantId: String(player.id) },
+    body: { proxy: true } });
+  const current = await tournamentsApi.getAdmin({ client, user: root, params });
+  for (const match of current.rounds[0].matches) {
+    const winner = match.participantA.userId ?? -match.participantAId;
+    const matchParams = { ...params, matchId: String(match.id) };
+    const body = { scores: scores(winner, match.participantB.userId) };
+    if (match.participantA.isProxy) {
+      await assert.rejects(() => tournamentsApi.submitResult({ client, user: { id: player.userId }, params: matchParams, body }),
+        err => err.status === 403);
+    }
+    await tournamentsApi.saveMatchResultAdmin({ client, user: root, params: matchParams, body });
+  }
+  const view = await tournamentsApi.getAdmin({ client, user: root, params });
+  const published = await tournamentsApi.publishFinalStandingsAdminRoute({ client, user: root, params,
+    body: { participantIds: view.standings.map(r => r.participantId), standingsRevision: view.standingsRevision } });
+  assert.equal(published.finalResults.length, 4);
+  assert.ok(!published.finalResults.some(r => r.participantId === player.id));
+  assert.equal(published.participants.find(p => p.isProxy).status, "finished");
+  const exported = require("../../src/domain/tournaments/export").tournamentExportTable({
+    tournament: { ...tournament, finalResults: published.finalResults },
+    participants: [...published.participants, ...published.removedParticipants], rounds: published.rounds,
+    matches: published.rounds[0].matches
+  });
+  assert.equal(exported.rows.length, 4);
+  const position = exported.rows.findIndex(row => row[2] === player.displayName);
+  assert.ok(exported.removedRows.has(position));
+  assert.equal(exported.rows[position][4], 3);
+  assert.equal(exported.rows[position].at(-1), 3);
+});
+
+test("legacy proxy recovery needs a matching audit event and does not duplicate a recovered player", async () => {
+  const { started, params } = await reviewSoloCup();
+  const { recoverProxyOwners } = require("../../src/db/migrations/236_individual_proxy_seats");
+  const [first, second] = started.participants;
+  for (const player of [first, second]) {
+    await tournamentsApi.updateParticipant({ client, user: root,
+      params: { ...params, participantId: String(player.id) }, body: { proxy: true } });
+  }
+  // Simulate earlier versions that only overwrote the competitive seat.
+  await client.query("DELETE FROM tournament_participants WHERE proxy_seat_id IS NOT NULL");
+  await client.query("UPDATE tournament_participants SET display_name = 'Different proxy' WHERE id=$1", [second.id]);
+  assert.equal((await recoverProxyOwners(client)).rowCount, 1);
+  assert.equal((await recoverProxyOwners(client)).rowCount, 0);
+  const view = await tournamentsApi.getAdmin({ client, user: root, params });
+  assert.deepEqual(view.removedParticipants.map(p => p.userId), [first.userId]);
+  assert.equal(view.standings.length, 3);
+  assert.ok(view.standings.every(row => ![first.id, second.id].includes(row.participantId)));
+  const { participant } = await restoreSwiss(params, view.removedParticipants[0]);
+  assert.equal(participant.userId, first.userId);
+});
+
+test("legacy removed proxies recover only verified former players without replaying matches", async () => {
+  const repair = require("../../src/db/migrations/239_removed_proxy_players");
+  const { started, params } = await reviewSoloCup();
+  const match = started.rounds[0].matches[0];
+  const first = match.participantA, second = match.participantB;
+  const get = () => tournamentsApi.getAdmin({ client, user: root, params });
+  await tournamentsApi.saveMatchResultAdmin({ client, user: root, params: { ...params, matchId: String(match.id) },
+    body: { scores: scores(first.userId, second.userId) } });
+  const original = await get();
+  for (const p of [first, second]) {
+    const { participant } = await tournamentsApi.updateParticipant({ client, user: root,
+      params: { ...params, participantId: String(p.id) }, body: { proxy: true } });
+    // Legacy replacements overwrote the player, before separate owners or faction arrays.
+    await client.query("DELETE FROM tournament_participants WHERE proxy_seat_id=$1", [p.id]);
+    await client.query("UPDATE tournament_audit_events SET before=before-'factions' WHERE entity_id=$1 AND event_type='participant_replace'", [p.id]);
+    await leaveSwiss(params, participant);
+  }
+  await client.query("UPDATE tournament_audit_events SET after=after-'displayName' WHERE entity_id=$1 AND event_type='participant_remove'", [second.id]);
+  const history = async () => (await client.query(`SELECT to_jsonb(m) AS match, to_jsonb(g) AS game
+    FROM tournament_matches m LEFT JOIN games g ON g.id=m.game_id WHERE m.tournament_id=$1 ORDER BY m.id`, [params.id])).rows;
+  const before = await history();
+  assert.equal((await repair.up(client)).rowCount, 1);
+  assert.equal((await repair.up(client)).rowCount, 0);
+  const after = await get();
+  assert.deepEqual(await history(), before);
+  assert.equal(after.rounds[0].matches.find(m => m.id === match.id).participantA.userId, first.userId);
+  assert.deepEqual(after.removedParticipants.map(p => p.userId), [first.userId]);
+  assert.equal(after.removedParticipants[0].isProxy, false);
+  assert.equal(after.removedParticipants[0].id, first.id);
+  assert.equal(after.standings.find(r => r.participantId === first.id).matchPoints,
+    original.standings.find(r => r.participantId === first.id).matchPoints);
+  await restoreSwiss(params, after.removedParticipants[0]);
+  assert.ok((await get()).participants.some(p => p.userId === first.userId && p.status === "active"));
+});
+
 test("proxy replacements preserve win-only personal Elo after later linking and replay", async () => {
   const tournament = await createPublishedTournament({ format: "swiss", swissRoundCount: 2 });
   for (const name of ["Proxy A", "Proxy B", "Proxy C", "Proxy D"]) await addUserParticipant(tournament, await createUser(name));
@@ -3823,6 +4352,8 @@ test("pending submissions preserve the original player when a replacement occupi
     await gamesRepo.savePendingResult(client, match.gameId, { submittedBy: originalId, pendingResult: pending });
     await require("../../src/db/repositories/tournament-matches").update(client, match.id, { status: "pending_confirmation", pendingResult: pending, submittedByUserId: originalId });
   });
+  await assert.rejects(() => tournamentsApi.updateParticipant({ client, user: root,
+    params: { ...params, participantId: String(match.participantAId) }, body: { proxy: true } }), err => err.status === 409);
   await tournamentsApi.updateParticipant({ client, user: root,
     params: { ...params, participantId: String(match.participantAId) }, body: { userId: replacement.id } });
   const view = await tournamentsApi.confirmResult({ client, user: { id: match.participantB.userId }, params: { ...params, matchId: String(match.id) } });
@@ -3840,6 +4371,70 @@ function editablePairingBody(preview) {
     matchId: match.id, participantAId: match.participantAId, participantBId: match.participantBId, tableId: match.tableId
   })) };
 }
+
+test("active Swiss mission edits reach every open pairing, including unchanged and late games", async () => {
+  const { tournament, started, params } = await reviewSoloCup(6, { venueMode: "tts" });
+  const round = started.rounds[0];
+  const context = { client, user: root, params: { ...params, roundId: String(round.id) } };
+  const preview = () => tournamentsApi.getActivePairingsAdmin(context);
+  const save = body => tournamentsApi.updateActivePairingsAdmin({ ...context, body });
+  const form = editablePairingBody(await preview());
+  const mission = { critOp: "Loot", killzone: "Volkus Any", layout: 14 };
+  const endsAt = "2027-01-01T12:00:00.000Z";
+  for (const invalid of [null, [], { status: "completed" }, { critOp: ["Loot"] }, { critOp: "Reboot" },
+    { killzone: "Unknown" }, { killzone: "Volkus 2026", layout: 14 }]) {
+    await assert.rejects(save({ ...form, mission: invalid }), { status: 400 });
+  }
+  const saved = await save({ ...form, mission, endsAt });
+  assert.deepEqual(saved.rounds[0].matches.map(m => m.gameId), round.matches.map(m => m.gameId));
+  assert.deepEqual(saved.rounds[0].metadata.mission, mission);
+  for (const match of saved.rounds[0].matches) assert.deepEqual(match.mission, mission);
+  await assert.rejects(save(form), { status: 409 });
+  const reopened = await preview();
+  assert.deepEqual(reopened.round.mission, mission);
+  const edit = editablePairingBody(reopened);
+  const [a, b] = edit.matchups;
+  [a.participantBId, b.participantBId] = [b.participantBId, a.participantBId];
+  const next = { critOp: "Secure", killzone: "Gallowdark", layout: 3 };
+  const paired = await save({ ...edit, mission: next });
+  assert.equal(paired.rounds[0].metadata.endsAt, endsAt);
+  for (const match of paired.rounds[0].matches) assert.deepEqual(match.mission, next);
+  await addUserParticipant(tournament, await createUser("Late A"));
+  await addUserParticipant(tournament, await createUser("Late B"));
+  const publicView = await tournamentsApi.getPublic({ client, user: null, params: { slug: tournament.slug } });
+  assert.equal(publicView.rounds[0].matches.length, 4);
+  for (const match of publicView.rounds[0].matches) assert.deepEqual(match.mission, next);
+  const untouched = await save(editablePairingBody(await preview()));
+  for (const match of untouched.rounds[0].matches) assert.deepEqual(match.mission, next);
+  const cleared = await save({ ...editablePairingBody(await preview()), mission: { critOp: "", killzone: "", layout: "" } });
+  assert.ok(cleared.rounds[0].matches.every(m => m.mission === null));
+});
+
+test("active IRL mission edits preserve table layouts unless a shared map is selected", async () => {
+  const tournament = await createPublishedTournament({ format: "swiss", swissRoundCount: 2, venueMode: "irl" });
+  const context = { client, user: root, params: { id: String(tournament.id) } };
+  for (const name of ["One", "Two", "Three", "Four"]) await addUserParticipant(tournament, await createUser(name));
+  for (const [index, killzone] of ["Volkus", "Gallowdark"].entries()) {
+    await tournamentsApi.addTableAdmin({ ...context, body: { tableNumber: index + 1, killzone, deployment: index + 1 } });
+  }
+  const started = await closeAndStart(tournament);
+  const round = started.rounds[0];
+  context.params.roundId = String(round.id);
+  const edit = async mission => tournamentsApi.updateActivePairingsAdmin({ ...context, body: {
+    ...editablePairingBody(await tournamentsApi.getActivePairingsAdmin(context)), mission
+  } });
+  const changed = await edit({ critOp: "Secure" });
+  for (const [index, match] of changed.rounds[0].matches.entries()) {
+    assert.deepEqual(match.mission, { ...round.matches[index].mission, critOp: "Secure" });
+  }
+  const shared = await edit({ killzone: "Tomb World 2026", layout: 4 });
+  for (const match of shared.rounds[0].matches) {
+    assert.deepEqual(match.mission, { critOp: "Secure", killzone: "Tomb World 2026", layout: 4 });
+  }
+  assert.deepEqual(shared.tables, started.tables);
+  const restored = await edit({ killzone: "", layout: "" });
+  assert.deepEqual(restored.rounds[0].matches, changed.rounds[0].matches);
+});
 
 test("an organizer can edit automatic pairings, place a waiting player and roll back all late entrants", async () => {
   const { tournament, started, params } = await reviewSoloCup();
@@ -3923,8 +4518,11 @@ test("Swiss proxies can leave after start and remaining players can be paired wi
   assert.equal(saved.participants.length, 2);
   assert.deepEqual(await require("../../src/db/repositories/tournament-matches").listByRound(client, history.id), historyMatches);
   assert.deepEqual(await gamesRepo.listByIds(client, history.matches.map(match => match.gameId)), historyGames);
-  assert.equal(saved.rounds.at(-1).matches.length, 1);
-  const match = saved.rounds.at(-1).matches[0];
+  const kept = saved.rounds.at(-1).matches;
+  const forfeits = active.matches.filter(m => m.participantA.isProxy && m.participantB.isProxy);
+  assert.deepEqual(kept.filter(m => m.doubleForfeit).map(m => m.id), forfeits.map(m => m.id));
+  assert.equal(kept.length, 1 + forfeits.length);
+  const match = kept.find(m => !m.doubleForfeit);
   assert.equal(match.status, "active");
   assert.equal(match.isBye, false);
   assert.deepEqual([match.participantAId, match.participantBId], preview.participants.map(p => p.id));
@@ -3941,9 +4539,10 @@ test("active Swiss editor protects submitted results, player coverage, scope and
   const started = await closeAndStart(tournament);
   const params = { id: String(tournament.id), roundId: String(started.rounds[0].id) };
   const [completed, pending] = started.rounds[0].matches;
+  const killzone = { critOp: "Loot", killzone: "Gallowdark", layout: 1 };
   await tournamentsApi.saveMatchResultAdmin({ client, user: root, params: { ...params, matchId: String(completed.id) },
-    body: { scores: scores(completed.participantA.userId, completed.participantB.userId) } });
-  const result = require("../../src/domain/scoring").calculateSubmittedResult({ scores: scores(pending.participantA.userId, pending.participantB.userId) }, pending.participantA.userId, pending.participantB.userId);
+    body: { killzone, scores: scores(completed.participantA.userId, completed.participantB.userId) } });
+  const result = require("../../src/domain/scoring").calculateSubmittedResult({ killzone, scores: scores(pending.participantA.userId, pending.participantB.userId) }, pending.participantA.userId, pending.participantB.userId);
   const pendingResult = { result, submittedBy: pending.participantA.userId };
   await inTransaction(client, async () => {
     await gamesRepo.savePendingResult(client, pending.gameId, { submittedBy: pending.participantA.userId, pendingResult });
@@ -3969,6 +4568,16 @@ test("active Swiss editor protects submitted results, player coverage, scope and
     } } }), error => error.status === 409);
   const saved = await tournamentsApi.updateActivePairingsAdmin({ client, user: root, params, body: valid });
   assert.deepEqual(saved.rounds[0].matches.map(m => m.gameId), started.rounds[0].matches.map(m => m.gameId));
+  const fresh = await tournamentsApi.getActivePairingsAdmin({ client, user: root, params });
+  const mission = { critOp: "Transmission", killzone: "Volkus 2026", layout: 5 };
+  await assert.rejects(tournamentsApi.updateActivePairingsAdmin({ client, user: { id: pending.participantA.userId }, params,
+    body: { ...editablePairingBody(fresh), mission } }), { status: 403 });
+  const updated = await tournamentsApi.updateActivePairingsAdmin({ client, user: root, params,
+    body: { ...editablePairingBody(fresh), mission } });
+  assert.deepEqual(updated.rounds[0].matches, saved.rounds[0].matches.map(match => ({ ...match, mission })));
+  assert.deepEqual(updated.standings, saved.standings);
+  const reopened = await tournamentsApi.getActivePairingsAdmin({ client, user: root, params });
+  assert.deepEqual(reopened.lockedMatches, fresh.lockedMatches.map(match => ({ ...match, mission })));
   assert.deepEqual((await client.query("SELECT * FROM games ORDER BY id")).rows, gamesBefore);
   assert.deepEqual((await client.query("SELECT id,rating,rating_tts,rating_irl FROM users ORDER BY id")).rows, ratingsBefore);
 });
@@ -4016,6 +4625,8 @@ test("resetting one Swiss result against a removed proxy restores an editable sl
   assert.equal(reset.tableId, target.tableId);
   assert.deepEqual(reset.mission, target.mission);
   assert.equal(saved.standings.find(row => row.participantId === target.participantAId).matchPoints, 0);
+  assert.equal(saved.standings.find(row => row.participantId === proxy.id).matchPoints, 0);
+  assert.equal(saved.removedParticipants[0].id, proxy.id);
   assert.deepEqual(saved.rounds[0].matches.find(m => m.id === other.id), other);
   assert.deepEqual(await gamesRepo.findById(client, other.gameId), otherGame);
   assert.equal(await gamesRepo.findById(client, target.gameId), null);

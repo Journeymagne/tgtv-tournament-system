@@ -1,6 +1,6 @@
 const tournamentMatchesRepo = require("../db/repositories/tournament-matches");
 const gameParticipantsRepo = require("../db/repositories/game-participants");
-const { gameFactionChoices } = require("../domain/tournaments/factions");
+const { gameFactionChoices, playedSingleFaction } = require("../domain/tournaments/factions");
 const { registeredFactionsForRecordedSide } = require("./tournament-result-context");
 const {
   tournamentSummaryView,
@@ -59,7 +59,7 @@ async function attachTournamentGameDetails(client, games, options) {
       rating: participant.user?.rating ?? null,
       isAdmin: Boolean(participant.user?.isAdmin),
       createdAt: participant.user?.createdAt || null,
-      faction: participant.factionSnapshot || "",
+      faction: playedSingleFaction(link.tournament, game.result, participant) || participant.factionSnapshot || "",
       ...gameFactionChoices(link.tournament, registeredFactionsForRecordedSide(
         link.match, participantById.get(participant.tournamentParticipantId), participant), participant.factionSnapshot),
       tournamentParticipantId: participant.tournamentParticipantId || null,
@@ -70,7 +70,7 @@ async function attachTournamentGameDetails(client, games, options) {
       ...game,
       players,
       tournament: summaryFor(link.tournament),
-      tournamentMatch: tournamentMatchView(link.match, participantById)
+      tournamentMatch: tournamentMatchView(link.match, participantById, link.tournament)
     };
   });
   return require("./team-tournaments").attachTeamGameDetails(client, detailedGames);

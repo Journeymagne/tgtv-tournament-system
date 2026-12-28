@@ -141,7 +141,37 @@ test("a player names the own team only where the tournament has none, and only t
   assert.equal((await client.query("SELECT 1 FROM gamelog.game_notes")).rowCount, 0);
 });
 
-test("a manual game is private, changes only its owner's log and keeps Elo", async () => {
+test("players and admins can read the full profile log but never private notes or team overrides", async () => {
+  const id = await played("2026-12-10T00:00:00Z");
+  await client.query("UPDATE games SET result = result #- ARRAY['scores', $2, 'faction'], elo=$3 WHERE id=$1",
+    [id, String(alpha.id), { [alpha.id]: { before: 1000, after: 1000, delta: 0 }, [beta.id]: { after: 1000, fixed: true } }]);
+  await client.query("UPDATE game_participants SET faction_snapshot='' WHERE game_id=$1", [id]);
+  await tx(() => api.note(context(alpha, { note: "hidden note", team: "Blooded" }, id)));
+  const { body: { id: manualId } } = await tx(() => api.create(context(alpha, manual({ note: "private memo" }))));
+  assert.equal((await log(alpha, "rating=ranked")).games[0].team, "Blooded");
+  assert.equal((await log(beta, "rating=ranked")).games.length, 0);
+  const read = (viewer, query = "", userId = alpha.id) => api.profile(context(viewer, {}, userId, query));
+  for (const viewer of [beta, admin]) {
+    const { body, headers } = await read(viewer);
+    assert.equal(body.accountId, viewer.id);
+    assert.equal(headers["Cache-Control"], "no-store");
+    assert.equal(body.playerName, "Alpha");
+    assert.equal(body.total, 2);
+    assert.deepEqual(body.games.map(g => [g.source, g.rating]), [["manual", "unranked"], ["challenge", "ranked"]]);
+    assert.doesNotMatch(JSON.stringify(body), /hidden note|private memo|Blooded|secret|teamEditable|manualId|revision|csrfToken|"note"/);
+    const { body: filtered } = await read(viewer, "rating=unranked&source=manual");
+    assert.equal(filtered.statistics.games, 1);
+    assert.equal(filtered.games[0].own.total, 15);
+    assert.equal((await read(viewer, "rating=ranked&source=manual")).body.games.length, 0);
+    await assert.rejects(tx(() => api.remove(context(viewer, { revision: 1 }, manualId))), { status: 404 });
+  }
+  await assert.rejects(api.profile({ user: null }), { status: 401 });
+  await assert.rejects(read(beta, "", 99999), { status: 404 });
+  await assert.rejects(read(beta, "", "99999999999"), { status: 404 });
+  assert.equal((await log()).games[0].note, "private memo");
+});
+
+test("a manual game changes only its owner's log and keeps Elo", async () => {
   const { body: { id } } = await tx(() => api.create(context(alpha, manual())));
   const [game] = (await log()).games;
   assert.deepEqual([game.manualId, game.outcome, game.own.total, game.playedOn], [id, "wins", 15, "2026-12-12"]);
@@ -155,7 +185,7 @@ test("a manual game is private, changes only its owner's log and keeps Elo", asy
   }
 });
 
-test("the opponent can be a Companion player, who neither sees the game nor gets rating for it", async () => {
+test("linking a Companion opponent does not change their log or rating", async () => {
   const find = async (q, owner = alpha) => (await api.players(context(owner, {}, "", "q=" + encodeURIComponent(q)))).body.players;
   assert.deepEqual(await find("BET"), [{ id: beta.id, name: "Beta" }]);
   const cyrillic = await user("Журавль");

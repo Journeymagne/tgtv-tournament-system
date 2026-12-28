@@ -91,6 +91,13 @@ test("opening an uncached game loads only that game by id", async () => {
   assert.deepEqual(harness.counts(), { loadedIds: [42], hashSyncCount: 1, renderCount: 1 });
 });
 
+test("players opening a challenge from public history fetch any outstanding private request", async () => {
+  const harness = openGameDetailHarness({ knownGame: { id: 42, sourceType: "challenge", playerIds: [12, 14], status: "completed" } });
+  harness.state.me = { id: 14 };
+  await harness.openGameDetail(42);
+  assert.deepEqual(harness.counts().loadedIds, [42]);
+});
+
 test("single-game loader requests the canonical game endpoint and caches its response", async () => {
   assert.ok(loadGameSource, "could not find loadGame in public/app.js");
   const state = { allGames: [], gamesError: "old error" };

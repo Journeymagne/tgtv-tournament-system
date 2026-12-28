@@ -1,7 +1,7 @@
 const { configuration } = require("./config");
 const choose = (locale, ru, en) => locale === "en" ? en : ru;
 const short = (value, max = 120) => String(value || "").replace(/[\x00-\x1f\x7f]/g, " ").slice(0, max);
-const CATEGORY = { game_challenge: "invitations", team_invitation: "invitations", tournament_started: "tournaments", tournament_pairing: "pairings", team_tournament_pairing: "pairings", team_pairing: "pairings", result_pending: "results" };
+const CATEGORY = { game_challenge: "invitations", team_invitation: "invitations", tournament_started: "tournaments", tournament_pairing: "pairings", team_tournament_pairing: "pairings", team_pairing: "pairings", result_pending: "results", result_change: "results" };
 const DEFAULTS = { pairings: true, results: true, invitations: true, tournaments: true };
 function url(href) {
   const site = configuration().site;
@@ -98,7 +98,14 @@ function notification(item, locale) {
     case "game_challenge":
       title('ВЫЗОВ НА ИГРУ','GAME CHALLENGE');
       field(t('Соперник','Opponent'),item.actor?.name);
+      field(t('Формат','Format'),item.venueMode?.toUpperCase());
+      field(t('Рейтинг','Rating'),item.ratingPolicy === 'unranked' ? t('Без рейтинга','Unranked') : t('Рейтинговая игра','Ranked'));
       action=t('Посмотреть вызов','View challenge'); break;
+    case "result_change":
+      if (item.action === "annul") title("ОТМЕНА ДУБЛЯ ИГРЫ","VOID DUPLICATE GAME");
+      else title("ИСПРАВЛЕНИЕ РЕЗУЛЬТАТА","RESULT CORRECTION");
+      field(t('Соперник','Opponent'),item.actor?.name);
+      action=t('Проверить запрос','Review request'); break;
     case "team_invitation":
       title('ПРИГЛАШЕНИЕ В КОМАНДУ','TEAM INVITATION');
       field(t('Команда','Team'),item.team?.name);
@@ -135,7 +142,7 @@ function notification(item, locale) {
   // Solo notifications use a tournament-match ID on the website, while the
   // Mini App opens the canonical game. Both IDs are supplied by the inbox.
   const href = configuration().miniAppUrl && Number.isSafeInteger(item.gameId) && item.gameId > 0 ? `#/games/game/${item.gameId}` : item.href;
-  const destination = appButton(action, href);
+  const destination = item.type === "result_change" ? button(action, href) : appButton(action, href);
   return { text: lines.join("\n").replace(/\n{3,}/g,'\n\n').trim(), parse_mode: 'HTML', reply_markup: { inline_keyboard: [[destination]] }, link_preview_options: { is_disabled: true } };
 }
 module.exports = { choose, short, CATEGORY, DEFAULTS, url, button, appButton, menu, welcome, settings, notification };

@@ -18,6 +18,7 @@ function paymentHandler(team) {
     const entryId = requirePositiveIntId(team ? params.rosterId : params.participantId, 404, "Registration not found");
     const entry = team ? await rosters.findById(client, entryId, true) : await participants.lockById(client, entryId);
     if (!entry || entry.tournamentId !== id) throw new HttpError(404, "Registration not found");
+    if (!team && (entry.isProxy || entry.proxySeatId)) throw new HttpError(409, "This registration is held by a proxy");
     const repo = team ? rosters : participants;
     const updated = await repo.update(client, entryId, { paid: body.paid });
     if (entry.paid !== updated.paid) {

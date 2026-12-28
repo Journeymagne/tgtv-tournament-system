@@ -219,7 +219,29 @@ const MIGRATIONS = [
   require("./migrations/219_game_log_release_notes"),
   require("./migrations/220_map_catalog_documentation"),
   require("./migrations/221_map_catalog_release_notes"),
-  require("./migrations/223_table_games")
+  require("./migrations/222_calendar_city_release_notes"),
+  require("./migrations/224_game_log_rating"),
+  require("./migrations/225_profile_game_log_release_notes"),
+  require("./migrations/226_home_release_notes"),
+  require("./migrations/227_completed_tiebreakers_release_notes"),
+  require("./migrations/228_home_service_groups_release_notes"),
+  require("./migrations/229_studio_publications"),
+  require("./migrations/230_studio_independent_playtests"),
+  require("./migrations/231_studio_publications_release_notes"),
+  require("./migrations/232_swiss_double_forfeit"),
+  require("./migrations/233_swiss_return_release_notes"),
+  require("./migrations/234_round_mission_release_notes"),
+  require("./migrations/235_active_pairing_mission_release_notes"),
+  require("./migrations/236_individual_proxy_seats"),
+  require("./migrations/237_tournament_check_in"),
+  require("./migrations/238_participant_management_release_notes"),
+  require("./migrations/239_removed_proxy_players"),
+  require("./migrations/240_challenge_options"),
+  require("./migrations/241_tournament_faction_settings"),
+  require("./migrations/242_history_identity_claims"),
+  require("./migrations/243_feedback_screenshots"),
+  require("./migrations/244_release_notes_1_10_58"),
+  require("./migrations/245_table_games")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `

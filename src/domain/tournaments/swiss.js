@@ -68,7 +68,7 @@ function playedPairKey(aId, bId) {
 function playedPairs(matches) {
   const pairs = new Set();
   for (const match of matches) {
-    if (match.isBye || !match.participantAId || !match.participantBId) continue;
+    if (match.isBye || match.doubleForfeit || !match.participantAId || !match.participantBId) continue;
     if (match.status !== MATCH_STATUSES.COMPLETED) continue;
     pairs.add(playedPairKey(match.participantAId, match.participantBId));
   }
@@ -327,7 +327,7 @@ function buildSwissNextRound(tournament, participants, matches, roundNumber, ran
   }
 
   const eligibleIds = new Set(eligible.map(participant => participant.id));
-  const standings = buildStandings(participants, matches, tournament.tiebreakerOrder)
+  const standings = buildStandings(participants, matches, tournament.tiebreakerOrder, { forPairing: true })
     .filter(row => eligibleIds.has(row.participant.id));
   // Restrict only the draw. All prior opponents still count towards standings and SoS.
   const rows = pairingIds ? standings.filter(row => pairingIds.has(row.participant.id)) : [...standings];

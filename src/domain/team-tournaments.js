@@ -141,9 +141,13 @@ function teamMatchProgress(match) {
       const scoreB = link.game.result.scores?.[playerBId] || {};
       const vpA = Number(scoreA.total || 0);
       const vpB = Number(scoreB.total || 0);
+      // Older personal tiebreakers did not decide a team table. Preserve that
+      // behavior unless this game was played under the mandatory rule.
+      const winner = link.game.result.tiebreakers?.required ? link.game.result.winnerId : null;
+      const tieSide = winner === playerAId ? "a" : winner === playerBId ? "b" : null;
       return {
         slot: link.slot, ...(usesIndividualTeamPoints(match) ? {} : gamePointsForTotals(vpA, vpB)), vpA, vpB,
-        winnerSide: vpA === vpB ? null : vpA > vpB ? "a" : "b",
+        winnerSide: vpA === vpB ? tieSide : vpA > vpB ? "a" : "b",
         primaryA: Number(scoreA.primaryBonus ?? 0), primaryB: Number(scoreB.primaryBonus ?? 0),
         tacA: Number(scoreA.tac || 0), tacB: Number(scoreB.tac || 0)
       };

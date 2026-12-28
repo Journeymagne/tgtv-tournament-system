@@ -94,6 +94,35 @@ async function remove(ctx) {
   if (!Number.isSafeInteger(ctx.body?.revision) || ctx.body.revision < 0) throw new HttpError(400, "Некорректная версия черновика.");
   return store.remove(ctx.client, ctx.user.id, ctx.params.id, ctx.body.revision);
 }
+function checkSavedDraft(ctx) {
+  checkWrite(ctx);
+  if (!PROJECT_ID.test(ctx.params.id)) throw new HttpError(404, "Команда не найдена.");
+  if (!Number.isSafeInteger(ctx.body.revision) || ctx.body.revision < 1) throw new HttpError(400, "Некорректная версия черновика.");
+}
+async function manage(ctx) {
+  checkSavedDraft(ctx);
+  const { action, contestEntry } = ctx.body;
+  if (!["publish", "withdraw", "restore", "contest", "playtest", "revoke"].includes(action) ||
+      (["publish", "contest"].includes(action) ? typeof contestEntry !== "boolean" : contestEntry !== undefined)) {
+    throw new HttpError(400, "Проверьте параметры публикации.");
+  }
+  return store.manage(ctx.client, ctx.user.id, ctx.params.id, ctx.body);
+}
+async function duplicate(ctx) {
+  checkSavedDraft(ctx);
+  return store.duplicate(ctx.client, ctx.user.id, ctx.params.id, ctx.body.revision);
+}
+async function previousPublication(ctx) {
+  checkAccount(ctx);
+  if (!PROJECT_ID.test(ctx.params.id)) throw new HttpError(404, "Команда не найдена.");
+  return store.previousPublication(ctx.client, ctx.user.id, ctx.params.id);
+}
+async function playtest(ctx) {
+  // Keep the link key out of request paths and access logs.
+  const key = ctx.req.headers["x-studio-playtest"];
+  if (!PUBLICATION_ID.test(key)) throw new HttpError(404, "Ссылка недоступна.");
+  return store.playtest(ctx.client, key);
+}
 async function publication(ctx) {
   if (!PUBLICATION_ID.test(ctx.params.id)) throw new HttpError(404, "Команда не найдена.");
   const result = await store.publication(ctx.client, ctx.params.id, libraryOwner(ctx), canDeletePublication(ctx));
@@ -119,4 +148,5 @@ async function setApproval(ctx) {
   return store.setApproval(ctx.client, ctx.user, ctx.params.id, input);
 }
 
-module.exports = { session, drafts, draft, save, remove, removePublication, rename, setApproval, publish: ctx => save(ctx, true), library, publication, MAX_BODY, checkWrite, checkAccount };
+module.exports = { session, drafts, draft, save, remove, removePublication, rename, setApproval, publish: ctx => save(ctx, true),
+  manage, duplicate, previousPublication, playtest, library, publication, MAX_BODY, checkWrite, checkAccount };

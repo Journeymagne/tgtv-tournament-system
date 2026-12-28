@@ -72,6 +72,24 @@ async function list({ client, user, query }) {
     viewer: { canCreateEvents: canCreateTournament(user) || Boolean(user?.capabilities?.canCreateProviderEvents) } };
 }
 
+const { calendarRange, subscriptionEvents, subscriptionOptions, filterSubscription, iCalendar } = require('../domain/calendar-subscription');
+const { COMPANION_SITES } = require('../config');
+
+async function publicEvents(client) {
+  return subscriptionEvents(await repo.list(client, { ...calendarRange(), forSubscription: true }));
+}
+
+async function subscriptions({ client }) {
+  return subscriptionOptions(await publicEvents(client));
+}
+
+async function feed({ client, query }) {
+  const events = filterSubscription(await publicEvents(client), query);
+  const origin = COMPANION_SITES?.origin || (process.env.SITE_URL && new URL(process.env.SITE_URL).origin) || 'https://ktcompanion.ru';
+  return { buffer: Buffer.from(iCalendar(events, origin)), contentType: 'text/calendar; charset=utf-8',
+    headers: { 'Content-Disposition': 'inline; filename="kt-companion.ics"', 'Cache-Control': 'public, max-age=300' } };
+}
+
 async function getAdmin({client,user,params}) {
   const {event} = await requireEditableEvent(client,params.id,user);
   return {event,tournamentDefaults:tournamentDefaults(event)};
@@ -107,4 +125,4 @@ async function remove({client,user,params}) {
   return {ok:true};
 }
 
-module.exports = {list,getAdmin,create,update,remove,requireEditableEvent,tournamentCreationContext};
+module.exports = {list,feed,subscriptions,getAdmin,create,update,remove,requireEditableEvent,tournamentCreationContext};
