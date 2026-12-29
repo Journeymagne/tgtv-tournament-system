@@ -270,12 +270,7 @@ function applyLiveRefresh(target, data) {
     if (data.stats) state.myStats = data.stats;
     renderPlay(true);
   } else if (target.kind === "game" && data.game) {
-    const index = state.allGames.findIndex((game) => String(game.id) === String(data.game.id));
-    if (index < 0) state.allGames.push(data.game);
-    else state.allGames[index] = data.game;
-    state.games = (state.games || []).map((game) => String(game.id) === String(data.game.id) ||
-      (game.sourceType === "tournament_match" && data.game.sourceType === "tournament_match" &&
-        tournamentMatchSourceId(game) === tournamentMatchSourceId(data.game)) ? data.game : game);
+    cacheGame(data.game);
     renderGameDetail(true);
   } else if (target.kind === "sessions") {
     state.adminGames = data.games || [];
@@ -356,6 +351,7 @@ async function api(path, options = {}) {
     if (!res.ok) {
       const error = new Error(data.accountChanged ? t("common.accountChanged") : data.message || data.error || t("common.requestFailed"));
       error.status = res.status;
+      if (data.accountChanged) error.accountChanged = true;
       error.requestPath = path.split("?")[0];
       if (Array.isArray(data.issues)) error.issues = data.issues;
       if (data.pairingWarningReview) error.pairingWarningReview = data.pairingWarningReview;
@@ -6935,25 +6931,42 @@ function rememberedStatistics(key, calculate) {
   return values.get(id);
 }
 
+function cacheGame(game) {
+  const sameId = item => String(item?.id) === String(game.id);
+  const index = state.allGames.findIndex(sameId);
+  if (index < 0) state.allGames.push(game);
+  else state.allGames[index] = game;
+  // Tournament notifications resolve their match ID in My Games first.
+  const matchId = game.sourceType === "tournament_match" && tournamentMatchSourceId(game);
+  state.games = (state.games || []).map(item => sameId(item) ||
+    (matchId && item.sourceType === "tournament_match" && tournamentMatchSourceId(item) === matchId) ? game : item);
+}
+
 async function loadGame(gameId) {
   const tournamentMatchId = tournamentMatchIdFromGameId(gameId);
   const id = normalizedGameDetailId(gameId);
   if (!tournamentMatchId && (!Number.isSafeInteger(id) || id <= 0)) return null;
+  const pending = loadGame.pending ??= new Map();
+  const viewer = state.me?.id;
+  const request = Symbol();
+  pending.set(id, request);
+  const isCurrent = () => pending.get(id) === request && state.me?.id === viewer;
   try {
     const path = tournamentMatchId
       ? `/api/games/tournament-match/${tournamentMatchId}`
       : `/api/games/${id}`;
     const data = await api(path);
+    if (!isCurrent()) return null;
     const game = data.game || null;
     if (!game) return null;
-    const knownIndex = state.allGames.findIndex((item) => String(item?.id) === String(game.id));
-    if (knownIndex === -1) state.allGames.push(game);
-    else state.allGames[knownIndex] = game;
+    cacheGame(game);
     state.gamesError = "";
     return game;
   } catch (err) {
-    state.gamesError = err.message;
+    if (isCurrent()) state.gamesError = err.message;
     return null;
+  } finally {
+    if (pending.get(id) === request) pending.delete(id);
   }
 }
 
@@ -8846,13 +8859,18 @@ function renderResultForm(gameId, options = {}) {
       await loadGame(game.id);
       navigateBack(`/tournament#/games/${String(game.id).replace(/^tournament-match-/, "tournament-match/").replace(/^(\d+)$/, "game/$1")}`);
     } catch (err) {
-      if (result.doubleForfeit && err.status === 409) {
+      if (!resultForm.isConnected) return;
+      if (result.doubleForfeit && err.status === 409 && !err.accountChanged) {
         navigateToPublicTournament(game.tournament.slug, { force: true });
-      } else if (asManager && err.status === 409) {
-        await loadGame(game.id);
-        state.gameDetailMode = "";
-        syncAppHash({ replace: true });
-        renderGameDetail();
+      } else if (err.status === 409 && !err.accountChanged) {
+        const current = await loadGame(game.id);
+        if (!resultForm.isConnected) return;
+        // Pre-match choices can also cause a conflict without changing the score.
+        if (current && (asManager || current.resultRevision !== game.resultRevision)) {
+          state.gameDetailMode = "";
+          syncAppHash({ replace: true });
+          renderGameDetail();
+        }
       }
       setMessage(err.message, true);
     }

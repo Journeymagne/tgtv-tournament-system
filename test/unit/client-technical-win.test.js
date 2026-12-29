@@ -11,9 +11,9 @@ function sourceOf(name) {
 }
 
 // Every global the form uses and the test does not care about is a no-op.
-function openForm(name, args, { me, game }) {
+function openForm(name, args, { me, game, ...overrides }) {
   const content = { innerHTML: "" }, calls = [], handlers = {};
-  const element = { addEventListener(type, handler) { handlers[type] = handler; }, querySelector: () => null, dataset: {} };
+  const element = { isConnected: true, addEventListener(type, handler) { handlers[type] = handler; }, querySelector: () => null, dataset: {} };
   const known = {
     state: { me }, getKnownGame: () => game, calls,
     t: key => key, escapeHtml: String, i18n: { getLocale: () => "en" },
@@ -28,7 +28,8 @@ function openForm(name, args, { me, game }) {
     confirmAction: async () => true,
     approvedOpsPayloadFromForm: () => ({ scores: {} }),
     api: async (url, options) => { calls.push([url, options.body]); return {}; },
-    window: { alert: message => calls.push(["alert", message]) }
+    window: { alert: message => calls.push(["alert", message]) },
+    ...overrides
   };
   const env = new Proxy(known, {
     has: (target, key) => typeof key === "string" && (key in target || !(key in globalThis)),
@@ -37,7 +38,7 @@ function openForm(name, args, { me, game }) {
   const names = ["canManageTournamentUi", "canManageGameUi", "canRecordTechnicalWin", "tournamentGameLike", "participantResultPlayer",
     "technicalWinPanel", "wireTechnicalWin", "renderResultForm", "renderTournamentResultForm"];
   new Function("env", `with (env) { ${names.map(sourceOf).join("\n")}\n ${name}(...args); }`)(env);
-  return { html: content.innerHTML, calls, handlers };
+  return { html: content.innerHTML, calls, handlers, element, state: known.state };
 }
 
 const player = { id: 2, managedTournamentIds: [] }, organizer = { id: 2, managedTournamentIds: [39] };
@@ -61,6 +62,50 @@ test("double forfeit is available to Swiss judges from either result form and se
   for (const form of [open(player), open(organizer, { format: "single_elimination" }),
     open(organizer, { participantMode: "team" }), open(organizer, { status: "completed" })]) {
     assert.doesNotMatch(form.html, /data-technical-win="both"/);
+  }
+});
+
+function conflictingScore({ accountChanged = false, revision = "r2", leave = false } = {}) {
+  const events = [];
+  const fetch = async (path, options) => {
+    events.push([path, JSON.parse(options.body).expectedResultRevision]);
+    return { ok: false, status: 409, json: async () => ({ accountChanged, message: "Game changed" }) };
+  };
+  const api = new Function("fetch", "state", "t", "liveRefresh",
+    `let tournamentWritesPending = 0, tournamentRefreshEpoch = 0; ${sourceOf("api")}; return api;`
+  )(fetch, { me: player }, String, { startWrite() {}, endWrite() {} });
+  const form = openForm("renderResultForm", [game.id], {
+    me: player, game, api,
+    loadGame: async id => {
+      events.push(["reload", id]);
+      if (leave) form.element.isConnected = false;
+      return revision && { ...game, resultRevision: revision };
+    },
+    syncAppHash: options => { if (options?.replace) events.push("replace"); },
+    renderGameDetail: () => events.push("detail"),
+    setMessage: message => events.push(message)
+  });
+  return { ...form, events };
+}
+
+test("an ordinary player's stale score opens the updated game without retrying the write", async () => {
+  const form = conflictingScore();
+  await form.handlers.submit(submit);
+  assert.deepEqual(form.events, [["/api/games/1236/result", "r1"], ["reload", 1236], "replace", "detail", "Game changed"]);
+  assert.equal(form.state.gameDetailMode, "");
+});
+
+test("a score conflict keeps the draft on failed refresh and leaves a different page alone", async () => {
+  for (const [options, expected] of [
+    [{ accountChanged: true }, ["common.accountChanged"]],
+    [{ revision: null }, [["reload", 1236], "Game changed"]],
+    [{ revision: "r1" }, [["reload", 1236], "Game changed"]],
+    [{ leave: true }, [["reload", 1236]]]
+  ]) {
+    const form = conflictingScore(options);
+    await form.handlers.submit(submit);
+    assert.deepEqual(form.events.slice(1), expected, JSON.stringify(options));
+    assert.equal(form.state.gameDetailMode, "result");
   }
 });
 

@@ -9,9 +9,8 @@ const adminSource = fs.readFileSync(path.join(__dirname, "../../public/admin.js"
 const openGameDetailSource = appSource.match(
   /async function openGameDetail\(gameId\) \{[\s\S]*?\r?\n\}(?=\r?\n\r?\nfunction renderGames)/
 )?.[0];
-const loadGameSource = appSource.match(
-  /async function loadGame\(gameId\) \{[\s\S]*?\r?\n\}(?=\r?\n\r?\nfunction getKnownGame)/
-)?.[0];
+const sourceOf = name => appSource.match(new RegExp(`(?:async )?function ${name}\\([^\\n]*\\) \\{[\\s\\S]*?\\r?\\n\\}`))[0];
+const loadGameSource = ["tournamentMatchSourceId", "cacheGame", "loadGame"].map(sourceOf).join("\n");
 const getKnownPublicTournamentSource = appSource.match(
   /function getKnownPublicTournament\(slug\) \{[\s\S]*?\r?\n\}(?=\r?\n\r?\nasync function loadPublicTournament)/
 )?.[0];
@@ -205,6 +204,47 @@ test("legacy tournament-match links resolve one canonical game instead of loadin
   assert.deepEqual(requestedPaths, ["/api/games/tournament-match/9"]);
   assert.equal(game.id, 42);
   assert.equal(state.allGames[0], game);
+});
+
+test("a tournament notification reads the just-loaded result even when My Games still has the old score", async () => {
+  const game = { id: 42, sourceType: "tournament_match", sourceId: 9, status: "completed", resultRevision: "r2" };
+  const other = { id: 43, sourceType: "tournament_match", sourceId: 10 };
+  const state = { games: [{ ...game, status: "open", resultRevision: "r1" }, other], allGames: [] };
+  const sources = ["getKnownGame", "getKnownTournamentGame", "tournamentMatchIdFromGameId",
+    "normalizedGameDetailId"].map(sourceOf);
+  const { loadGame, getKnownGame } = new Function("state", "api",
+    `${sources.join("\n")}; ${loadGameSource}; return { loadGame, getKnownGame };`
+  )(state, async () => ({ game }));
+  const target = "tournament-match-9";
+  assert.equal(getKnownGame(target).resultRevision, "r1");
+  assert.equal(await loadGame(target), game);
+  assert.equal(getKnownGame(target), game);
+  assert.equal(getKnownGame(42), game);
+  assert.deepEqual(state.games, [game, other]);
+});
+
+test("a late game response cannot overwrite a newer result or repopulate another account's cache", async () => {
+  const old = { id: 42, status: "open" };
+  const current = { ...old, status: "completed" };
+  const state = { me: { id: 1 }, games: [old], allGames: [] };
+  const pending = [];
+  const loadGame = new Function("state", "normalizedGameDetailId", "tournamentMatchIdFromGameId", "api",
+    `${loadGameSource}; return loadGame;`
+  )(state, Number, () => 0, () => new Promise(resolve => pending.push(resolve)));
+  const first = loadGame(42);
+  const second = loadGame(42);
+  pending[1]({ game: current });
+  await second;
+  pending[0]({ game: old });
+  await first;
+  assert.deepEqual(state.allGames, [current]);
+  assert.deepEqual(state.games, [current]);
+
+  const previousAccount = loadGame(42);
+  Object.assign(state, { me: { id: 2 }, games: [], allGames: [] });
+  pending[2]({ game: old });
+  assert.equal(await previousAccount, null);
+  assert.deepEqual(state.allGames, []);
 });
 
 test("public tournament loader reuses a complete cached aggregate and otherwise requests only its slug", async () => {
