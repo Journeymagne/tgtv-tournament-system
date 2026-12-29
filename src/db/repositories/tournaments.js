@@ -17,16 +17,16 @@ function providerSummarySql(providerIdColumn) {
 }
 
 // One linked event per tournament. Keep the page and its event facts in the same snapshot.
-const CALENDAR_SUMMARY = `(SELECT jsonb_build_object('timeZone', e.time_zone, 'entryFee', e.entry_fee)
+const CALENDAR_SUMMARY = `(SELECT jsonb_build_object('timeZone', e.time_zone, 'entryFee', e.entry_fee, 'showInCalendar', e.is_listed)
   FROM tournaments.calendar_events e WHERE e.tournament_id=t.id) AS calendar_info`;
 
 // Historical tournament pages are also read during migration replay, before
-// calendar events (110) and their time zones (113) exist.
+// calendar events (110), their time zones (113) and visibility (258) exist.
 async function calendarColumns(client) {
   const { rows } = await client.query(`SELECT EXISTS (
     SELECT 1 FROM pg_catalog.pg_attribute
     WHERE attrelid = to_regclass('tournaments.calendar_events')
-      AND attname = 'time_zone' AND NOT attisdropped
+      AND attname = 'is_listed' AND NOT attisdropped
   ) AS available`);
   return rows[0]?.available ? ', ' + CALENDAR_SUMMARY : '';
 }

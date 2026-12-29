@@ -31,13 +31,12 @@ async function requireEvent(client,id,lock=false) {
 async function requireEditableEvent(client,id,user,{lock=false,creatingTournament=false}={}) {
   let event = await requireEvent(client,id);
   let provider = null;
-  let tournament = null;
   if (event.providerId != null) {
     ({provider,user} = await requireProviderAccess(client,user,event.providerId,null,{lock}));
   }
   if (lock) {
     const linkedId = event.tournament?.id ?? null;
-    if (linkedId != null) tournament = await tournaments.lockById(client,linkedId);
+    if (linkedId != null) await tournaments.lockById(client,linkedId);
     event = await requireEvent(client,id,true);
     if ((event.tournament?.id ?? null) !== linkedId) throw new HttpError(409,'Calendar event changed. Reload it before saving.');
   }
@@ -47,7 +46,7 @@ async function requireEditableEvent(client,id,user,{lock=false,creatingTournamen
   Object.assign(event.viewer, permissions);
   if (creatingTournament && provider?.archivedAt) throw new HttpError(403,'Organization is archived');
   if (creatingTournament && event.tournamentCreated) throw new HttpError(409,'A tournament has already been created for this calendar event');
-  return {event,user,tournament};
+  return {event,user};
 }
 
 // The router checks the same source before charging quotas, and direct handler
@@ -122,13 +121,9 @@ async function update({client,user,params,body}) {
 }
 
 async function remove({client,user,params}) {
-  const {event,tournament} = await requireEditableEvent(client,params.id,user,{lock:true});
+  const {event} = await requireEditableEvent(client,params.id,user,{lock:true});
   if (!event.viewer.canDelete) throw new HttpError(403,'Calendar event deletion permission required');
-  await repo.remove(client,event.id);
-  // Linked tournaments store their fee and time zone in an undated calendar row.
-  if (tournament) await repo.syncTournament(client,tournament,{
-    listed:false, timeZone:event.timeZone, entryFee:event.entryFee
-  });
+  await repo.remove(client,event);
   return {ok:true};
 }
 

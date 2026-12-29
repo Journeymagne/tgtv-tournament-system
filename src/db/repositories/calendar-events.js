@@ -6,7 +6,7 @@ const COLUMNS = `e.id,e.name,e.provider_id,p.archived_at AS provider_archived_at
   to_char(
     ((e.event_date + COALESCE(e.start_time,TIME '00:00')) AT TIME ZONE e.time_zone) AT TIME ZONE 'UTC',
     'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS starts_at,
-  e.participant_limit,e.entry_fee,e.tournament_id,e.swiss_round_count,e.team_size,e.auto_created,
+  e.participant_limit,e.entry_fee,e.tournament_id,e.swiss_round_count,e.team_size,e.auto_created,e.is_listed,
   CASE WHEN e.provider_id IS NULL THEN (
     SELECT jsonb_build_object('id', u.id, 'name', u.name) FROM accounts.users u WHERE u.id=e.created_by
   ) END AS organizer,
@@ -54,13 +54,13 @@ async function list(client, range, user = null) {
         )
       ) ELSE FALSE END AS is_participant
     FROM ${FROM}
-    WHERE e.event_date >= $1::date AND e.event_date < $2::date
+    WHERE e.is_listed AND e.event_date >= $1::date AND e.event_date < $2::date
       AND (NOT e.auto_created OR (t.id IS NOT NULL AND ($4::boolean OR t.status=ANY($5::text[]) OR t.id=ANY($6::int[]))))
     ORDER BY e.event_date,e.start_time NULLS LAST,e.id`, [range.from, range.until, user?.id || null, isPlatformAdmin(user), PUBLISHED_STATUSES, user?.managedTournamentIds || []]);
   return rows.map(row => range.forSubscription ? { ...view(row), startsAt: row.starts_at } : view(row, user));
 }
 async function find(client, id, user = false, lock = false) {
-  const { rows } = await client.query(`SELECT ${COLUMNS} FROM ${FROM} WHERE e.id=$1${lock ? ' FOR UPDATE OF e' : ''}`, [id]);
+  const { rows } = await client.query(`SELECT ${COLUMNS} FROM ${FROM} WHERE e.id=$1 AND e.is_listed${lock ? ' FOR UPDATE OF e' : ''}`, [id]);
   return view(rows[0], user);
 }
 async function insert(client, event, userId, timeZone = null, viewer = false) {
@@ -81,7 +81,7 @@ async function link(client, id, tournamentId, timeZone = null) {
 async function findLinked(client, tournamentId) {
   const { rows } = await client.query(`SELECT ${COLUMNS} FROM ${FROM}
     WHERE e.tournament_id=$1 FOR UPDATE OF e`, [tournamentId]);
-  return view(rows[0], true);
+  return rows[0] ? { ...view(rows[0], true), isListed: rows[0].is_listed } : null;
 }
 
 function tournamentFields(tournament, previous, event) {
@@ -109,23 +109,24 @@ function tournamentFields(tournament, previous, event) {
   return fields;
 }
 
-async function syncTournament(client, tournament, {previous, event, timeZone, entryFee = event?.entryFee ?? null, listed = true}) {
+async function syncTournament(client, tournament, {previous, event, timeZone, entryFee = event?.entryFee ?? null, listed = event?.isListed ?? !previous?.startsAt}) {
   const reschedule = previous ? previous.startsAt !== tournament.startsAt : Boolean(tournament.startsAt);
-  if (!event && !tournament.startsAt && entryFee == null) return;
-  // Only the schedule and an explicit fee edit are shared with a curated announcement.
+  if (!event && !tournament.startsAt && entryFee == null && listed) return {showInCalendar:true};
+  // Preserve the content of curated announcements when editing tournament settings.
   const fields = !event || event.autoCreated ? tournamentFields(tournament, event && previous, event) : {};
   if (!event || entryFee !== event.entryFee) fields.entry_fee = entryFee;
+  if (event && listed !== (event.isListed ?? true)) fields.is_listed = listed;
   const zone = event?.providerId != null ? event.timeZone : timeZone || event?.timeZone || 'UTC';
-  const summary = {calendarTimeZone:zone, entryFee};
+  const summary = {calendarTimeZone:zone, entryFee, showInCalendar:listed};
   try {
     if (!event) {
       await client.query(`INSERT INTO tournaments.calendar_events
         (name,event_date,start_time,city,venue,address,tournament_type,participant_limit,entry_fee,
-          tournament_id,swiss_round_count,team_size,created_by,auto_created,time_zone,provider_id)
+          tournament_id,swiss_round_count,team_size,created_by,auto_created,time_zone,provider_id,is_listed)
         VALUES ($1,($2::timestamptz AT TIME ZONE $3)::date,($2::timestamptz AT TIME ZONE $3)::time,
-          $4,'',$5,$6,$7,$8,$9,$10,$11,$12,TRUE,$3,$13)`,
-        [fields.name,listed ? tournament.startsAt : null,zone,fields.city,fields.address,fields.tournament_type,fields.participant_limit,
-          entryFee,tournament.id,fields.swiss_round_count,fields.team_size,tournament.ownerUserId,tournament.providerId ?? null]);
+          $4,'',$5,$6,$7,$8,$9,$10,$11,$12,TRUE,$3,$13,$14)`,
+        [fields.name,tournament.startsAt,zone,fields.city,fields.address,fields.tournament_type,fields.participant_limit,
+          entryFee,tournament.id,fields.swiss_round_count,fields.team_size,tournament.ownerUserId,tournament.providerId ?? null,listed]);
       return summary;
     }
     const params = [event.id];
@@ -148,5 +149,11 @@ async function syncTournament(client, tournament, {previous, event, timeZone, en
     throw error;
   }
 }
-async function remove(client, id) { await client.query('DELETE FROM tournaments.calendar_events WHERE id=$1',[id]); }
+async function remove(client, event) {
+  if (event.tournamentCreated) {
+    await client.query('UPDATE tournaments.calendar_events SET is_listed=FALSE, updated_at=clock_timestamp() WHERE id=$1',[event.id]);
+  } else {
+    await client.query('DELETE FROM tournaments.calendar_events WHERE id=$1',[event.id]);
+  }
+}
 module.exports = { COLUMNS, view, list, find, findLinked, insert, update, link, syncTournament, remove };

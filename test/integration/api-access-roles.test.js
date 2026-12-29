@@ -135,6 +135,42 @@ test('removing a calendar listing preserves the tournament schedule, fee, player
   await expect(organizer.http.patch(base(cup),{name:'Renamed tournament'}));
   assert.equal(await listing(),undefined);
 });
+test('only organizers and administrators can toggle calendar visibility, including after the event',async()=>{
+  const path=base(cup);
+  const detail=async actor=>(await expect(actor.http.get(path))).tournament;
+  const list=async()=> (await expect(player.http.get('/api/calendar-events?month=2026-10'))).events.filter(e=>e.tournament?.id===cup.id);
+  await expect(organizer.http.post(path+'/judges',{userId:judge.id}));
+  await expect(organizer.http.post(path+'/publish'));
+  const initial=await detail(organizer);
+  assert.equal(initial.showInCalendar,true);
+  assert.equal(initial.viewer.canManageCalendar,true);
+  assert.equal((await detail(judge)).viewer.canManageCalendar,false);
+  const [listing]=await list();
+  for (const actor of [judge,player]) await expect(actor.http.patch(path,{showInCalendar:false}),403);
+  await expect(organizer.http.patch(base(other),{showInCalendar:false}),403);
+  await expect(organizer.http.patch(path,{showInCalendar:'false'}),400);
+  await expect(organizer.http.patch(path,{showInCalendar:false}));
+  assert.equal((await detail(admin)).showInCalendar,false);
+  assert.deepEqual(await list(),[]);
+  await expect(organizer.http.patch(path,{showInCalendar:true,expectedUpdatedAt:initial.updatedAt}),409);
+  await expect(judge.http.patch(path,{startsAt:'2026-10-15T15:30:00Z'}));
+  assert.deepEqual(await list(),[]);
+  await expect(admin.http.patch(path,{showInCalendar:true}));
+  const [moved]=await list();
+  assert.equal(moved.id,listing.id);
+  assert.equal(moved.date,'2026-10-15');
+  await expect(organizer.http.del('/api/admin/calendar-events/'+moved.id));
+  assert.equal((await detail(organizer)).showInCalendar,false);
+  for(const status of ['in_progress','completed','cancelled']) {
+    await getPool().query('UPDATE tournaments SET status=$2 WHERE id=$1',[cup.id,status]);
+    await expect(organizer.http.patch(path,{showInCalendar:true}));
+    assert.deepEqual((await list()).map(e=>e.id),[listing.id]);
+    assert.equal((await detail(organizer)).startsAt,'2026-10-15T15:30:00.000Z');
+    await expect(organizer.http.patch(path,{showInCalendar:false,name:'Locked'}),409);
+    await expect(organizer.http.patch(path,{showInCalendar:false}));
+    assert.deepEqual(await list(),[]);
+  }
+});
 test('payment access follows the organizer of each tournament in the same session',async()=>{
   await expect(owner.http.post(`${base(other)}/publish`));
   const {participants}=await expect(owner.http.post(`${base(other)}/participants/bulk`,{names:'Newcomer'}),201);

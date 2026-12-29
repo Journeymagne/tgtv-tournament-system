@@ -453,6 +453,7 @@ async function listAdmin({ client, user, query }) {
 async function getAdmin({ client, user, params, query }) {
   const tournament = await requireTournament(client, params.id, { includeCalendar: true });
   if (!canManageTournament(user, tournament)) throw new HttpError(403, "Tournament access required");
+  tournament.showInCalendar ??= !tournament.startsAt;
   const result = require("./tournament-payload").tournamentPayload(await fullView(client, tournament, user, { includeAudit: query?.get("audit") === "1" }), query);
   if (tournament.participantMode !== "team") {
     const contacts = await participantsRepo.registrationContacts(client, tournament.id);
@@ -476,10 +477,16 @@ async function auditPage({ client, params, query, user }) {
   return { events: payments ? events : withoutPayments(events), pagination: events.pagination };
 }
 
+function calendarVisibility(value) {
+  if (value !== undefined && typeof value !== 'boolean') throw new ValidationError("Calendar visibility must be true or false");
+  return value;
+}
+
 async function createAdmin({ client, user, body }) {
   const calendar = require('../db/repositories/calendar-events');
   const {calendarTimeZone, normalizeEntryFee} = require('../domain/calendar-events');
   const timeZone = calendarTimeZone(body.calendarTimeZone);
+  const listed = calendarVisibility(body.showInCalendar);
   const context = await require('./calendar-events').tournamentCreationContext(client,user,body);
   const calendarEvent = context.event;
   const entryFee = Object.hasOwn(body, 'entryFee') ? normalizeEntryFee(body.entryFee) : calendarEvent?.entryFee;
@@ -492,7 +499,9 @@ async function createAdmin({ client, user, body }) {
     {...normalizeNewTournament(body, user.id, slug), providerId:context.providerId}
   );
   if (calendarEvent) await calendar.link(client,calendarEvent.id,tournament.id,timeZone);
-  Object.assign(tournament, await calendar.syncTournament(client,tournament,{event:calendarEvent,timeZone,entryFee}));
+  Object.assign(tournament, await calendar.syncTournament(client,tournament,{
+    event:calendarEvent,timeZone,entryFee,listed
+  }));
   await audit(client, tournament, user, "create", { after: tournament });
   return { status: 201, body: { tournament: { ...tournamentSummaryView(tournament), registrationFields: tournament.registrationFields } } };
 }
@@ -521,18 +530,23 @@ async function updateAdmin({ client, user, params, body }) {
   const tournament = await requireTournament(client, params.id, { forUpdate: true });
   if (!canManageTournament(user, tournament)) throw new HttpError(403, "Tournament access required");
   if (body.expectedUpdatedAt && body.expectedUpdatedAt !== tournament.updatedAt) throw new HttpError(409, "Tournament was changed by another administrator. Reload its settings before saving.");
-  const { expectedUpdatedAt, expectedEntryFee, calendarTimeZone:rawCalendarTimeZone, ...changes } = body;
+  const { expectedUpdatedAt, expectedEntryFee, calendarTimeZone:rawCalendarTimeZone, showInCalendar, ...changes } = body;
+  const listed = calendarVisibility(showInCalendar);
+  if (listed !== undefined && !tournamentPermissions(user,tournament).canManageCalendar) {
+    throw new HttpError(403, "Only the organizer can change calendar visibility");
+  }
   const calendar = require('../db/repositories/calendar-events');
   const {calendarTimeZone, normalizeEntryFee} = require('../domain/calendar-events');
   const hasFee = Object.hasOwn(changes, 'entryFee');
   if (hasFee && !canFinishTournament(user,tournament)) throw new HttpError(403, "Only the organizer can change the entry fee");
-  const timeZone = Object.hasOwn(changes,'startsAt') || hasFee ? calendarTimeZone(rawCalendarTimeZone) : null;
+  const timeZone = Object.hasOwn(changes,'startsAt') || hasFee || listed !== undefined ? calendarTimeZone(rawCalendarTimeZone) : null;
   body = changes;
   const seasonChanged = Object.hasOwn(body, "seasonId") && normalizeSeasonId(body.seasonId) !== tournament.seasonId;
   if (seasonChanged && !user.isSuperAdmin) throw new HttpError(403, "Only the super administrator can change a tournament season");
   if (seasonChanged && !expectedUpdatedAt) throw new HttpError(409, "Reload the tournament before changing its season");
   const seasonOnly = user.isSuperAdmin && Object.keys(body).length > 0 && Object.keys(body).every(key => key === "seasonId");
-  if (!seasonOnly) assertEditableSetup(tournament);
+  const calendarOnly = listed !== undefined && Object.keys(body).length === 0;
+  if (!seasonOnly && !calendarOnly) assertEditableSetup(tournament);
   if (tournament.status === TOURNAMENT_STATUSES.IN_PROGRESS) {
     const allowed = new Set(["description", "rulesSummary", "rulesLink", "logoData", "startsAt", "tournamentRules", "venueAddress", "pairingMode", "tacOpChoice", "requireResultConfirmation", "checkInEnabled", "requireMatchTiebreakers", "swapLimit", "swapRequiredLosses", ...(tournament.format === TOURNAMENT_FORMATS.SWISS ? ["swissRoundCount"] : []), ...(user.isSuperAdmin ? ["seasonId"] : []), ...(tournament.participantMode === "team" ? ["captainPairingEnabled", "teamTiebreakerOrder"] : [])]);
     if (hasFee) allowed.add("entryFee");
@@ -543,8 +557,9 @@ async function updateAdmin({ client, user, params, body }) {
   const patch = normalizeTournamentPatch(body, tournament);
   const calendarFields = ['startsAt','name','venueMode','venueAddress','participantMode','teamSize','format','singleEliminationSize','registrationLimit','swissRoundCount'];
   const calendarChanged = calendarFields.some(key => Object.hasOwn(patch,key) && tournament[key] !== patch[key]);
-  const event = hasFee || calendarChanged ? await calendar.findLinked(client,tournament.id) : null;
-  if (event) Object.assign(tournament,{calendarTimeZone:event.timeZone,entryFee:event.entryFee});
+  const event = hasFee || calendarChanged || listed !== undefined ? await calendar.findLinked(client,tournament.id) : null;
+  if (event) Object.assign(tournament,{calendarTimeZone:event.timeZone,entryFee:event.entryFee,showInCalendar:event.isListed});
+  const visibilityChanged = listed !== undefined && listed !== (event?.isListed ?? !tournament.startsAt);
   const entryFee = hasFee ? normalizeEntryFee(body.entryFee) : event?.entryFee;
   const feeChanged = hasFee && entryFee !== (event?.entryFee ?? null);
   if (feeChanged && expectedEntryFee !== undefined && expectedEntryFee !== (event?.entryFee ?? null)) {
@@ -560,7 +575,7 @@ async function updateAdmin({ client, user, params, body }) {
   }
   const resourceLimits = await require('../resources/quotas').limits(client, tournament.ownerUserId);
   require('../resources/quotas').check('tournamentRounds', resourceLimits.tournamentRounds, tournament.swissRoundCount || 0, patch.swissRoundCount || 0);
-  if (!feeChanged && require('../resources/audit').unchanged(tournament, patch)) {
+  if (!feeChanged && !visibilityChanged && require('../resources/audit').unchanged(tournament, patch)) {
     return { tournament: { ...tournamentSummaryView(tournament), registrationFields: tournament.registrationFields } };
   }
   if (tournament.participantMode === "team" && patch.teamSize && patch.teamSize !== tournament.teamSize) {
@@ -595,8 +610,8 @@ async function updateAdmin({ client, user, params, body }) {
   if (preparationChanged) {
     await clearPreparedRounds(client, tournament);
   }
-  // A fee-only edit also advances the tournament revision used by other open editors.
-  if (feeChanged && !Object.keys(patch).length) patch.startsAt = tournament.startsAt;
+  // Calendar-only edits also advance the revision used by other open editors.
+  if ((feeChanged || visibilityChanged) && !Object.keys(patch).length) patch.startsAt = tournament.startsAt;
   const updated = await tournamentsRepo.update(client, tournament.id, patch);
   if (patch.tacOpChoice === false && tournament.tacOpChoice !== false) {
     await client.query(`DELETE FROM game_pre_match WHERE NOT revealed AND game_id IN (
@@ -606,10 +621,10 @@ async function updateAdmin({ client, user, params, body }) {
       JOIN tournament_team_matches tm ON tm.id = link.team_match_id WHERE tm.tournament_id = $1
     )`, [tournament.id]);
   }
-  if (calendarChanged || feeChanged) {
+  if (calendarChanged || feeChanged || visibilityChanged) {
     const keepZone = event && (updated.venueMode === 'irl' || updated.startsAt === tournament.startsAt);
     Object.assign(updated, await calendar.syncTournament(client,updated,{
-      previous:tournament, event, entryFee, timeZone:keepZone ? event.timeZone : timeZone
+      previous:tournament, event, entryFee, listed, timeZone:keepZone ? event.timeZone : timeZone
     }));
   }
   if (tournament.participantMode === "team" && Object.hasOwn(patch, "captainPairingEnabled")) {

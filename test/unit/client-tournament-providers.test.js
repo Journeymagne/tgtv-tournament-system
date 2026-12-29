@@ -205,6 +205,10 @@ test('venue time in an IRL form, local TTS time and the fee survive editing from
   assert.match(html,/value="2026-12-28T12:00"/);
   assert.match(html,/Venue time · Europe\/Moscow/);
   assert.doesNotMatch(html,/name="calendarTimeZone"/);
+  assert.doesNotMatch(html,/name="showInCalendar"/);
+  assert.match(render(tournament,'',true),/name="showInCalendar" checked/);
+  const hidden = render({...tournament,showInCalendar:false},'disabled',true);
+  assert.match(hidden,/role="switch" name="showInCalendar"\s*>/);
   assert.match(render({...tournament, venueMode:'tts'},''),/value="2026-12-28T13:00"/);
   assert.match(render({venueMode:'irl'},''),/name="calendarTimeZone"/);
   const startsAt = { value:'2026-12-28T12:30', validity:{valid:true}, setCustomValidity() {},
@@ -228,6 +232,34 @@ test('venue time in an IRL form, local TTS time and the fee survive editing from
   assert.equal(hint.textContent,'Your local time · Asia/Yerevan');
   assert.equal(body(form).startsAt,'2026-12-28T09:30:00.000Z');
   assert.equal(body(form).calendarTimeZone,'Europe/Moscow');
+});
+
+test('autosave only sends changed calendar visibility and allows it on locked forms', async () => {
+  const requests = [];
+  const showInCalendar = {checked:true,defaultChecked:true};
+  const form = {dataset:{},elements:{showInCalendar,name:{value:'Cup'}},querySelectorAll:()=>[]};
+  const save = appFunctions(['saveAdminTournamentUpdate','adminTournamentBodyFromForm','setFormValue'],
+    'saveAdminTournamentUpdate', {
+      state:{adminTournamentDetail:{tournament:{id:1}}},
+      api: async (_path,{body}) => {
+        requests.push(body);
+        return {tournament:{id:1,showInCalendar:body.showInCalendar}};
+      }
+    });
+  const autosave = () => save(form,{renderAfterSave:false});
+  await autosave();
+  assert.equal(Object.hasOwn(requests[0],'showInCalendar'),false);
+  showInCalendar.checked = false;
+  await autosave();
+  assert.equal(requests[1].showInCalendar,false);
+  assert.equal(showInCalendar.defaultChecked,false);
+  form.dataset.setupLocked = '';
+  await autosave();
+  assert.equal(requests.length,2);
+  showInCalendar.checked = true;
+  await autosave();
+  assert.equal(requests[2].showInCalendar,true);
+  assert.equal(Object.hasOwn(requests[2],'name'),false);
 });
 
 test('autosave leaves an untouched calendar fee alone and sends its previous value on edits', async () => {

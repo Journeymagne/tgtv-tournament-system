@@ -20,7 +20,7 @@ const SOURCE = `WITH provider_events AS (
       WHEN e.event_date >= (CURRENT_TIMESTAMP AT TIME ZONE e.time_zone)::date THEN 'future' ELSE 'past' END,
     (e.event_date + COALESCE(e.start_time,'00:00'::time)) AT TIME ZONE e.time_zone, e.created_at
   FROM tournaments.calendar_events e LEFT JOIN tournaments.tournaments t ON t.id=e.tournament_id
-  WHERE e.provider_id=$1 AND NOT e.auto_created AND (
+  WHERE e.provider_id=$1 AND e.is_listed AND NOT e.auto_created AND (
     e.tournament_id IS NULL OR (NOT $2::boolean AND NOT t.status=ANY($3::text[]))
   )
 )`;

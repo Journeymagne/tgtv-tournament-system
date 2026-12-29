@@ -85,6 +85,7 @@ function tournamentPermissions(user, tournament) {
   const payments = canManagePayments(user, tournament);
   return {
     canAdmin,
+    canManageCalendar: canAdmin && (isPlatformAdmin(user) || organizer),
     canViewPayments: payments,
     canManagePayments: payments,
     canFinish: canFinishTournament(user, tournament),

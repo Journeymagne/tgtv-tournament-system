@@ -52,6 +52,11 @@ test('public iCalendar filters city and organizer, folds UTF-8, updates in place
   await tx(client => tournaments.publishAdmin({client,user:admin,params:{id:tournament.id},body:{}}));
   const venue = await feed({city:'Казань'});
   assert.ok(venue.includes('LOCATION:г. Казань\\, улица 2\r\n'));
+  const toggle = showInCalendar => tx(client => tournaments.updateAdmin({client,user:admin,params:{id:tournament.id},body:{showInCalendar}}));
+  await toggle(false);
+  assert.doesNotMatch(await feed({city:'Казань'}), /SUMMARY:Venue/);
+  await toggle(true);
+  assert.equal((await feed({city:'Казань'})).match(/UID:.+/)[0],venue.match(/UID:.+/)[0]);
 });
 
 test('manual pending conditions persist, can be filled, and can be cleared without affecting free entry', async () => {
@@ -204,6 +209,60 @@ test('dated tournaments appear automatically, hide drafts, and move the same eve
   assert.equal(relocated.time,'18:15');
   assert.equal(relocated.timeZone,'America/Los_Angeles');
   assert.equal(Number((await pool.query('SELECT count(*) FROM calendar_events WHERE tournament_id=$1',[id])).rows[0].count),1);
+});
+
+test('visibility migration keeps previously removed listings hidden until restored', async () => {
+  const {body:{tournament}} = await tx(client => tournaments.createAdmin({client,user:admin,body:{
+    name:'Removed',startsAt:'2026-11-21T07:00:00Z',calendarTimeZone:'Europe/Moscow',entryFee:1500
+  }}));
+  const params = {id:tournament.id};
+  const list = async () => (await calendar.list({client:pool,user:admin,query:new URLSearchParams('month=2026-11')})).events;
+  await tx(async client => {
+    await client.query('ALTER TABLE tournaments.calendar_events DROP COLUMN is_listed');
+    await client.query('UPDATE tournaments.calendar_events SET event_date=NULL,start_time=NULL WHERE tournament_id=$1',[tournament.id]);
+    await require('../../src/db/migrations/258_calendar_visibility').up(client);
+  });
+  assert.deepEqual(await list(),[]);
+  const detail = await tournaments.getAdmin({client:pool,user:admin,params,query:new URLSearchParams()});
+  assert.equal(detail.tournament.showInCalendar,false);
+  await tx(client => tournaments.updateAdmin({client,user:admin,params,body:{showInCalendar:true}}));
+  const [restored] = await list();
+  assert.equal(restored.date,'2026-11-21');
+  assert.equal(restored.time,'10:00');
+  assert.equal(restored.entryFee,1500);
+});
+
+test('a hidden calendar choice survives scheduling, rescheduling and fee changes',async()=>{
+  const {body:{tournament}}=await tx(client=>tournaments.createAdmin({client,user:admin,body:{name:'Hidden',showInCalendar:false}}));
+  const params={id:tournament.id};
+  const edit=body=>tx(client=>tournaments.updateAdmin({client,user:admin,params,body}));
+  const list=async()=> (await calendar.list({client:pool,user:admin,query:new URLSearchParams('month=2026-11')})).events;
+  assert.equal(tournament.showInCalendar,false);
+  await edit({startsAt:'2026-11-04T09:00:00Z',calendarTimeZone:'Europe/Moscow',entryFee:1700});
+  await edit({name:'Rescheduled',startsAt:'2026-11-07T10:00:00Z',calendarTimeZone:'Europe/Moscow'});
+  assert.deepEqual(await list(),[]);
+  await edit({showInCalendar:true});
+  const [restored]=await list();
+  assert.equal(restored.name,'Rescheduled');
+  assert.equal(restored.date,'2026-11-07');
+  assert.equal(restored.time,'13:00');
+  assert.equal(restored.entryFee,1700);
+  await edit({showInCalendar:true});
+  assert.equal((await list()).length,1);
+});
+
+test('calendar visibility preserves curated dates and details on a linked announcement',async()=>{
+  const {body:{event}}=await tx(client=>calendar.create({client,user:admin,body:data}));
+  const {body:{tournament}}=await tx(client=>tournaments.createAdmin({client,user:admin,body:{
+    name:'Other title',calendarEventId:event.id,startsAt:'2026-11-21T10:00:00Z',showInCalendar:false
+  }}));
+  const params={id:tournament.id};
+  await tx(client=>tournaments.publishAdmin({client,user:admin,params,body:{}}));
+  const list=async()=> (await calendar.list({client:pool,user:null,query:new URLSearchParams('month=2026-11')})).events;
+  assert.deepEqual(await list(),[]);
+  await tx(client=>tournaments.updateAdmin({client,user:admin,params,body:{showInCalendar:true}}));
+  const [restored]=await list();
+  for (const field of ['id','name','date','time','city','venue','address','entryFee']) assert.equal(restored[field],event[field]);
 });
 
 test('automatic events follow venue, roster, capacity and round edits without rescheduling', async () => {

@@ -253,7 +253,8 @@ const MIGRATIONS = [
   require("./migrations/254_release_notes_1_10_66"),
   require("./migrations/255_release_notes_1_10_67"),
   require("./migrations/256_release_notes_1_10_68"),
-  require("./migrations/257_release_notes_1_10_69")
+  require("./migrations/257_release_notes_1_10_69"),
+  require("./migrations/258_calendar_visibility")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `

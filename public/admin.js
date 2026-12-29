@@ -886,6 +886,7 @@ function adminTournamentSetupForm(data, { active, creating, canApplyTiebreakers 
     : 1;
   const canChangeRounds = running && tournament.format === "swiss" && canFinishTournamentUi(data);
   const canChangeSeason = creating || Boolean(state.me?.isSuperAdmin);
+  const canManageCalendar = creating || tournament.viewer?.canManageCalendar === true;
   const existingRulesLinkType = tournament.rulesLinkType || "";
   const rulesLinkValue = existingRulesLinkType === "url" ? tournament.rulesLink : "";
   const isTeam = tournament.participantMode === "team";
@@ -894,7 +895,7 @@ function adminTournamentSetupForm(data, { active, creating, canApplyTiebreakers 
   const externalPanel = active === "tables" || (canApplyTiebreakers && active === "tiebreakers");
   return `
     <form class="admin-tournament-form tournament-settings-form" ${creating ? "data-admin-tournament-create" : "data-admin-tournament-update"}
-      data-existing-rules-link-type="${existingRulesLinkType}" ${externalPanel ? "hidden" : ""}>
+      data-existing-rules-link-type="${existingRulesLinkType}" ${readOnly ? "data-setup-locked" : ""} ${externalPanel ? "hidden" : ""}>
       ${adminTournamentSetupPanel("tournament", active, `
         <div class="grid-2 tournament-setup-grid">
           ${creating ? providerEventField(state.tournamentCreateOptions, "tournament-setup-provider", "providers.event.personalTournament") : ""}
@@ -903,7 +904,7 @@ function adminTournamentSetupForm(data, { active, creating, canApplyTiebreakers 
             <input id="tournament-setup-name" name="name" maxlength="120" value="${escapeHtml(tournament.name || "")}"
               ${creating ? `required placeholder="${t("admin.tournament.field.namePlaceholder")}"` : lockAttrs}>
           </div>
-          ${adminTournamentStartFields(tournament, textLockAttrs)}
+          ${adminTournamentStartFields(tournament, textLockAttrs, canManageCalendar)}
           <div class="field">
             <label for="tournament-setup-ops">${t("games.field.approvedOpsPack")}</label>
             <select id="tournament-setup-ops" name="approvedOpsId" ${tournament.roundDraft || data.rounds?.length ? "disabled" : lockAttrs}>
@@ -1093,7 +1094,7 @@ function adminTournamentSetupForm(data, { active, creating, canApplyTiebreakers 
       `)}
       <div class="admin-save-row">
         ${creating ? `<button class="primary-button" type="submit">${t("admin.tournament.setup.createDraft")}</button>` : `
-          <button class="primary-button admin-save-button" type="submit" data-admin-tournament-save-button ${readOnly && !canChangeSeason ? "disabled" : ""}>${t("admin.tournament.edit.save")}</button>
+          <button class="primary-button admin-save-button" type="submit" data-admin-tournament-save-button ${readOnly && !canChangeSeason && !canManageCalendar ? "disabled" : ""}>${t("admin.tournament.edit.save")}</button>
           <span class="autosave-status" data-admin-tournament-autosave-status aria-live="polite"></span>
         `}
       </div>
@@ -2642,6 +2643,9 @@ async function saveAdminTournamentUpdate(form, options = {}) {
   const previousCheckIn = state.adminTournamentDetail?.tournament?.checkInEnabled;
   const hadTbd = Boolean(state.adminTournamentDetail?.tournament?.factionDeadline);
   const body = adminTournamentBodyFromForm(form);
+  const visibility = form.elements.showInCalendar;
+  if (visibility && body.showInCalendar === visibility.defaultChecked) delete body.showInCalendar;
+  if (form.dataset.setupLocked !== undefined && !Object.keys(body).length) return;
   const fee = form.elements.entryFee;
   if (Object.hasOwn(body, "entryFee")) {
     const original = fee.defaultValue === "" ? null : Number(fee.defaultValue);
@@ -2653,6 +2657,7 @@ async function saveAdminTournamentUpdate(form, options = {}) {
     body: { ...body, expectedUpdatedAt: state.adminTournamentDetail?.tournament?.updatedAt }
   });
   if (data?.tournament && state.adminTournamentDetail?.tournament?.id === data.tournament.id) {
+    if (Object.hasOwn(body, "showInCalendar")) visibility.defaultChecked = body.showInCalendar;
     if (Object.hasOwn(body, "entryFee")) fee.defaultValue = String(data.tournament.entryFee ?? "");
     if (data.tournament.calendarTimeZone && form.elements.calendarTimeZone) {
       form.elements.startsAt.dataset.calendarZone = data.tournament.calendarTimeZone;
@@ -2726,7 +2731,7 @@ function adminTournamentSchedule(value, zone, original) {
   throw new Error(adminLabel("Такого времени в этом часовом поясе нет. Выберите другое время.", "This time does not exist in this time zone. Choose another time."));
 }
 
-function adminTournamentStartFields(tournament, disabledAttrs) {
+function adminTournamentStartFields(tournament, disabledAttrs, canManageCalendar = false) {
   const local = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const zone = tournament.calendarTimeZone || local;
   const irl = tournament.venueMode === "irl";
@@ -2739,6 +2744,10 @@ function adminTournamentStartFields(tournament, disabledAttrs) {
       data-original="${escapeHtml(tournament.startsAt || "")}" data-venue="${irl ? 'irl' : 'tts'}" data-display-zone="${escapeHtml(display)}"
       data-calendar-zone="${escapeHtml(tournament.calendarTimeZone || "")}" aria-describedby="tournament-setup-timezone">
     <span class="field-help" id="tournament-setup-timezone">${escapeHtml(adminTournamentTimeHint(irl, display))}</span>
+    ${canManageCalendar ? `<label class="checkbox-line tournament-calendar-switch">
+      <input type="checkbox" role="switch" name="showInCalendar" ${tournament.showInCalendar !== false ? "checked" : ""}>
+      <span>${adminLabel("Показывать в календаре", "Show in calendar")}</span>
+    </label>` : ""}
   </div>
   ${zones.length ? `<div class="field" data-venue-zone ${irl ? "" : "hidden"}>
     <label for="tournament-setup-zone">${adminLabel("Часовой пояс площадки", "Venue time zone")}</label>
@@ -2782,6 +2791,12 @@ function adminTournamentBodyFromForm(form, options = {}) {
     throw new Error(t("admin.tournament.rulesFile.stillLoading"));
   }
   const body = {};
+  const visibility = form.elements.showInCalendar;
+  if (visibility && !visibility.disabled) body.showInCalendar = visibility.checked;
+  if (form.dataset.setupLocked !== undefined) {
+    setFormValue(body, form, "seasonId");
+    return body;
+  }
   if (form.elements.logoData?.dataset.changed === "1") body.logoData = form.elements.logoData.value || null;
   const registrationFields = form.elements.registrationFields;
   if (registrationFields && !registrationFields.disabled) body.registrationFields = JSON.parse(registrationFields.value);

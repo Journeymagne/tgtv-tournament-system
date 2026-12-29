@@ -181,6 +181,11 @@ test('provider calendar inherits organization on conversion and hides a draft li
   const organizerView = (await list(await access.hydrate(pool,author))).events[0].viewer;
   assert.equal(organizerView.canEdit,true);
   assert.equal(organizerView.canDelete,true);
+  const toggle = (user,showInCalendar) => transaction(client => tournaments.updateAdmin({client,user,params:{id:tournament.id},body:{showInCalendar}}));
+  await assert.rejects(toggle(judge,false),{status:403});
+  await toggle(author,false);
+  assert.deepEqual((await list(null)).events,[]);
+  await toggle(owner,true);
   await transaction(client=>tournaments.updateAdmin({client,user:author,params:{id:tournament.id},body:{
     startsAt:'2099-11-21T16:00:00Z',calendarTimeZone:'America/Los_Angeles'
   }}));

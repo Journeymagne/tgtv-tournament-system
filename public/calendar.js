@@ -310,7 +310,8 @@
       const event=events.find(e=>e.id===Number(b.dataset.calendarDelete));
       b.onclick=async()=>{
       if(!event)return;
-      if(!await ctx.confirmDelete(tr('confirmDelete',{name:event.name}),ctx.t('common.delete')))return;
+      const prompt=tr(event.tournamentCreated?'confirmHideTournament':'confirmDelete',{name:event.name});
+      if(!await ctx.confirmDelete(prompt,ctx.t('common.delete')))return;
       b.disabled=true;
       try{await ctx.api(`/api/admin/calendar-events/${event.id}`,{method:'DELETE'});closeDialogs();selectedId=null;await load();}
       catch(e){if([401,403,404].includes(e.status)){closeDialogs();await load();showCalendarError(ctx.t('providers.permissionLost'));return;}let message=root.querySelector('[data-calendar-action-error]');if(!message){message=document.createElement('p');message.dataset.calendarActionError='';message.setAttribute('role','alert');b.parentElement.after(message);}message.textContent=e.message;b.disabled=false;}
