@@ -21,6 +21,7 @@ let stopResourceCleanup = async () => {};
 let stopTelegramWorker = async () => {};
 let stopNotificationWorker = async () => {};
 let stopTournamentNotifications = async () => {};
+let stopSpawnerUpdates = async () => {};
 const { loadUserFromRequest } = require("./src/api/auth");
 
 const router = createRouter(routes, {
@@ -82,6 +83,7 @@ async function start() {
     stopTournamentNotifications = require('./src/notifications/tournament-worker').startWorker();
   }
   if (['monolith','notifications'].includes(service)) stopNotificationWorker = require('./src/notifications/worker').startWorker();
+  if (['monolith','studio'].includes(service)) stopSpawnerUpdates = require('./src/studio/spawner-updates').start();
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(PORT, HOST, resolve); });
   console.log(
     JSON.stringify({
@@ -95,6 +97,7 @@ async function start() {
 
 async function stop() {
   await stopResourceCleanup();
+  await stopSpawnerUpdates();
   await stopTournamentNotifications();
   await stopNotificationWorker();
   await stopTelegramWorker();

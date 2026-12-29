@@ -670,6 +670,38 @@ test('library combines contest and approval filters before pagination and preser
   await library('approved=true', [first.team.name]);
 });
 
+test('the spawner is told about approved teams only, whatever changes them', async () => {
+  const { approvedTeams } = require('../../src/studio/spawner-updates');
+  const author = await account('SpawnerAuthor'), admin = await account('SpawnerJudge');
+  await require('../helpers/access').grantOwner(pool, admin);
+  const project = model.newProject('spawner-team', 'Spawner Team');
+  let state = await approvedTeams(pool);
+  const changed = async expected => {
+    const next = await approvedTeams(pool);
+    assert.equal(next !== state, expected);
+    state = next;
+  };
+  const id = (await save(author, project, 0, true)).body.publicationId;
+  await changed(false);
+  const seal = (approved, revision) => request('/api/studio/admin/library/' + id + '/approval', admin, {
+    method: 'PATCH', body: { approved, revision, publicationRevision: 1 }
+  });
+  assert.equal((await seal(true, 0)).status, 200);
+  await changed(true);
+  await changed(false);
+  assert.equal((await save(author, project, 1)).status, 200);
+  await changed(false); // a private draft
+  assert.equal((await rename(author, project.team.id, 'Renamed Team', 2)).status, 200);
+  await changed(true);
+  assert.equal((await seal(false, 1)).status, 200);
+  await changed(true);
+  assert.equal((await seal(true, 2)).status, 200);
+  await changed(true);
+  project.team.name = 'Renamed Team';
+  assert.equal((await save(author, project, 3, true)).status, 200);
+  await changed(true);
+});
+
 test('renaming updates draft and publication titles without publishing private edits', async () => {
   const alpha = await account('Alpha'), project = model.newProject('rename-published', 'Before');
   project.strategicPloys[0].body = 'Public rule';

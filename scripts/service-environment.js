@@ -6,6 +6,7 @@ function sanitizeServiceEnvironment(source, service) {
     if (name === 'DB_PASSWORD' || name === 'TEST_DATABASE_URL' || /_(?:DB_PASSWORD|DATABASE_URL)$/.test(name)) delete env[key];
     else if (service !== 'accounts' && /^(EMAIL_|RESEND_)/.test(name)) delete env[key];
     else if (service !== 'tournaments' && /^TELEGRAM_/.test(name)) delete env[key];
+    else if (service !== 'studio' && name === 'SPAWNER_UPDATE_TOKEN') delete env[key];
   }
   if (['gateway', 'calculators'].includes(service)) env.DATABASE_URL = '';
   if (service !== 'accounts') env.EMAIL_PROVIDER = 'disabled';

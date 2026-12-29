@@ -26,6 +26,20 @@ a rendering projection set by the server; incoming project JSON cannot persist
 it. The browser refreshes it from cloud metadata. Offline JSON and screenshots
 are not a verification mechanism; the public library is the source of truth.
 
+## TTS spawner
+
+The Kill Team Spawner in Tabletop Simulator shows a copy of the approved teams from
+[tgtv-killteam-library](https://github.com/Journeymagne/tgtv-killteam-library). With
+`SPAWNER_UPDATE_TOKEN` set, the Studio process checks the approved publications once a
+minute and starts that repository's `studio-cards.yml` workflow when a team was
+published, renamed, withdrawn, deleted, or gained or lost the seal. It waits until nothing has
+changed for a minute, asks once after each start, and repeats a refused request after ten
+minutes. Without the token nothing is sent. The log messages are `spawner update
+requested` and `spawner update request failed`.
+
+The token is a fine-grained GitHub token limited to that repository with the permission
+Actions: Read and write. It belongs in the external `.env` and reaches only Studio.
+
 ## Asset
 
 `public/studio/assets/seal-of-approval-cutout.png` is the user's orange seal

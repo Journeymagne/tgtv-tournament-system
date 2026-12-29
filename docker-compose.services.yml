@@ -106,6 +106,7 @@ services:
       <<: *env
       SERVICE_NAME: studio
       DATABASE_URL: postgres://kt_studio:${STUDIO_DB_PASSWORD}@postgres:5432/tgtv_tournament
+      SPAWNER_UPDATE_TOKEN: ${SPAWNER_UPDATE_TOKEN:-}
   faq:
     <<: *app
     environment:
