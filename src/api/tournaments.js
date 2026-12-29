@@ -2,7 +2,7 @@ const { registrationAnswerSnapshot } = require("../domain/tournaments/registrati
 const { requiredProfileText } = require("../domain/validation");
 const { opsForGame } = require("../../public/game-data");
 const { HttpError, ValidationError } = require("../http/io");
-const { canManageTournament, canFinishTournament, canDeleteTournament, canChangeCompletedTiebreakers, tournamentPermissions, isPlatformAdmin } = require("../domain/access");
+const { canManageTournament, canFinishTournament, canDeleteTournament, canChangeCompletedTiebreakers, tournamentPermissions, canManagePayments, isPlatformAdmin } = require("../domain/access");
 const { registrationForViewer, withoutPayments } = require("../domain/tournaments/privacy");
 const tournamentsRepo = require("../db/repositories/tournaments");
 const participantsRepo = require("../db/repositories/tournament-participants");
@@ -383,7 +383,7 @@ async function fullView(client, tournament, user, { includeAudit = false, public
 
   const detail = tournamentDetailView({
     tournament,
-    publicView,
+    includePayments: !publicView || isPlatformAdmin(user),
     participants: visibleParticipants,
     matchParticipants: participants,
     people,
@@ -471,7 +471,7 @@ async function getAdmin({ client, user, params, query }) {
 }
 
 async function auditPage({ client, params, query, user }) {
-  const payments = isPlatformAdmin(user);
+  const payments = canManagePayments(user, params);
   const events = await auditRepo.listByTournament(client, Number(params.id), query, payments);
   return { events: payments ? events : withoutPayments(events), pagination: events.pagination };
 }

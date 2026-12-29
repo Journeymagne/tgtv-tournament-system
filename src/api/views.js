@@ -368,7 +368,7 @@ function tournamentTableView(table) {
 
 function tournamentDetailView({
   tournament,
-  publicView = false,
+  includePayments = true,
   participants = [],
   matchParticipants = participants,
   people = [],
@@ -381,7 +381,7 @@ function tournamentDetailView({
   auditEvents = []
 }) {
   const hideFactions = tournamentFactionsHidden(rounds, tournament) && !viewer.canAdmin;
-  const showPayment = viewer.canManagePayments || (!publicView && viewer.canViewPayments);
+  const showPayment = includePayments && viewer.canViewPayments;
   const participantView = (participant) => {
     const view = tournamentParticipantView(participant, people);
     if (showPayment && !participant.isProxy) view.paid = Boolean(participant.paid);

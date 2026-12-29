@@ -52,14 +52,15 @@ test('organizers delete unfinished tournaments; only the super admin deletes a c
   assert.equal(tournamentPermissions({ id: 12, managedTournamentIds: [7] }, { id: 7, ownerUserId: 11, status: 'draft' }).canDelete, false);
   assert.equal(tournamentPermissions({ id: 11 }, { id: 7, ownerUserId: 11, status: 'draft' }).canDelete, true);
 });
-test('payment visibility follows the organizer role in each tournament, independently of editing', () => {
+test('organizers manage payments only for their own tournaments and never for archive entries', () => {
   const permissions = (user, tournament) => {
     const { canViewPayments, canManagePayments } = tournamentPermissions(user, tournament);
     return [canViewPayments, canManagePayments];
   };
   const organizer = { id: 11, managedTournamentIds: [7, 8], organizedTournamentIds: [7] };
-  assert.deepEqual(permissions(organizer, { id: 9, ownerUserId: 11 }), [true, false]);
-  assert.deepEqual(permissions(organizer, { id: 7, providerId: 1 }), [true, false]);
+  assert.deepEqual(permissions(organizer, { id: 9, ownerUserId: 11 }), [true, true]);
+  assert.deepEqual(permissions(organizer, { id: 7, providerId: 1 }), [true, true]);
+  assert.deepEqual(permissions(organizer, { id: 7, providerId: 1, historyKey: "archive" }), [false, false]);
   assert.deepEqual(permissions(organizer, { id: 8, providerId: 2, ownerUserId: 11 }), [false, false]);
   assert.deepEqual(permissions({ id: 12, isAdmin: true }, { id: 8, providerId: 2 }), [true, true]);
 });

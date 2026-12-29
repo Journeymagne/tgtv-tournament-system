@@ -82,12 +82,21 @@ test('scoped organizer creates only for their organization, judge inherits match
   assert.equal(active.capabilities.canCreateProviderEvents,true);
   for (const target of [t, t.id]) {
     assert.equal(rights.canFinishTournament(active,target),true);
+    assert.equal(rights.canManagePayments(active,target),true);
     assert.equal(rights.canManageJudges(active,target),false);
     const j = await access.hydrate(pool,judge);
     assert.equal(rights.canManageTournament(j,target),true);
     assert.equal(rights.canFinishTournament(j,target),false);
+    assert.equal(rights.canManagePayments(j,target),false);
   }
+  const { body: { participants } } = await transaction(client =>
+    tournaments.bulkParticipants({client,user:active,params:{id:t.id},body:{names:'Visitor'}}));
+  const payment = paid => transaction(client => require('../../src/api/tournament-registration').participantPayment({
+    client,user:active,params:{id:t.id,participantId:participants[0].id},body:{paid}
+  }));
+  assert.equal((await payment(true)).paid,true);
   await pool.query("UPDATE tournament_provider_memberships SET role='judge' WHERE provider_id=$1 AND user_id=$2",[providerId,author.id]);
+  await assert.rejects(payment(false),{status:403});
   await assert.rejects(transaction(client => tournaments.publishFinalStandingsAdmin({client,user:active,params:{id:t.id},body:{}})),{status:403});
   await assert.rejects(transaction(client => tournaments.updateAdmin({client,user:admin,params:{id:t.id},body:{provider_id:null}})),{status:403});
 });

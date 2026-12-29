@@ -291,7 +291,7 @@ test("check-in lets only the entrant and organizers mark attendance without chan
   await expect(admin.http.patch(path, mark), 409);
 });
 
-test("organizers can read payments, judges cannot, and both can check players in without changing payments", async () => {
+test("organizers and site admins manage payments and see their history, judges only manage attendance", async () => {
   const organizer = await register("Organizer"), judge = await register("Judge"), cashier = await register("SiteAdmin");
   await expect(admin.http.patch(`/api/admin/users/${organizer.id}/permissions`, { canCreateTournaments: true }));
   await expect(admin.http.patch(`/api/admin/users/${cashier.id}/permissions`, { isAdmin: true }));
@@ -310,18 +310,18 @@ test("organizers can read payments, judges cannot, and both can check players in
     const kind = teamMode ? "rosters" : "participants";
     const payment = `${url}/${kind}/${entry.id}/payment`;
     const attendance = teamMode ? `${url}/roster-members/${entry.members[0].id}/check-in` : `${url}/participants/${entry.id}/check-in`;
-    await expect(cashier.http.patch(payment, { paid: true }));
+    await expect(organizer.http.patch(payment, { paid: true }));
+    await expect(judge.http.patch(payment, { paid: false }), 403);
     for (const actor of [organizer, judge]) {
-      await expect(actor.http.patch(payment, { paid: false }), 403);
       await expect(actor.http.patch(attendance, { checkedIn: actor === organizer }));
       const detail = await expect(actor.http.get(url + "?audit=1"));
       assert.equal(detail.tournament.viewer.canAdmin, true);
       assert.equal(detail.tournament.viewer.canViewPayments, actor === organizer);
-      assert.equal(detail.tournament.viewer.canManagePayments, false);
+      assert.equal(detail.tournament.viewer.canManagePayments, actor === organizer);
       assert.equal((teamMode ? detail.rosters[0].members[0] : detail.participants[0]).checkedIn, actor === organizer);
       if (actor === organizer) {
         assert.equal(detail[kind][0].paid, true);
-        privatePayment(detail.auditEvents);
+        assert.match(JSON.stringify(detail.auditEvents), /registration_payment_update/);
       } else privatePayment(detail);
       privatePayment(await expect(actor.http.get(`/api/tournaments/${tournament.slug}`)));
       if (teamMode) {
@@ -329,7 +329,9 @@ test("organizers can read payments, judges cannot, and both can check players in
         privatePayment(await expect(actor.http.get(`/api/teams/${squad.slug}`)));
       } else {
         privatePayment(await expect(actor.http.post(url + "/seeds", { participantIds: [entry.id] })));
-        privatePayment(await expect(actor.http.get(url + "/audit")));
+        const audit = await expect(actor.http.get(url + "/audit"));
+        if (actor === organizer) assert.match(JSON.stringify(audit.events), /registration_payment_update/);
+        else privatePayment(audit);
       }
     }
     const detail = await expect(cashier.http.get(url + "?audit=1"));
@@ -339,11 +341,13 @@ test("organizers can read payments, judges cannot, and both can check players in
     assert.match(JSON.stringify(detail.auditEvents), /registration_payment_update/);
     await expect(cashier.http.patch(payment, { paid: false }));
     assert.equal((await expect(organizer.http.get(url)))[kind][0].paid, false);
-    await expect(organizer.http.patch(payment, { paid: true }), 403);
+    await expect(cashier.http.patch(payment, { paid: true }));
+    await expect(organizer.http.patch(payment, { paid: false }));
+    assert.equal((await expect(cashier.http.get(url)))[kind][0].paid, false);
   }
 });
 
-test("participant payments are admin-only, persist after completion and leave prepared rounds intact", async () => {
+test("participant payments persist after completion and leave prepared rounds intact", async () => {
   const tournament = await cup({ registrationLimit: 4 });
   await expect(admin.http.post(`${base(tournament)}/participants/bulk`, { names: "One\nTwo\nThree\nFour" }), 201);
   await expect(admin.http.post(`${base(tournament)}/registration/close`));
@@ -422,7 +426,7 @@ test("team limits count rosters, serialize competing registrations and allow fre
   assert.equal((await expect(admin.http.get(base(tournament)))).rosters.filter((roster) => roster.status !== "withdrawn").length, 1);
 });
 
-test("roster payment persists, is admin-only and is private on tournament, roster and team pages", async () => {
+test("roster payment persists and is private on tournament, roster and team pages", async () => {
   const tournament = await cup({ participantMode: "team", registrationLimit: 4 });
   const squad = await team("Silver");
   const { roster } = await expect(squad.people[0].http.post(`/api/tournaments/${tournament.id}/rosters`, squad.body), 201);

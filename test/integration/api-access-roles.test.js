@@ -73,6 +73,20 @@ test('platform administrators manage judge assignments across all tournaments',a
   await expect(admin.http.get(base(cup)),403);
   await expect(admin.http.get(base(owned)));
 });
+test('payment access follows the organizer of each tournament in the same session',async()=>{
+  await expect(owner.http.post(`${base(other)}/publish`));
+  const {participants}=await expect(owner.http.post(`${base(other)}/participants/bulk`,{names:'Newcomer'}),201);
+  const payment=`${base(other)}/participants/${participants[0].id}/payment`;
+  await expect(organizer.http.patch(payment,{paid:true}),403);
+  await expect(owner.http.post(`${base(other)}/judges`,{userId:organizer.id}));
+  await expect(organizer.http.patch(payment,{paid:true}),403);
+  assert.equal((await expect(organizer.http.get(base(other)))).tournament.viewer.canManagePayments,false);
+  await expect(owner.http.patch(`${base(other)}/owner`,{userId:organizer.id,reason:'New organizer'}));
+  await expect(organizer.http.patch(payment,{paid:true}));
+  await expect(owner.http.patch(`${base(other)}/owner`,{userId:owner.id,reason:'Return ownership'}));
+  await expect(organizer.http.patch(payment,{paid:false}),403);
+  assert.equal((await expect(owner.http.get(base(other)))).participants[0].paid,true);
+});
 test('judge can manage registration, round preparation, launch and rollback without payment access',async()=>{
   await expect(organizer.http.post(`${base(cup)}/judges`,{userId:judge.id}));
   await expect(judge.http.post(`${base(cup)}/publish`));

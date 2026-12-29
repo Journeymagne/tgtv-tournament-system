@@ -22,9 +22,16 @@ function canManageJudges(user, tournament) {
     || user.judgeManagementTournamentIds?.includes(tournamentId(tournament)));
 }
 
+function isTournamentOrganizer(user, tournament) {
+  return personalOwner(user, tournament) || Boolean(user?.organizedTournamentIds?.includes(tournamentId(tournament)));
+}
+
+function canManagePayments(user, tournament) {
+  return canManageTournament(user, tournament) && (isPlatformAdmin(user) || isTournamentOrganizer(user, tournament));
+}
+
 function canFinishTournament(user, tournament) {
-  return Boolean(user && !tournament?.historyKey && (isPlatformAdmin(user) || personalOwner(user, tournament)
-    || user.organizedTournamentIds?.includes(tournamentId(tournament))));
+  return !tournament?.historyKey && (isPlatformAdmin(user) || isTournamentOrganizer(user, tournament));
 }
 
 // Deleting a tournament removes its games and replays ratings. Only the organizer
@@ -66,11 +73,12 @@ function canOpenAdministration(user) {
 
 function tournamentPermissions(user, tournament) {
   const canAdmin = canManageTournament(user, tournament);
-  const organizer = personalOwner(user,tournament) || user?.organizedTournamentIds?.includes(tournamentId(tournament));
+  const organizer = isTournamentOrganizer(user, tournament);
+  const payments = canManagePayments(user, tournament);
   return {
     canAdmin,
-    canViewPayments: canAdmin && (isPlatformAdmin(user) || Boolean(organizer)),
-    canManagePayments: canAdmin && isPlatformAdmin(user),
+    canViewPayments: payments,
+    canManagePayments: payments,
     canFinish: canFinishTournament(user, tournament),
     canDelete: canDeleteTournament(user, tournament),
     canChangeCompletedTiebreakers: canChangeCompletedTiebreakers(user, tournament),
@@ -94,4 +102,4 @@ function userCapabilities(user) {
 }
 
 module.exports = { isPlatformAdmin, canManageTournament, canManageJudges, canFinishTournament, canDeleteTournament, canChangeCompletedTiebreakers, canCreateTournament,
-  canOpenAdministration, tournamentPermissions, userCapabilities, canCreateLeague, canManageLeague };
+  canOpenAdministration, tournamentPermissions, userCapabilities, canCreateLeague, canManageLeague, canManagePayments };

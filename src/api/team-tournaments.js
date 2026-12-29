@@ -1,6 +1,6 @@
 const { registrationAnswerSnapshot } = require("../domain/tournaments/registration-fields");
 const { opsForGame, isPreviousEdition } = require("../../public/game-data");
-const { canManageTournament, canFinishTournament, tournamentPermissions, isPlatformAdmin } = require("../domain/access");
+const { canManageTournament, canFinishTournament, tournamentPermissions } = require("../domain/access");
 const { freshUser, withProviderWriteAccess } = require("./authorization");
 const crypto = require("node:crypto");
 const { HttpError, ValidationError } = require("../http/io");
@@ -1475,7 +1475,7 @@ async function tournamentData(client, tournament, user, { includeAudit = false, 
   }
   let auditEvents = [];
   if (includeAudit) {
-    const payments = isPlatformAdmin(user);
+    const payments = permissions.canViewPayments;
     const { rows } = await client.query(
       `SELECT * FROM player_team_audit_events WHERE tournament_id = $1
        AND ($2::boolean OR event_type <> 'registration_payment_update') ORDER BY created_at DESC, id DESC LIMIT 500`,
