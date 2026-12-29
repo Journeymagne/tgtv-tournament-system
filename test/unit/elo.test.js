@@ -11,8 +11,9 @@ test("победа при равных рейтингах даёт +16 и -16", 
   assert.deepEqual(calculateElo(1000, 1000, 1), { deltaA: 16, deltaB: -16 });
 });
 
-test("ничья при равных рейтингах не меняет рейтинги", () => {
-  assert.deepEqual(calculateElo(1000, 1000, 0.5), { deltaA: 0, deltaB: -0 });
+test("при ничьей округление даёт обычный ноль обоим игрокам", () => {
+  assert.deepEqual(calculateElo(1000, 1000, 0.5), { deltaA: 0, deltaB: 0 });
+  assert.deepEqual(calculateElo(1001, 1000, 0.5), { deltaA: 0, deltaB: 0 });
 });
 
 test("поражение при равных рейтингах даёт -16", () => {

@@ -164,6 +164,11 @@ test("removal preserves completed games, opponent points and Elo; closes pending
   await expect(publish({ standingsRevision }), 409);
   assert.equal(final.finalResults.length, 3);
   const another = teams.find((team) => team.roster.id !== roster.id).roster;
+  const judge = await register("RemovalJudge");
+  await getPool().query("INSERT INTO tournament_judges(tournament_id,user_id,granted_by) VALUES ($1,$2,$3)", [cup.id, judge.id, admin.id]);
+  await expect(judge.http.get(`/api/admin/tournaments/${cup.id}`));
+  await expect(judge.http.del(`/api/tournaments/${cup.id}/rosters/${another.id}`), 403);
+  assert.deepEqual((await detail(cup)).finalResults, final.finalResults);
   await remove(cup, another);
   const revised = await detail(cup);
   assert.equal(revised.tournament.status, "completed");

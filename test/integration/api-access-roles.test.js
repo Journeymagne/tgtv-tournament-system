@@ -33,6 +33,17 @@ test.beforeEach(async()=>{
   await expect(owner.http.patch(`/api/admin/users/${admin.id}/permissions`,{isAdmin:true}));
   cup=await event(organizer,'Organizer Cup');other=await event(owner,'Other Cup');
 });
+test('archived tournaments retain public results but use archive-only administration', async () => {
+  await getPool().query("UPDATE tournaments SET status='completed', history_key='test-archive' WHERE id=$1", [cup.id]);
+  await expect(player.http.get(`/api/tournaments/${cup.slug}`));
+  for (const actor of [owner, admin, organizer]) {
+    await expect(actor.http.get(`${base(cup)}/audit`), 403);
+    await expect(actor.http.get(`${base(cup)}/export.xlsx`), 403);
+    await expect(actor.http.patch(base(cup), { name: 'New title' }), 409);
+  }
+  await expect(owner.http.get(`${base(other)}/audit`));
+});
+
 test('organizer owns one event; assigned judge operates it but cannot appoint judges, transfer ownership or cross event boundaries',async()=>{
   await expect(player.http.post('/api/admin/tournaments',{}),403);
   assert.deepEqual((await expect(organizer.http.get('/api/admin/tournaments'))).tournaments.map(item=>item.id),[cup.id]);

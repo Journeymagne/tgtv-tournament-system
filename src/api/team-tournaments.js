@@ -379,6 +379,10 @@ async function deleteRoster({ client, user, params }) {
   const tournament = await requireTournament(client, params.id, true);
   const started = Boolean(tournament.startedAt) || ["in_progress", "completed"].includes(tournament.status);
   if (started && !canManageTournament(user, tournament)) throw new HttpError(403, "Only an administrator can remove a roster after tournament start");
+  // Removing a finished roster republishes the standings and podium in this transaction.
+  if (tournament.status === "completed" && !canFinishTournament(user, tournament)) {
+    throw new HttpError(403, "Only the organizer or an administrator can change published standings");
+  }
   const roster = await rostersRepo.findById(client, requirePositiveIntId(params.rosterId, 404, "Roster not found"), true);
   if (!roster || roster.tournamentId !== tournament.id) throw new HttpError(404, "Roster not found");
   const membership = await teamsRepo.activeMembership(client, roster.teamId, user.id);
@@ -484,8 +488,8 @@ function tablesForRound(round, defaults) {
   return round?.metadata?.tables || defaults;
 }
 
-async function tablesForTeamMatch(client, match) {
-  const rounds = await roundsRepo.listByTournament(client, match.tournamentId);
+async function tablesForTeamMatch(client, match, loadedRounds) {
+  const rounds = loadedRounds ?? await roundsRepo.listByTournament(client, match.tournamentId);
   const round = rounds.find((item) => item.id === match.roundId);
   if (round?.metadata?.tables) return round.metadata.tables;
   return tablesRepo.listByTournament(client, match.tournamentId);
@@ -798,7 +802,7 @@ async function getPairingMatch({ client, user, params }) {
   const rosterA = rosterById(rosters, match.rosterAId);
   const rosterB = rosterById(rosters, match.rosterBId);
   if (!rosterA || (!rosterB && match.resolution !== "bye")) throw new HttpError(409, "Team match rosters are unavailable");
-  const tables = (await tablesForTeamMatch(client, match))
+  const tables = (await tablesForTeamMatch(client, match, rounds))
     .filter((table) => !match.tableIds.length || match.tableIds.includes(table.id))
     .map(tournamentTableView);
   return {
@@ -815,7 +819,7 @@ async function getPairingMatch({ client, user, params }) {
     },
     teamMatch: redactTeamMatch({ ...match, tables }, rosterA, rosterB, user),
     pairingHistory: pairingWarnings.history({ tournament, rosters: storedRosters, tables,
-      teamMatches: (await teamMatchesRepo.listByTournament(client, tournament.id))
+      teamMatches: match.roundNumber === 1 ? [] : (await teamMatchesRepo.listByTournament(client, tournament.id))
         .filter(previous => previous.roundNumber < match.roundNumber && previous.phase === "completed") }),
     eventLog: await pairingLog.read(client, match, rosterA, rosterB, user),
     tables
@@ -1472,11 +1476,12 @@ async function tournamentData(client, tournament, user, { includeAudit = false, 
       teamTournamentGame: { ...link, missionLocked: matches.find((match) => match.id === link.teamMatchId)?.pairingVersion === 2 }
     });
   });
-  const viewerTeams = [];
-  for (const team of myTeams) {
-    const memberships = await teamsRepo.listMemberships(client, team.id);
-    viewerTeams.push({ ...require("../domain/logos").teamLogoView(team), defaultRosterName: defaultRosterName(team, storedRosters), members: memberships.filter((membership) => !membership.endedAt) });
-  }
+  const memberships = await teamsRepo.listActiveMembershipsByTeam(client, myTeams.map(team => team.id));
+  const viewerTeams = myTeams.map(team => ({
+    ...require("../domain/logos").teamLogoView(team),
+    defaultRosterName: defaultRosterName(team, storedRosters),
+    members: memberships.get(team.id) || []
+  }));
   let auditEvents = [];
   if (includeAudit) {
     const payments = permissions.canViewPayments;
@@ -1688,17 +1693,19 @@ async function overridePairingsAdmin({ client, user, params, body }) {
   return { teamMatch: updated };
 }
 
-async function applyFinalGameResult(client, tournament, game, result, submittedBy, replaceCompleted = false) {
+async function applyFinalGameResult(client, tournament, game, result, confirmedBy, action) {
   const gamesApi = require("./games");
   // Same rule as individual tournaments: the organizer's challenge setting decides.
   result = { ...result, challengeCredit: tournament.challengeCreditPolicy === "count" && !result.technical };
-  // A correction of a saved result keeps its place in rating history.
-  const newSubmission = !replaceCompleted;
+  // Confirmation keeps the original author and the game's place in Elo history.
+  const submittedBy = action === "confirm" ? game.submittedBy : confirmedBy;
+  const replaceCompleted = game.status === "completed";
+  const newSubmission = !replaceCompleted && action !== "confirm";
   if (replaceCompleted && game.elo) await gamesApi.reverseElo(client, game);
   if (game.hasProxy || (replaceCompleted && game.ratingParticipants.some(p => !p.userId))) {
     const elo = await applyTournamentElo(client, tournament, game.ratingParticipants, result, replaceCompleted ? game.elo : null);
     return gamesRepo.saveFinalResult(client, game.id, {
-      result: { ...result, confirmedBy: submittedBy, confirmedAt: nowIso() },
+      result: { ...result, confirmedBy, confirmedAt: nowIso() },
       elo, submittedBy, newSubmission
     });
   }
@@ -1708,13 +1715,13 @@ async function applyFinalGameResult(client, tournament, game, result, submittedB
   if (!playerA || !playerB) throw new HttpError(409, "A paired player is no longer available");
   if (tournament.ratingPolicy === "unranked") {
     return gamesRepo.saveFinalResult(client, game.id, {
-      result: { ...result, confirmedBy: submittedBy, confirmedAt: nowIso() },
+      result: { ...result, confirmedBy, confirmedAt: nowIso() },
       elo: null,
       submittedBy,
       newSubmission
     });
   }
-  return gamesApi.applyElo(client, game, playerA, playerB, result, submittedBy, {
+  return gamesApi.applyElo(client, game, playerA, playerB, result, confirmedBy, {
     newSubmission,
     submittedBy
   });
@@ -1777,7 +1784,7 @@ async function handleGameRequest(context, action) {
     const result = calculateTournamentResult(input, tournament, participants);
     validateResultFactions(tournament, result, participants);
     if (!teamGameNeedsConfirmation(tournament, permissions, game.status)) {
-      await recalculateRatingsAfter(client, [await applyFinalGameResult(client, tournament, game, result, user.id)]);
+      await recalculateRatingsAfter(client, [await applyFinalGameResult(client, tournament, game, result, user.id, action)]);
       await recomputeTeamMatch(client, match.id);
     } else {
       await gamesRepo.savePendingResult(client, game.id, { submittedBy: user.id, pendingResult: {
@@ -1794,7 +1801,7 @@ async function handleGameRequest(context, action) {
     const pendingResult = calculateTournamentResult(input, tournament, participants);
     if (pendingResult.winnerId !== game.pendingResult.result.winnerId) throw new HttpError(409, "Tiebreaker rules changed. Resubmit the result");
     if (tournament.lockFactions || tournament.swapLimit > 0 || tournament.classifiedOnly) validateResultFactions(tournament, pendingResult, participants);
-    await recalculateRatingsAfter(client, [await applyFinalGameResult(client, tournament, game, pendingResult, user.id)]);
+    await recalculateRatingsAfter(client, [await applyFinalGameResult(client, tournament, game, pendingResult, user.id, action)]);
     await recomputeTeamMatch(client, match.id);
   } else if (action === "reject") {
     if (game.status !== "pending_confirmation" || !game.pendingResult?.result) throw new HttpError(409, "There is no submitted result to reject");
@@ -1812,7 +1819,7 @@ async function handleGameRequest(context, action) {
       result = calculateTournamentResult(input, tournament, participants);
       validateResultFactions(tournament, result, participants);
     }
-    const saved = await applyFinalGameResult(client, tournament, game, result, user.id, game.status === "completed");
+    const saved = await applyFinalGameResult(client, tournament, game, result, user.id, action);
     await recalculateRatingsAfter(client, [game, saved]);
     await recomputeTeamMatch(client, match.id);
   }

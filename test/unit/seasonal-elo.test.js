@@ -9,6 +9,16 @@ const game = (id, date, venueMode = "irl", winnerId = 1) => ({
   submittedAt: date, result: { winnerId }, elo: null
 });
 
+test("replaying a stored draw with zero Elo deltas schedules no database updates", () => {
+  const at = "2026-12-10T12:00:00Z";
+  const draw = game(1, at, "irl", null);
+  const first = replaySeasons(users, [draw], [], at);
+  const stored = JSON.parse(JSON.stringify(first.changes[0].elo));
+  const second = replaySeasons(users, [{ ...draw, elo: stored }], [], at);
+  assert.deepEqual(second.changes, []);
+  assert.deepEqual(second.ratings, first.ratings);
+});
+
 test("pre-KT24 and zero-score draws lose stale Elo without affecting the first KT24 game", () => {
   const past = {...game(1,"2024-10-04T19:59:59Z"),elo:{1:{after:1040}}};
   const zero = {...game(2,"2024-10-04T20:00:00Z"),elo:{1:{after:1010}},

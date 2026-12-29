@@ -140,6 +140,19 @@ async function listMemberships(client, teamId) {
   return rows.map(mapMembership);
 }
 
+async function listActiveMembershipsByTeam(client, teamIds) {
+  if (!teamIds.length) return new Map();
+  const { rows } = await client.query(
+    `SELECT m.*, u.name AS user_name, u.avatar_version
+     FROM player_team_memberships m
+     LEFT JOIN users u ON u.id = m.user_id
+     WHERE m.team_id = ANY($1::int[]) AND m.ended_at IS NULL
+     ORDER BY m.team_id, CASE WHEN m.role = 'leader' THEN 0 ELSE 1 END, m.joined_at, m.id`,
+    [teamIds]
+  );
+  return Map.groupBy(rows.map(mapMembership), membership => membership.teamId);
+}
+
 async function activeMembership(client, teamId, userId, forUpdate = false) {
   const { rows } = await client.query(
     `SELECT m.*, u.name AS user_name, u.avatar_version
@@ -373,6 +386,7 @@ module.exports = {
   listForUser,
   listLeaderboard,
   listMemberships,
+  listActiveMembershipsByTeam,
   activeMembership,
   membershipById,
   addMembership,

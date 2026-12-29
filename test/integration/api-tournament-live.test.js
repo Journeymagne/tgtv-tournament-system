@@ -240,6 +240,32 @@ test("team round previews draw within TP groups and generating preserves the sel
   assert.deepEqual(actual, selected, "saving must preserve the reviewed pairs, not draw again");
 });
 
+test("confirming a team game in a later Elo season keeps the submission date and author", async () => {
+  const { tournament, data } = await preparedRound();
+  await cups.startAdmin(context(tournament));
+  const match = data.teamMatches[0];
+  await matches.update(client, match.id, { phase: "in_progress" });
+  const a = match.rosterA.members[1], b = match.rosterB.members[1];
+  const game = await games.insert(client, { sourceType: "team_match_game", sourceSlot: 1, sourceId: match.id,
+    venueMode: tournament.venueMode, playerIds: [a.userId, b.userId] });
+  await matches.insertGameLink(client, { teamMatchId: match.id, gameId: game.id, slot: 1,
+    rosterAMemberId: a.id, rosterBMemberId: b.id, mission: {} });
+  const score = n => ({ crit: n, tac: n, kill: n, primary: "crit", faction: "Kommandos" });
+  const submittedAt = "2025-09-19T19:59:59.000Z";
+  await games.savePendingResult(client, game.id, { submittedBy: a.userId, pendingResult: {
+    submittedBy: a.userId, submittedAt, submittedAs: "player",
+    result: { winnerId: a.userId, scores: { [a.userId]: score(6), [b.userId]: score(1) } }
+  } });
+  await client.query("UPDATE games SET submitted_at=$2 WHERE id=$1", [game.id, submittedAt]);
+  const { game: confirmed } = await gamesApi.respondToResult({ client, user: { id: b.userId },
+    params: { id: String(game.id), action: "confirm-result" } });
+  assert.equal(confirmed.submittedAt, submittedAt);
+  assert.equal(confirmed.submittedBy, a.userId);
+  assert.equal(confirmed.result.confirmedBy, b.userId);
+  assert.equal(confirmed.elo.combined[a.userId].after, 1016);
+  assert.equal((await users.findById(client, a.userId)).ratings.combined, 1000);
+});
+
 test("correcting a team game after account deletion preserves its original date and opponent ratings", async () => {
   const { tournament, data } = await preparedRound();
   await cups.startAdmin(context(tournament));

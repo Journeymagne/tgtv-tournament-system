@@ -750,7 +750,15 @@ test("tournament match routes confirm, reject, judge save and publish only the r
     .rounds[0].matches.find(item => item.id === id).resultRevision;
 
   await route("submitResult", a, match.id, { scores: close(a.id, b.id) });
+  const firstSubmission = await revisionOf(match.id);
+  // The same score can be submitted twice. A decision must still target the latest submission.
+  await route("submitResult", a, match.id, { scores: close(a.id, b.id) });
   const reviewed = await revisionOf(match.id);
+  await assert.rejects(route("rejectResultRoute", b, match.id, { expectedMatchRevision: firstSubmission }), { status: 409 });
+  await assert.rejects(route("confirmResultRoute", b, match.id, { expectedMatchRevision: firstSubmission }), { status: 409 });
+  await assert.rejects(route("saveMatchResultAdminRoute", root, match.id, {
+    expectedMatchRevision: firstSubmission, scores: scores(b.id, a.id)
+  }), { status: 409 });
   await route("submitResult", a, match.id, { scores: scores(a.id, b.id) });
   await assert.rejects(route("confirmResultRoute", b, match.id), { status: 400 });
   await assert.rejects(route("rejectResultRoute", b, match.id), { status: 400 });

@@ -213,6 +213,26 @@ test('admin replay repairs collision, points, W/L, ranks and opponents SoS witho
   assert.deepEqual(repeated.body.standings, body.standings);
 });
 
+test('judges may repair ongoing standings but only organizers or admins can replace a published podium', async () => {
+  await client.query(`UPDATE tournaments SET owner_user_id=124 WHERE id=10;
+    INSERT INTO tournament_judges(tournament_id,user_id) VALUES (10,162)`);
+  assert.equal((await request({}, 'judge')).status, 200);
+  const saved = (await publicView()).standings.map(row => ({ ...row }));
+  [saved[0], saved[1]] = [saved[1], saved[0]];
+  saved.forEach((row, index) => { row.rank = index + 1; });
+  const cup = await tournamentsRepo.update(client, 10, { status: 'completed', finalResults: saved });
+  await achievements.syncPodium(client, cup, admin.id);
+  const awards = async () => (await client.query('SELECT * FROM achievement_awards ORDER BY id')).rows;
+  const before = await awards();
+  assert.ok(before.length);
+  const body = { replacePublished: true, standingsRevision: (await publicView()).standingsRevision };
+  assert.equal((await request(body, 'judge')).status, 403);
+  assert.deepEqual((await publicView()).tournament.finalResults, saved);
+  assert.deepEqual(await awards(), before);
+  assert.equal((await request(body, 'player')).status, 200); // The tournament owner.
+  assert.notDeepEqual(await awards(), before);
+});
+
 test('already repaired winner with stale points still gets fixed and published places/awards are recalculated explicitly', async () => {
   await client.query('UPDATE tournament_matches SET winner_participant_id=108 WHERE id=199');
   const stale = [124,108,120,110].map((participantId,index) => ({ participantId, rank: index+1,

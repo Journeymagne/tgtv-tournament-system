@@ -18,10 +18,72 @@ const {
 } = require("../../src/domain/team-tournaments");
 const { CRIT_OPS } = require("../../src/domain/kill-teams");
 const { ValidationError } = require("../../src/http/io");
-const { redactTeamMatch } = require("../../src/api/team-tournaments");
+const { getPairingMatch, redactTeamMatch, tournamentData } = require("../../src/api/team-tournaments");
 
 const tournament = { participantMode: "team", format: "swiss", teamSize: 3, swissRoundCount: 3 };
 const rosters = [1, 2, 3, 4].map((id) => ({ id, seed: id }));
+
+test("tournament detail loads all the viewer's current team members in one ordered query", async () => {
+  for (const teamIds of [[], [7, 3, 1, 8, 5, 4, 6, 2], [7]]) {
+    const membershipQueries = [];
+    const client = { async query(sql, params) {
+      if (sql.includes("FROM player_team_memberships mine")) {
+        return { rows: teamIds.map(id => ({ id, name: "Team " + id })) };
+      }
+      if (sql.includes("FROM player_team_memberships m")) {
+        membershipQueries.push({ sql, params });
+        const ids = [params[0]].flat().sort((a, b) => a - b);
+        return { rows: ids.flatMap(team_id => [3, 1, 2].map(id => ({
+          team_id, id: team_id * 10 + id, role: id === 3 ? "leader" : "member", user_name: "User " + id
+        }))) };
+      }
+      if (sql.includes("to_regclass")) return { rows: [{ available: true }] };
+      return { rows: [] };
+    } };
+    const { viewerTeams } = await tournamentData(client, { ...tournament, id: 1, registrationFields: [] }, { id: 5 });
+    assert.equal(membershipQueries.length, teamIds.length ? 1 : 0);
+    assert.deepEqual(viewerTeams.map(team => team.id), teamIds);
+    if (!teamIds.length) continue;
+    const [{ sql, params }] = membershipQueries;
+    assert.deepEqual(params, [teamIds]);
+    assert.match(sql, /m\.team_id = ANY\(\$1::int\[\]\) AND m\.ended_at IS NULL/);
+    assert.match(sql, /ORDER BY m\.team_id, CASE WHEN m\.role = 'leader' THEN 0 ELSE 1 END,\s*m\.joined_at, m\.id/);
+    for (const team of viewerTeams) {
+      assert.deepEqual(team.members.map(m => m.id), [3, 1, 2].map(id => team.id * 10 + id));
+    }
+  }
+});
+
+test("pairing polling reads rounds once and only loads history after round one", async () => {
+  for (const round of [1, 2]) {
+    const match = { id: 9, tournament_id: 1, round_id: round, round_number: round,
+      phase: "awaiting_roll", roster_a_id: 1, roster_b_id: 2, table_ids: [10] };
+    const previous = { ...match, id: 8, round_id: 1, round_number: 1, phase: "completed" };
+    const queries = [];
+    const client = { async query(sql, params) {
+      queries.push(sql);
+      if (sql.includes("FROM tournaments t")) return { rows: [{ id: 1, status: "in_progress", participant_mode: "team" }] };
+      if (sql.includes("FROM tournament_team_rosters r")) return { rows: rosters.map(r => ({ ...r, name: "Roster " + r.id })) };
+      if (sql.includes("FROM tournament_rounds")) return { rows: [1, 2].slice(0, round).map(id => ({
+        id, round_number: id, metadata: { tables: [{ id: 10, tableNumber: id + 20 }] }
+      })) };
+      if (sql.includes("FROM tournament_team_matches")) return { rows:
+        round === 2 && sql.includes("WHERE tournament_id") ? [previous, match] : [match] };
+      if (sql.includes("FROM tournament_team_match_games l") && params[0].includes(previous.id)) return { rows: [{
+        team_match_id: previous.id, game_id: 5, slot: 1, game_status: "completed", table_id: 10, table_number: 21,
+        game_players: [{ userId: 3, name: "A" }, { userId: 4, name: "B" }]
+      }] };
+      return { rows: [] };
+    } };
+    const { tables, pairingHistory } = await getPairingMatch({ client, user: null, params: { matchId: match.id } });
+    assert.equal(queries.length, round === 1 ? 7 : 9);
+    assert.equal(queries.filter(sql => sql.includes("FROM tournament_rounds")).length, 1);
+    assert.equal(tables[0].tableNumber, 20 + round);
+    assert.deepEqual(pairingHistory.teams.map(m => m.a.name), round === 1 ? [] : ["Roster 1"]);
+    assert.deepEqual(pairingHistory.players.map(m => [m.a.key, m.b.key, m.tableNumber]),
+      round === 1 ? [] : [["user:3", "user:4", 21]]);
+  }
+});
 
 test("team tournaments require an even number of 4-128 rosters and never create a bye", () => {
   assert.doesNotThrow(() => validateTeamTournament(tournament, rosters));

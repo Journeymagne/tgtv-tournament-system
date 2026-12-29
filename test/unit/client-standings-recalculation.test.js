@@ -16,13 +16,16 @@ const source = fs.readFileSync(path.join(__dirname, '../../public/admin.js'), 'u
 const functionSource = name => source.match(new RegExp(`(?:async )?function ${name}\\([^]*?\\r?\\n\\}`))[0];
 
 test('recalculate is available to admins in ongoing and completed individual tournaments', () => {
-  const render = new Function('t', 'rollbackRoundActionState', 'tournamentFinalStandingsReady', 'nextRoundActionState', 'escapeHtml',
+  const render = new Function('t', 'rollbackRoundActionState', 'tournamentFinalStandingsReady', 'nextRoundActionState', 'escapeHtml', 'canFinishTournamentUi',
     `${functionSource('adminTournamentActionButtons')}; return adminTournamentActionButtons;`)(
-    key => key, () => ({}), () => false, () => ({ canGenerate: false, message: '' }), String);
+    key => key, () => ({}), () => false, () => ({ canGenerate: false, message: '' }), String, data => data.tournament.viewer?.canFinish);
   for (const status of ['in_progress','completed']) {
-    const html = render({ tournament: { status, participantMode: 'individual' } });
+    const html = render({ tournament: { status, participantMode: 'individual', viewer: { canFinish: true } } });
     assert.equal((html.match(/data-admin-tournament-action="recalculate-standings"/g) || []).length, 1);
   }
+  const judge = { viewer: { canFinish: false }, participantMode: 'individual' };
+  assert.match(render({ tournament: { ...judge, status: 'in_progress' } }), /recalculate-standings/);
+  assert.doesNotMatch(render({ tournament: { ...judge, status: 'completed' } }), /recalculate-standings/);
   for (const status of ['draft','registration_open','cancelled']) {
     assert.doesNotMatch(render({ tournament: { status } }), /recalculate-standings/);
   }

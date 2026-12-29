@@ -21,7 +21,7 @@ async function tournamentAccess(client,user,id,{lock=false,scopedOnly=false,perm
   // Personal events keep the route's existing checks. Archive protection
   // also covers direct handlers called by game and Telegram endpoints.
   if (lock && scopedOnly && row.provider_id == null) return user;
-  const tournament = {id:row.id,providerId:row.provider_id,ownerUserId:row.owner_user_id};
+  const tournament = {id:row.id,providerId:row.provider_id,ownerUserId:row.owner_user_id,historyKey:row.history_key};
   user = await freshUser(client,user);
   const manager = canManageTournament(user,tournament);
   if (permission === 'tournament.participate' || permission === 'game.participate') {

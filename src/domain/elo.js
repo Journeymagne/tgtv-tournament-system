@@ -4,6 +4,8 @@ const UNREGISTERED_OPPONENT_RATING = 1000;
 function calculateElo(ratingA, ratingB, scoreA) {
   const expectedA = 1 / (1 + Math.pow(10, (ratingB - ratingA) / 400));
   const deltaA = Math.round(ELO_K * (scoreA - expectedA));
+  // JSON stores both signs of zero as 0. Keep replay snapshots equal after a round trip.
+  if (deltaA === 0) return { deltaA: 0, deltaB: 0 };
   return { deltaA, deltaB: -deltaA };
 }
 

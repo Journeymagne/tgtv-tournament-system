@@ -10,9 +10,11 @@ const source = ["app.js", "admin.js"]
 const extract = (name) => source.match(new RegExp(`function ${name}\\([^\\n]*\\) \\{[\\s\\S]*?\\r?\\n\\}`))[0];
 const t = (key) => key;
 test("admin roster removal remains available after start and completed removal is not offered twice", () => {
-  const render = new Function("t", "escapeHtml", "teamRosterLabel", "teamRosterStatusLabel", "activeRosterMembersForUi", "canEditTeamRosterDetails", "adminRegistrationAnswerDetails", `${["rosterTeamLinkMarkup", "rosterTeamLogoMarkup", "playerTeamPublicPath", "registrationPaymentCheckbox", "adminTeamRostersContent"].map(extract).join("\n")}; return adminTeamRostersContent;`)(t, String, (r) => r.name, String, () => [], () => false, () => "");
+  const render = new Function("t", "escapeHtml", "teamRosterLabel", "teamRosterStatusLabel", "activeRosterMembersForUi", "canEditTeamRosterDetails", "adminRegistrationAnswerDetails", "canFinishTournamentUi", `${["rosterTeamLinkMarkup", "rosterTeamLogoMarkup", "playerTeamPublicPath", "registrationPaymentCheckbox", "adminTeamRostersContent"].map(extract).join("\n")}; return adminTeamRostersContent;`)(t, String, (r) => r.name, String, () => [], () => false, () => "", data => data.tournament.viewer?.canFinish);
+  const judge = render({ tournament: { status: "completed", viewer: { canFinish: false } }, rosters: [{ id: 7, name: "Squad", status: "finished" }] });
+  assert.doesNotMatch(judge, /data-admin-team-roster-delete/);
   for (const status of ["draft", "registration_open", "registration_closed", "in_progress", "completed", "cancelled"]) {
-    const html = render({ tournament: { status }, rosters: [{ id: 7, name: "Squad", status: status === "completed" ? "finished" : "active" }] });
+    const html = render({ tournament: { status, viewer: { canFinish: true } }, rosters: [{ id: 7, name: "Squad", status: status === "completed" ? "finished" : "active" }] });
     assert.match(html, /data-admin-team-roster-delete="7"/);
   }
   const withdrawn = render({ tournament: { status: "in_progress" }, rosters: [{ id: 7, name: "Squad", status: "withdrawn" }] });

@@ -708,7 +708,9 @@ function adminTournamentActionButtons(data, tab) {
       }
     }
   }
-  if ((!tab || tab === "maintenance") && tournament.participantMode !== "team" && ["in_progress", "completed"].includes(tournament.status)) {
+  const published = tournament.status === "completed" || Boolean(tournament.finalResults?.length);
+  if ((!tab || tab === "maintenance") && tournament.participantMode !== "team" &&
+      ["in_progress", "completed"].includes(tournament.status) && (!published || canFinishTournamentUi(data))) {
     buttons.push(`<button type="button" class="small-button" data-admin-tournament-action="recalculate-standings">
       <svg class="inline-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.4 7a8 8 0 0 1 13.2-2L20 7M4 17l1.4 2A8 8 0 0 0 18.6 17"/></svg>
       ${t("admin.tournament.action.recalculateStandings")}</button>`);
@@ -1557,6 +1559,7 @@ function adminTeamRostersContent(data) {
   const rosters = data.rosters || [];
   const seedLocked = ["in_progress", "completed", "cancelled"].includes(tournament.status);
   const canAddRoster = !["in_progress", "completed", "cancelled"].includes(tournament.status);
+  const canRemoveRoster = tournament.status !== "completed" || canFinishTournamentUi(data);
   const active = rosters.filter((roster) => roster.status !== "withdrawn");
   const checkIns = tournament.checkInEnabled ? tournamentCheckInPlayers(data) : [];
   return `<div class="tournament-participant-admin">
@@ -1584,7 +1587,7 @@ function adminTeamRostersContent(data) {
           ${canEditTeamRosterDetails(data, roster) ? `<button class="small-button" data-roster-details-edit="${roster.id}">${t("teams.roster.editDetails")}</button>` : ""}
           ${!["withdrawn", "finished"].includes(roster.status) && !["completed", "cancelled"].includes(tournament.status) ? `<button class="small-button" data-admin-team-roster-edit="${roster.id}">${t(roster.isReserve ? "teams.reserve.fill" : "teams.tournament.edit")}</button>` : ""}
           ${!seedLocked && roster.status !== "withdrawn" ? `<button class="danger-button" data-admin-team-roster-withdraw="${roster.id}">${t("teams.tournament.withdraw")}</button>` : ""}
-          ${!started || roster.status !== "withdrawn" ? `<button class="danger-button" data-admin-team-roster-delete="${roster.id}">${t("teams.tournament.delete")}</button>` : ""}
+          ${canRemoveRoster && (!started || roster.status !== "withdrawn") ? `<button class="danger-button" data-admin-team-roster-delete="${roster.id}">${t("teams.tournament.delete")}</button>` : ""}
         </div>
       </div>`).join("") : `<div class="empty">${t("teams.tournament.rostersEmpty")}</div>`}</div>
     <div class="row-actions"><button class="small-button" data-admin-team-roster-save-seeds ${seedLocked || !active.length ? "disabled" : ""}>${t("admin.tournament.participants.saveSeeds")}</button></div>

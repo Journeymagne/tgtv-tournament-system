@@ -2227,6 +2227,9 @@ async function recalculateStandingsAdmin({ client, user, params, body = {} }) {
     throw new HttpError(409, "Start the tournament before recalculating standings");
   }
   const published = tournament.status === "completed" || Boolean(tournament.finalResults?.length);
+  if (published && !canFinishTournament(user, tournament)) {
+    throw new HttpError(403, "Only the organizer or an administrator can replace published places and podium awards");
+  }
   if (published && body.replacePublished !== true) {
     throw new HttpError(409, "Confirm replacing published places and podium awards");
   }
@@ -2930,7 +2933,9 @@ async function submitResult({ client, user, params, body, omitView = false }) {
   let updated;
   if (confirmationRequired) {
     const game = await ensureTournamentGame(client, tournament, match, participantA, participantB);
-    const pendingResult = { result, submittedBy: user.id, winnerParticipantId };
+    // A repeated score is still a new submission. Both match and game revisions
+    // include this persisted identifier, even for writes in the same millisecond.
+    const pendingResult = { result, submittedBy: user.id, winnerParticipantId, submissionId: require("node:crypto").randomUUID() };
     await gamesRepo.savePendingResult(client, game.id, { submittedBy: user.id, pendingResult });
     updated = await matchesRepo.update(client, match.id, { status: MATCH_STATUSES.PENDING_CONFIRMATION });
   } else {
