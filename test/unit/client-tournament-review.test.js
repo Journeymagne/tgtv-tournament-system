@@ -57,7 +57,10 @@ test("individual participant rows keep the seed and identity visible and defer f
   assert.equal(open.match(/<button /g).length, 1);
   assert.match(open, /aria-expanded="false" data-participant-menu="8"/);
   assert.doesNotMatch(open, /<select|<form|<team-picker|data-registration-answers|<9>/);
-  const options = { showCheckIn: true, showPayment: true };
+  const organizer = render({ ...player, checkedIn: false }, false, null, { showCheckIn: true, showPayment: true, canManagePayments: false });
+  assert.match(organizer, /data-registration-paid="8"[^>]*checked disabled/);
+  assert.doesNotMatch(organizer, /data-check-in-entry="8"[^>]*disabled/);
+  const options = { showCheckIn: true, showPayment: true, canManagePayments: true };
   const arrived = render({ ...player, checkedIn: true }, false, null, options);
   assert.match(arrived, /data-check-in-entry="8" aria-label="Mira &lt;9&gt;"\s+checked/);
   assert.doesNotMatch(arrived, /disabled/);

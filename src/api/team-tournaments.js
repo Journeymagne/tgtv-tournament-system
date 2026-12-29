@@ -1427,7 +1427,8 @@ function redactTeamMatch(match, rosterA, rosterB, user) {
 
 const { standingsRevision, assertStandingsRevision } = require("./standings-revision");
 
-async function tournamentData(client, tournament, user, { includeAudit = false } = {}) {
+async function tournamentData(client, tournament, user, { includeAudit = false, publicView = false } = {}) {
+  const permissions = tournamentPermissions(user, tournament);
   const includeHistory = includeAudit || Boolean(canManageTournament(user, tournament));
   const storedRosters = await rostersRepo.listByTournament(client, tournament.id, {
     includeWithdrawn: true,
@@ -1435,12 +1436,15 @@ async function tournamentData(client, tournament, user, { includeAudit = false }
   });
   const myTeams = user ? await teamsRepo.listForUser(client, user.id) : [];
   const rounds = await roundsRepo.listByTournament(client, tournament.id);
-  const rosters = storedRosters.map((roster) => rosterForViewer(includeHistory ? roster : {
-    ...roster, members: roster.members.filter(member => !member.endedAt)
-  }, user, {
-    rounds, tournament,
-    teamLeader: myTeams.some((team) => team.id === roster.teamId && team.leaderUserId === user?.id)
-  }));
+  const rosters = storedRosters.map((roster) => {
+    const visible = rosterForViewer(includeHistory ? roster : {
+      ...roster, members: roster.members.filter(member => !member.endedAt)
+    }, user, {
+      rounds, tournament,
+      teamLeader: myTeams.some((team) => team.id === roster.teamId && team.leaderUserId === user?.id)
+    });
+    return !publicView && permissions.canViewPayments ? { ...visible, paid: roster.paid } : visible;
+  });
   const rawMatches = await teamMatchesRepo.listByTournament(client, tournament.id);
   const tables = await tablesRepo.listByTournament(client, tournament.id);
   const activeRosters = rosters.filter((roster) => roster.status !== "withdrawn");
@@ -1490,7 +1494,7 @@ async function tournamentData(client, tournament, user, { includeAudit = false }
       leagues: await require("../db/repositories/leagues").forTournament(client, tournament.id),
       viewer: {
         role: canManageTournament(user, tournament) ? "admin" : "spectator",
-        ...tournamentPermissions(user, tournament),
+        ...permissions,
         captainRosterIds: activeRosters.filter((roster) => roster.captainUserId === user?.id).map((roster) => roster.id)
       },
       roundDraft: canManageTournament(user, tournament) ? tournament.roundDraft : undefined

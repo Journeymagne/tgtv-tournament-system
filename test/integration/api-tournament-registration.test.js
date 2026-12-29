@@ -291,7 +291,7 @@ test("check-in lets only the entrant and organizers mark attendance without chan
   await expect(admin.http.patch(path, mark), 409);
 });
 
-test("organizers and judges can check players in but cannot see or change individual or roster payments", async () => {
+test("organizers can read payments, judges cannot, and both can check players in without changing payments", async () => {
   const organizer = await register("Organizer"), judge = await register("Judge"), cashier = await register("SiteAdmin");
   await expect(admin.http.patch(`/api/admin/users/${organizer.id}/permissions`, { canCreateTournaments: true }));
   await expect(admin.http.patch(`/api/admin/users/${cashier.id}/permissions`, { isAdmin: true }));
@@ -316,9 +316,13 @@ test("organizers and judges can check players in but cannot see or change indivi
       await expect(actor.http.patch(attendance, { checkedIn: actor === organizer }));
       const detail = await expect(actor.http.get(url + "?audit=1"));
       assert.equal(detail.tournament.viewer.canAdmin, true);
+      assert.equal(detail.tournament.viewer.canViewPayments, actor === organizer);
       assert.equal(detail.tournament.viewer.canManagePayments, false);
       assert.equal((teamMode ? detail.rosters[0].members[0] : detail.participants[0]).checkedIn, actor === organizer);
-      privatePayment(detail);
+      if (actor === organizer) {
+        assert.equal(detail[kind][0].paid, true);
+        privatePayment(detail.auditEvents);
+      } else privatePayment(detail);
       privatePayment(await expect(actor.http.get(`/api/tournaments/${tournament.slug}`)));
       if (teamMode) {
         privatePayment(await expect(actor.http.get(`/api/rosters/${entry.id}`)));
@@ -329,10 +333,13 @@ test("organizers and judges can check players in but cannot see or change indivi
       }
     }
     const detail = await expect(cashier.http.get(url + "?audit=1"));
+    assert.equal(detail.tournament.viewer.canViewPayments, true);
     assert.equal(detail.tournament.viewer.canManagePayments, true);
     assert.equal(detail[kind][0].paid, true);
     assert.match(JSON.stringify(detail.auditEvents), /registration_payment_update/);
     await expect(cashier.http.patch(payment, { paid: false }));
+    assert.equal((await expect(organizer.http.get(url)))[kind][0].paid, false);
+    await expect(organizer.http.patch(payment, { paid: true }), 403);
   }
 });
 

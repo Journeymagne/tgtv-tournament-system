@@ -361,9 +361,9 @@ function finalStandingsOrderFromBody(body, standings) {
 const { resolveTournamentResultSides, assertTournamentResultContext, attachRecordedMatchIdentities,
   requireExpectedMatchRevision, assertTournamentMatchRevision } = require("./tournament-result-context");
 
-async function fullView(client, tournament, user, { includeAudit = false } = {}) {
+async function fullView(client, tournament, user, { includeAudit = false, publicView = false } = {}) {
   if (tournament.participantMode === "team") {
-    return require("./team-tournaments").tournamentData(client, tournament, user, { includeAudit });
+    return require("./team-tournaments").tournamentData(client, tournament, user, { includeAudit, publicView });
   }
   const participants = await participantsRepo.listByTournament(client, tournament.id);
   const rounds = await roundsRepo.listByTournament(client, tournament.id);
@@ -383,6 +383,7 @@ async function fullView(client, tournament, user, { includeAudit = false } = {})
 
   const detail = tournamentDetailView({
     tournament,
+    publicView,
     participants: visibleParticipants,
     matchParticipants: participants,
     people,
@@ -417,7 +418,7 @@ async function listPublic({ client, user, query }) {
 async function getPublic({ client, user, params, query }) {
   const tournament = await tournamentsRepo.findBySlug(client, params.slug);
   if (!tournament || (!publicStatuses(tournament) && !canManageTournament(user, tournament))) throw new HttpError(404, "Tournament not found");
-  const result = require("./tournament-payload").tournamentPayload(await fullView(client, tournament, user), query);
+  const result = require("./tournament-payload").tournamentPayload(await fullView(client, tournament, user, { publicView: true }), query);
   result.tournament.registrationFields = tournament.registrationFields.filter(field => field.visible);
   return result;
 }

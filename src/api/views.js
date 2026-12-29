@@ -368,6 +368,7 @@ function tournamentTableView(table) {
 
 function tournamentDetailView({
   tournament,
+  publicView = false,
   participants = [],
   matchParticipants = participants,
   people = [],
@@ -380,9 +381,10 @@ function tournamentDetailView({
   auditEvents = []
 }) {
   const hideFactions = tournamentFactionsHidden(rounds, tournament) && !viewer.canAdmin;
+  const showPayment = viewer.canManagePayments || (!publicView && viewer.canViewPayments);
   const participantView = (participant) => {
     const view = tournamentParticipantView(participant, people);
-    if (viewer.canManagePayments && !participant.isProxy) view.paid = Boolean(participant.paid);
+    if (showPayment && !participant.isProxy) view.paid = Boolean(participant.paid);
     if (hideFactions && participant.id !== viewer.participantId) {
       return { ...view, faction: "", factions: [], factionRules: "", factionHidden: true };
     }
