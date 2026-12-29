@@ -243,8 +243,39 @@ test("a late game response cannot overwrite a newer result or repopulate another
   const previousAccount = loadGame(42);
   Object.assign(state, { me: { id: 2 }, games: [], allGames: [] });
   pending[2]({ game: old });
-  assert.equal(await previousAccount, null);
+  assert.equal(await previousAccount, undefined);
   assert.deepEqual(state.allGames, []);
+});
+
+test("a superseded pairing notification cannot redirect a newer opening to history", async () => {
+  const state = { me: { id: 1 }, games: [], allGames: [] };
+  const item = { type: "tournament_pairing", sourceId: 9 };
+  const game = { id: 42, sourceType: "tournament_match", sourceId: 9, status: "open" };
+  const pending = [];
+  const errors = [];
+  const noop = () => {};
+  const sources = ["getKnownTournamentGame", "tournamentMatchIdFromGameId", "normalizedGameDetailId", "openNotificationItem"];
+  const open = new Function("state", "api", "renderNotificationControl", "syncAppHash", "renderShell",
+    "loadGamesSection", "setMessage", "t", `${sources.map(sourceOf).join("\n")}; ${loadGameSource}; return openNotificationItem;`
+  )(state, () => new Promise((resolve, reject) => pending.push({ resolve, reject })), noop, noop, noop, noop,
+    message => errors.push(message), key => key);
+  const first = open(item);
+  const second = open(item);
+  const latest = open(item);
+  pending[2].resolve({ game });
+  await latest;
+  pending[1].reject(Error("late error"));
+  pending[0].resolve({ game });
+  await Promise.all([first, second]);
+  assert.equal(state.view, "gameDetail");
+  assert.equal(state.selectedGameId, "tournament-match-9");
+  assert.deepEqual(errors, []);
+
+  const unavailable = open(item);
+  pending[3].reject(Error("unavailable"));
+  await unavailable;
+  assert.equal(state.gamesTab, "history");
+  assert.deepEqual(errors, ["notifications.unavailable"]);
 });
 
 test("public tournament loader reuses a complete cached aggregate and otherwise requests only its slug", async () => {

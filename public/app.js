@@ -1136,6 +1136,7 @@ async function openNotificationItem(item) {
     ? `tournament-match-${item.sourceId}`
     : Number(item.gameId);
   const game = await loadGame(gameId);
+  if (game === undefined) return;
   if (!game || !["open", "pending_confirmation", "completed"].includes(game.status)) {
     state.view = "games";
     state.gamesTab = "history";
@@ -1612,7 +1613,7 @@ async function applyAppRoute(route) {
     if (state.selectedGameId && (!game || ownChallenge || (scoreLink && !accountJustLoaded))) {
       const requestedId = state.selectedGameId;
       game = await loadGame(requestedId);
-      if (state.view !== "gameDetail" || state.selectedGameId !== requestedId) return;
+      if (game === undefined || state.view !== "gameDetail" || state.selectedGameId !== requestedId) return;
       state.selectedGameId = game?.id || state.selectedGameId;
     }
     if (scoreLink && (!game || (!state.administrationContext && game.sourceType === "tournament_match" &&
@@ -6354,6 +6355,7 @@ function wireOpenMatchmakingButton() {
     const gameId = Number(event.currentTarget.dataset.gameId || 0);
     if (gameId) {
       const game = getKnownGame(gameId) || await loadGame(gameId);
+      if (game === undefined) return;
       if (game?.status === "open") {
         renderResultForm(gameId);
         return;
@@ -6942,6 +6944,7 @@ function cacheGame(game) {
     (matchId && item.sourceType === "tournament_match" && tournamentMatchSourceId(item) === matchId) ? game : item);
 }
 
+// null means unavailable. An obsolete request returns undefined so its caller leaves navigation alone.
 async function loadGame(gameId) {
   const tournamentMatchId = tournamentMatchIdFromGameId(gameId);
   const id = normalizedGameDetailId(gameId);
@@ -6956,14 +6959,15 @@ async function loadGame(gameId) {
       ? `/api/games/tournament-match/${tournamentMatchId}`
       : `/api/games/${id}`;
     const data = await api(path);
-    if (!isCurrent()) return null;
+    if (!isCurrent()) return;
     const game = data.game || null;
     if (!game) return null;
     cacheGame(game);
     state.gamesError = "";
     return game;
   } catch (err) {
-    if (isCurrent()) state.gamesError = err.message;
+    if (!isCurrent()) return;
+    state.gamesError = err.message;
     return null;
   } finally {
     if (pending.get(id) === request) pending.delete(id);
@@ -7008,6 +7012,7 @@ async function openGameDetail(gameId) {
   const known = getKnownGame(id);
   if (!known || state.administrationContext || (known.sourceType === "challenge" && known.playerIds?.includes(state.me?.id))) {
     const game = await loadGame(id);
+    if (game === undefined) return;
     id = normalizedGameDetailId(game?.id || gameId);
   } else if (state.view === "play") {
     // Keep the same snapshot when the detail screen takes over from the live list.
@@ -11707,7 +11712,7 @@ function wireTeamGameResultButtons(root = document) {
       try {
         stopTeamPairingPoll();
         const game = await loadGame(gameId);
-        if (navigationUrl() !== origin || state.tournamentInfoTab !== tab) return;
+        if (game === undefined || navigationUrl() !== origin || state.tournamentInfoTab !== tab) return;
         if (!game) {
           setMessage(state.gamesError || t("games.detail.notFound"), true);
           return;
