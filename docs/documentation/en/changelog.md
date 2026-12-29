@@ -2,6 +2,10 @@
 
 KT Companion release history, newest first.
 
+## 1.10.69 - 29 December 2026
+
+- Organizers can remove their own tournament’s listing from the calendar. The tournament, its date and time, entry fee, participants, payment records and results stay intact.
+
 ## 1.10.68 - 29 December 2026
 
 - Organizers can edit their personal tournament’s listing directly in the calendar. When ownership changes, the new organizer takes over editing the listing.
