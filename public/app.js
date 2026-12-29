@@ -4797,7 +4797,7 @@ async function renderCalendar() {
     await calendarUiPromise;
     if (state.view !== 'calendar' || !container.isConnected) return;
     await window.TGTV_CALENDAR.mount(container, {
-      api, t, escapeHtml, comboField, wireComboFields, confirmDelete, setMessage, user: state.me, locale: () => i18n.getLocale(),
+      api, t, escapeHtml, comboField, wireComboFields, confirmAction, confirmDelete, setMessage, user: state.me, locale: () => i18n.getLocale(),
       eventProviderLink, providerLogoUrl, providerEventField,
       eventProviderOptions: preferred => loadEventProviderOptions(preferred),
       refreshIdentity: refreshProviderIdentity,

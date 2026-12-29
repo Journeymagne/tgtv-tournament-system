@@ -44,7 +44,7 @@
 .calendar-event-fields{display:grid;gap:16px;margin:22px 0}.calendar-event-fields dt{font-size:11px;text-transform:uppercase;color:var(--quiet);font-weight:700;margin-bottom:5px}
 .calendar-event-fields dd{margin:0;font-size:14px;overflow-wrap:anywhere}.calendar-event-fields dd>.muted{display:block;font-size:12px;margin-top:5px}
 .calendar-detail-actions .primary-button{width:100%;display:flex;justify-content:center;align-items:center;text-decoration:none}
-.calendar-admin-actions{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}.calendar-admin-actions>*{flex:1}
+.calendar-admin-actions{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}.calendar-admin-actions>*{flex:1 1 auto}
 .calendar-event-dialog{width:min(480px,calc(100% - 32px))}.calendar-edit-dialog{width:min(560px,calc(100% - 32px))}
 .calendar-form-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}.calendar-edit-dialog .field{min-width:0}
 .calendar-time-hint{margin:0}.calendar-empty h3{font-size:17px}.calendar-empty .muted{line-height:1.6}

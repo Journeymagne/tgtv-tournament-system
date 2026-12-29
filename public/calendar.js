@@ -85,6 +85,7 @@
   const fee = event => event.entryFee==null ? tr('feePending') : Number(event.entryFee) === 0 ? tr('free') : new Intl.NumberFormat(ctx.locale(),{ style:'currency',currency:'RUB',minimumFractionDigits:0 }).format(event.entryFee);
   const capacity = event => event.participantLimit==null ? tr('capacityPending') : tr('players',{count:event.participantLimit});
   const title = event => event.name || ctx.t('tournaments.list.untitled');
+  const removalLabel = event => event.tournamentCreated ? tr('removeFromCalendar') : ctx.t('common.delete');
   const place = event => [event.city,event.venue].filter(Boolean).join(' · ') || event.address || tr(event.venueMode==='tts'?'online':'locationPending');
   const eventMode = e => e?.participantMode || (e?.tournamentType && e.tournamentType!=='solo'?'team':'individual');
   const eventSize = e => e?.teamSize || (e?.tournamentType==='pairs'?2:3);
@@ -153,7 +154,7 @@
       ${organizer ? `<div><dt>${ctx.t('providers.role.organizer')}</dt><dd class="calendar-organizer">${organizer}</dd></div>` : ''}
     </dl><div class="row-actions calendar-detail-actions">${action}</div>${actions.edit?`<div class="row-actions calendar-admin-actions">
       <button class="small-button" data-calendar-edit="${event.id}" type="button">${ctx.t('common.edit')}</button>
-      ${actions.remove?`<button class="danger-button" data-calendar-delete="${event.id}" type="button">${ctx.t('common.delete')}</button>`:''}
+      ${actions.remove?`<button class="danger-button" data-calendar-delete="${event.id}" type="button">${removalLabel(event)}</button>`:''}
     </div>`:''}</article>`;
   }
 
@@ -310,8 +311,11 @@
       const event=events.find(e=>e.id===Number(b.dataset.calendarDelete));
       b.onclick=async()=>{
       if(!event)return;
-      const prompt=tr(event.tournamentCreated?'confirmHideTournament':'confirmDelete',{name:event.name});
-      if(!await ctx.confirmDelete(prompt,ctx.t('common.delete')))return;
+      const confirmLabel = removalLabel(event);
+      const accepted = event.tournamentCreated
+        ? await ctx.confirmAction({title:confirmLabel, message:tr('confirmHideTournament',{name:event.name}), confirmLabel})
+        : await ctx.confirmDelete(tr('confirmDelete',{name:event.name}),confirmLabel);
+      if(!accepted)return;
       b.disabled=true;
       try{await ctx.api(`/api/admin/calendar-events/${event.id}`,{method:'DELETE'});closeDialogs();selectedId=null;await load();}
       catch(e){if([401,403,404].includes(e.status)){closeDialogs();await load();showCalendarError(ctx.t('providers.permissionLost'));return;}let message=root.querySelector('[data-calendar-action-error]');if(!message){message=document.createElement('p');message.dataset.calendarActionError='';message.setAttribute('role','alert');b.parentElement.after(message);}message.textContent=e.message;b.disabled=false;}

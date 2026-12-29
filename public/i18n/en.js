@@ -96,6 +96,7 @@ const TGTV_I18N_EN = {
   "calendar.sourceHint": "Tournament from “{name}”. Review the settings before creating it.",
   "calendar.alreadyCreated": "A tournament has already been created for this event",
   "calendar.confirmDelete": "Delete “{name}” from the calendar?",
+  "calendar.removeFromCalendar": "Remove from calendar",
   "calendar.confirmHideTournament": "Remove “{name}” from the calendar? The tournament will be kept. To restore the listing, turn on “Show in calendar” in tournament settings.",
   "teams.pairing.instructions": "How pairing works",
   "achievements.pagination.items": {"one":"achievement","other":"achievements"},

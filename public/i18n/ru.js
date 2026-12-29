@@ -96,6 +96,7 @@ const TGTV_I18N_RU = {
   "calendar.sourceHint": "Турнир по событию «{name}». Проверьте настройки перед созданием.",
   "calendar.alreadyCreated": "Турнир для этого события уже создан",
   "calendar.confirmDelete": "Удалить событие «{name}» из календаря?",
+  "calendar.removeFromCalendar": "Убрать из календаря",
   "calendar.confirmHideTournament": "Убрать «{name}» из календаря? Турнир сохранится. Чтобы вернуть его, включите «Показывать в календаре» в настройках турнира.",
   "teams.pairing.instructions": "Как проходит паринг",
   "achievements.pagination.items": {"one":"достижение","few":"достижения","many":"достижений","other":"достижения"},

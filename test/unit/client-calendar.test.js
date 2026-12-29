@@ -42,30 +42,43 @@ test('calendar actions use server permissions for organizers, judges and adminis
   const cases = [
     { user: null, canAdd: false, canEdit: false, canCreateTournament: false },
     { user: { id: 2, managedTournamentIds: [1] }, canAdd: false, canEdit: false, canCreateTournament: false },
-    { user: { id: 2, organizedTournamentIds: [1] }, canAdd: false, canEdit: true, canDelete: true, canCreateTournament: false },
+    { user: { id: 2, organizedTournamentIds: [1] }, tournamentCreated: true, canAdd: false, canEdit: true, canDelete: true, canCreateTournament: false },
     { user: { id: 2, capabilities: { canCreateTournaments: true } }, canAdd: true, canEdit: false, canCreateTournament: false },
     { user: { id: 2, capabilities: { canCreateProviderEvents: true } }, canAdd: true, canEdit: true, canCreateTournament: true },
     { user: { id: 1, isAdmin: true }, canAdd: true, canEdit: true, canCreateTournament: true },
     { user: { id: 1, isAdmin: true }, canAdd: false, canEdit: false, canCreateTournament: false }
   ];
-  for (const { user, canAdd, canEdit, canDelete = canEdit, canCreateTournament } of cases) {
+  for (const { user, tournamentCreated = false, canAdd, canEdit, canDelete = canEdit, canCreateTournament } of cases) {
     const sandbox = { module: { exports: {} }, URLSearchParams, fetch: async()=>({ok:false}), location: { search: '' }, matchMedia: () => ({ matches: false }), document: { querySelectorAll: () => [] } };
     vm.runInNewContext(source, sandbox);
-    const container = { isConnected: true, innerHTML: '', querySelectorAll: () => [], querySelector: () => null };
+    const remove = { dataset: { calendarDelete: '1' } };
+    let confirmation;
+    const container = { isConnected: true, innerHTML: '', querySelector: () => null,
+      querySelectorAll: selector => canDelete && selector === '[data-calendar-delete]' ? [remove] : [] };
     const today = new Date(), date = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-');
     await sandbox.module.exports.mount(container, {
       user, isCurrent: () => true, t: key => key, escapeHtml: value => String(value), locale: () => 'en',
       comboField: () => '', wireComboFields: () => {}, eventProviderLink: () => '', providerLogoUrl: () => '',
+      confirmAction: options => { confirmation = options; return false; },
+      confirmDelete: (message, confirmLabel) => { confirmation = { message, confirmLabel, permanent: true }; return false; },
       api: async () => ({
         viewer: { canCreateEvents: canAdd },
         events: [{ id: 1, name: 'Announcement', date, city: 'Moscow', venue: 'Club', participantLimit: 32, entryFee: 1000,
-          viewer: { canEdit, canDelete, canCreateTournament } }]
+          tournamentCreated, viewer: { canEdit, canDelete, canCreateTournament } }]
       })
     });
     assert.equal(container.innerHTML.includes('data-calendar-add'), canAdd, JSON.stringify(user));
     assert.equal(container.innerHTML.includes('data-calendar-edit='), canEdit);
     assert.equal(container.innerHTML.includes('data-calendar-delete='), canDelete);
     assert.equal(container.innerHTML.includes('calendarEvent=1'), canCreateTournament);
+    if (canDelete) {
+      const label = tournamentCreated ? 'calendar.removeFromCalendar' : 'common.delete';
+      assert.ok(container.innerHTML.includes(`>${label}</button>`));
+      await remove.onclick();
+      assert.equal(confirmation.confirmLabel, label);
+      assert.equal(confirmation.message, tournamentCreated ? 'calendar.confirmHideTournament' : 'calendar.confirmDelete');
+      assert.equal(Boolean(confirmation.permanent), !tournamentCreated);
+    }
   }
 });
 
