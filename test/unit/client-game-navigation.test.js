@@ -73,6 +73,58 @@ function openGameDetailHarness({ knownGame }) {
   };
 }
 
+test("My Games lists reviews, new scores and waiting games once in feed order within each group", () => {
+  const functions = ["activeGameCards", "gameCardAction", "gameCardPlayerId", "teamGameResultPermissions"]
+    .map(name => appSource.match(new RegExp(`function ${name}\\([^]*?\\r?\\n\\}`))[0]).join("\n");
+  const cards = new Function("state", "KTMatchRules", "canManageGameUi", "gameCard",
+    `${functions}; return activeGameCards;`)({ me: { id: 11 } }, require("../../public/match-rules"),
+    () => false, (game, options) => [game.id, options.action]);
+  const open = { status: "open", sourceType: "tournament_match", players: [{ id: 71, userId: 11 }, { id: 22, userId: 22 }] };
+  const teamMatch = { rosterA: { id: 1, captainUserId: 33 }, rosterB: { id: 2, captainUserId: 44 } };
+  const pending = { ...open, status: "pending_confirmation", pendingResult: { submittedBy: 22, result: {} } };
+  const games = [
+    { ...pending, id: 9, pendingResult: { submittedBy: 11, result: {} } },
+    { ...open, id: 3 },
+    { ...pending, id: 6, sourceType: "team_match_game", teamMatch, pendingResult: { submittedBy: 44, result: {} } },
+    { ...pending, id: 5, sourceType: "challenge", players: [{ id: 11 }, { id: 22 }] },
+    { ...open, id: 7 },
+    { ...pending, id: 8, sourceType: "team_match_game", teamMatch },
+    { ...pending, id: 1, pendingResult: null },
+    { ...open, id: 4, status: "completed" }, { ...open, id: 2, status: "cancelled" }
+  ];
+  assert.deepEqual(cards(games), [[5, "review"], [8, "review"], [3, "enter"], [7, "enter"],
+    [9, "edit"], [6, ""], [1, ""]]);
+  assert.deepEqual(cards([games[1]]), [[3, "enter"]]);
+  assert.deepEqual(cards([]), []);
+});
+
+test("a live score on My Games takes precedence over previously opened details", async () => {
+  const previous = { id: 42, status: "open" };
+  const updated = { ...previous, status: "pending_confirmation", pendingResult: { submittedBy: 22, result: {} } };
+  const state = { view: "play", games: [updated], allGames: [previous] };
+  const lookup = appSource.match(/function getKnownGame\(gameId\) \{[\s\S]*?\r?\n\}/)[0];
+  const { getKnownGame, openGameDetail } = new Function("state", "normalizedGameDetailId", "tournamentMatchIdFromGameId",
+    "syncAppHash", "renderShell", `${lookup}; ${openGameDetailSource}; return { getKnownGame, openGameDetail };`)(
+    state, Number, () => 0, () => {}, () => {});
+  assert.equal(getKnownGame(42), updated);
+  await openGameDetail(42);
+  assert.equal(state.view, "gameDetail");
+  assert.equal(getKnownGame(42), updated);
+  assert.deepEqual(state.allGames, [updated]);
+});
+
+test("two quick returns to My Games each render once despite paired history events", () => {
+  const source = appSource.match(/let locationHandled = [\s\S]*?\r?\n\}/)[0];
+  let calls = 0;
+  const handle = new Function("window", "Date", "handleHashNavigation", `${source}; return handleLocationEvent;`)(
+    { location: { href: "/tournament#/mygames" } }, { now: () => 1000 }, () => { calls += 1; });
+  for (let i = 1; i <= 2; i += 1) {
+    handle({ type: "popstate" });
+    handle({ type: "hashchange" });
+    assert.equal(calls, i);
+  }
+});
+
 test("opening a game already loaded by Games does not reload the full archive", async () => {
   const harness = openGameDetailHarness({ knownGame: { id: 42 } });
 
