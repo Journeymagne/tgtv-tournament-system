@@ -382,7 +382,7 @@ function tournamentDetailView({
   const hideFactions = tournamentFactionsHidden(rounds, tournament) && !viewer.canAdmin;
   const participantView = (participant) => {
     const view = tournamentParticipantView(participant, people);
-    if (viewer.canAdmin && !participant.isProxy) view.paid = Boolean(participant.paid);
+    if (viewer.canManagePayments && !participant.isProxy) view.paid = Boolean(participant.paid);
     if (hideFactions && participant.id !== viewer.participantId) {
       return { ...view, faction: "", factions: [], factionRules: "", factionHidden: true };
     }

@@ -1,4 +1,19 @@
-const { canManageTournament } = require("../access");
+const { canManageTournament, isPlatformAdmin } = require("../access");
+
+function registrationForViewer(entry, user) {
+  if (isPlatformAdmin(user) || !Object.hasOwn(entry, "paid")) return entry;
+  const { paid, ...visible } = entry;
+  return visible;
+}
+
+// Older audit snapshots include whole registrations, sometimes in nested lists.
+function withoutPayments(value) {
+  if (!value || typeof value !== "object" || value instanceof Date) return value;
+  if (Array.isArray(value)) return value.map(withoutPayments);
+  return Object.fromEntries(Object.entries(value).filter(([key]) => key !== "paid")
+    .map(([key, item]) => [key, withoutPayments(item)]));
+}
+
 function tournamentFactionsHidden(rounds = [], tournament = {}) {
   // An early release is optional. Starting round one always reveals the entries.
   if (tournament.factionRevealMode === "manual" && tournament.factionsRevealed === true) return false;
@@ -8,10 +23,7 @@ function tournamentFactionsHidden(rounds = [], tournament = {}) {
 }
 
 function rosterForViewer(roster, user, { teamLeader = false, rounds = [], tournament } = {}) {
-  if (!canManageTournament(user, roster.tournamentId) && Object.hasOwn(roster, "paid")) {
-    const { paid, ...publicRoster } = roster;
-    roster = publicRoster;
-  }
+  roster = registrationForViewer(roster, user);
   const isRosterMember = user && (roster.members || []).some((member) => member.userId === user.id && !member.endedAt);
   if (!tournamentFactionsHidden(rounds, tournament) || canManageTournament(user, roster.tournamentId) ||
       (user && (teamLeader || isRosterMember))) return roster;
@@ -24,4 +36,4 @@ function rosterForViewer(roster, user, { teamLeader = false, rounds = [], tourna
   };
 }
 
-module.exports = { tournamentFactionsHidden, rosterForViewer };
+module.exports = { tournamentFactionsHidden, rosterForViewer, registrationForViewer, withoutPayments };

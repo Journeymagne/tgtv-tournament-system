@@ -1,6 +1,6 @@
 const { registrationAnswerSnapshot } = require("../domain/tournaments/registration-fields");
 const { opsForGame, isPreviousEdition } = require("../../public/game-data");
-const { canManageTournament, canFinishTournament, tournamentPermissions } = require("../domain/access");
+const { canManageTournament, canFinishTournament, tournamentPermissions, isPlatformAdmin } = require("../domain/access");
 const { freshUser, withProviderWriteAccess } = require("./authorization");
 const crypto = require("node:crypto");
 const { HttpError, ValidationError } = require("../http/io");
@@ -25,7 +25,7 @@ const { applyTournamentElo } = require("./tournament-elo");
 const { recalculateRatingsAfter } = require("./rating-replay");
 const { calculateElo, ELO_K } = require("../domain/elo");
 const { normalizeRosterName, teamNameKey, defaultRosterName } = require("../domain/player-teams");
-const { rosterForViewer } = require("../domain/tournaments/privacy");
+const { rosterForViewer, registrationForViewer, withoutPayments } = require("../domain/tournaments/privacy");
 const { teamGamePermissions, teamGameNeedsConfirmation, teamPairingUndoLocked } = require("../domain/team-game-permissions");
 const { participantResultKey } = require("../domain/tournaments/results");
 const { buildTeamIndividualStandings } = require("../domain/team-individual-standings");
@@ -333,7 +333,7 @@ async function updateRoster({ client, user, params, body }) {
     // name edits retain the same tournament seats and existing game snapshots.
     if (Array.isArray(body.members)) await clearPreparedRounds(client, tournament);
     await audit(client, tournament, user, "roster_update", { teamId: roster.teamId, entityType: "roster", entityId: roster.id, before, after: updated });
-    return { roster: { ...updated, paid: canManageTournament(user, tournament) ? updated.paid : undefined } };
+    return { roster: registrationForViewer(updated, user) };
   } catch (err) {
     if (err.code === "23505") throw new HttpError(409, "Roster name, seed, or player is already used in this tournament");
     throw err;
@@ -368,7 +368,7 @@ async function withdrawRoster({ client, user, params }) {
   const updated = await rostersRepo.update(client, roster.id, { status: "withdrawn", withdrawnAt: nowIso(), seed: null });
   await clearPreparedRounds(client, tournament);
   await audit(client, tournament, user, "roster_withdraw", { teamId: roster.teamId, entityType: "roster", entityId: roster.id, before: roster, after: updated });
-  return { roster: { ...updated, paid: canManageTournament(user, tournament) ? updated.paid : undefined } };
+  return { roster: registrationForViewer(updated, user) };
 }
 
 async function deleteRoster({ client, user, params }) {
@@ -1381,7 +1381,7 @@ async function createPersonalGames(client, context, assignments, user, body = {}
   await audit(client, context.tournament, user, "personal_games_create", { entityType: "team_match", entityId: context.match.id, metadata: { assignments, logAssignments: pairingLog.assignmentDetails(context, assignments, roundTables) } });
 }
 
-function roundRoster(roster, games, playerIndex, admin) {
+function roundRoster(roster, games, playerIndex, user) {
   if (!roster) return roster;
   const members = roster.members?.map(member => {
     const link = games.find(game => (playerIndex === 0 ? game.rosterAMemberId : game.rosterBMemberId) === member.id);
@@ -1389,7 +1389,7 @@ function roundRoster(roster, games, playerIndex, admin) {
     if (!player?.frozenFactions || member.factionHidden) return member;
     return { ...member, factionSnapshot: player.faction, factions: player.frozenFactions };
   });
-  return { ...roster, members, paid: admin ? roster.paid : undefined };
+  return registrationForViewer({ ...roster, members }, user);
 }
 
 function redactTeamMatch(match, rosterA, rosterB, user) {
@@ -1420,8 +1420,8 @@ function redactTeamMatch(match, rosterA, rosterB, user) {
     shieldBMemberId: canInspectChoices || shieldsRevealed || side === "b" ? match.shieldBMemberId : null,
     swordAMemberId: canInspectChoices || swordsRevealed || side === "a" ? match.swordAMemberId : null,
     swordBMemberId: canInspectChoices || swordsRevealed || side === "b" ? match.swordBMemberId : null,
-    rosterA: roundRoster(rosterA, match.games || [], 0, admin),
-    rosterB: roundRoster(rosterB, match.games || [], 1, admin)
+    rosterA: roundRoster(rosterA, match.games || [], 0, user),
+    rosterB: roundRoster(rosterB, match.games || [], 1, user)
   };
 }
 
@@ -1471,11 +1471,14 @@ async function tournamentData(client, tournament, user, { includeAudit = false }
   }
   let auditEvents = [];
   if (includeAudit) {
+    const payments = isPlatformAdmin(user);
     const { rows } = await client.query(
-      "SELECT * FROM player_team_audit_events WHERE tournament_id = $1 ORDER BY created_at DESC, id DESC LIMIT 500",
-      [tournament.id]
+      `SELECT * FROM player_team_audit_events WHERE tournament_id = $1
+       AND ($2::boolean OR event_type <> 'registration_payment_update') ORDER BY created_at DESC, id DESC LIMIT 500`,
+      [tournament.id, payments]
     );
     auditEvents = pairingLog.auditForViewer(rows, rawMatches, rosters, user);
+    if (!payments) auditEvents = withoutPayments(auditEvents);
   }
   const standings = teamStandings(activeRosters, rawMatches, tournament.teamTiebreakerOrder ?? null, { ...tournament, historicalRosters: rosters });
   const detail = {

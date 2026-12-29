@@ -24,12 +24,12 @@ async function insert(client, event) {
   return mapTournamentAuditEvent(rows[0]);
 }
 
-async function listByTournament(client, tournamentId, query) {
+async function listByTournament(client, tournamentId, query, includePayments = false) {
   const result = await require('../../resources/pages').select(client,
     `SELECT ${COLUMNS} FROM tournament_audit_events
-     WHERE tournament_id = $1
+     WHERE tournament_id = $1 AND ($2::boolean OR event_type <> 'registration_payment_update')
      ORDER BY created_at DESC, id DESC`,
-    [tournamentId], query
+    [tournamentId, includePayments], query
   );
   return Object.assign(result.rows.map(mapTournamentAuditEvent), { pagination:result.pagination });
 }

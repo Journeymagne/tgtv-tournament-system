@@ -1,5 +1,6 @@
 const { registrationAnswerSnapshot } = require("../domain/tournaments/registration-fields");
 const { canManageTournament } = require("../domain/access");
+const { registrationForViewer } = require("../domain/tournaments/privacy");
 const { HttpError } = require("../http/io");
 const { requirePositiveIntId } = require("./params");
 const rosters = require("../db/repositories/team-rosters");
@@ -27,7 +28,7 @@ async function create(client, tournament, user, body) {
   const roster = rosters.mapRoster(row);
   await clearPreparedRounds(client, tournament);
   await teams.audit(client, { tournamentId: tournament.id, actorUserId: user.id, eventType: "roster_reserve", entityType: "roster", entityId: roster.id, after: roster });
-  return { status: 201, body: { roster } };
+  return { status: 201, body: { roster: registrationForViewer(roster, user) } };
 }
 
 async function fill(client, tournament, roster, user, body) {
@@ -44,7 +45,7 @@ async function fill(client, tournament, roster, user, body) {
   for (const member of members) await rosters.insertMember(client, updated, member, user.id);
   await clearPreparedRounds(client, tournament);
   await teams.audit(client, { teamId: team.id, tournamentId: tournament.id, actorUserId: user.id, eventType: "roster_reserve_fill", entityType: "roster", entityId: roster.id, before: roster, after: { ...updated, members } });
-  return { roster: await rosters.findById(client, roster.id) };
+  return { roster: registrationForViewer(await rosters.findById(client, roster.id), user) };
 }
 
 const withConflictMessage = handler => async (...args) => {

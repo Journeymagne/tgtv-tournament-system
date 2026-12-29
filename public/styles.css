@@ -3230,7 +3230,7 @@ tr:last-child td {
 .participant-line {
   --seed: 24px;
   display: grid;
-  grid-template-columns: var(--seed) minmax(0, 1fr) 58px var(--check-in-column,) var(--kt-control-size);
+  grid-template-columns: var(--seed) minmax(0, 1fr) var(--check-in-column,) var(--payment-column,) var(--kt-control-size);
   gap: 5px;
   align-items: center;
   min-height: 66px;
@@ -3238,11 +3238,15 @@ tr:last-child td {
   overflow-wrap: anywhere;
 }
 .can-seed .participant-line { --seed: 46px; }
-.participant-list.with-check-in { --check-in-column: 58px; }
+.with-check-in .participant-line { --check-in-column: var(--toggle-width, 64px); }
+.with-payment .participant-line { --payment-column: var(--toggle-width, 64px); }
 .participant-check-in-count { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.participant-check-in { display: grid; place-items: center; margin: 0; color: var(--muted); }
-.participant-head .participant-check-in { white-space: nowrap; letter-spacing: normal; }
-label.participant-check-in { min-width: 44px; min-height: 44px; cursor: pointer; }
+.participant-check-in, .participant-payment { display: grid; place-items: center; margin: 0; color: var(--muted); }
+.participant-head :is(.participant-check-in, .participant-payment) { white-space: nowrap; letter-spacing: normal; }
+label.participant-check-in, .participant-payment .registration-payment label {
+  min-width: 44px; min-height: 44px; justify-content: center; margin: 0; cursor: pointer;
+}
+.participant-payment [data-payment-status] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .participant-check-in input[type="checkbox"] {
   width: 20px;
   height: 20px;
@@ -3252,12 +3256,15 @@ label.participant-check-in { min-width: 44px; min-height: 44px; cursor: pointer;
   accent-color: var(--good);
   cursor: inherit;
 }
-.participant-check-in:has(:disabled) { cursor: default; }
-.participant-check-in input:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 4px; }
+.participant-check-in:has(:disabled), .registration-payment label:has(:disabled) { cursor: default; }
+:is(.participant-check-in, .registration-payment) input:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 4px; }
 .participant-line + .participant-line { border-top: 1px solid var(--line); }
 @media (max-width: 360px) {
   /* Use the panel padding to keep the seed, fee and action targets intact. */
   .participant-list { margin-inline: -8px; }
+}
+@media (max-width: 350px) {
+  .participant-list.with-payment.with-check-in { margin-inline: -17px; }
 }
 .participant-head {
   min-height: 38px;
@@ -3283,7 +3290,7 @@ label.participant-check-in { min-width: 44px; min-height: 44px; cursor: pointer;
 }
 .participant-line .seed-input::-webkit-inner-spin-button { appearance: none; }
 .participant-seed, .participant-team { font-size: 13px; }
-.participant-seed, .participant-compact-team, .participant-contact, .participant-fee { color: var(--muted); }
+.participant-seed, .participant-compact-team, .participant-contact { color: var(--muted); }
 .participant-identity { display: grid; gap: 3px; min-width: 0; line-height: 1.25; }
 .participant-name { display: flex; align-items: center; gap: 6px; font-weight: 750; font-size: 14px; }
 .participant-name .inline-profile-link { font: inherit; min-width: 0; white-space: normal; text-align: left; }
@@ -3304,11 +3311,7 @@ label.participant-check-in { min-width: 44px; min-height: 44px; cursor: pointer;
   background: var(--state);
 }
 .participant-line.is-removed :is(.participant-name, .participant-state)::before { height: 2px; border-radius: 1px; }
-.participant-admin-row .participant-fee { font-size: 11px; }
-.participant-fee { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
 .participant-more svg, .participant-menu svg { width: 22px; height: 22px; flex: none; pointer-events: none; }
-.participant-fee svg { width: 15px; height: 15px; flex: none; }
-.participant-fee .participant-icon-paid { color: var(--good); }
 .participant-team, .participant-state, .participant-contact, .participant-seeding { display: none; }
 .participant-more, .participant-menu-top button {
   padding: 0;
@@ -3328,34 +3331,30 @@ label.participant-check-in { min-width: 44px; min-height: 44px; cursor: pointer;
     --seed: 20px;
     gap: 4px;
     padding-inline: 6px;
-    grid-template-columns: var(--seed) minmax(0, 1fr) 54px var(--check-in-column,) var(--kt-control-size);
   }
   .participant-name { gap: 4px; font-size: 13px; }
   .can-seed .participant-line { --seed: 44px; }
 }
 @container players (width < 395px) {
-  .with-check-in .participant-line {
-    grid-template-columns: var(--seed) minmax(0, 1fr) 52px var(--kt-control-size);
-    row-gap: 3px;
-  }
-  .with-check-in .participant-head .participant-fee { display: none; }
-  .with-check-in .participant-admin-row :is(.participant-seed, .seed-input, .participant-check-in, .participant-more) { grid-row: 1 / 3; }
-  .with-check-in .participant-admin-row .participant-fee { grid-area: 2 / 2; flex-direction: row; gap: 4px; }
+  .participant-line { --toggle-width: 49px; }
+  .participant-head { font-size: 10px; }
+}
+@container players (width < 290px) {
+  .with-payment.with-check-in .participant-line { --toggle-width: 46px; gap: 2px; padding-inline: 4px; }
+  .participant-compact-team { font-size: 11px; }
 }
 @container players (min-width: 395px) {
-  .participant-line { grid-template-columns: var(--seed) minmax(0, 1fr) 83px var(--check-in-column,) var(--kt-control-size); gap: 8px; }
-  .participant-fee { flex-direction: row; gap: 5px; text-align: left; }
-  .participant-admin-row .participant-fee { font-size: 12px; }
+  .participant-line { gap: 8px; }
 }
 @container players (min-width: 527px) {
-  .participant-line { grid-template-columns: var(--seed) minmax(0, 1fr) 94px 105px var(--check-in-column,) var(--kt-control-size); padding-inline: 12px; }
+  .participant-line { grid-template-columns: var(--seed) minmax(0, 1fr) 105px var(--check-in-column,) var(--payment-column,) var(--kt-control-size); padding-inline: 12px; }
   .participant-state { display: flex; align-items: center; gap: 6px; }
   .participant-admin-row .participant-name::before { display: none; }
 }
 @container players (min-width: 665px) {
   .participant-line {
     --seed: 48px;
-    grid-template-columns: var(--seed) minmax(0, 1.1fr) minmax(0, 1fr) 96px 108px var(--check-in-column,) var(--kt-control-size);
+    grid-template-columns: var(--seed) minmax(0, 1.1fr) minmax(0, 1fr) 108px var(--check-in-column,) var(--payment-column,) var(--kt-control-size);
     gap: 10px;
     padding-inline: 14px;
   }

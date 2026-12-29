@@ -1,4 +1,4 @@
-const { canManageTournament } = require("../domain/access");
+const { canManageTournament, isPlatformAdmin } = require("../domain/access");
 const { HttpError, ValidationError } = require("../http/io");
 const { requirePositiveIntId } = require("./params");
 const tournaments = require("../db/repositories/tournaments");
@@ -14,7 +14,7 @@ function paymentHandler(team) {
     const tournament = await tournaments.lockById(client, id);
     if (!tournament || (tournament.participantMode === "team") !== team) throw new HttpError(404, "Tournament not found");
     if (tournament.providerId != null) user = await require("./authorization").freshUser(client,user);
-    if (!canManageTournament(user,tournament)) throw new HttpError(403, "Administrator rights required");
+    if (!isPlatformAdmin(user) || tournament.historyKey) throw new HttpError(403, "Administrator rights required");
     const entryId = requirePositiveIntId(team ? params.rosterId : params.participantId, 404, "Registration not found");
     const entry = team ? await rosters.findById(client, entryId, true) : await participants.lockById(client, entryId);
     if (!entry || entry.tournamentId !== id) throw new HttpError(404, "Registration not found");

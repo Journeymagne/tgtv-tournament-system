@@ -440,8 +440,13 @@ function adminFactionCountField(tournament = {}, disabled = "") {
 }
 
 function registrationPaymentCheckbox(entry, kind) {
+  const individual = kind === "participants";
+  if (entry.isProxy || typeof entry.paid !== "boolean") return individual ? "<span>—</span>" : "";
+  const label = escapeHtml(t("admin.players.paymentFor", { name: individual ? entry.displayName : entry.name }));
   return `<div class="registration-payment">
-    <label><input type="checkbox" data-registration-paid="${entry.id}" data-registration-kind="${kind}" ${entry.paid ? "checked" : ""}><span>${t("tournaments.registration.paid")}</span></label>
+    <label title="${label}"><input type="checkbox" data-registration-paid="${entry.id}" data-registration-kind="${kind}"
+      aria-label="${label}" ${entry.paid ? "checked" : ""} ${entry.status === "removed" ? "disabled" : ""}>
+      ${individual ? "" : t("tournaments.registration.paid")}</label>
     <span class="field-help" data-payment-status role="status"></span>
   </div>`;
 }
@@ -495,7 +500,7 @@ async function updateRegistrationPayment(data, kind, entryId, paid) {
 }
 
 function wireRegistrationPayments(data) {
-  if (!data?.tournament) return;
+  if (!data?.tournament?.viewer?.canManagePayments) return;
   document.querySelectorAll("[data-registration-paid]").forEach((input) => {
     onLive(input, "change", async () => {
       const paid = input.checked;
@@ -509,6 +514,7 @@ function wireRegistrationPayments(data) {
       } catch (err) {
         input.checked = !paid;
         status.textContent = err.message;
+        if (kind === "participants") window.alert(err.message);
       } finally {
         input.disabled = false;
       }
@@ -1221,6 +1227,7 @@ function adminTournamentParticipantsContent(data) {
   const canSeed = !seedLocked && rows.some(p => ["joined", "active"].includes(p.status));
   const checkIns = tournament.checkInEnabled ? tournamentCheckInPlayers(data) : [];
   const showCheckIn = checkIns.length > 0;
+  const showPayment = tournament.viewer?.canManagePayments;
   return `
     <div class="tournament-participant-admin" data-participant-list>
       ${readOnly ? "" : `<details class="participant-add" ${rows.length ? "" : "open"}>
@@ -1262,17 +1269,17 @@ function adminTournamentParticipantsContent(data) {
           <option value="absent">${t("admin.players.absent")}</option>
         </select>` : ""}
       </div><div class="empty" data-participant-no-results hidden>${t("tournaments.table.noResults")}</div>
-      <div class="participant-list ${canSeed ? "can-seed" : ""} ${showCheckIn ? "with-check-in" : ""}">
+      <div class="participant-list ${canSeed ? "can-seed" : ""} ${showCheckIn ? "with-check-in" : ""} ${showPayment ? "with-payment" : ""}">
         <div class="participant-line participant-head" aria-hidden="true">
           <span class="participant-seeding">${t("admin.players.seed")}</span><span class="participant-number">№</span>
           <span>${t("admin.players.player")}</span>
           <span class="participant-team">${t("admin.players.team")}</span>
-          <span class="participant-fee">${t("admin.players.fee")}</span>
           <span class="participant-state">${t("admin.players.status")}</span>
           ${showCheckIn ? `<span class="participant-check-in">${t("admin.tournament.field.checkIn")}</span>` : ""}
+          ${showPayment ? `<span class="participant-payment">${t("tournaments.registration.paid")}</span>` : ""}
         </div>
         ${rows.map(p => adminTournamentParticipantAdminRow(p, canSeed, owners.get(p.id), {
-          hasActions: !p.isProxy || participantMenuOptions(p, data).length > 0, showCheckIn, readOnly
+          hasActions: !p.isProxy || participantMenuOptions(p, data).length > 0, showCheckIn, showPayment, readOnly
         })).join("")}
       </div>` : `<div class="empty">${t("tournaments.participants.empty")}</div>`}
       ${canSeed ? `<div class="row-actions">
@@ -1300,9 +1307,6 @@ function participantIcon(name) {
     right: '<path d="m9 6 6 6-6 6"/>',
     back: '<path d="m11 5-7 7 7 7M4 12h16"/>',
     close: '<path d="M6 6l12 12M6 18 18 6"/>',
-    paid: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
-    unpaid: '<circle cx="12" cy="12" r="9"/><path d="M9 12h6"/>',
-    card: '<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/>',
     form: '<rect x="8" y="2" width="8" height="5" rx="1.5"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M8 12h8m-8 5h5"/>',
     team: '<path d="m12 2 8 4v6c0 5-4 8-8 10-4-2-8-5-8-10V6l8-4Z"/><path d="M12 7v9M8 10h8"/>',
     swap: '<path d="M3 7h17l-4-4m4 4-4 4M21 17H4l4-4m-4 4 4 4"/>',
@@ -1314,11 +1318,7 @@ function participantIcon(name) {
   return `<svg class="inline-icon participant-icon-${name}" aria-hidden="true" viewBox="0 0 24 24">${icons[name]}</svg>`;
 }
 
-function participantFee(paid) {
-  return `${participantIcon(paid ? "paid" : "unpaid")}${t(paid ? "admin.players.paid" : "admin.players.unpaid")}`;
-}
-
-function adminTournamentParticipantAdminRow(player, canSeed, owner, { hasActions = true, showCheckIn, readOnly } = {}) {
+function adminTournamentParticipantAdminRow(player, canSeed, owner, { hasActions = true, showCheckIn, showPayment, readOnly } = {}) {
   const removed = player.status === "removed";
   const state = removed ? "removed" : ["active", "joined"].includes(player.status) ? "active" : "other";
   const status = escapeHtml(tournamentParticipantStatusLabel(player.status));
@@ -1337,9 +1337,9 @@ function adminTournamentParticipantAdminRow(player, canSeed, owner, { hasActions
       <span class="participant-compact-team">${proxyFor || team}</span>
     </div>
     <span class="participant-team">${team}</span>
-    <span class="participant-fee" role="status">${player.isProxy ? "—" : participantFee(player.paid)}</span>
     <span class="participant-state">${status}</span>
     ${showCheckIn ? participantCheckIn(player, readOnly) : ""}
+    ${showPayment ? `<div class="participant-payment">${registrationPaymentCheckbox(player, "participants")}</div>` : ""}
     ${hasActions ? `<button type="button" class="participant-more" aria-label="${label}" aria-haspopup="dialog"
       aria-expanded="false" data-participant-menu="${player.id}">${participantIcon("more")}</button>` : ""}
   </div>`;
@@ -1359,7 +1359,6 @@ function participantMenuOptions(player, data) {
     }
     return actions;
   }
-  if (!removed) actions.push(player.paid ? "unpay" : "pay");
   if (tournament.viewer?.canAdmin !== false && canManageTournamentUi(tournament)) actions.push("contacts");
   if (edit) {
     actions.push("team");
@@ -1387,7 +1386,6 @@ function participantAction(action, icon, key, next = false, params) {
 function participantActionsMarkup(player, data) {
   const owner = player.isProxy && data.removedParticipants?.find(p => p.proxySeatId === player.id);
   const keys = {
-    pay: ["card", "admin.players.pay"], unpay: ["card", "admin.players.unpay"],
     contacts: ["form", "admin.players.contacts", true], team: ["team", "admin.players.changeTeam", true],
     swap: ["swap", "admin.players.swap", true], account: ["user", "admin.players.replaceProxy", true],
     restore: owner ? ["restore", "admin.round.restoreName", false, { name: owner.displayName }] : ["restore", "admin.players.restore"],
@@ -1406,7 +1404,6 @@ function participantContacts(player) {
       ${field("TGTV", escapeHtml(player.user?.name || participantUserLabel(player)))}
       ${field(t("admin.players.team"), escapeHtml(tournamentFactionsLabel(player)))}
       ${field(t("admin.players.seed"), player.seed || "—")}
-      ${field(t("admin.players.fee"), t(player.paid ? "admin.players.paid" : "admin.players.unpaid"))}
       ${field(t("admin.players.status"), escapeHtml(tournamentParticipantStatusLabel(player.status)))}
     </dl>
     <strong>${registrationFieldText("answers")}</strong>
@@ -1567,7 +1564,7 @@ function adminTeamRostersContent(data) {
         </div>
         <div class="row-actions">
           ${roster.status !== "withdrawn" ? `<input class="seed-input" type="number" min="1" max="128" value="${roster.seed || 1}" data-team-roster-seed="${roster.id}" ${seedLocked ? "disabled" : ""}>` : ""}
-          ${registrationPaymentCheckbox(roster, "rosters")}
+          ${tournament.viewer?.canManagePayments ? registrationPaymentCheckbox(roster, "rosters") : ""}
           ${canEditTeamRosterDetails(data, roster) ? `<button class="small-button" data-roster-details-edit="${roster.id}">${t("teams.roster.editDetails")}</button>` : ""}
           ${!["withdrawn", "finished"].includes(roster.status) && !["completed", "cancelled"].includes(tournament.status) ? `<button class="small-button" data-admin-team-roster-edit="${roster.id}">${t(roster.isReserve ? "teams.reserve.fill" : "teams.tournament.edit")}</button>` : ""}
           ${!seedLocked && roster.status !== "withdrawn" ? `<button class="danger-button" data-admin-team-roster-withdraw="${roster.id}">${t("teams.tournament.withdraw")}</button>` : ""}
@@ -2334,13 +2331,6 @@ function openParticipantMenu(trigger, data) {
         dialog.close();
         return restoreAdminTournamentParticipant(owner ? owner.id : id);
       }
-      case "pay":
-      case "unpay":
-        return save(button, async () => {
-          const paid = await updateRegistrationPayment(data, "participants", id, action === "pay");
-          trigger.closest(".participant-admin-row").querySelector(".participant-fee").innerHTML = participantFee(paid);
-          dialog.close();
-        });
       case "proxy":
         return save(button, () => changeParticipantAccount(dialog, data.tournament, player, null));
       default: render(action);
@@ -2378,6 +2368,7 @@ function openParticipantMenu(trigger, data) {
 
 function wireTournamentParticipantAdminControls(data) {
   wireParticipantFilters();
+  wireRegistrationPayments(data);
   wireRemoteAccountCombos(document.querySelector("[data-admin-tournament-add-participant]"), data.participants);
   document.querySelectorAll("[data-participant-menu]").forEach(button => {
     onLive(button, "click", () => openParticipantMenu(button, data));

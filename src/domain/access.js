@@ -69,6 +69,7 @@ function tournamentPermissions(user, tournament) {
   const organizer = personalOwner(user,tournament) || user?.organizedTournamentIds?.includes(tournamentId(tournament));
   return {
     canAdmin,
+    canManagePayments: canAdmin && isPlatformAdmin(user),
     canFinish: canFinishTournament(user, tournament),
     canDelete: canDeleteTournament(user, tournament),
     canChangeCompletedTiebreakers: canChangeCompletedTiebreakers(user, tournament),

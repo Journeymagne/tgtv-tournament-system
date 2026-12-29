@@ -38,7 +38,7 @@ function adminMatchRenderer(state = {}) {
 test("individual participant rows keep the seed and identity visible and defer forms until the menu opens", () => {
   const render = new Function("t", "tournamentFactionsLabel", "tournamentParticipantStatusLabel",
     `${["escapeHtml", "playerProfileLink", "tournamentParticipantProfileLink", "participantContactMarkup",
-      "participantIcon", "participantFee", "participantCheckIn", "adminTournamentParticipantAdminRow"].map(sourceOf).join("\n")}
+      "participantIcon", "registrationPaymentCheckbox", "participantCheckIn", "adminTournamentParticipantAdminRow"].map(sourceOf).join("\n")}
       return adminTournamentParticipantAdminRow;`
   )((key, args) => args?.name || key, p => p.faction, String);
   const player = { id: 8, seed: 12, displayName: "Mira <9>", status: "joined", faction: "Kasrkin",
@@ -50,23 +50,31 @@ test("individual participant rows keep the seed and identity visible and defer f
   assert.match(privateRow, /Call &lt;Anna&gt;/);
   assert.doesNotMatch(privateRow, /t\.me|<Anna>/);
   assert.match(open, /Kasrkin/);
-  assert.match(open, /admin.players.paid/);
+  assert.doesNotMatch(open, /data-registration-paid|participant-payment/);
+  const paidOnly = render(player, false, null, { showPayment: true });
+  assert.match(paidOnly, /data-registration-paid="8" data-registration-kind="participants"\s+aria-label="Mira &lt;9&gt;" checked/);
+  assert.doesNotMatch(paidOnly, /data-check-in-entry/);
   assert.equal(open.match(/<button /g).length, 1);
   assert.match(open, /aria-expanded="false" data-participant-menu="8"/);
   assert.doesNotMatch(open, /<select|<form|<team-picker|data-registration-answers|<9>/);
-  const options = { showCheckIn: true };
+  const options = { showCheckIn: true, showPayment: true };
   const arrived = render({ ...player, checkedIn: true }, false, null, options);
   assert.match(arrived, /data-check-in-entry="8" aria-label="Mira &lt;9&gt;"\s+checked/);
   assert.doesNotMatch(arrived, /disabled/);
+  assert.match(arrived, /data-check-in-entry="8"[^]*data-registration-paid="8"/);
+  const judge = render({ ...player, checkedIn: true }, false, null, { showCheckIn: true });
+  assert.match(judge, /data-check-in-entry/);
+  assert.doesNotMatch(judge, /data-registration-paid|participant-payment/);
   const finished = render({ ...player, checkedIn: false }, false, null, { ...options, readOnly: true });
   assert.match(finished, /data-check-in-entry="8"[^>]*disabled/);
+  assert.doesNotMatch(finished, /data-registration-paid="8"[^>]*disabled/);
   const removed = render({ ...player, status: "removed" }, false, null, options);
   assert.match(removed, /<s>Mira &lt;9&gt;<\/s>/);
-  assert.doesNotMatch(removed, /<input/);
+  assert.match(removed, /data-registration-paid="8"[^>]*disabled/);
   const proxy = render({ id: 9, seed: 12, isProxy: true, status: "active", displayName: "Proxybot 1" }, false, player, options);
   assert.match(proxy, /Proxybot 1/);
   assert.match(proxy, /Mira &lt;9&gt;/);
-  assert.doesNotMatch(proxy, /admin\.players\.(un)?paid|t\.me|<9>|data-check-in-entry/);
+  assert.doesNotMatch(proxy, /data-registration-paid|t\.me|<9>|data-check-in-entry/);
 });
 
 test("individual registration saves the profile only after joining and only with consent", async () => {
@@ -111,7 +119,7 @@ test("the participant menu offers only actions allowed by the current round and 
   )(() => true);
   const data = { tournament: { id: 3, status: "in_progress", format: "swiss" }, rounds: [] };
   const player = { id: 8, status: "active", paid: false };
-  assert.deepEqual(options(player, data), ["pay", "contacts", "team", "swap", "remove"]);
+  assert.deepEqual(options(player, data), ["contacts", "team", "swap", "remove"]);
   const proxy = { ...player, isProxy: true };
   const owner = { id: 12, status: "removed", proxySeatId: proxy.id };
   data.participants = [proxy];
@@ -122,13 +130,13 @@ test("the participant menu offers only actions allowed by the current round and 
   data.rounds.push({ matches: [{ participantAId: 8, status: "pending_confirmation" }] });
   assert.deepEqual(options(proxy, data), []);
   assert.deepEqual(options(owner, data), ["contacts"]);
-  assert.deepEqual(options({ ...player, paid: true }, data), ["unpay", "contacts", "team", "swap"]);
+  assert.deepEqual(options({ ...player, paid: true }, data), ["contacts", "team", "swap"]);
   const removed = { ...player, status: "removed" };
   assert.deepEqual(options(removed, data), ["contacts", "restore"]);
   data.tournament.roundDraft = { roundNumber: 2 };
   assert.deepEqual(options(removed, data), ["contacts"]);
   data.tournament.status = "completed";
-  assert.deepEqual(options(player, data), ["pay", "contacts"]);
+  assert.deepEqual(options(player, data), ["contacts"]);
   assert.deepEqual(options(removed, data), ["contacts"]);
 });
 

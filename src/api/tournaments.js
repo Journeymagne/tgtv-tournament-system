@@ -2,7 +2,8 @@ const { registrationAnswerSnapshot } = require("../domain/tournaments/registrati
 const { requiredProfileText } = require("../domain/validation");
 const { opsForGame } = require("../../public/game-data");
 const { HttpError, ValidationError } = require("../http/io");
-const { canManageTournament, canFinishTournament, canDeleteTournament, canChangeCompletedTiebreakers, tournamentPermissions } = require("../domain/access");
+const { canManageTournament, canFinishTournament, canDeleteTournament, canChangeCompletedTiebreakers, tournamentPermissions, isPlatformAdmin } = require("../domain/access");
+const { registrationForViewer, withoutPayments } = require("../domain/tournaments/privacy");
 const tournamentsRepo = require("../db/repositories/tournaments");
 const participantsRepo = require("../db/repositories/tournament-participants");
 const checkIn = require("./tournament-check-in");
@@ -371,7 +372,7 @@ async function fullView(client, tournament, user, { includeAudit = false } = {})
   const tables = await tablesRepo.listByTournament(client, tournament.id);
   const people = await peopleForParticipants(client, participants);
   const standings = buildStandings(participants, matches, tournament.tiebreakerOrder);
-  const auditEvents = includeAudit ? await auditRepo.listByTournament(client, tournament.id) : [];
+  const auditEvents = includeAudit ? (await auditPage({ client, params: tournament, user })).events : [];
   const visibleParticipants = participants.filter(isListedParticipant);
   const completedGameIds = matches
     .filter((match) => match.status === MATCH_STATUSES.COMPLETED && !match.isBye && match.result && match.gameId)
@@ -468,9 +469,10 @@ async function getAdmin({ client, user, params, query }) {
   return result;
 }
 
-async function auditPage({client,params,query}) {
-  const events = await auditRepo.listByTournament(client, Number(params.id), query);
-  return {events, pagination:events.pagination};
+async function auditPage({ client, params, query, user }) {
+  const payments = isPlatformAdmin(user);
+  const events = await auditRepo.listByTournament(client, Number(params.id), query, payments);
+  return { events: payments ? events : withoutPayments(events), pagination: events.pagination };
 }
 
 async function createAdmin({ client, user, body }) {
@@ -855,7 +857,7 @@ async function join({ client, user, params, body }) {
     entityId: participant.id,
     after: participant
   });
-  return { participant };
+  return { participant: registrationForViewer(participant, user) };
 }
 
 async function withdraw({ client, user, params }) {
@@ -882,7 +884,7 @@ async function withdraw({ client, user, params }) {
     before: participant,
     after: updated
   });
-  return { participant: updated };
+  return { participant: registrationForViewer(updated, user) };
 }
 
 async function addParticipant({ client, user, params, body }) {
@@ -894,7 +896,7 @@ async function addParticipant({ client, user, params, body }) {
     entityId: participant.id,
     after: participant
   });
-  return { status: 201, body: { participant } };
+  return { status: 201, body: { participant: registrationForViewer(participant, user) } };
 }
 
 async function bulkParticipants({ client, user, params, body }) {
@@ -924,7 +926,7 @@ async function bulkParticipants({ client, user, params, body }) {
     );
   }
   await audit(client, tournament, user, "participant_bulk_add", { after: participants });
-  return { status: 201, body: { participants } };
+  return { status: 201, body: { participants: participants.map(p => registrationForViewer(p, user)) } };
 }
 
 async function updateParticipant({ client, user, params, body }) {
@@ -947,7 +949,7 @@ async function updateParticipant({ client, user, params, body }) {
       entityType: "participant", entityId: participant.id, before: participant, after: updated,
       metadata: { tournamentPointsPreserved: true, personalHistoryPreserved: true }
     });
-    return { participant: updated };
+    return { participant: registrationForViewer(updated, user) };
   }
   if (participant.isProxy || participant.proxySeatId) throw new HttpError(409, "This registration is held by a proxy");
   if (Object.prototype.hasOwnProperty.call(body, "displayName")) {
@@ -982,7 +984,7 @@ async function updateParticipant({ client, user, params, body }) {
     before: participant,
     after: updated
   });
-  return { participant: updated };
+  return { participant: registrationForViewer(updated, user) };
 }
 
 function pairingIsEditable(match) {
@@ -1155,7 +1157,7 @@ async function removeParticipant({ client, user, params, body = {} }) {
     after: updated,
     metadata: { changedMatches }
   });
-  return { participant: updated, doubleForfeit: Boolean(closed) };
+  return { participant: registrationForViewer(updated, user), doubleForfeit: Boolean(closed) };
 }
 
 async function restoreParticipant({ client, user, params, body = {} }) {
@@ -1179,7 +1181,7 @@ async function restoreParticipant({ client, user, params, body = {} }) {
     await audit(client, tournament, user, "participant_restore", {
       entityType: "participant", entityId: seat.id, before: seat, after: updated, metadata: { removedId: player.id }
     });
-    return { participant: updated };
+    return { participant: registrationForViewer(updated, user) };
   }
   if (tournament.format !== TOURNAMENT_FORMATS.SWISS || tournament.participantMode === "team" ||
       tournament.status !== TOURNAMENT_STATUSES.IN_PROGRESS || tournament.roundDraft) {
@@ -1219,7 +1221,7 @@ async function restoreParticipant({ client, user, params, body = {} }) {
   await audit(client, tournament, user, "participant_restore", {
     entityType: "participant", entityId: id, before: player, after: updated, metadata: { changedMatches }
   });
-  return { participant: updated };
+  return { participant: registrationForViewer(updated, user) };
 }
 
 async function activePairingsContext(client, user, params, forUpdate = false) {
@@ -1288,7 +1290,7 @@ async function getActivePairingsAdmin({ client, user, params }) {
     activePairings: true, revision,
     round: roundSetupView({ ...round, mission: round.metadata?.mission, matches: slots }, tables, participants),
     lockedMatches: roundSetupView({ ...round, matches: locked }, tables, participants).matches,
-    participants: available,
+    participants: available.map(p => registrationForViewer(p, user)),
     tables: tables.map(tournamentTableView)
   };
 }
@@ -1497,14 +1499,14 @@ async function updateSeeds({ client, user, params, body }) {
     throw new ValidationError("Seed order must include every active participant once");
   }
   const updated = await persistSeedOrder(client, tournament, user, active, ids, "seeds_update");
-  return { participants: updated };
+  return { participants: updated.map(p => registrationForViewer(p, user)) };
 }
 
 async function regenerateSeeds({ client, user, params }) {
   const tournament = await requireTournament(client, params.id, { forUpdate: true });
   assertSeedsEditable(tournament);
   const updated = await regenerateTournamentSeeds(client, tournament, user);
-  return { participants: updated };
+  return { participants: updated.map(p => registrationForViewer(p, user)) };
 }
 
 function assertTablesAvailable(tournament) {
@@ -1617,7 +1619,7 @@ function firstRoundParticipantPool(participants) {
 }
 
 function roundSetupView(roundBlueprint, tables, participants) {
-  const participantsById = new Map(participants.map((participant) => [participant.id, participant]));
+  const participantsById = new Map(participants.map(({ paid, ...participant }) => [participant.id, participant]));
   const tablesById = new Map(tables.map((table) => [table.id, table]));
   return {
     id: roundBlueprint.id || null,

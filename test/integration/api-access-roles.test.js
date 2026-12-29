@@ -73,14 +73,18 @@ test('platform administrators manage judge assignments across all tournaments',a
   await expect(admin.http.get(base(cup)),403);
   await expect(admin.http.get(base(owned)));
 });
-test('judge can manage registration, payments, round preparation, launch and rollback',async()=>{
+test('judge can manage registration, round preparation, launch and rollback without payment access',async()=>{
   await expect(organizer.http.post(`${base(cup)}/judges`,{userId:judge.id}));
   await expect(judge.http.post(`${base(cup)}/publish`));
   await expect(judge.http.post(`${base(cup)}/participants/bulk`,{names:'One\nTwo\nThree\nFour'}),201);
   const detail=await expect(judge.http.get(base(cup)));
-  await expect(judge.http.patch(`${base(cup)}/participants/${detail.participants[0].id}/payment`,{paid:true}));
+  const payment = `${base(cup)}/participants/${detail.participants[0].id}/payment`;
+  await expect(judge.http.patch(payment,{paid:true}),403);
+  await expect(admin.http.patch(payment,{paid:true}));
   await expect(judge.http.post(`${base(cup)}/registration/close`));
+  assert.doesNotMatch(JSON.stringify(await expect(judge.http.get(`${base(cup)}/rounds/next/preview`))), /"paid"/);
   const prepared=await expect(judge.http.post(`${base(cup)}/rounds/next`));
+  assert.doesNotMatch(JSON.stringify(prepared), /"paid"|registration_payment_update/);
   assert.ok(prepared.rounds.length);
   await expect(judge.http.post(`${base(cup)}/start`));
   await expect(judge.http.del(`${base(cup)}/rounds/latest`));

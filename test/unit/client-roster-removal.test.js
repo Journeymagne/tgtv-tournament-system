@@ -18,6 +18,10 @@ test("admin roster removal remains available after start and completed removal i
   const withdrawn = render({ tournament: { status: "in_progress" }, rosters: [{ id: 7, name: "Squad", status: "withdrawn" }] });
   assert.doesNotMatch(withdrawn, /data-admin-team-roster-delete/);
   assert.doesNotMatch(withdrawn, /teams.tournament.removeAfterStartHint/);
+  const roster = { id: 7, name: "Squad", status: "active", paid: true };
+  const controls = canManagePayments => render({ tournament: { status: "in_progress", viewer: { canManagePayments } }, rosters: [roster] });
+  assert.match(controls(true), /data-registration-paid="7" data-registration-kind="rosters"[^>]*checked/);
+  assert.doesNotMatch(controls(false), /data-registration-paid|registration-payment/);
 });
 test("a bye renders a resolved match without captain or reset controls", () => {
   const render = new Function("t", "escapeHtml", "teamRosterLabel", `${extract("usesIndividualTeamPoints")}; ${extract("teamMatchScoreLabel")}; ${extract("teamMatchResultMarkup")}; ${extract("teamTournamentMatchMarkup")}; return teamTournamentMatchMarkup;`)(t, String, (r) => r.name);
