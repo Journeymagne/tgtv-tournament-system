@@ -2,6 +2,11 @@
 
 KT Companion release history, newest first.
 
+## 1.10.67 - 29 December 2026
+
+- Active matches now appear in one list. Matches with scores for you to review come first, followed by those where you need to enter a score. Matches awaiting someone else’s confirmation come last.
+- On mobile, active matches appear above New Challenge. Each tournament match shows your opponent, the tournament and the assigned mission. Tap the tournament name to open it.
+
 ## 1.10.66 - 29 December 2026
 
 - Your profile and analytics now show the last five games in the same format, with the newest game on the left and a date below each result.

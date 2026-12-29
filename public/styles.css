@@ -2480,6 +2480,33 @@ body:has(dialog[data-round-setup-modal][open]) { overflow: hidden; }
   display: contents;
 }
 
+.play-active-games .row-meta [data-tournament-game-open] {
+  color: var(--accent-text);
+}
+
+@media (min-width: 561px) {
+  .play-active-games .row-card { flex-wrap: wrap; }
+  .play-active-games .row-main { flex: 1 1 17rem; }
+}
+
+@media (max-width: 900px) {
+  [data-content]:has(> .play-active-games) { reading-flow: grid-rows; }
+  .play-active-games:has(.row-card) {
+    order: -1;
+    padding: 12px;
+  }
+
+  .play-active-games .panel-header { margin-bottom: 10px; }
+  .play-active-games h2 { font-size: 22px; }
+  .play-active-games .row-card { padding: 12px; gap: 10px; }
+  .play-active-games .game-status-row { display: none; }
+}
+
+@media (max-width: 560px) {
+  .play-active-games .game-row-actions { --button-padding: 8px 10px; }
+  .play-active-games .game-button-row > * { flex: 1 1 auto; }
+}
+
 /* ======================================================================
    Status pills
    ====================================================================== */

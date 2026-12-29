@@ -1,0 +1,4 @@
+module.exports = require("../release-notes")(255, "1.10.67", {
+  "ru": "## 1.10.67 - 29 декабря 2026\n\n- Все активные матчи теперь в одном списке. Сначала идут игры, где вам нужно проверить результат, затем — ввести счёт. В конце списка — игры, где вы ждёте подтверждения.\n- На телефоне список активных матчей появляется над новым челленджем. В карточках видны соперник, турнир и назначенная миссия. Нажмите на название турнира, чтобы открыть его.",
+  "en": "## 1.10.67 - 29 December 2026\n\n- Active matches now appear in one list. Matches with scores for you to review come first, followed by those where you need to enter a score. Matches awaiting someone else’s confirmation come last.\n- On mobile, active matches appear above New Challenge. Each tournament match shows your opponent, the tournament and the assigned mission. Tap the tournament name to open it."
+});

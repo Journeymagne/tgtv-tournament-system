@@ -1431,9 +1431,9 @@ wireStatisticsOrderEvents();
 // A history step or a fragment change reports the same address twice, as popstate
 // and then as hashchange. The route is loaded for the first of the pair.
 let locationHandled = "", locationHandledAt = 0;
-function handleLocationEvent() {
+function handleLocationEvent(event) {
   const href = window.location.href, now = Date.now();
-  if (href === locationHandled && now - locationHandledAt < 100) return;
+  if (event.type === "hashchange" && href === locationHandled && now - locationHandledAt < 100) return;
   locationHandled = href; locationHandledAt = now;
   handleHashNavigation();
 }
@@ -3349,7 +3349,7 @@ function tournamentPreviewCurrentMatch({ tournament, rounds = [] }) {
   return KTMatchRules.currentTournamentMatch(games, state.me.id);
 }
 
-function currentMatchMarkup(match, game) {
+function currentMatchMarkup(match) {
   if (!match) return "";
   const setup = [
     match.roundNumber && t("tournaments.round.title", { number: match.roundNumber }),
@@ -3359,17 +3359,13 @@ function currentMatchMarkup(match, game) {
   const label = match.mode === "review" ? "play.action.reviewResult" : match.pending ? "play.action.editResult"
     : match.preMatch ? "play.action.preMatchAndScore" : "play.action.enterResult";
   const target = `/tournament#/games/game/${match.gameId}`;
-  const rival = game?.players.find(player => player.userId !== state.me.id);
   const opponent = t("play.currentMatch.opponent", { name: match.opponent || t("tournaments.player.fallback") });
-  const title = game && match.slug
-    ? `<a class="text-link-button" href="/tournaments/${encodeURIComponent(match.slug)}" data-app-link data-tournament-game-open="${escapeHtml(match.slug)}">${escapeHtml(match.tournamentName)}</a>`
-    : "";
   return `<section class="row-card current-match" data-live-key="current-match">
     <div class="row-main">
-      <div class="row-title">${t("play.currentMatch.title")}${title ? " · " + title : ""}</div>
-      <strong>${rival?.userId ? playerProfileLink({ id: rival.userId, name: opponent }) : escapeHtml(opponent)}</strong>
+      <div class="row-title">${t("play.currentMatch.title")}</div>
+      <strong>${escapeHtml(opponent)}</strong>
       ${setup ? `<div class="row-meta">${escapeHtml(setup)}</div>` : ""}
-      ${match.pending ? `<div class="row-meta">${escapeHtml(game ? pendingResultSummary(game) : t("tournaments.status.pendingConfirmation"))}</div>` : ""}
+      ${match.pending ? `<div class="row-meta">${escapeHtml(t("tournaments.status.pendingConfirmation"))}</div>` : ""}
     </div>
     <div class="row-actions">
       ${match.mode ? `<a class="primary-button" href="${target}/${match.mode}" data-app-link data-app-route data-personal-game>${t(label)}</a>` : ""}
@@ -4725,7 +4721,7 @@ async function loadTournamentArchive() {
   state.tournamentArchive = null;
   try {
     tournamentArchiveUiPromise ??= loadTournamentAssets(
-      ["history/history.css", "history/history.js"], "tournaments-1.10.66",
+      ["history/history.css", "history/history.js"], "tournaments-1.10.67",
       "KTArchive", adminLabel("Не удалось загрузить архив", "Could not load the archive")
     ).catch(error => { tournamentArchiveUiPromise = null; throw error; });
     archive.ui = await tournamentArchiveUiPromise;
@@ -4788,8 +4784,8 @@ async function renderCalendar() {
     if (!calendarUiPromise) {
       if (!calendarUiPromise) calendarUiPromise = new Promise((resolve, reject) => {
         const stylesheet = document.createElement('link');
-        stylesheet.rel = 'stylesheet'; stylesheet.href = '/calendar.css?v=1.10.66';
-        const script = document.createElement('script'); script.src = '/calendar.js?v=1.10.66';
+        stylesheet.rel = 'stylesheet'; stylesheet.href = '/calendar.css?v=1.10.67';
+        const script = document.createElement('script'); script.src = '/calendar.js?v=1.10.67';
         const failed=()=>{stylesheet.remove();script.remove();reject(new Error(t('calendar.loadError')));};
         const stylesReady = new Promise((done, fail) => { stylesheet.onload=done; stylesheet.onerror=()=>{failed();fail(new Error(t('calendar.loadError')));}; });
         const scriptReady = window.TGTV_CALENDAR ? Promise.resolve() : new Promise((done, fail)=>{script.onload=done;script.onerror=()=>{failed();fail(new Error(t('calendar.loadError')));};});
@@ -4823,7 +4819,7 @@ function loadAdminUi() {
   if (adminUiPromise) return adminUiPromise;
   adminUiPromise = new Promise((resolve) => {
     const script = document.createElement("script");
-    script.src = "/admin.js?v=tournaments-1.10.66";
+    script.src = "/admin.js?v=tournaments-1.10.67";
     // Resolves either way: a failed load leaves the placeholder below in
     // charge, so the rest of the page still renders for the administrator.
     script.onload = () => resolve(window.TGTV_ADMIN || null);
@@ -4985,22 +4981,28 @@ async function logout() {
   render();
 }
 
+function activeGameCards(games) {
+  const review = [], enter = [], waiting = [];
+  for (const game of games) {
+    if (game.status !== "open" && game.status !== "pending_confirmation") continue;
+    const action = gameCardAction(game);
+    const group = action === "review" ? review : action === "enter" ? enter : waiting;
+    group.push(gameCard(game, { active: true, action }));
+  }
+  return [...review, ...enter, ...waiting];
+}
+
 function renderPlay(live = false) {
   const content = document.querySelector("[data-content]");
   const teamPairings = state.teamPairings || [];
-  const pairingFirst = teamPairings.some(p => p.isCaptain && p.phase !== "in_progress");
-  const captainPanel = `<div data-captain-pairings>${teamPairingsPanelMarkup(teamPairings)}</div>`;
   const incoming = state.challenges.filter((item) => item.status === "pending" && item.toUserId === state.me?.id);
   const outgoing = state.challenges.filter((item) => item.status === "pending" && item.fromUserId === state.me?.id);
-  const current = KTMatchRules.currentTournamentMatch(state.games, state.me?.id);
-  const openGames = state.games.filter(game => game.id !== current?.gameId && ["open", "pending_confirmation"].includes(game.status));
+  const activeCards = activeGameCards(state.games);
   const changes = state.games.filter(game => game.resultChange);
   const completedGames = state.games.filter(game => game.status === "completed" && !game.resultChange).slice(0, 8);
 
   setLiveContent(content, `
-    ${pairingFirst ? captainPanel : ""}
-    ${current ? currentMatchMarkup(current, state.games.find(game => game.id === current.gameId)) : ""}
-    ${pairingFirst ? "" : captainPanel}
+    <div data-captain-pairings${teamPairings.length ? "" : " hidden"}>${teamPairingsPanelMarkup(teamPairings)}</div>
     <section class="card panel" data-live-key="play-search" data-live-view="play" data-live-preserve>
       <div class="panel-header">
         <div>
@@ -5033,11 +5035,11 @@ function renderPlay(live = false) {
       </div>
     </section>
 
-    ${openGames.length || !current ? `<section class="card panel">
+    <section class="card panel play-active-games" data-live-key="play-active">
       <div class="panel-header"><h2>${t("play.active.title")}</h2></div>
 
-      <div class="list">${openGames.length ? openGames.map(gameCard).join("") : `<div class="empty">${t("play.active.empty")}</div>`}</div>
-    </section>` : ""}
+      <div class="list">${activeCards.length ? activeCards.join("") : `<div class="empty">${t("play.active.empty")}</div>`}</div>
+    </section>
 
     <section class="card panel">
       <div class="panel-header"><h2>${t("play.recent.title")}</h2></div>
@@ -5206,15 +5208,50 @@ function teamGameResultAction(game, permissions = teamGameResultPermissions(game
   return "";
 }
 
-function gameCard(game) {
+function gameCardPlayerId(player) {
+  return Number(player.userId || (player.hasProfile === false ? 0 : player.id));
+}
+
+function gameCardAction(game) {
+  if (game.status !== "open" && game.status !== "pending_confirmation") return "";
+  if (game.status === "pending_confirmation" && (!game.pendingResult?.result || !game.pendingResult.submittedBy)) return "";
+  if (game.sourceType === "team_match_game") {
+    const permissions = teamGameResultPermissions(game);
+    if (permissions.canSubmit) return game.status === "open" ? "enter" : "edit";
+    return permissions.canReview ? "review" : "";
+  }
+  if (!game.players?.some(player => gameCardPlayerId(player) === state.me?.id)) return "";
+  if (game.status === "open") return "enter";
+  return game.pendingResult?.submittedBy === state.me.id ? "edit" : "review";
+}
+
+function activeTournamentInfo(game) {
+  const tournament = game.tournament;
+  const name = escapeHtml(tournament.name || t("tournaments.fallbackName"));
+  const link = tournament.slug
+    ? `<a class="text-link-button" href="/tournaments/${encodeURIComponent(tournament.slug)}" data-app-link data-tournament-game-open="${escapeHtml(tournament.slug)}">${name}</a>`
+    : name;
+  const match = game.teamMatch || game.tournamentMatch;
+  const assignment = game.teamTournamentGame || match;
+  const mission = assignment?.mission;
+  const setup = [
+    match?.roundNumber && t("tournaments.round.title", { number: match.roundNumber }),
+    match?.bracketPosition && t("tournaments.match.numberLabel", { number: match.bracketPosition }),
+    assignment?.table?.tableNumber && t("tournaments.match.table", { number: assignment.table.tableNumber }),
+    mission?.killzone || assignment?.table?.killzone,
+    mission?.critOp || game.pendingResult?.result?.killzone?.critOp
+  ].filter(Boolean).join(" · ");
+  return `<div class="row-meta">${link}</div>${setup ? `<div class="row-meta">${escapeHtml(setup)}</div>` : ""}`;
+}
+
+function gameCard(game, { active = false, action = gameCardAction(game) } = {}) {
   const players = game.players || [];
   const isTournamentGame = game.sourceType === "tournament_match";
-  const playerUserId = (player) => Number(player.userId || (player.hasProfile === false ? 0 : player.id));
   const title = players.map((player) => playerProfileLink({
     ...player,
-    name: playerUserId(player) === state.me?.id ? t("play.game.you") : player.name
+    name: gameCardPlayerId(player) === state.me?.id ? t("play.game.you") : player.name
   })).join(" vs ");
-  const isParticipant = players.some((player) => playerUserId(player) === state.me?.id);
+  const isParticipant = players.some((player) => gameCardPlayerId(player) === state.me?.id);
   const isPending = game.status === "pending_confirmation";
   const status = game.status === "completed" ? "completed" : isPending ? "pending" : "open";
   const result = game.status === "completed"
@@ -5222,13 +5259,9 @@ function gameCard(game) {
     : isPending
       ? pendingResultSummary(game)
       : t("play.game.waitingForResult");
-  const mainAction = game.sourceType === "team_match_game" ? teamGameResultAction(game) : isParticipant && game.status === "open"
-    ? `<button class="primary-button" data-game-result="${game.id}">${resultEntryLabel(game)}</button>`
-    : isParticipant && isPending && game.pendingResult?.submittedBy === state.me?.id
-      ? `<button class="small-button" data-game-result="${game.id}">${t("play.action.editResult")}</button>`
-      : isParticipant && isPending
-        ? `<button class="primary-button" data-game-review="${game.id}">${t("play.action.reviewResult")}</button>`
-        : "";
+  const mainAction = action === "review"
+    ? `<button class="primary-button" data-game-review="${game.id}">${t("play.action.reviewResult")}</button>`
+    : action ? `<button class="${action === "edit" ? "small-button" : "primary-button"}" data-game-result="${game.id}">${resultEntryLabel(game)}</button>` : "";
   const adminResultAction = state.administrationContext && canManageGameUi(game) && !isParticipant && game.status !== "completed"
     ? `<button class="primary-button" data-game-admin-result="${game.id}">${t("play.action.enterResult")}</button>`
     : "";
@@ -5237,19 +5270,21 @@ function gameCard(game) {
     ? `<button class="danger-button" data-game-exit="${game.id}">${isPending ? t("play.action.deletePending") : t("play.action.exitGame")}</button>`
     : "";
   const detailsAction = `<a href="/tournament#/games/${String(game.id).replace(/^tournament-match-/, "tournament-match/").replace(/^(\d+)$/, "game/$1")}" data-app-link class="small-button" data-game-open="${game.id}">${t("play.action.details")}</a>`;
-  const tournamentAction = isTournamentGame && game.tournament?.slug
+  const tournamentInfo = active && game.tournament ? activeTournamentInfo(game) : "";
+  const tournamentAction = !tournamentInfo && isTournamentGame && game.tournament?.slug
     ? `<a href="/tournaments/${escapeHtml(game.tournament.slug)}" data-app-link class="small-button" data-tournament-game-open="${escapeHtml(game.tournament.slug)}">${t("play.tournamentMatch.openAction")}</a>`
     : "";
-  const meta = isTournamentGame
+  const meta = isTournamentGame && !tournamentInfo
     ? t("play.tournamentMatch.meta", { label: tournamentMatchLabel(game), result })
     : result;
   return `
-    <div class="row-card">
+    <div class="row-card"${active ? ` data-live-key="active-game-${game.id}"` : ""}>
       <div class="row-main">
         <div class="row-title">${title}</div>
+        ${tournamentInfo}
         ${game.sourceType === "challenge" ? `<div class="row-meta">${escapeHtml(challengeFormat(game))}</div>` : ""}
         ${game.resultChange ? `<strong>${t(game.resultChange.requestedBy === state.me?.id ? "games.change.waiting" : "games.change.review")}</strong>` : ""}
-        <div class="row-meta">${escapeHtml(meta)}</div>
+        ${active && !isPending ? "" : `<div class="row-meta">${escapeHtml(meta)}</div>`}
       </div>
       <div class="row-actions game-row-actions">
         <div class="game-status-row">
@@ -6869,7 +6904,7 @@ let gameLogUiPromise;
 let gameLogError = "";
 function gameLogAssets() {
   return gameLogUiPromise ??= loadTournamentAssets(
-    ["tournament-game-log.css", "tournament-game-log.js"], "tournaments-1.10.66",
+    ["tournament-game-log.css", "tournament-game-log.js"], "tournaments-1.10.67",
     "KTGameLog", t("games.log.loadError")
   ).catch(error => { gameLogUiPromise = null; throw error; });
 }
@@ -6988,7 +7023,9 @@ function getKnownGame(gameId) {
   const id = normalizedGameDetailId(gameId);
   if (!id) return null;
   const sameId = (game) => String(game?.id) === String(id);
-  return (state.allGames || []).find(sameId) ||
+  // The live My Games feed can have a newer score than a previously opened detail.
+  return (state.view === "play" && state.games?.find(sameId)) ||
+    (state.allGames || []).find(sameId) ||
     (state.adminGames || []).find(sameId) ||
     (state.games || []).find(sameId) ||
     (state.playerProfile?.pendingGames || []).find(sameId) ||
@@ -7019,6 +7056,9 @@ async function openGameDetail(gameId) {
   if (!known || state.administrationContext || (known.sourceType === "challenge" && known.playerIds?.includes(state.me?.id))) {
     const game = await loadGame(id);
     id = normalizedGameDetailId(game?.id || gameId);
+  } else if (state.view === "play") {
+    // Keep the same snapshot when the detail screen takes over from the live list.
+    state.allGames = [known, ...state.allGames.filter(game => game.id !== known.id)];
   }
   state.selectedGameId = id;
   state.gameDetailMode = "";
@@ -8474,6 +8514,7 @@ async function searchUsers(options = {}) {
   const { allowEmpty = false } = options;
   const input = document.querySelector("[data-search-input]");
   const box = document.querySelector("[data-search-results]");
+  if (!input || !box) return;
   const raw = input.value.trim();
   if (!raw && !allowEmpty) {
     state.searchResults = [];
