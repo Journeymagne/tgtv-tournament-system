@@ -113,10 +113,12 @@ for (const [version, migrationFile] of [
   assert.equal(first.length, 2);
   for (const page of first) {
     assert.equal(page.version, 8);
-    assert.ok(page.markdown.startsWith(`# Editorial heading\n\nAn editor's introduction.\n\n## ${version}`));
+    const heading = `## ${version} `;
+    assert.ok(page.markdown.startsWith(`# Editorial heading\n\nAn editor's introduction.\n\n${heading}`));
     assert.ok(page.markdown.endsWith("## 1.5.17 — previous release\n\nPreserved release copy.\n"));
     const notes = defaultPages().find(item => item.id === "changelog" && item.locale === page.locale).markdown;
-    const start = notes.indexOf(`## ${version}`);
+    const start = notes.indexOf(heading);
+    assert.notEqual(start, -1, `Missing ${page.locale} changelog entry for ${version}`);
     const nextRelease = notes.indexOf("\n## ", start + 1);
     assert.ok(page.markdown.includes(notes.slice(start, nextRelease < 0 ? undefined : nextRelease).trimEnd()));
   }
