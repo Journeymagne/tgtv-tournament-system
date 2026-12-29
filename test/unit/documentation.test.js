@@ -10,6 +10,13 @@ const { CRIT_OPS } = require("../../src/domain/kill-teams");
 const pages = defaultPages().map((page) => ({ ...page, ...renderMarkdown(page.markdown), version: 1, updatedAt: "2026-09-07T00:00:00.000Z" }));
 const book = (locale, id) => ({ pages: pages.filter((page) => page.locale === locale && PAGE_IDS.includes(page.id)), page: pages.find((page) => page.locale === locale && page.id === id) });
 
+test("seed markdown matches release migration line endings even on a Windows checkout", t => {
+  const read = fs.readFileSync;
+  t.mock.method(fs, "readFileSync", (file, ...args) => String(file).endsWith(".md")
+    ? "## Release\r\n\r\nNotes\r\n" : read(file, ...args));
+  assert.equal(defaultPages()[0].markdown, "## Release\n\nNotes\n");
+});
+
 test("documentation lists every public page in both languages", () => {
   for (const locale of ["ru", "en"]) {
     const data = book(locale);

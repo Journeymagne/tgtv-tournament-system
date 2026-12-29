@@ -46,7 +46,7 @@ function defaultPages() {
   return LOCALES.flatMap((locale) => manifest[locale].map((page) => ({
     ...page,
     locale,
-    markdown: fs.readFileSync(path.join(__dirname, "../../docs/documentation", locale, `${page.id}.md`), "utf8")
+    markdown: fs.readFileSync(path.join(__dirname, "../../docs/documentation", locale, `${page.id}.md`), "utf8").replace(/\r\n/g, "\n")
   })));
 }
 
