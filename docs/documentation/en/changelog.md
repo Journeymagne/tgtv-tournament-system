@@ -2,6 +2,10 @@
 
 KT Companion release history, newest first.
 
+## 1.10.71 - 29 December 2026
+
+- Tournament listings and their confirmation dialogs now use “Remove from calendar”. The tournament is kept. Standalone calendar events still have a “Delete” button.
+
 ## 1.10.70 - 29 December 2026
 
 - Organizers and site administrators can use “Show in calendar” under the start time in tournament settings to hide or restore a listing without changing the schedule. Hidden tournaments stay hidden when rescheduled.
