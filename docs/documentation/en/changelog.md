@@ -2,6 +2,11 @@
 
 KT Companion release history, newest first.
 
+## 1.10.66 - 29 December 2026
+
+- Your profile and analytics now show the last five games in the same format, with the newest game on the left and a date below each result.
+- Your last five games and longest winning streak on your profile now include your full history of tournaments, challenges, unrated TTS games and manually added matches. Results refresh each time you open the Statistics tab.
+
 ## 1.10.65 - 29 December 2026
 
 - Ordinary games sent from the KT24 Fork table in TTS now accept custom teams with the Seal of Approval. Game history shows the team's Studio name. Rated games still use official kill teams.

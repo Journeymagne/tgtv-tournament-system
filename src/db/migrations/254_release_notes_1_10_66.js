@@ -1,0 +1,4 @@
+module.exports = require("../release-notes")(254, "1.10.66", {
+  "ru": "## 1.10.66 - 29 декабря 2026\n\n- В профиле и аналитике последние пять игр показаны одинаково. Под каждым результатом есть дата, самая свежая игра слева.\n- В своём профиле вы видите последние пять игр и лучшую серию побед по всей истории. Учитываются турниры, челленджи, нерейтинговые игры в TTS и матчи, добавленные вручную. При каждом открытии вкладки «Статистика» результаты обновляются.",
+  "en": "## 1.10.66 - 29 December 2026\n\n- Your profile and analytics now show the last five games in the same format, with the newest game on the left and a date below each result.\n- Your last five games and longest winning streak on your profile now include your full history of tournaments, challenges, unrated TTS games and manually added matches. Results refresh each time you open the Statistics tab."
+});
