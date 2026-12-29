@@ -1,0 +1,4 @@
+module.exports = require("../release-notes")(256, "1.10.68", {
+  "ru": "## 1.10.68 - 29 декабря 2026\n\n- Организатор личного турнира может изменить его карточку прямо в календаре. При передаче турнира это право переходит к новому организатору.\n- В списке участников «Оплата» теперь рядом с «Чек-ином». В командном турнире оплата отмечается за весь состав. Организаторы своих турниров и администраторы сайта могут менять отметки и просматривать историю оплаты. Судьям и игрокам эти данные скрыты.",
+  "en": "## 1.10.68 - 29 December 2026\n\n- Organizers can edit their personal tournament’s listing directly in the calendar. When ownership changes, the new organizer takes over editing the listing.\n- Payment now appears next to check-in in the participant list. In team tournaments, one payment covers the whole roster. Tournament organizers and site administrators can update payment status and view its history. Judges and players cannot see payment details."
+});

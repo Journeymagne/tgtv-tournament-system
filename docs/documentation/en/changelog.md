@@ -2,6 +2,11 @@
 
 KT Companion release history, newest first.
 
+## 1.10.68 - 29 December 2026
+
+- Organizers can edit their personal tournament’s listing directly in the calendar. When ownership changes, the new organizer takes over editing the listing.
+- Payment now appears next to check-in in the participant list. In team tournaments, one payment covers the whole roster. Tournament organizers and site administrators can update payment status and view its history. Judges and players cannot see payment details.
+
 ## 1.10.67 - 29 December 2026
 
 - Active matches now appear in one list. Matches with scores for you to review come first, followed by those where you need to enter a score. Matches awaiting someone else’s confirmation come last.
