@@ -42,12 +42,13 @@ test('calendar actions use server permissions for organizers, judges and adminis
   const cases = [
     { user: null, canAdd: false, canEdit: false, canCreateTournament: false },
     { user: { id: 2, managedTournamentIds: [1] }, canAdd: false, canEdit: false, canCreateTournament: false },
+    { user: { id: 2, organizedTournamentIds: [1] }, canAdd: false, canEdit: true, canDelete: false, canCreateTournament: false },
     { user: { id: 2, capabilities: { canCreateTournaments: true } }, canAdd: true, canEdit: false, canCreateTournament: false },
     { user: { id: 2, capabilities: { canCreateProviderEvents: true } }, canAdd: true, canEdit: true, canCreateTournament: true },
     { user: { id: 1, isAdmin: true }, canAdd: true, canEdit: true, canCreateTournament: true },
     { user: { id: 1, isAdmin: true }, canAdd: false, canEdit: false, canCreateTournament: false }
   ];
-  for (const { user, canAdd, canEdit, canCreateTournament } of cases) {
+  for (const { user, canAdd, canEdit, canDelete = canEdit, canCreateTournament } of cases) {
     const sandbox = { module: { exports: {} }, URLSearchParams, fetch: async()=>({ok:false}), location: { search: '' }, matchMedia: () => ({ matches: false }), document: { querySelectorAll: () => [] } };
     vm.runInNewContext(source, sandbox);
     const container = { isConnected: true, innerHTML: '', querySelectorAll: () => [], querySelector: () => null };
@@ -58,12 +59,12 @@ test('calendar actions use server permissions for organizers, judges and adminis
       api: async () => ({
         viewer: { canCreateEvents: canAdd },
         events: [{ id: 1, name: 'Announcement', date, city: 'Moscow', venue: 'Club', participantLimit: 32, entryFee: 1000,
-          viewer: { canEdit, canCreateTournament } }]
+          viewer: { canEdit, canDelete, canCreateTournament } }]
       })
     });
     assert.equal(container.innerHTML.includes('data-calendar-add'), canAdd, JSON.stringify(user));
     assert.equal(container.innerHTML.includes('data-calendar-edit='), canEdit);
-    assert.equal(container.innerHTML.includes('data-calendar-delete='), canEdit);
+    assert.equal(container.innerHTML.includes('data-calendar-delete='), canDelete);
     assert.equal(container.innerHTML.includes('calendarEvent=1'), canCreateTournament);
   }
 });

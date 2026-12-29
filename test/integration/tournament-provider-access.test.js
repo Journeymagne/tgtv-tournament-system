@@ -178,7 +178,9 @@ test('provider calendar inherits organization on conversion and hides a draft li
   assert.equal(member.time,'00:30');
   assert.equal(member.timeZone,'Asia/Tokyo');
   assert.equal(member.viewer.canEdit,false);
-  assert.equal((await list(await access.hydrate(pool,author))).events[0].viewer.canEdit,true);
+  const organizerView = (await list(await access.hydrate(pool,author))).events[0].viewer;
+  assert.equal(organizerView.canEdit,true);
+  assert.equal(organizerView.canDelete,true);
   await transaction(client=>tournaments.updateAdmin({client,user:author,params:{id:tournament.id},body:{
     startsAt:'2099-11-21T16:00:00Z',calendarTimeZone:'America/Los_Angeles'
   }}));

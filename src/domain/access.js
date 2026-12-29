@@ -26,6 +26,15 @@ function isTournamentOrganizer(user, tournament) {
   return personalOwner(user, tournament) || Boolean(user?.organizedTournamentIds?.includes(tournamentId(tournament)));
 }
 
+function calendarEventPermissions(user, providerId, linkedTournamentId) {
+  const canDelete = isPlatformAdmin(user) || Boolean(providerId != null && user?.providerMemberships?.some(
+    member => member.providerId === providerId && member.role === 'organizer'
+  ));
+  const ownsTournament = providerId == null && linkedTournamentId != null &&
+    Boolean(user?.organizedTournamentIds?.includes(linkedTournamentId));
+  return { canEdit: canDelete || ownsTournament, canDelete };
+}
+
 function canManagePayments(user, tournament) {
   return canManageTournament(user, tournament) && (isPlatformAdmin(user) || isTournamentOrganizer(user, tournament));
 }
@@ -102,4 +111,4 @@ function userCapabilities(user) {
 }
 
 module.exports = { isPlatformAdmin, canManageTournament, canManageJudges, canFinishTournament, canDeleteTournament, canChangeCompletedTiebreakers, canCreateTournament,
-  canOpenAdministration, tournamentPermissions, userCapabilities, canCreateLeague, canManageLeague, canManagePayments };
+  canOpenAdministration, tournamentPermissions, calendarEventPermissions, userCapabilities, canCreateLeague, canManageLeague, canManagePayments };

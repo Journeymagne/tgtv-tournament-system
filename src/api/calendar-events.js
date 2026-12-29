@@ -1,7 +1,7 @@
 const { HttpError } = require('../http/io');
 const { requirePositiveIntId } = require('./params');
 const { normalizeCalendarEvent, monthRange, tournamentDefaults, calendarTimeZone } = require('../domain/calendar-events');
-const { isPlatformAdmin, canCreateTournament } = require('../domain/access');
+const { calendarEventPermissions, canCreateTournament } = require('../domain/access');
 const { requireProviderAccess } = require('./tournament-providers');
 const access = require('../db/repositories/access');
 const tournaments = require('../db/repositories/tournaments');
@@ -41,8 +41,9 @@ async function requireEditableEvent(client,id,user,{lock=false,creatingTournamen
     if ((event.tournament?.id ?? null) !== linkedId) throw new HttpError(409,'Calendar event changed. Reload it before saving.');
   }
   user = await refreshUser(client,user);
-  const member = user.providerMemberships.find(m=>m.providerId===event.providerId);
-  if (!isPlatformAdmin(user) && member?.role!=='organizer') throw new HttpError(403,'Calendar event management permission required');
+  const permissions = calendarEventPermissions(user, event.providerId, event.tournament?.id);
+  if (!permissions.canEdit) throw new HttpError(403,'Calendar event management permission required');
+  Object.assign(event.viewer, permissions);
   if (creatingTournament && provider?.archivedAt) throw new HttpError(403,'Organization is archived');
   if (creatingTournament && event.tournamentCreated) throw new HttpError(409,'A tournament has already been created for this calendar event');
   return {event,user};
@@ -108,7 +109,7 @@ async function create({client,user,body}) {
 }
 
 async function update({client,user,params,body}) {
-  const {event} = await requireEditableEvent(client,params.id,user,{lock:true});
+  const {event,user:editor} = await requireEditableEvent(client,params.id,user,{lock:true});
   if (Object.hasOwn(body,'providerId') || Object.hasOwn(body,'provider_id')) throw new HttpError(403,'Calendar event organization cannot be changed');
   if (!body.expectedUpdatedAt || body.expectedUpdatedAt !== event.updatedAt) throw new HttpError(409,'Calendar event changed. Reload it before saving.');
   const changes={...event,...body};
@@ -116,11 +117,12 @@ async function update({client,user,params,body}) {
     delete changes.participantMode;
     if (!Object.hasOwn(body,'teamSize')) delete changes.teamSize;
   }
-  return {event:await repo.update(client,event.id,normalizeCalendarEvent(changes,{allowIncomplete:!!event.autoCreated}))};
+  return {event:await repo.update(client,event.id,normalizeCalendarEvent(changes,{allowIncomplete:!!event.autoCreated}),editor)};
 }
 
 async function remove({client,user,params}) {
   const {event} = await requireEditableEvent(client,params.id,user,{lock:true});
+  if (!event.viewer.canDelete) throw new HttpError(403,'Calendar event deletion permission required');
   await repo.remove(client,event.id);
   return {ok:true};
 }

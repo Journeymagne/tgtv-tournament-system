@@ -1,5 +1,5 @@
 const { providerSummarySql, PUBLISHED_STATUSES } = require('./tournaments');
-const { isPlatformAdmin, canManageTournament } = require('../../domain/access');
+const { isPlatformAdmin, canManageTournament, calendarEventPermissions } = require('../../domain/access');
 
 const COLUMNS = `e.id,e.name,e.provider_id,p.archived_at AS provider_archived_at,${providerSummarySql('e.provider_id')},to_char(e.event_date,'YYYY-MM-DD') AS date,
   to_char(e.start_time,'HH24:MI') AS time,e.time_zone,e.city,e.venue,e.address,e.tournament_type,
@@ -21,10 +21,10 @@ const values = e => [e.name,e.date,e.time,e.city,e.venue,e.address,e.tournamentT
 
 function view(row, user = null) {
   if (!row) return null;
-  const admin = user === true || isPlatformAdmin(user);
-  const visibleTournament = PUBLISHED_STATUSES.includes(row.tournament_status) || admin || canManageTournament(user,row.tournament_id);
-  const canEdit = admin || Boolean(row.provider_id && user?.providerMemberships?.some(m => m.providerId === row.provider_id && m.role === 'organizer'));
-  const viewer = { canEdit, canCreateTournament: canEdit && !row.provider_archived_at && !row.tournament_id };
+  if (user === true) user = { isAdmin: true };
+  const visibleTournament = PUBLISHED_STATUSES.includes(row.tournament_status) || canManageTournament(user,row.tournament_id);
+  const viewer = calendarEventPermissions(user, row.provider_id, row.tournament_id);
+  viewer.canCreateTournament = viewer.canEdit && !row.provider_archived_at && !row.tournament_id;
   return { id: row.id, providerId:row.provider_id ?? null, provider:row.provider || null, viewer, name: row.name, date: row.date, time: row.time, timeZone:row.time_zone, city: row.city, venue: row.venue,
     organizer: row.organizer ?? null,
     ...(row.provider_id != null || (visibleTournament && row.venue_mode === 'tts') ? { startsAt:row.starts_at } : {}),
@@ -68,9 +68,9 @@ async function insert(client, event, userId, timeZone = null, viewer = false) {
     VALUES (${FIELDS.map((_, i) => '$'+(i+1)).join(',')},$${FIELDS.length+1},$${FIELDS.length+2},$${FIELDS.length+3}) RETURNING id`, [...values(event), userId, event.providerId ?? null, timeZone || 'UTC']);
   return find(client, rows[0].id, viewer);
 }
-async function update(client, id, event) {
+async function update(client, id, event, user) {
   await client.query(`UPDATE tournaments.calendar_events SET ${FIELDS.map((name,i)=>`${name}=$${i+2}`).join(',')},updated_at=clock_timestamp() WHERE id=$1`, [id,...values(event)]);
-  return find(client, id, true);
+  return find(client, id, user);
 }
 async function link(client, id, tournamentId, timeZone = null) {
   // Legacy personal announcements take the scheduled tournament's zone on conversion.

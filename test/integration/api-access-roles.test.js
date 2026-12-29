@@ -73,6 +73,36 @@ test('platform administrators manage judge assignments across all tournaments',a
   await expect(admin.http.get(base(cup)),403);
   await expect(admin.http.get(base(owned)));
 });
+test('calendar editing follows tournament ownership without granting deletion or judge access',async()=>{
+  const month = '/api/calendar-events?month=2026-10';
+  const list = async actor => (await expect(actor.http.get(month))).events;
+  const card = async actor => (await list(actor)).find(event=>event.tournament?.id===cup.id);
+  const initial = await card(organizer);
+  const url = '/api/admin/calendar-events/'+initial.id;
+  const patch = {venue:'Club',expectedUpdatedAt:initial.updatedAt};
+  assert.deepEqual(initial.viewer,{canEdit:true,canDelete:false,canCreateTournament:false});
+  assert.equal((await expect(organizer.http.get(url))).event.viewer.canDelete,false);
+  await expect(organizer.http.del(url),403);
+  await expect(organizer.http.post(`${base(cup)}/judges`,{userId:judge.id}));
+  assert.equal((await card(judge)).viewer.canEdit,false);
+  for (const actor of [judge,player]) {
+    await expect(actor.http.get(url),403);
+    await expect(actor.http.patch(url,patch),403);
+  }
+  const otherCard = (await list(admin)).find(event=>event.tournament?.id===other.id);
+  await expect(organizer.http.patch('/api/admin/calendar-events/'+otherCard.id,{...patch,expectedUpdatedAt:otherCard.updatedAt}),403);
+  const {event} = await expect(organizer.http.patch(url,patch));
+  assert.equal(event.viewer.canDelete,false);
+  assert.equal((await card(admin)).venue,'Club');
+  assert.equal((await card(admin)).viewer.canDelete,true);
+  await expect(organizer.http.patch(url,patch),409);
+  await expect(admin.http.patch(`${base(cup)}/owner`,{userId:player.id,reason:'New organizer'}));
+  const changes = {venue:'New venue',expectedUpdatedAt:event.updatedAt};
+  await expect(organizer.http.patch(url,changes),403);
+  assert.equal((await card(player)).viewer.canEdit,true);
+  await expect(player.http.patch(url,changes));
+  assert.equal((await card(admin)).venue,'New venue');
+});
 test('payment access follows the organizer of each tournament in the same session',async()=>{
   await expect(owner.http.post(`${base(other)}/publish`));
   const {participants}=await expect(owner.http.post(`${base(other)}/participants/bulk`,{names:'Newcomer'}),201);

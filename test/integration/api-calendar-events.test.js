@@ -244,7 +244,7 @@ test('automatic events follow venue, roster, capacity and round edits without re
   assert.equal(online.swissRoundCount,4);
 });
 
-test('personal organizers can manage only their tournament fee, including before scheduling', async () => {
+test('personal organizers can manage their tournament fee, including before scheduling', async () => {
   await pool.query('UPDATE accounts.users SET can_create_tournaments=TRUE WHERE id=$1',[player.id]);
   const organizer = await require('../../src/db/repositories/access').hydrate(pool,player);
   const create = entryFee => tx(client => tournaments.createAdmin({client,user:organizer,body:{
@@ -259,7 +259,9 @@ test('personal organizers can manage only their tournament fee, including before
   const [first] = await linked();
   assert.equal(first.event_date,null);
   assert.equal(Number(first.entry_fee),0);
-  await assert.rejects(calendar.getAdmin({client:pool,user:organizer,params:{id:first.id}}),{status:403});
+  const {event} = await calendar.getAdmin({client:pool,user:organizer,params:{id:first.id}});
+  assert.equal(event.viewer.canEdit,true);
+  assert.equal(event.viewer.canDelete,false);
   await assert.rejects(edit({entryFee:100},{id:999,managedTournamentIds:[params.id]}),{status:403});
   await assert.rejects(edit({entryFee:100},{id:999}),{status:403});
   await assert.rejects(edit({entryFee:-1}),{status:400});
@@ -328,7 +330,7 @@ test('undated tournaments appear after scheduling and retain their linked event 
 });
 
 
-test('organizers can publish calendar announcements with their own creator ID, but cannot manage existing events', async () => {
+test('creating an unlinked calendar announcement does not grant tournament organizer access', async () => {
   let organizer = await users.insert(pool, { name: 'CalendarOrganizer', passwordHash: 's:h', rating: 1000 });
   await pool.query('UPDATE accounts.users SET can_create_tournaments=TRUE WHERE id=$1', [organizer.id]);
   organizer = await require('../../src/db/repositories/access').hydrate(pool, organizer);

@@ -71,7 +71,7 @@
   }
   function calendarActions(viewer = {}, eventViewer = {}) {
     return { create: viewer.canCreateEvents === true, createTournament: eventViewer.canCreateTournament === true,
-      edit: eventViewer.canEdit === true };
+      edit: eventViewer.canEdit === true, remove: eventViewer.canDelete === true };
   }
   let host, ctx, request = 0, loadedMonth = '', loading = false, error = '';
   let viewer = {}, editor = null, openingEditor = false;
@@ -151,7 +151,10 @@
     return `<article class="${dialog?'calendar-dialog-details':'card panel calendar-details'} ${eventClass(event)}">${poster(event)}<div class="panel-header"><div><p class="profile-label">${tr('event')}</p><h3 ${dialog?'id="calendar-event-dialog-title"':''}>${esc(title(event))}</h3></div>${dialog?`<button class="dialog-close-button" type="button" data-calendar-close aria-label="${ctx.t('common.close')}">&times;</button>`:''}</div>${eventBadges(event)}<dl class="calendar-event-fields"><div><dt>${tr('date')}</dt><dd>${esc(fmt(event.date,{day:'numeric',month:'long',year:'numeric'}))}${event.time?' · '+esc(eventClock(event)):''}${event.venueMode==='tts' && event.time && event.startsAt
       ? `<span class="muted">${esc(window.KTUI.tournamentDate(event))}</span>` : ''}</dd></div><div><dt>${tr('city')}</dt><dd>${esc(event.filterCity||event.city||tr('notSpecified'))}</dd></div><div><dt>${tr('venue')}</dt><dd>${esc(event.venue||(!event.address?tr(event.venueMode==='tts'?'online':'locationPending'):''))}${event.address?`<span class="muted">${esc(event.address)}</span>`:''}</dd></div><div><dt>${tr('tournamentType')}</dt><dd>${type(event)}</dd></div>${formatDetails(event)}<div><dt>${tr('participantLimit')}</dt><dd>${capacity(event)}</dd></div><div><dt>${tr('entryFee')}</dt><dd>${esc(fee(event))}</dd></div>
       ${organizer ? `<div><dt>${ctx.t('providers.role.organizer')}</dt><dd class="calendar-organizer">${organizer}</dd></div>` : ''}
-    </dl><div class="row-actions calendar-detail-actions">${action}</div>${actions.edit?`<div class="row-actions calendar-admin-actions"><button class="small-button" data-calendar-edit="${event.id}" type="button">${ctx.t('common.edit')}</button><button class="danger-button" data-calendar-delete="${event.id}" type="button">${ctx.t('common.delete')}</button></div>`:''}</article>`;
+    </dl><div class="row-actions calendar-detail-actions">${action}</div>${actions.edit?`<div class="row-actions calendar-admin-actions">
+      <button class="small-button" data-calendar-edit="${event.id}" type="button">${ctx.t('common.edit')}</button>
+      ${actions.remove?`<button class="danger-button" data-calendar-delete="${event.id}" type="button">${ctx.t('common.delete')}</button>`:''}
+    </div>`:''}</article>`;
   }
 
   function poster(event) {
