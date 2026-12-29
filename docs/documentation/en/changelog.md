@@ -2,6 +2,10 @@
 
 KT Companion release history, newest first.
 
+## 1.10.72 - 29 December 2026
+
+- Cards of approved teams in the Kill Team spawner for TTS are updated after changes in Kill Team Studio: when a team is published, renamed or withdrawn, or its Seal Of Approval changes. This usually takes a few minutes. Spawn a team again if it is already on the table.
+
 ## 1.10.71 - 29 December 2026
 
 - Tournament listings and their confirmation dialogs now use “Remove from calendar”. The tournament is kept. Standalone calendar events still have a “Delete” button.
