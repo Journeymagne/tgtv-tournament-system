@@ -485,6 +485,12 @@ test("game history pages contain 25 games and filters search beyond the loaded p
   assert.equal(searched.totalCompleted, 52);
   assert.deepEqual(searched.games.map(game => game.id), ids.slice(0, 2).reverse());
   assert.deepEqual(searched.players, [{ id: charlie.id, name: charlie.name, games: 2 }]);
+  await client.query("UPDATE users SET name='Ёж-ТЕСТ',name_key='ёж-тест' WHERE id=$1", [charlie.id]);
+  for (const playerQuery of ["ёж-", "ёЖ ТеСт"]) {
+    const result = await list({ page: 1, playerQuery });
+    assert.equal(result.pagination.total, 2);
+    assert.deepEqual(result.players, [{ id: charlie.id, name: "Ёж-ТЕСТ", games: 2 }]);
+  }
   const selected = await list({ page: 1, playerId: charlie.id, team: "Navy Breachers", venue: "irl" });
   assert.equal(selected.pagination.total, 2);
   const faction = await list({ page: 1, team: "Navy Breachers" });

@@ -108,15 +108,26 @@ function completedOrderBy(sort, direction) {
     'COALESCE(g.submitted_at, g.created_at) DESC, g.id DESC', 'g.id DESC');
 }
 
+// With LC_CTYPE=C, lower() and [:alnum:] only handle ASCII. Match the
+// Russian names shown on both the game list and the player suggestions.
+const russianLetters = "абвгдеёжзийклмнопрстуфхцчшщъыьэюя";
+function searchNameSql(query, name = PARTICIPANT_NAME) {
+  const folded = `lower(${name})`;
+  return /[а-яё]/iu.test(query)
+    ? `translate(${folded}, '${russianLetters.toUpperCase()}', '${russianLetters}')`
+    : folded;
+}
+
 function playerSearchSql(query, values) {
   const raw = String(query || "").trim().toLowerCase();
   if (!raw) return "TRUE";
   values.push(raw);
-  const conditions = [`strpos(lower(${PARTICIPANT_NAME}), $${values.length}) > 0`];
+  const conditions = [`strpos(${searchNameSql(raw)}, $${values.length}) > 0`];
   const compact = raw.normalize("NFKC").replace(/[^\p{L}\p{N}]/gu, "");
   if (compact) {
     values.push(compact);
-    conditions.push(`strpos(regexp_replace(lower(normalize(${PARTICIPANT_NAME}, NFKC)), '[^[:alnum:]]', '', 'g'), $${values.length}) > 0`);
+    const name = searchNameSql(compact, `normalize(${PARTICIPANT_NAME}, NFKC)`);
+    conditions.push(`strpos(regexp_replace(${name}, '[^[:alnum:]${russianLetters}]', '', 'g'), $${values.length}) > 0`);
   }
   return `(${conditions.join(" OR ")})`;
 }
@@ -191,7 +202,7 @@ async function completedPlayerSuggestions(client, { venue, playerQuery, rating }
      WHERE g.status = 'completed' AND ($1::text IS NULL OR g.venue_mode = $1)
        AND ${publishedGameSql()} AND ${ratingFilterSql(rating)} AND gp.result_key > 0 AND ${search}
      GROUP BY gp.result_key
-     ORDER BY bool_or(strpos(lower(${PARTICIPANT_NAME}), $${values.length}) = 1) DESC,
+     ORDER BY bool_or(strpos(${searchNameSql(playerQuery)}, $${values.length}) = 1) DESC,
        games DESC, name, id
      LIMIT 8`, values
   );
