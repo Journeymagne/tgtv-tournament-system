@@ -27,12 +27,11 @@ function isTournamentOrganizer(user, tournament) {
 }
 
 function calendarEventPermissions(user, providerId, linkedTournamentId) {
-  const canDelete = isPlatformAdmin(user) || Boolean(providerId != null && user?.providerMemberships?.some(
-    member => member.providerId === providerId && member.role === 'organizer'
-  ));
-  const ownsTournament = providerId == null && linkedTournamentId != null &&
-    Boolean(user?.organizedTournamentIds?.includes(linkedTournamentId));
-  return { canEdit: canDelete || ownsTournament, canDelete };
+  const organizer = providerId != null
+    ? user?.providerMemberships?.some(member => member.providerId === providerId && member.role === 'organizer')
+    : linkedTournamentId != null && user?.organizedTournamentIds?.includes(linkedTournamentId);
+  const canManage = isPlatformAdmin(user) || Boolean(organizer);
+  return { canEdit: canManage, canDelete: canManage };
 }
 
 function canManagePayments(user, tournament) {

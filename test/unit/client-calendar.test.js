@@ -42,7 +42,7 @@ test('calendar actions use server permissions for organizers, judges and adminis
   const cases = [
     { user: null, canAdd: false, canEdit: false, canCreateTournament: false },
     { user: { id: 2, managedTournamentIds: [1] }, canAdd: false, canEdit: false, canCreateTournament: false },
-    { user: { id: 2, organizedTournamentIds: [1] }, canAdd: false, canEdit: true, canDelete: false, canCreateTournament: false },
+    { user: { id: 2, organizedTournamentIds: [1] }, canAdd: false, canEdit: true, canDelete: true, canCreateTournament: false },
     { user: { id: 2, capabilities: { canCreateTournaments: true } }, canAdd: true, canEdit: false, canCreateTournament: false },
     { user: { id: 2, capabilities: { canCreateProviderEvents: true } }, canAdd: true, canEdit: true, canCreateTournament: true },
     { user: { id: 1, isAdmin: true }, canAdd: true, canEdit: true, canCreateTournament: true },

@@ -261,7 +261,7 @@ test('personal organizers can manage their tournament fee, including before sche
   assert.equal(Number(first.entry_fee),0);
   const {event} = await calendar.getAdmin({client:pool,user:organizer,params:{id:first.id}});
   assert.equal(event.viewer.canEdit,true);
-  assert.equal(event.viewer.canDelete,false);
+  assert.equal(event.viewer.canDelete,true);
   await assert.rejects(edit({entryFee:100},{id:999,managedTournamentIds:[params.id]}),{status:403});
   await assert.rejects(edit({entryFee:100},{id:999}),{status:403});
   await assert.rejects(edit({entryFee:-1}),{status:400});

@@ -109,7 +109,7 @@ function tournamentFields(tournament, previous, event) {
   return fields;
 }
 
-async function syncTournament(client, tournament, {previous, event, timeZone, entryFee = event?.entryFee ?? null}) {
+async function syncTournament(client, tournament, {previous, event, timeZone, entryFee = event?.entryFee ?? null, listed = true}) {
   const reschedule = previous ? previous.startsAt !== tournament.startsAt : Boolean(tournament.startsAt);
   if (!event && !tournament.startsAt && entryFee == null) return;
   // Only the schedule and an explicit fee edit are shared with a curated announcement.
@@ -124,7 +124,7 @@ async function syncTournament(client, tournament, {previous, event, timeZone, en
           tournament_id,swiss_round_count,team_size,created_by,auto_created,time_zone,provider_id)
         VALUES ($1,($2::timestamptz AT TIME ZONE $3)::date,($2::timestamptz AT TIME ZONE $3)::time,
           $4,'',$5,$6,$7,$8,$9,$10,$11,$12,TRUE,$3,$13)`,
-        [fields.name,tournament.startsAt,zone,fields.city,fields.address,fields.tournament_type,fields.participant_limit,
+        [fields.name,listed ? tournament.startsAt : null,zone,fields.city,fields.address,fields.tournament_type,fields.participant_limit,
           entryFee,tournament.id,fields.swiss_round_count,fields.team_size,tournament.ownerUserId,tournament.providerId ?? null]);
       return summary;
     }
