@@ -2,6 +2,10 @@
 
 KT Companion release history, newest first.
 
+## 1.10.70 - 29 December 2026
+
+- Organizers and site administrators can use “Show in calendar” under the start time in tournament settings to hide or restore a listing without changing the schedule. Hidden tournaments stay hidden when rescheduled.
+
 ## 1.10.69 - 29 December 2026
 
 - Organizers can remove their own tournament’s listing from the calendar. The tournament, its date and time, entry fee, participants, payment records and results stay intact.
