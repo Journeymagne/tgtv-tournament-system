@@ -3,6 +3,8 @@ const { HttpError } = require('../http/io');
 const { hash } = require('./security');
 const access = require('./access');
 const results = require('../api/game-results');
+const { gameResultRevision } = require('../api/views');
+const { mapGame } = require('../db/rows');
 const { acquireRatingWriteLock } = require('../db/rating-write-lock');
 const steps = require('./game-draft-steps');
 const preMatch = require('../api/pre-match');
@@ -44,6 +46,7 @@ async function identity(client, user, link) {
 // no image, account secret, full tournament, activeItems or per-game hydration.
 async function context(client, gameId, userId) {
   const { rows: [row] } = await client.query(`SELECT g.id,g.status,g.result,g.pending_result,
+    g.source_type,g.source_id,g.player_ids,g.submitted_by,g.submitted_at,g.result_change,
     t.id AS tournament_id,tm.id AS team_match_id,
     (EXISTS(SELECT 1 FROM game_participants own WHERE own.game_id=g.id AND own.user_id=$2 AND NOT own.is_proxy)
       OR ra.captain_user_id=$2 OR rb.captain_user_id=$2) AS eligible,
@@ -73,7 +76,7 @@ async function context(client, gameId, userId) {
   if (!row) throw failure(404, 'GAME_DRAFT_NOT_FOUND', 'Game not found.');
   if (!row.eligible) throw failure(403, 'GAME_DRAFT_PERMISSION', 'This game is no longer available to this account.');
   return { ...row, contextRevision: hash(JSON.stringify(row.fingerprint)),
-    resultRevision: results.revision({ status: row.status, result: row.result, pendingResult: row.pending_result }) };
+    resultRevision: gameResultRevision(mapGame(row)) };
 }
 
 function compact(game) {
@@ -112,7 +115,8 @@ function assertUnchanged(row, current) {
 }
 function draftView(row, current = null) {
   const game = { ...row.state.context };
-  if (current) {
+  // Recheck access against the live game, but replay the score and status saved at commit.
+  if (current && !row.state.receipt) {
     game.status = current.status; game.result = current.result; game.pendingResult = current.pending_result;
     game.revision = current.resultRevision;
   }

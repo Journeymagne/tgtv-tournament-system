@@ -221,10 +221,36 @@ test('duplicate final clicks replay an atomic saved receipt and website confirma
   assert.equal((await users.findById(pool, bravo.id)).rating, 984);
   const replay = await move(review, { type: 'submit' }, bravo, otherLink);
   assert.equal(replay.screen, 'saved'); assert.equal(replay.game.status, 'completed');
+  // Delayed delivery to the submitter must replay their original receipt, even after confirmation.
+  const delayed = await move(view, { type: 'submit' });
+  assert.deepEqual(delayed.summary, first.summary);
+  assert.equal(delayed.game.revision, first.game.revision);
   assert.equal((await users.findById(pool, alpha.id)).rating, 1016);
   available(shared, 'gameDetail');
   const websiteView = await shared.gameDetail({ client: pool, user: bravo, params: { id: String(game.id) } });
   assert.deepEqual(saved.game.result, websiteView.game.result);
+});
+
+test('resubmitting the same Swiss score invalidates both a bot review and the Mini App revision', async () => {
+  game = await soloGame();
+  await pool.query('UPDATE tournaments SET require_result_confirmation=true WHERE slug=$1', ['draft-solo']);
+  const first = await move(await filled(), { type: 'submit' });
+  assert.equal(first.game.status, 'pending_confirmation');
+  const otherLink = (await pool.query('INSERT INTO telegram_links(user_id,telegram_id,chat_id) VALUES($1,850002,850002) RETURNING *', [bravo.id])).rows[0];
+  const review = await start('confirm', bravo, otherLink);
+  const params = { id: String(game.id) };
+  const { game: opened } = await shared.gameDetail({ client: pool, user: bravo, params });
+  await tx(client => website.submitResult({ client, user: alpha, params, body: first.summary.result }));
+  const resubmitted = await games.findById(pool, game.id);
+  assert.deepEqual(resubmitted.pendingResult.result, opened.pendingResult.result);
+  assert.notEqual(resubmitted.submittedAt, opened.submittedAt);
+  await assert.rejects(move(review, { type: 'submit' }, bravo, otherLink), { status: 409 });
+  for (const action of ['confirm-result', 'reject-result']) {
+    await assert.rejects(tx(client => shared.changeResult({ client, user: bravo, params: { ...params, action },
+      body: { revision: opened.revision } })), { status: 409 });
+  }
+  assert.deepEqual(await games.findById(pool, game.id), resubmitted);
+  assert.equal((await users.findById(pool, alpha.id)).rating, 1000);
 });
 
 test('a simultaneous committed website write wins over an older draft waiting on the shared rating lock', { timeout: 10000 }, async () => {
