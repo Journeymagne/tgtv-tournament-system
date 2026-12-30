@@ -2,6 +2,11 @@
 
 KT Companion release history, newest first.
 
+## 1.10.73 - 30 December 2026
+
+- On the website and in the Telegram Mini App, tap a player’s name to open their profile or a kill team’s name to see its stats. These links also work in tournament management. In forms, the arrow next to a selected player or kill team opens a separate page so you can keep your edits.
+- Recent games on each kill team’s stats page now show both players’ Tac Ops and the points they scored for them. Tap the score to open the match details.
+
 ## 1.10.72 - 29 December 2026
 
 - Cards of approved teams in the Kill Team spawner for TTS are updated after changes in Kill Team Studio: when a team is published, renamed or withdrawn, or its Seal Of Approval changes. This usually takes a few minutes. Spawn a team again if it is already on the table.
