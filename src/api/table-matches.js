@@ -1,6 +1,6 @@
 const { HttpError } = require("../http/io");
 const { opsForGame } = require("../../public/game-data");
-const { registeredFactions } = require("../domain/tournaments/factions");
+const { registeredFactions, isClassifiedKillTeam } = require("../domain/tournaments/factions");
 const { participantResultKey } = require("../domain/tournaments/results");
 const { resolveTournamentResultSides } = require("./tournament-result-context");
 const { sideScore, SIDES } = require("../domain/table-games");
@@ -35,7 +35,8 @@ async function findMatches(client, game, redId, blueId) {
     const sides = await seats(client, match, [redId, blueId]);
     if (!sides) continue;
     const tournament = await tournamentsRepo.findById(client, match.tournament_id);
-    const teams = SIDES.every(color => !sides[color].factions.length || sides[color].factions.includes(game[color].team));
+    const teams = SIDES.every(color => (!tournament.classifiedOnly || isClassifiedKillTeam(game[color].team)) &&
+      (!sides[color].factions.length || sides[color].factions.includes(game[color].team)));
     found.push({ type: match.type, id: match.id, tournament, round: match.round_number, sides,
       problem: opsForGame(tournament).id !== game.approvedOpsId ? "pack" : teams ? null : "teams" });
   }

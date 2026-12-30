@@ -561,6 +561,7 @@ function adminTournamentRow(tournament) {
         <a href="/tournament#/administration/tournaments/admin/${tournament.id}" data-app-link class="text-button row-title" data-admin-tournament-open="${tournament.id}">${escapeHtml(tournament.name || t("tournaments.list.untitled"))}</a>
         ${tournament.provider ? eventProviderLink(tournament.provider) : ""}
         <div class="row-meta">${escapeHtml(tournamentFormatLabel(tournament))} / ${escapeHtml(tournament.slug)} / ${tournamentDateLabel(tournament)}</div>
+        ${tournament.classifiedOnly ? KTEntityLinks.classifiedBadge(i18n.getLocale()) : ""}
         </div>
       </div>
       <div class="tournament-card-actions">
@@ -871,7 +872,7 @@ function tournamentFormatCheckbox(name, labelKey, checked, attrs) {
         <span>${t(labelKey)}</span></label>
       <button type="button" class="info-icon-button" data-format-help aria-controls="${hintId}" aria-expanded="false" aria-label="${t(labelKey + "Help")}">!</button>
     </div>
-    <span class="field-help" id="${hintId}" hidden>${t(labelKey + "Hint")}</span>
+    <div class="field-help" id="${hintId}" hidden>${t(labelKey + "Hint")}</div>
   </div>`;
 }
 
@@ -1030,6 +1031,9 @@ function adminTournamentSetupForm(data, { active, creating, canApplyTiebreakers 
             tournament.checkInEnabled ?? (tournament.venueMode === "irl"), `data-venue="${escapeHtml(tournament.venueMode || "tts")}" ${textLockAttrs}`)}
           ${tournamentFormatCheckbox("requireMatchTiebreakers", "admin.tournament.field.requireMatchTiebreakers",
             tournament.requireMatchTiebreakers === true, textLockAttrs)}
+          ${tournamentFormatCheckbox("classifiedOnly", "tournaments.factions.classifiedOnly",
+            tournament.classifiedOnly, tournament.startedAt ? "disabled" : lockAttrs)}
+          <div data-classified-error class="message error" role="alert" hidden></div>
           ${tournamentFormatCheckbox("customAllowed", "tournaments.factions.customAllowed",
             tournament.customAllowed, tournament.startedAt ? "disabled" : lockAttrs)}
           <div data-individual-mode-field ${isTeam ? "hidden" : ""}>
@@ -1880,9 +1884,20 @@ function wireAdminTournamentFormBehavior() {
         form.querySelector("[data-swap-settings]").hidden = !swapEnabled.checked;
       });
     }
+    const { classifiedOnly, customAllowed } = form.elements;
+    if (classifiedOnly && customAllowed) {
+      onLive(classifiedOnly, "change", () => {
+        form.querySelector("[data-classified-error]").hidden = true;
+        if (classifiedOnly.checked) customAllowed.checked = false;
+      });
+      onLive(customAllowed, "change", () => { if (customAllowed.checked) classifiedOnly.checked = false; });
+    }
     for (const button of form.querySelectorAll("[data-format-help]")) {
       onLive(button, "click", () => {
         const hint = form.querySelector("#" + button.getAttribute("aria-controls"));
+        if (hint.id === "format-classifiedOnly-hint" && !hint.querySelector("ul")) {
+          hint.insertAdjacentHTML("beforeend", KTEntityLinks.classifiedTeamList());
+        }
         hint.hidden = !hint.hidden;
         button.setAttribute("aria-expanded", String(!hint.hidden));
       });
@@ -2091,7 +2106,10 @@ function wireAdminTournamentAutosave(form) {
       if (adminTournamentAutosaveSnapshot(form) === snapshot) delete form.dataset.liveDirty;
       setStatus(t("admin.tournament.autosave.saved"), "saved");
     } catch (err) {
-      setStatus(t("admin.tournament.autosave.saveFailed"), "error");
+      if (adminTournamentAutosaveSnapshot(form) === lastSnapshot) {
+        delete form.dataset.liveDirty;
+        setStatus("", "");
+      } else setStatus(t("admin.tournament.autosave.saveFailed"), "error");
       setMessage(err.message, true);
     } finally {
       saving = false;
@@ -2654,10 +2672,23 @@ async function saveAdminTournamentUpdate(form, options = {}) {
     if (body.entryFee === original) delete body.entryFee;
     else body.expectedEntryFee = original;
   }
-  const data = await api(`/api/admin/tournaments/${id}`, {
-    method: "PATCH",
-    body: { ...body, expectedUpdatedAt: state.adminTournamentDetail?.tournament?.updatedAt }
-  });
+  const current = state.adminTournamentDetail.tournament;
+  let data;
+  try {
+    data = await api(`/api/admin/tournaments/${id}`, {
+      method: "PATCH",
+      body: { ...body, expectedUpdatedAt: current.updatedAt }
+    });
+  } catch (error) {
+    if (error.status === 409 && body.classifiedOnly && !current.classifiedOnly && form.elements.classifiedOnly.checked) {
+      form.elements.classifiedOnly.checked = false;
+      form.elements.customAllowed.checked = current.customAllowed;
+      const message = form.querySelector("[data-classified-error]");
+      message.textContent = error.message;
+      message.hidden = false;
+    }
+    throw error;
+  }
   if (data?.tournament && state.adminTournamentDetail?.tournament?.id === data.tournament.id) {
     if (Object.hasOwn(body, "showInCalendar")) visibility.defaultChecked = body.showInCalendar;
     if (Object.hasOwn(body, "entryFee")) fee.defaultValue = String(data.tournament.entryFee ?? "");
@@ -2669,6 +2700,8 @@ async function saveAdminTournamentUpdate(form, options = {}) {
       ...state.adminTournamentDetail.tournament,
       ...data.tournament
     };
+    const label = form.isConnected && form.closest(".tournament-compact-page")?.querySelector("[data-faction-policy]");
+    if (label) label.innerHTML = tournamentFactionPolicy(data.tournament);
   }
   if (data?.tournament) {
     state.adminTournaments = (state.adminTournaments || []).map((tournament) =>
@@ -2806,6 +2839,7 @@ function adminTournamentBodyFromForm(form, options = {}) {
   setFormValue(body, form, "gameSystem");
   setFormValue(body, form, "startsAt");
   if (form.elements.customAllowed && !form.elements.customAllowed.disabled) body.customAllowed = form.elements.customAllowed.checked;
+  if (form.elements.classifiedOnly && !form.elements.classifiedOnly.disabled) body.classifiedOnly = form.elements.classifiedOnly.checked;
   if (form.elements.factionCount && !form.elements.factionCount.disabled) body.factionCount = Number(form.elements.factionCount.value);
   setFormValue(body, form, "factionRevealMode");
   if (body.factionRevealMode === "manual") body.factionsRevealed = form.elements.factionsRevealed.checked;

@@ -1,9 +1,20 @@
 const { ValidationError } = require("../../http/io");
-const { requireKillTeam } = require("../kill-teams");
+const { requireKillTeam, canonicalKillTeam } = require("../kill-teams");
+const { isClassified } = require("../../../public/entity-links");
 const customTeams = require("../../../public/custom-kill-teams");
 const { calculateSubmittedResult, calculateTechnicalResult } = require("../scoring");
 const { opsForGame } = require("../../../public/game-data");
 const { participantResultKey, participantScore } = require("./results");
+
+function isClassifiedKillTeam(value) {
+  return isClassified(canonicalKillTeam(value));
+}
+
+function assertClassifiedTeam(tournament, faction) {
+  if (tournament?.classifiedOnly && !isClassifiedKillTeam(faction)) {
+    throw new ValidationError("Choose a Classified kill team for this tournament");
+  }
+}
 
 function normalizeFactionCount(value) {
   const count = Number(value);
@@ -34,6 +45,7 @@ function normalizeFactions(body, tournament, { allowEmpty = false, approved = []
     throw new ValidationError("Choose valid factions");
   }
   const factions = values.filter(value => value.trim()).map(value => {
+    assertClassifiedTeam(tournament, value);
     const custom = customTeams.parse(value);
     if (!custom) return requireKillTeam(value);
     if (tournament.customAllowed) {
@@ -97,10 +109,12 @@ function gameFactionChoices(tournament, factions = [], snapshot) {
 function validateResultFactions(tournament, result, participants) {
   for (const participant of participants) {
     const factions = registeredFactions(participant);
-    if (restrictsResultFactions(tournament, factions) && factions.length && !factions.includes(result.scores?.[participantResultKey(participant)]?.faction)) {
+    const faction = result.scores?.[participantResultKey(participant)]?.faction;
+    if (faction) assertClassifiedTeam(tournament, faction);
+    if (restrictsResultFactions(tournament, factions) && factions.length && !factions.includes(faction)) {
       throw new ValidationError("Choose a registered faction for each player");
     }
   }
 }
 
-module.exports = { normalizeFactionCount, registeredFactions, canDeferFaction, pendingFactionCount, normalizeFactions, playedSingleFaction, gameFactionChoices, scoringFactions, calculateTournamentResult, calculateTournamentTechnicalResult, validateResultFactions };
+module.exports = { isClassifiedKillTeam, assertClassifiedTeam, normalizeFactionCount, registeredFactions, canDeferFaction, pendingFactionCount, normalizeFactions, playedSingleFaction, gameFactionChoices, scoringFactions, calculateTournamentResult, calculateTournamentTechnicalResult, validateResultFactions };

@@ -127,6 +127,21 @@ test("Studio registrations keep the assigned publication and distinguish same-na
   assert.ok(!html.includes(second));
 });
 
+test("Classified registration offers the listed teams in every slot and keeps TBD separate", () => {
+  const links = require("../../public/entity-links");
+  const render = new Function("KTEntityLinks", "KTCustomKillTeams", "t", "escapeHtml", "i18n",
+    "const { killTeamOptions, killTeamAliases, validKillTeamName } = KTEntityLinks;\n" +
+    ["tournamentFactionFields", "tournamentRegisteredFactions", "factionPicker"].map(extract).join("\n") +
+    ";return tournamentFactionFields;")(links, require("../../public/custom-kill-teams"), key => key, String, { getLocale: () => "ru" });
+  const html = render({ classifiedOnly: true, factionCount: 3 }, "faction", {}, { allowTbd: true });
+  assert.equal(html.match(/data-classified-help="ru"/g)?.length, 3);
+  assert.equal(html.match(/value="TBD"/g)?.length, 1);
+  assert.doesNotMatch(html, /data-approved-studio-teams|Kommandos|Strike Force Variel|Legionaries/);
+  for (const team of links.classifiedTeams) assert.equal(html.split(`value="${team}"`).length, 4);
+  assert.match(render({}, "faction"), /value="Kommandos"/);
+  assert.match(links.classifiedBadge("en"), /Classified only/);
+});
+
 test("TBD is a choice in the primary picker only and never becomes a submitted faction", () => {
   const { render, read } = new Function("KTCustomKillTeams", "t", "escapeHtml", "killTeamOptions", "killTeamAliases", "validKillTeamName",
     ["tournamentFactionFields", "tournamentRegisteredFactions", "factionPicker", "factionsFromForm"].map(extract).join("\n") +

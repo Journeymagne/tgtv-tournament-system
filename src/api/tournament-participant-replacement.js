@@ -2,7 +2,7 @@ const { HttpError, ValidationError } = require("../http/io");
 const { canManageTournament } = require("../domain/access");
 const { requirePositiveIntId } = require("./params");
 const { registrationCatalog } = require("../db/repositories/approved-kill-teams");
-const { normalizeFactions, registeredFactions } = require("../domain/tournaments/factions");
+const { assertClassifiedTeam, normalizeFactions, registeredFactions } = require("../domain/tournaments/factions");
 const { participantNameKey } = require("../domain/tournaments/input");
 const { participantIdentity, matchParticipant, participantResultKey } = require("../domain/tournaments/results");
 const participantsRepo = require("../db/repositories/tournament-participants");
@@ -67,6 +67,7 @@ async function replaceParticipant(client, tournament, participant, user, body, r
   }
   const hasFactions = Object.hasOwn(body, "factions") || Object.hasOwn(body, "faction");
   if (returning) {
+    for (const faction of registeredFactions(owner)) assertClassifiedTeam(tournament, faction);
     Object.assign(patch, { factions: owner.factions, faction: owner.faction, factionRules: owner.factionRules });
   } else if (hasFactions || tournament.customAllowed) {
     const selection = hasFactions ? body : { factions: registeredFactions(participant) };

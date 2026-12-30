@@ -195,6 +195,7 @@
       title.append(el('span', year[1]));
     }
     text.append(title);
+    if (event.classifiedOnly) text.append(el('span', t('! Только Classified · команды текущего сезона', '! Classified only · current season teams'), 'home-format'));
     const date = upcoming ? schedule(event, details, true) : t('Старт · ', 'Start · ') + schedule(event, details);
     const venue = mode === 'tts' ? ['screen', 'Tabletop Simulator'] : ['pin', place(event, details)];
     for (const [key, value] of [['date', date], venue, ['players', seats(event)]]) {
@@ -221,7 +222,7 @@
     all.append(icon('arrow'));
     heading.append(el('h2', t('TTS · Сейчас идут', 'TTS · In progress')), all);
     const rows = el('div', '', 'home-rows');
-    rows.append(...tournaments.map(e => row(path(e), e.name, seats(e), e.logoData)));
+    rows.append(...tournaments.map(e => row(path(e), e.name, seats(e) + (e.classifiedOnly ? " · ! Classified" : ""), e.logoData)));
     const list = el('div', '', 'home-live');
     list.append(heading, rows);
     fill(byId('home-tts'), list);
@@ -271,6 +272,7 @@
       fill(news, ...others.map(e => {
         const data = details.get(e.slug);
         const description = [schedule(e, data), place(e, data), t('Открыта регистрация', 'Registration open')];
+        if (e.classifiedOnly) description.push(t('! Только Classified', '! Classified only'));
         return row(path(e), e.name, description.join(' · '), data?.posterUrl || e.logoData);
       }));
     } else empty(news, t('Все события в календаре', 'See the calendar'), calendar);

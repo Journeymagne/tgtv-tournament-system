@@ -302,7 +302,7 @@ function tournamentHtml(origin, tournament, locale) {
         <section class="card panel public-tournament-shell">
           <div class="panel-header public-tournament-header">
             <div>
-              <p class="profile-label">${escapeHtml(tournamentFormatSummary(tournament, format, labels))}${tournament.customAllowed ? " · " + escapeHtml(labels["tournaments.factions.customAllowedBadge"]) : ""}</p>
+              <p class="profile-label">${escapeHtml(tournamentFormatSummary(tournament, format, labels))}${tournament.customAllowed ? " · " + escapeHtml(labels["tournaments.factions.customAllowedBadge"]) : ""}${tournament.classifiedOnly ? " " + require("../../public/entity-links").classifiedBadge(locale) : ""}</p>
               <h1>${escapeHtml(tournament.name || "Kill Team tournament")}</h1>
               <p class="muted">${escapeHtml(status)}</p>
             </div>

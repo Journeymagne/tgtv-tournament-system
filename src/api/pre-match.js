@@ -1,7 +1,7 @@
 const { HttpError, ValidationError } = require("../http/io");
 const { requireKillTeam } = require("../domain/kill-teams");
 const { primaryInput } = require("../domain/validation");
-const { registeredFactions } = require("../domain/tournaments/factions");
+const { assertClassifiedTeam, registeredFactions } = require("../domain/tournaments/factions");
 const tournaments = require("../db/repositories/tournaments");
 const cards = require("../../public/approved-ops-2026/manifest");
 
@@ -43,7 +43,8 @@ function snapshot(game, user, state) {
   return { ...view, phase: view.ready.length === 2 ? "ready" : "choosing" };
 }
 
-function confirmedChoice(body, player, customArchetypes) {
+function confirmedChoice(body, player, customArchetypes, tournament) {
+  assertClassifiedTeam(tournament, body.faction);
   const custom = customTeams.parse(body.faction);
   const faction = custom ? body.faction : requireKillTeam(body.faction);
   const allowed = registeredFactions(player);
@@ -117,7 +118,7 @@ async function change(ctx) {
       const sameConfirmation = action === "confirm" && ownChoice && !ownChoice.passed && !ownChoice.byOpponent &&
         ["faction", "tacOp", "primary"].every(key => ownChoice[key] === body[key]);
       const choice = sameConfirmation ? ownChoice : action === "pass" ? passed :
-        confirmedChoice(body, player, current.customArchetypes);
+        confirmedChoice(body, player, current.customArchetypes, game.tournament);
       if (ownChoice && !ownChoice.byOpponent && Object.keys(choice).some(key => ownChoice[key] !== choice[key])) {
         throw new HttpError(409, "Your choice has already been confirmed");
       }

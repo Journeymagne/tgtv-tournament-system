@@ -311,6 +311,7 @@ function tournamentSummaryView(tournament) {
     factionsRevealed: tournament.factionsRevealed === true,
     factionDeadline: tournament.factionDeadline || null,
     customAllowed: tournament.customAllowed === true,
+    classifiedOnly: tournament.classifiedOnly === true,
     tacOpChoice: tournament.tacOpChoice === true,
     requireResultConfirmation: tournament.requireResultConfirmation === true,
     checkInEnabled: tournament.checkInEnabled === true,

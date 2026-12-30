@@ -31,6 +31,7 @@ test("each format option has its own accessible hint in both languages", () => {
       ["requireMatchTiebreakers", "admin.tournament.field.requireMatchTiebreakers"],
       ["tbdEnabled", "admin.tournament.field.tbd"],
       ["customAllowed", "tournaments.factions.customAllowed"],
+      ["classifiedOnly", "tournaments.factions.classifiedOnly"],
       ["swapEnabled", "admin.tournament.field.swap"]
     ]) {
       const html = checkbox(name, key, false, "");
@@ -38,7 +39,7 @@ test("each format option has its own accessible hint in both languages", () => {
       assert.ok(labels[key + "Hint"] && labels[key + "Help"]);
       assert.ok(html.includes(`aria-describedby="${id}"`));
       assert.ok(html.includes(`aria-controls="${id}" aria-expanded="false" aria-label="${labels[key + "Help"]}"`));
-      assert.ok(html.includes(`id="${id}" hidden>${labels[key + "Hint"]}</span>`));
+      assert.ok(html.includes(`id="${id}" hidden>${labels[key + "Hint"]}</div>`));
     }
   }
 });

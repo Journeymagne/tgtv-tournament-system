@@ -181,6 +181,13 @@ function normalizeTournamentPatch(body = {}, current = {}) {
     if (typeof body.customAllowed !== "boolean") throw new ValidationError("Custom teams must be enabled or disabled");
     patch.customAllowed = body.customAllowed;
   }
+  if (Object.hasOwn(body, "classifiedOnly")) {
+    if (typeof body.classifiedOnly !== "boolean") throw new ValidationError("Classified only must be enabled or disabled");
+    patch.classifiedOnly = body.classifiedOnly;
+  }
+  if ((patch.classifiedOnly ?? current.classifiedOnly) && (patch.customAllowed ?? current.customAllowed)) {
+    throw new ValidationError("Classified tournaments cannot allow custom teams");
+  }
   if (Object.hasOwn(body, "factionCount")) patch.factionCount = normalizeFactionCount(body.factionCount);
   if (Object.hasOwn(body, "factionRevealMode")) {
     if (!["first_round", "registration_closed", "manual"].includes(body.factionRevealMode)) {
@@ -407,6 +414,7 @@ function normalizeNewTournament(body = {}, ownerUserId, slug) {
     factionDeadline: patch.factionDeadline || null,
     tacOpChoice: patch.tacOpChoice === true,
     customAllowed: patch.customAllowed === true,
+    classifiedOnly: patch.classifiedOnly === true,
     requireResultConfirmation: patch.requireResultConfirmation === true,
     checkInEnabled: patch.checkInEnabled ?? (patch.venueMode === "irl"),
     requireMatchTiebreakers: patch.requireMatchTiebreakers === true,

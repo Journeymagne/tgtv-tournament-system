@@ -327,6 +327,97 @@ async function approvedStudioTeam() {
   return { id, value: `studio:${id}:Studio squad`, supplied: `studio:${id}:Caller-supplied title` };
 }
 
+test("Classified only checks existing registrations, new players, administrative edits and my registration", async () => {
+  const tournament = await createPublishedTournament({ factionCount: 2 });
+  assert.equal(tournament.classifiedOnly, false);
+  const params = { id: tournament.id };
+  const user = await createUser("Classified player");
+  const own = { client, params, user };
+  const admin = { client, params, user: root };
+  const update = classifiedOnly => tournamentsApi.updateAdmin({ ...admin, body: { classifiedOnly } });
+  await assert.rejects(tournamentsApi.updateAdmin({ ...own, body: { classifiedOnly: true } }), { status: 403 });
+  await tournamentsApi.join({ ...own, body: { factions: ["Kasrkin", "Kommandos"] } });
+  await assert.rejects(update(true), { status: 409 });
+  const registration = require("../../src/api/my-registration");
+  const form = await registration.get(own);
+  assert.deepEqual(form.factions, ["Kasrkin", "Kommandos"]);
+  const edit = (version, factions) => inTransaction(client, () => registration.update({ ...own,
+    body: { version, factions, registrationAnswers: {} } }));
+  await edit(form.version, ["Kasrkin"]);
+  const previous = await registration.get(own);
+  assert.equal((await update(true)).tournament.classifiedOnly, true);
+  const detail = await tournamentsApi.getPublic({ client, user: null, params: { slug: tournament.slug } });
+  assert.equal(detail.tournament.classifiedOnly, true);
+  await assert.rejects(edit(previous.version, ["Ratlings"]), { status: 409 });
+  await assert.rejects(edit((await registration.get(own)).version, ["Kasrkin", "Legionaries"]), { status: 400 });
+  await assert.rejects(tournamentsApi.addParticipant({ ...admin, body: { displayName: "Guest", faction: "Death Korps" } }), { status: 400 });
+  const newcomer = await createUser("Newcomer");
+  const join = () => tournamentsApi.join({ ...own, user: newcomer, body: { faction: "Warp Coven" } });
+  await assert.rejects(join(), { status: 400 });
+  assert.equal((await update(false)).tournament.classifiedOnly, false);
+  await join();
+});
+
+test("Classified only also checks unrestricted game pickers, pre-match choices and results after start", async () => {
+  const { started, params } = await reviewSoloCup(4, { classifiedOnly: true, tacOpChoice: true });
+  assert.equal(started.tournament.classifiedOnly, true);
+  await assert.rejects(tournamentsApi.updateAdmin({ client, user: root, params, body: { classifiedOnly: false } }), { status: 409 });
+  const match = started.rounds[0].matches[0];
+  const a = await usersRepo.findById(client, match.participantA.userId);
+  const b = await usersRepo.findById(client, match.participantB.userId);
+  const gameParams = { id: match.gameId };
+  const game = (await gamesApi.getOne({ client, user: a, params: gameParams, compactTournament: true })).game;
+  assert.equal(game.tournament.classifiedOnly, true);
+  const preMatch = require("../../src/api/pre-match");
+  const change = (user, body) => inTransaction(client, () => preMatch.change({ client, user, params: gameParams, body }));
+  await assert.rejects(change(a, { action: "confirm", faction: "Legionaries", tacOp: "Ritual", primary: "kill" }), /Classified/);
+  await change(a, { action: "pass" });
+  await change(b, { action: "pass" });
+  await change(a, { action: "reveal" });
+  const body = { scores: scores(a.id, b.id) };
+  const submit = () => tournamentsApi.submitResult({ client, user: a, params: { ...params, matchId: match.id }, body });
+  await assert.rejects(submit(), /Classified/);
+  body.scores[b.id].faction = "Ratlings";
+  await submit();
+});
+
+test("Classified only rejects a Non-Classified Swap without spending the player's allowance", async () => {
+  const { started, params } = await reviewSoloCup(4, {
+    classifiedOnly: true, swapLimit: 1, swapRequiredLosses: 0
+  }, ["Kasrkin"]);
+  const registration = transactionalApi(require("../../src/api/my-registration"));
+  const user = await usersRepo.findById(client, started.rounds[0].matches[0].participantA.userId);
+  const { version } = await registration.get({ client, user, params });
+  const swap = team => registration.swap({ client, user, params, body: { version, factions: [team] } });
+  await assert.rejects(swap("Kommandos"), /Classified/);
+  const saved = await swap("Ratlings");
+  assert.equal(saved.swap.remaining, 0);
+  assert.deepEqual(saved.factions, ["Ratlings"]);
+});
+
+test("Classified only checks every active roster member and prevents incompatible roster changes", async () => {
+  const players = [];
+  for (const name of ["Classified captain", "Classified mate", "Classified reserve"]) players.push(await createUser(name));
+  const team = await createThreePlayerTeam("Classified club", players);
+  const settings = { participantMode: "team", format: "swiss", swissRoundCount: 3 };
+  const body = { teamId: team.id, captainUserId: players[0].id, members: players.map((p, i) => ({
+    userId: p.id, faction: i === 2 ? "Kommandos" : "Kasrkin"
+  })) };
+  const register = tournament => inTransaction(client, () => teamTournamentsApi.registerRoster({
+    client, user: players[0], params: { id: tournament.id }, body }));
+  const restricted = await createPublishedTournament({ ...settings, classifiedOnly: true });
+  await assert.rejects(register(restricted), /Classified/);
+  const ordinary = await createPublishedTournament(settings);
+  await register(ordinary);
+  await assert.rejects(tournamentsApi.updateAdmin({ client, user: root, params: { id: ordinary.id },
+    body: { classifiedOnly: true } }), { status: 409 });
+  body.members[2].faction = "Ratlings";
+  const { body: { roster } } = await register(restricted);
+  await assert.rejects(inTransaction(client, () => teamTournamentsApi.updateRoster({ client, user: root,
+    params: { id: restricted.id, rosterId: roster.id },
+    body: { memberFactions: [{ memberId: roster.members[0].id, factions: ["Kommandos"] }] } })), /Classified/);
+});
+
 test("a registered Studio team carries its approved name and archetype through pre-match and game results", async () => {
   const preMatch = require("../../src/api/pre-match");
   const { id, value, supplied } = await approvedStudioTeam();

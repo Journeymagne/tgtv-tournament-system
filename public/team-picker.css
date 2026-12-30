@@ -27,3 +27,31 @@ team-picker > [hidden] { display: none !important; }
 .team-picker-list [role="option"] { padding: 0.5rem; cursor: pointer; }
 .team-picker-list [role="option"]:hover,
 .team-picker-list [aria-selected="true"] { background: Highlight; color: HighlightText; }
+
+button.classified-badge {
+  display: inline-flex; align-items: center; vertical-align: middle; gap: 6px; width: fit-content;
+  padding: 3px 6px; min-height: 30px; height: auto; border: 0; border-radius: 5px;
+  font: 650 13px/1.3 var(--font-ui, sans-serif); letter-spacing: normal; text-transform: none;
+  color: var(--accent-text); background: rgb(var(--accent-rgb) / .09); cursor: pointer;
+}
+.classified-badge b {
+  display: grid; place-items: center; width: 18px; height: 18px; border: 1px solid; border-radius: 50%;
+}
+button.classified-badge:is(:hover, :focus-visible) { outline: 1px solid currentColor; }
+dialog.classified-dialog {
+  box-sizing: border-box; width: min(590px, 100vw - 28px); max-height: 85dvh; padding: 0 18px 18px;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line-strong); border-radius: 10px;
+  box-shadow: var(--shadow); overscroll-behavior: contain; font: 400 15px/1.5 var(--font-ui, sans-serif);
+}
+.classified-dialog::backdrop { background: var(--overlay); }
+.classified-dialog header {
+  position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between;
+  background: var(--panel); padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 19px;
+}
+.classified-dialog header button {
+  width: 38px; height: 38px; padding: 0; border: 1px solid var(--line-strong); border-radius: 6px;
+  background: var(--panel-2); color: var(--ink); cursor: pointer; font-size: 22px;
+}
+.classified-dialog p { color: var(--muted); margin: 12px 0; }
+.classified-teams { margin: 8px 0 0; padding: 0; list-style: none; columns: 13rem 2; column-gap: 24px; }
+.classified-teams li { break-inside: avoid; padding-block: 4px; border-bottom: 1px solid var(--line); }

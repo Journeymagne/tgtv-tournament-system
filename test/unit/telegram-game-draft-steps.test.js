@@ -148,6 +148,20 @@ test('review modes show the existing pending score and never offer score choices
   }
 });
 
+test('a player without a registered team can only pick Classified teams in restricted tournaments', () => {
+  const context = game({ sourceType: 'tournament_match', tournament: { classifiedOnly: true } });
+  context.players[0].factions = [];
+  context.players[1].factions = ['Ratlings'];
+  const flow = start(context);
+  scores(flow);
+  event(flow, { type: 'extras' });
+  const index = view(flow).editableFields.findIndex(field => field.field === 'faction');
+  event(flow, { type: 'edit', index });
+  const teams = view(flow).choices.map(choice => choice.value);
+  assert.ok(teams.includes('Kasrkin'));
+  assert.ok(!teams.includes('Kommandos'));
+});
+
 test('Extras uses canonical Tac Op and map dictionaries, preserves unset values and filters valid layouts', () => {
   const flow = start(); scores(flow);
   event(flow, { type: 'extras' });

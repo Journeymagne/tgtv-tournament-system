@@ -30,7 +30,7 @@ const { matchParticipant, participantIdentity, participantResultKey, winnerParti
 const { parseKillzone } = require("../domain/scoring");
 const { applyTournamentElo } = require("./tournament-elo");
 const { registrationCatalog, hasRegisteredCustomTeams } = require("../db/repositories/approved-kill-teams");
-const { normalizeFactions, registeredFactions, canDeferFaction, pendingFactionCount, playedSingleFaction, calculateTournamentResult, calculateTournamentTechnicalResult, validateResultFactions } = require("../domain/tournaments/factions");
+const { isClassifiedKillTeam, assertClassifiedTeam, normalizeFactions, registeredFactions, canDeferFaction, pendingFactionCount, playedSingleFaction, calculateTournamentResult, calculateTournamentTechnicalResult, validateResultFactions } = require("../domain/tournaments/factions");
 const { usesSharedTeamTables, teamSizeFor } = require("../domain/team-tournaments");
 const { tournamentSlug } = require("../domain/tournaments/slug");
 const { decodeDataUrl, contentVersion } = require("../domain/data-url");
@@ -582,19 +582,24 @@ async function updateAdmin({ client, user, params, body }) {
     const rosters = await require("../db/repositories/team-rosters").listByTournament(client, tournament.id);
     if (rosters.some(roster => !roster.isReserve && roster.status !== "withdrawn")) throw new HttpError(409, "Remove registered rosters before changing the roster size");
   }
-  if (patch.customAllowed === false && tournament.customAllowed && await hasRegisteredCustomTeams(client, tournament.id)) {
+  if (!patch.classifiedOnly && patch.customAllowed === false && tournament.customAllowed && await hasRegisteredCustomTeams(client, tournament.id)) {
     throw new HttpError(409, "Change registered Studio teams before disabling custom teams");
   }
   if (patch.factionDeadline === null && tournament.factionDeadline &&
       pendingFactionCount(tournament, await participantsRepo.listByTournament(client, tournament.id))) {
     throw new HttpError(409, "Choose a faction for every TBD player before disabling TBD");
   }
-  if (patch.factionCount && patch.factionCount < (tournament.factionCount || 1)) {
+  const enablingClassified = patch.classifiedOnly && !tournament.classifiedOnly;
+  const loweringLimit = patch.factionCount && patch.factionCount < (tournament.factionCount || 1);
+  if (enablingClassified || loweringLimit) {
     const entries = tournament.participantMode === "team"
       ? (await require("../db/repositories/team-rosters").listByTournament(client, tournament.id, { includeWithdrawn: false }))
         .flatMap(roster => roster.members.filter(member => !member.endedAt))
       : (await participantsRepo.listByTournament(client, tournament.id)).filter(isListedParticipant);
-    if (entries.some(entry => registeredFactions(entry).length > patch.factionCount)) {
+    if (enablingClassified && entries.some(entry => registeredFactions(entry).some(team => !isClassifiedKillTeam(team)))) {
+      throw new HttpError(409, "Replace all Non-Classified and Studio teams in existing registrations first");
+    }
+    if (loweringLimit && entries.some(entry => registeredFactions(entry).length > patch.factionCount)) {
       throw new HttpError(409, "Faction count cannot be lower than the number already registered by a player");
     }
   }
@@ -1187,6 +1192,7 @@ async function restoreParticipant({ client, user, params, body = {} }) {
   if (player.isProxy || player.status !== PARTICIPANT_STATUSES.REMOVED || !player.removedAt || body.expectedRemovedAt !== player.removedAt) {
     throw new HttpError(409, "Removal changed. Refresh the participant list before restoring this player");
   }
+  for (const faction of registeredFactions(player)) assertClassifiedTeam(tournament, faction);
   if (player.proxySeatId) {
     const seat = participants.find(p => p.id === player.proxySeatId && p.isProxy);
     if (!seat) throw new HttpError(409, "Removal changed. Refresh the participant list before restoring this player");
@@ -2910,7 +2916,7 @@ async function confirmResult({ client, user, params, expectedMatchRevision, omit
   }
   const confirmedResult = input === match.pendingResult.result ? input :
     calculateTournamentResult(input, tournament, [participantA, participantB]);
-  if (tournament.swapLimit > 0) validateResultFactions(tournament, confirmedResult, [participantA, participantB]);
+  if (tournament.swapLimit > 0 || tournament.classifiedOnly) validateResultFactions(tournament, confirmedResult, [participantA, participantB]);
   const completed = await completeMatch(
     client,
     tournament,

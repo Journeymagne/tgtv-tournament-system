@@ -45,7 +45,7 @@
 
   // Only the prototype supplies an in-memory transport. Live clients receive
   // readiness flags from the server and receive both choices together on reveal.
-  function mount(host, { players, critOp, locale = "ru", read, write, onPhase, playerName = player => escape(player.name) }) {
+  function mount(host, { players, tournament, critOp, locale = "ru", read, write, onPhase, playerName = player => escape(player.name) }) {
     const L = (ru, en) => locale === "ru" ? ru : en;
     const archetypes = window.AO2026_ARCHETYPES;
     const draft = { faction: "", tacOp: "", primary: "", aspectArchetype: "", pass: false, passOpponent: false };
@@ -69,12 +69,14 @@
         const statuses = players.map(p => `<span class="ao-status ${ready(p.id) ? "ao-done" : ""}">${playerName(p)} · ${ready(p.id) ? L("Готово", "Ready") : L("Выбирает", "Choosing")}</span>`).join("");
         content += `<div class="ao-statuses">${statuses}</div>`;
         if (me && !mineDone) {
-          const factions = me.factions?.filter(Boolean).length ? me.factions : me.faction ? [me.faction] : Object.keys(archetypes);
+          const choices = me.factions?.filter(Boolean).length ? me.factions : me.faction ? [me.faction] : Object.keys(archetypes);
+          const factions = tournament?.classifiedOnly ? choices.filter(window.KTEntityLinks.isClassified) : choices;
           const labels = window.KTCustomKillTeams?.pickerLabels(factions);
           if (!draft.faction && factions.length === 1) draft.faction = factions[0];
           const custom = window.KTCustomKillTeams?.parse(draft.faction);
           let allowed = (custom ? state.customArchetypes?.[custom.id] : archetypes[draft.faction]) || [];
           content += `<fieldset class="ao-picker"><legend>${playerName(me)}</legend>`;
+          if (tournament?.classifiedOnly) content += window.KTEntityLinks.classifiedBadge(locale);
           content += `<label>${L("Киллтим", "Kill team")} <team-picker><select data-ao-faction aria-label="${L("Киллтим", "Kill team")}" required><option value="">${L("Найти киллтим", "Search kill teams")}</option>${factions.map(f => `<option value="${esc(f)}" ${f === draft.faction ? "selected" : ""}>${esc(labels?.get(f) ?? f)}</option>`).join("")}</select></team-picker></label>`;
           if (draft.faction === "Blades of Khaine") {
             const aspects = { Security:"Dire Avenger", Recon:"Howling Banshee", Infiltration:"Striking Scorpion" };
@@ -148,7 +150,7 @@
     };
     host.onclick = event => {
       const target = event.target.closest("button");
-      if (!state || !target || target.disabled || target.hasAttribute("data-ao-type")) return;
+      if (!state || !target || target.disabled || target.matches("[data-ao-type], [data-classified-help]")) return;
       if (target.hasAttribute("data-reveal")) return update({ action: "reveal" });
       if (target.hasAttribute("data-confirm")) {
         const action = ready(state.mine) ? "pass-opponent" : draft.pass ? "pass" : "confirm";
@@ -239,7 +241,7 @@
       form.querySelector("input:not([type=hidden]), select")?.focus();
     };
     form.hidden = true;
-    mount(section, { players, critOp: crit?.value || mission.critOp, locale, read, write, playerName, onPhase: updateForm });
+    mount(section, { players, tournament: game.tournament, critOp: crit?.value || mission.critOp, locale, read, write, playerName, onPhase: updateForm });
   }
   window.AO2026Match = { mount, cardHelp, killOpButton, attachForm };
 })();

@@ -242,6 +242,23 @@
     }
   }
   customElements.define("team-picker", TeamPicker);
+  document.addEventListener("click", event => {
+    const button = event.target.closest("[data-classified-help]");
+    if (!button) return;
+    const ru = button.dataset.classifiedHelp === "ru";
+    const dialog = document.createElement("dialog");
+    dialog.className = "classified-dialog";
+    dialog.setAttribute("aria-labelledby", "classified-title");
+    dialog.innerHTML = `<header><strong id="classified-title">${ru ? "Только Classified" : "Classified only"}</strong>
+      <button type="button" aria-label="${ru ? "Закрыть" : "Close"}" autofocus>×</button></header>
+      <p>${ru ? "Можно взять только команды из списка Classified текущего сезона. Команды Studio не допускаются."
+        : "Choose a kill team from the current season’s Classified list. Studio teams are excluded."}</p>
+      ${window.KTEntityLinks.classifiedTeamList()}`;
+    dialog.querySelector("button").onclick = () => dialog.close();
+    dialog.addEventListener("close", () => dialog.remove(), { once: true });
+    document.body.append(dialog);
+    dialog.showModal();
+  });
   document.addEventListener("reset", event => queueMicrotask(() => {
     event.target.querySelectorAll("team-picker").forEach(picker => picker.sync());
   }));

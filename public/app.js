@@ -334,24 +334,6 @@ const opLabels = {
 
 const { killTeamOptions, killTeamAliases, statKey, canonicalKillTeamName, validKillTeamName, statisticsHash } = window.KTEntityLinks;
 
-const nonClassifiedKillTeams = new Set([
-  "Novitiates",
-  "Elucidian Starstriders",
-  "Hunter Clade",
-  "Death Korps",
-  "Phobos Strike Team",
-  "Gellerpox Infected",
-  "Legionaries",
-  "Blooded",
-  "Warpcoven",
-  "Corsair Voidscarred",
-  "Wyrmblade",
-  "Void-Dancer Troupe",
-  "Kommandos",
-  "Pathfinders",
-  "Strike Force Variel"
-]);
-
 let tournamentRefreshEpoch = 0;
 let tournamentWritesPending = 0;
 
@@ -2675,7 +2657,11 @@ function tournamentFactionsMarkup(participant = {}) {
     || escapeHtml(t("tournaments.participant.factionMissing"));
 }
 
-function factionPicker(label, name, choices, selected, placeholder, { optional = false, disabled = false, customAllowed = false, allowTbd = false } = {}) {
+function factionPicker(label, name, choices, selected, placeholder, { optional = false, disabled = false, customAllowed = false, allowTbd = false, classifiedOnly = false } = {}) {
+  if (classifiedOnly) {
+    choices = choices.filter(KTEntityLinks.isClassified);
+    customAllowed = false;
+  }
   const current = choices.includes(selected) ? selected : validKillTeamName(selected);
   const labels = KTCustomKillTeams.pickerLabels(choices);
   const aliases = new Map();
@@ -2683,7 +2669,7 @@ function factionPicker(label, name, choices, selected, placeholder, { optional =
     if (!aliases.has(team)) aliases.set(team, []);
     aliases.get(team).push(alias);
   }
-  return `<div class="field"><label>${escapeHtml(label)}</label><team-picker${customAllowed ? " data-approved-studio-teams" : ""}>
+  return `<div class="field"><div><label>${escapeHtml(label)}</label>${classifiedOnly ? " " + KTEntityLinks.classifiedBadge(i18n.getLocale()) : ""}</div><team-picker${customAllowed ? " data-approved-studio-teams" : ""}>
     <select name="${escapeHtml(name)}" aria-label="${escapeHtml(label)}" ${optional ? "" : "required"} ${disabled ? "disabled" : ""}>
       <option value="">${escapeHtml(placeholder)}</option>
       ${allowTbd ? `<option value="TBD" data-pinned data-aliases="tbd" ${selected === "TBD" ? "selected" : ""}>${escapeHtml(t("tournaments.registration.tbd"))}</option>` : ""}
@@ -2702,7 +2688,8 @@ function tournamentFactionFields(tournament = {}, name, participant = {}, { opti
     const selected = deferred && participant.factionDeadline && !factions.length ? "TBD" : factions[index];
     const choices = tournament.customAllowed && KTCustomKillTeams.parse(selected) ? [...killTeamOptions, selected] : killTeamOptions;
     return factionPicker(label, fieldName, choices, selected,
-      t(isOptional ? "tournaments.factions.optional" : "tournaments.registration.factionPlaceholder"), { optional: isOptional, disabled, customAllowed: tournament.customAllowed, allowTbd: deferred });
+      t(isOptional ? "tournaments.factions.optional" : "tournaments.registration.factionPlaceholder"),
+      { optional: isOptional, disabled, customAllowed: tournament.customAllowed, classifiedOnly: tournament.classifiedOnly, allowTbd: deferred });
   }).join("") + (count > 1 ? `<p class="field-help">${t("tournaments.factions.hint", { count })}</p>` : "");
 }
 
@@ -2998,6 +2985,11 @@ function formatLabel(format) {
   return t(format === "swiss" ? "tournaments.format.swiss" : "tournaments.format.singleElimination");
 }
 
+function tournamentFactionPolicy(tournament) {
+  if (tournament.classifiedOnly) return " " + KTEntityLinks.classifiedBadge(i18n.getLocale());
+  return tournament.customAllowed ? " · " + escapeHtml(t("tournaments.factions.customAllowedBadge")) : "";
+}
+
 function tournamentFormatLabel(tournament) {
   if (tournament?.historyKey) return tournament.rulesSummary || adminLabel("Архив", "Archive");
   const format = tournament?.participantMode === "team"
@@ -3197,7 +3189,7 @@ function tournamentCompactHeaderMarkup(data, options = {}) {
       <div class="tournament-preview-hero ${hasLogo ? "has-logo" : ""}">
         ${hasLogo ? `<div class="tournament-preview-logo">${tournamentLogoMarkup(tournament)}</div>` : ""}
         <div class="tournament-preview-heading">
-          <p class="profile-label">${escapeHtml(t("tournaments.factions.tag", { count: tournament.factionCount || 1 }))}${tournament.customAllowed ? " · " + t("tournaments.factions.customAllowedBadge") : ""}</p>
+          <p class="profile-label">${escapeHtml(t("tournaments.factions.tag", { count: tournament.factionCount || 1 }))}<span data-faction-policy>${tournamentFactionPolicy(tournament)}</span></p>
           <h2>${escapeHtml(tournament.name || t("tournaments.fallbackName"))}</h2>
           ${tournament.provider ? eventProviderLink(tournament.provider) : ""}
           ${options.workflow || `<p class="tournament-compact-status">
@@ -4069,6 +4061,7 @@ function publicTournamentCard(tournament) {
           <div class="row-title">${escapeHtml(tournament.name || t("tournaments.list.untitled"))}</div>
           ${tournament.provider ? eventProviderLink(tournament.provider) : ""}
           <div class="row-meta">${escapeHtml(tournamentFormatLabel(tournament))} / ${escapeHtml(tournamentStatusLabel(tournament.status))}</div>
+          ${tournament.classifiedOnly ? KTEntityLinks.classifiedBadge(i18n.getLocale()) : ""}
           </div>
         </div>
         <dl class="tournament-card-facts">
@@ -7793,7 +7786,7 @@ function renderTeamDetail(detail) {
 }
 
 function killTeamClassification(team) {
-  return nonClassifiedKillTeams.has(canonicalKillTeamName(team)) ? "Non-Classified" : "Classified";
+  return KTEntityLinks.isClassified(canonicalKillTeamName(team)) ? "Classified" : "Non-Classified";
 }
 
 function killTeamWinrateSummary(games, custom = false) {
@@ -8731,7 +8724,7 @@ function renderResultForm(gameId, options = {}) {
       ${technicalWin ? technicalWinPanel(game.players) : ""}
       <form class="result-form" data-result-form>
         <div class="score-grid">
-          ${game.players.map((player) => scoreCard(player, existingResult?.scores?.[player.id], pack, manualTournamentResult)).join("")}
+          ${game.players.map((player) => scoreCard(player, existingResult?.scores?.[player.id], pack, manualTournamentResult, game.tournament)).join("")}
         </div>
         <section class="killzone-panel">
           <h3>${t("games.result.missionTitle")}${missionLocked ? "" : " · " + t("games.result.optional")}</h3>
@@ -9041,7 +9034,7 @@ function renderTournamentResultForm(data, match, options = {}) {
       <form class="result-form" data-tournament-result-form>
         ${admin ? "" : `<p class="muted">${gameResultFormHint({ ...game, sourceType: "tournament_match" })}</p>`}
         <div class="score-grid">
-          ${game.players.map((player) => scoreCard(player, tournamentScoreForPlayer(existingResult, player), pack, admin)).join("")}
+          ${game.players.map((player) => scoreCard(player, tournamentScoreForPlayer(existingResult, player), pack, admin, tournament)).join("")}
         </div>
         <section class="killzone-panel">
           <h3>${t("games.result.missionTitle")} · ${t("games.result.optional")}</h3>
@@ -9364,14 +9357,14 @@ function tieValueLine(game, values = {}) {
   return game.players.map((player) => `${playerProfileLink(player)}: ${escapeHtml(values[player.id] ?? 0)}`).join(" / ");
 }
 
-function scoreCard(player, score = {}, pack, manualTournamentResult = false) {
+function scoreCard(player, score = {}, pack, manualTournamentResult = false, tournament) {
   return `
     <div class="score-card" data-score-card="${player.id}">
       <h4>${formPlayerLink(player)}</h4>
       <div class="score-meta-grid">
         ${factionPicker(t("games.filter.teamLabel"), `faction-${player.id}`, player.factions?.length ? player.factions : killTeamOptions,
           player.factions?.length ? (player.factions.includes(score.faction) ? score.faction : player.factions[0]) : score.faction || player.faction,
-          t("tournaments.score.searchKillTeam"))}
+          t("tournaments.score.searchKillTeam"), { classifiedOnly: tournament?.classifiedOnly })}
         ${comboField(t("op.tac") + " · " + t(manualTournamentResult && pack.id === "approved-ops-2026" ? "games.result.optional" : "games.result.required"), `tac-op-${player.id}`, "tacOp", score.tacOp, t("tournaments.score.searchTacOp"), { items: pack.tacOpOptions, valueMode: "label", optional: manualTournamentResult && pack.id === "approved-ops-2026" })}
       </div>
       <div class="score-fields">

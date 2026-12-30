@@ -1528,7 +1528,7 @@ async function attachTeamGameDetails(client, games) {
             t.slug AS tournament_slug, t.name AS tournament_name, t.status AS tournament_status,
             COALESCE((SELECT (entry->>'tableNumber')::int FROM jsonb_array_elements(tr.metadata->'tables') entry
                       WHERE entry->>'id' = l.table_id::text LIMIT 1), tt.table_number) AS table_number,
-            t.venue_mode, t.season_id, t.faction_count, t.custom_allowed, t.swap_limit, t.pairing_type, t.approved_ops_id, t.tac_op_choice, t.require_result_confirmation,
+            t.venue_mode, t.season_id, t.faction_count, t.custom_allowed, t.classified_only, t.swap_limit, t.pairing_type, t.approved_ops_id, t.tac_op_choice, t.require_result_confirmation,
             t.require_match_tiebreakers, t.provider_id, ${tournamentsRepo.providerSummarySql('t.provider_id')}
      FROM tournament_team_match_games l
      JOIN tournament_team_matches tm ON tm.id = l.team_match_id
@@ -1550,7 +1550,7 @@ async function attachTeamGameDetails(client, games) {
   return games.map((game) => {
     const link = linkByGameId.get(game.id);
     if (!link) return game;
-    const factionSettings = { factionCount: link.faction_count || 1, customAllowed: link.custom_allowed === true, swapLimit: link.swap_limit };
+    const factionSettings = { factionCount: link.faction_count || 1, customAllowed: link.custom_allowed === true, classifiedOnly: link.classified_only === true, swapLimit: link.swap_limit };
     return {
       ...game,
       resultPlayerIds: (participantsByGameId.get(game.id) || []).map((participant) => participant.resultKey),
@@ -1788,7 +1788,7 @@ async function handleGameRequest(context, action) {
     const input = await require("./pre-match").resultBody(client, game, game.pendingResult.result, tournament, participants);
     const pendingResult = calculateTournamentResult(input, tournament, participants);
     if (pendingResult.winnerId !== game.pendingResult.result.winnerId) throw new HttpError(409, "Tiebreaker rules changed. Resubmit the result");
-    if (tournament.swapLimit > 0) validateResultFactions(tournament, pendingResult, participants);
+    if (tournament.swapLimit > 0 || tournament.classifiedOnly) validateResultFactions(tournament, pendingResult, participants);
     await recalculateRatingsAfter(client, [await applyFinalGameResult(client, tournament, game, pendingResult, user.id)]);
     await recomputeTeamMatch(client, match.id);
   } else if (action === "reject") {

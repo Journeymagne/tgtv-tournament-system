@@ -48,7 +48,7 @@ async function context(client, gameId, userId) {
     (EXISTS(SELECT 1 FROM game_participants own WHERE own.game_id=g.id AND own.user_id=$2 AND NOT own.is_proxy)
       OR ra.captain_user_id=$2 OR rb.captain_user_id=$2) AS eligible,
     jsonb_build_object('source',jsonb_build_array(g.source_type,g.source_id,g.source_slot,g.player_ids,g.venue_mode),
-      'tournament',jsonb_build_array(t.id,t.status,t.format,t.venue_mode,t.participant_mode,t.faction_count,t.rating_policy,t.challenge_credit_policy)
+      'tournament',jsonb_build_array(t.id,t.status,t.format,t.venue_mode,t.participant_mode,t.faction_count,t.classified_only,t.rating_policy,t.challenge_credit_policy)
         || CASE WHEN t.require_result_confirmation THEN '[true]'::jsonb ELSE '[]'::jsonb END
         || CASE WHEN t.require_match_tiebreakers THEN '["matchTie"]'::jsonb ELSE '[]'::jsonb END,
       'match',jsonb_build_array(m.id,m.participant_a_id,m.participant_b_id,m.participant_snapshots,m.mission,m.table_id,m.status,r.status),
@@ -86,6 +86,7 @@ function compact(game) {
     tournament: game.tournament ? { id: game.tournament.id, name: game.tournament.name, slug: game.tournament.slug,
       status: game.tournament.status, format: game.tournament.format, venueMode: game.tournament.venueMode,
       requireMatchTiebreakers: game.tournament.requireMatchTiebreakers === true,
+      classifiedOnly: game.tournament.classifiedOnly === true,
       customAllowed: game.tournament.customAllowed === true } : null,
     tournamentMatch: match ? { id: match.id, roundNumber: match.roundNumber, mission: missionValues(match.mission),
       tableId: match.tableId, table: match.table ? { id: match.table.id, number: match.table.number, name: match.table.name } : null } : null,

@@ -48,7 +48,7 @@ async function load(ctx, operation) {
   const selection = live ? await swaps.selection(client, tournament, user.id, entry, currentFactions) : null;
   const factions = selection?.factions ?? currentFactions;
   const version = createHash("sha256").update(JSON.stringify([entry.id, entry.member_id, fields,
-    tournament.factionCount, tournament.customAllowed, factions, answers, entry.can_answer,
+    tournament.factionCount, tournament.customAllowed, tournament.classifiedOnly, factions, answers, entry.can_answer,
     ...(beforeStart && tournament.factionDeadline ? [tournament.factionDeadline] : []),
     ...(selection ? [selection.swap, selection.history[0]?.id] : [])])).digest("hex");
   const form = { fields, answers, factions, canEditAnswers: !live && Boolean(entry.can_answer), version };

@@ -58,6 +58,39 @@
     "Raveners"
   ];
 
+  const nonClassifiedKillTeams = new Set([
+    "Novitiates",
+    "Elucidian Starstriders",
+    "Hunter Clade",
+    "Death Korps",
+    "Phobos Strike Team",
+    "Gellerpox Infected",
+    "Legionaries",
+    "Blooded",
+    "Warpcoven",
+    "Corsair Voidscarred",
+    "Wyrmblade",
+    "Void-Dancer Troupe",
+    "Kommandos",
+    "Pathfinders",
+    "Strike Force Variel"
+  ]);
+
+  const classifiedTeams = killTeamOptions.filter(team => !nonClassifiedKillTeams.has(team));
+  const isClassified = team => classifiedTeams.includes(team);
+
+  function classifiedBadge(locale) {
+    const ru = locale === "ru";
+    const label = ru ? "Только Classified" : "Classified only";
+    const help = ru ? "Какие команды можно взять?" : "Which kill teams can I use?";
+    return `<button type="button" class="classified-badge" data-classified-help="${ru ? "ru" : "en"}"
+      aria-label="${label}. ${help}" aria-haspopup="dialog" title="${help}" data-ui-skip><b aria-hidden="true">!</b>${label}</button>`;
+  }
+
+  function classifiedTeamList() {
+    return `<ul class="classified-teams">${[...classifiedTeams].sort().map(team => `<li>${escapeHtml(team)}</li>`).join("")}</ul>`;
+  }
+
   const killTeamAliases = new Map([
     ["angel of death", "Angels of Death"],
     ["angels of death", "Angels of Death"],
@@ -179,6 +212,7 @@
     return link(teamPath(name, venue), label ?? custom?.name ?? name, action);
   }
 
-  return { killTeamOptions, killTeamAliases, statKey, canonicalKillTeamName, validKillTeamName,
+  return { killTeamOptions, classifiedTeams, isClassified, classifiedBadge, classifiedTeamList,
+    killTeamAliases, statKey, canonicalKillTeamName, validKillTeamName,
     statisticsHash, playerId, playerPath, teamPath, player, team };
 });

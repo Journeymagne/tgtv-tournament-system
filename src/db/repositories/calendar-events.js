@@ -11,7 +11,7 @@ const COLUMNS = `e.id,e.name,e.provider_id,p.archived_at AS provider_archived_at
     SELECT jsonb_build_object('id', u.id, 'name', u.name) FROM accounts.users u WHERE u.id=e.created_by
   ) END AS organizer,
   to_char(e.updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_at,
-  t.slug AS tournament_slug,t.status AS tournament_status,t.venue_mode,
+  t.slug AS tournament_slug,t.status AS tournament_status,t.venue_mode,t.classified_only,
   (t.logo_data IS NOT NULL AND t.logo_data<>'') AS has_poster`;
 const FROM = `tournaments.calendar_events e
   LEFT JOIN tournaments.tournaments t ON t.id=e.tournament_id
@@ -35,7 +35,7 @@ function view(row, user = null) {
     isParticipant: Boolean(row.is_participant && visibleTournament),
     posterUrl:row.has_poster && row.tournament_id && visibleTournament ? `/api/tournament-logos/${row.tournament_id}` : null,
     tournament: row.tournament_id && visibleTournament
-      ? { id: row.tournament_id, slug: row.tournament_slug, status: row.tournament_status } : null };
+      ? { id: row.tournament_id, slug: row.tournament_slug, status: row.tournament_status, ...(row.classified_only && { classifiedOnly: true }) } : null };
 }
 async function list(client, range, user = null) {
   const { rows } = await client.query(`SELECT ${COLUMNS},

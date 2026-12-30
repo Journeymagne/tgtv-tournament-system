@@ -56,6 +56,7 @@ const FIELD_COLUMNS = {
   factionsRevealed: "factions_revealed",
   factionDeadline: "faction_deadline",
   customAllowed: "custom_allowed",
+  classifiedOnly: "classified_only",
   tacOpChoice: "tac_op_choice",
   requireResultConfirmation: "require_result_confirmation",
   checkInEnabled: "check_in_enabled",
@@ -112,8 +113,8 @@ async function insert(client, tournament) {
         rules_summary, rules_link, status, format, swiss_round_count,
         single_elimination_size, tiebreaker_order, rating_policy,
         challenge_credit_policy, season_id, venue_mode, participant_mode, team_size, pairing_type, logo_data, registration_limit, captain_pairing_enabled, team_tiebreaker_order, faction_count, venue_address, pairing_mode, provider_id, approved_ops_id, tac_op_choice, registration_fields, custom_allowed, require_result_confirmation,
-        swap_limit, swap_required_losses, require_match_tiebreakers, faction_reveal_mode, factions_revealed, faction_deadline, check_in_enabled)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'draft', $9, $10, $11, $12::text[], $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23::text[], $24, $25, $26, $27, $28, $29, $30::jsonb, $31, $32, $33, $34, $35, $36, $37, $38, $39)
+        swap_limit, swap_required_losses, require_match_tiebreakers, faction_reveal_mode, factions_revealed, faction_deadline, check_in_enabled, classified_only)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'draft', $9, $10, $11, $12::text[], $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23::text[], $24, $25, $26, $27, $28, $29, $30::jsonb, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40)
      RETURNING ${COLUMNS}, registration_fields, ${providerSummarySql('tournaments.provider_id')}`,
     [
       tournament.ownerUserId || null,
@@ -154,7 +155,8 @@ async function insert(client, tournament) {
       tournament.factionRevealMode || "first_round",
       tournament.factionsRevealed === true,
       tournament.factionDeadline || null,
-      tournament.checkInEnabled ?? null
+      tournament.checkInEnabled ?? null,
+      tournament.classifiedOnly === true
     ]
   );
   return mapTournament(rows[0]);

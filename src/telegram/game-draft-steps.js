@@ -2,6 +2,7 @@
 const { ValidationError } = require('../http/io');
 const { calculateApprovedOps, calculateSubmittedResult, calculateTieBreakers } = require('../domain/scoring');
 const { scoringFactions } = require('../domain/tournaments/factions');
+const { classifiedTeams } = require('../../public/entity-links');
 const { KILL_TEAMS } = require('../domain/kill-teams');
 const { opsForGame, killzoneOptions } = require('../../public/game-data');
 const { validLayout, layoutChoices } = require('../../public/map-catalog');
@@ -68,7 +69,7 @@ function choicesFor(game, state, field) {
   let values;
   if (['crit', 'kill', 'tac'].includes(field.field)) values = [0, 1, 2, 3, 4, 5, 6];
   else if (field.field === 'primary') values = ['crit', 'kill', 'tac'];
-  else if (field.field === 'faction') values = factions(player).length ? factions(player) : ['', ...KILL_TEAMS];
+  else if (field.field === 'faction') values = factions(player).length ? factions(player) : ['', ...(game.tournament?.classifiedOnly ? classifiedTeams : KILL_TEAMS)];
   else if (field.field === 'tacOp') values = ['', ...opsForGame(game).tacOpOptions];
   else if (field.field === 'killzone') values = ['', ...killzoneOptions];
   else if (field.field === 'critOp') values = ['', ...opsForGame(game).critOpOptions];

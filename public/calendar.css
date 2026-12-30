@@ -35,7 +35,8 @@
 .calendar-event-meta { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 12px; }
 .calendar-organizer { min-width:0; color:var(--muted); font-size:12px; overflow-wrap:anywhere; }
 .calendar-organizer a { color:var(--accent-text); font-weight:700; text-decoration:underline; text-underline-offset:2px; }
-.calendar-event-row .calendar-organizer a { position:relative; z-index:2; }
+.calendar-event-row .calendar-organizer a,
+.calendar-event-row .classified-badge { position:relative; z-index:2; }
 .calendar-event-row.active{border-color:var(--accent)}.calendar-event-row:hover{border-color:var(--accent)}
 .calendar-event-title{min-height:0;padding:0;border:0;background:transparent;color:inherit;font-weight:700;text-align:start;font-size:17px;overflow-wrap:anywhere;line-height:1.35}.calendar-event-line{display:flex;flex-wrap:wrap;overflow-wrap:anywhere;gap:8px;align-items:center;justify-content:space-between;font-size:11px}
 .calendar-event-location{font-size:12px;color:var(--muted);overflow-wrap:anywhere}.calendar-event-footer{border-top:1px solid var(--line);padding-top:10px;color:var(--muted)}

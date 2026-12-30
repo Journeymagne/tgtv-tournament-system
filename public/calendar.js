@@ -92,7 +92,7 @@
   const type = e => ctx.t('tournaments.participantMode.'+eventMode(e));
   const eventClass = event => `calendar-format-${eventMode(event)}${event.isParticipant?' calendar-my-event':''}`;
   const participationBadge = event => event.isParticipant ? `<span class="calendar-participation"><span aria-hidden="true">✓</span> ${tr('participating')}</span>` : '';
-  const eventBadges = event => `<span class="calendar-event-badges"><span class="status calendar-format-label">${type(event)}</span>${participationBadge(event)}</span>`;
+  const eventBadges = event => `<span class="calendar-event-badges"><span class="status calendar-format-label">${type(event)}</span>${participationBadge(event)}${event.tournament?.classifiedOnly ? window.KTEntityLinks.classifiedBadge(ctx.locale()) : ""}</span>`;
   function formatDetails(event) {
     return `<div><dt>${tr('rounds')}</dt><dd>${event.swissRoundCount??3}</dd></div>${eventMode(event)==='team'?`<div><dt>${tr('teamSize')}</dt><dd>${eventSize(event)}</dd></div>`:''}`;
   }

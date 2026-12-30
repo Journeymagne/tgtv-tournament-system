@@ -30,6 +30,7 @@ function choiceName(choice,field,game,locale) {
 function contextLines(game,locale) {
   const lines=[BRAND,'',`<b>${names(game)}</b>`,`#${game.id} · ${status(game.status,locale)}`];
   if(game.tournament) lines.push(esc(game.tournament.name));
+  if(game.tournament?.classifiedOnly) lines.push(t(locale,'❗ Только команды Classified текущего сезона','❗ Only Classified kill teams from the current season'));
   const match=game.tournamentMatch || game.teamMatch;
   if(match?.roundNumber) lines.push(t(locale,'Раунд ','Round ')+match.roundNumber);
   const table=game.tournamentMatch?.table;
