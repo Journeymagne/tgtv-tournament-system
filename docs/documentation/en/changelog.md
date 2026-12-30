@@ -2,6 +2,11 @@
 
 KT Companion release history, newest first.
 
+## 1.10.74 - 31 December 2026
+
+- Organizers can enable “Classified only” on the Format tab in tournament settings. Players can then choose only the current season’s Classified kill teams when registering, swapping teams or reporting results. Replace any Non-Classified or Studio teams in existing registrations before enabling this option.
+- Select the “!” next to “Classified only” to see the list of eligible kill teams on the website and in the Telegram Mini App.
+
 ## 1.10.73 - 30 December 2026
 
 - On the website and in the Telegram Mini App, tap a player’s name to open their profile or a kill team’s name to see its stats. These links also work in tournament management. In forms, the arrow next to a selected player or kill team opens a separate page so you can keep your edits.
