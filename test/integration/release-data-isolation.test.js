@@ -46,6 +46,7 @@ test("upgrade from 2.3.2 imports the achievement catalog without demo data or aw
     Object.assign(tournament, { registration_fields: [], registration_limit: null, captain_pairing_enabled: true, team_tiebreaker_order: null, faction_count: 1, venue_address: "", pairing_mode: "backet_random", provider_id: null,
       approved_ops_id: "approved-ops-2025", tac_op_choice: true, custom_allowed: false, classified_only: false, require_result_confirmation: false,
       require_match_tiebreakers: false, faction_reveal_mode: "first_round", factions_revealed: false, faction_deadline: null,
+      registration_deadline: null, lock_factions: false, proxy_match: false, fifth_turn: false,
       swap_limit: 0, swap_required_losses: 1, history_key: null, team_rating_policy: null, check_in_enabled: null });
     // Migration 185 takes the comparison snapshot before the new season starts.
     assert.deepEqual((await pool.query("SELECT user_id,tts,irl,combined FROM history_before")).rows,
