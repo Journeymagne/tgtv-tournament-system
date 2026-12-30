@@ -136,9 +136,9 @@ test("Classified registration offers the listed teams in every slot and keeps TB
   const html = render({ classifiedOnly: true, factionCount: 3 }, "faction", {}, { allowTbd: true });
   assert.equal(html.match(/data-classified-help="ru"/g)?.length, 3);
   assert.equal(html.match(/value="TBD"/g)?.length, 1);
-  assert.doesNotMatch(html, /data-approved-studio-teams|Kommandos|Strike Force Variel|Legionaries/);
+  assert.doesNotMatch(html, /data-approved-studio-teams|Kommandos|Strike Force Variel|Legionaries|Kasrkin|Navy Breachers/);
   for (const team of links.classifiedTeams) assert.equal(html.split(`value="${team}"`).length, 4);
-  assert.match(render({}, "faction"), /value="Kommandos"/);
+  assert.match(render({}, "faction"), /value="Kasrkin"/);
   assert.match(links.classifiedBadge("en"), /Classified only/);
 });
 

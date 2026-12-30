@@ -2,7 +2,7 @@
 const { ValidationError } = require('../http/io');
 const { calculateApprovedOps, calculateSubmittedResult, calculateTieBreakers } = require('../domain/scoring');
 const { scoringFactions } = require('../domain/tournaments/factions');
-const { classifiedTeams } = require('../../public/entity-links');
+const { classifiedTeams, isClassified } = require('../../public/entity-links');
 const { KILL_TEAMS } = require('../domain/kill-teams');
 const { opsForGame, killzoneOptions } = require('../../public/game-data');
 const { validLayout, layoutChoices } = require('../../public/map-catalog');
@@ -12,7 +12,10 @@ const scoreFields = ['crit', 'tac', 'kill', 'primary'];
 const scoreEditOrder = ['crit', 'kill', 'tac', 'primary'];
 const copy = value => structuredClone(value);
 const playerId = player => player.resultKey ?? player.id;
-const factions = player => player.factions?.length ? player.factions : player.faction ? [player.faction] : [];
+function factions(game, player) {
+  const registered = player.factions?.length ? player.factions : player.faction ? [player.faction] : [];
+  return game.tournament?.classifiedOnly ? registered.filter(isClassified) : registered;
+}
 const lockedMission = game => Boolean(game.teamTournamentGame?.missionLocked);
 const assignedMission = game => game.teamTournamentGame?.mission || game.tournamentMatch?.mission || null;
 
@@ -25,11 +28,11 @@ function openField(game, { playerId, field }) {
 }
 function baseFields(game, order = scoreFields) {
   return game.players.flatMap(player => [...order.map(field => descriptor(field, playerId(player))),
-    ...(factions(player).length > 1 ? [descriptor('faction', playerId(player))] : [])]).filter(field => openField(game, field));
+    ...(factions(game, player).length > 1 ? [descriptor('faction', playerId(player))] : [])]).filter(field => openField(game, field));
 }
 function extraFields(game) {
   return [...game.players.flatMap(player => [descriptor('tacOp', playerId(player), true),
-    ...(!factions(player).length ? [descriptor('faction', playerId(player), true)] : [])]),
+    ...(!factions(game, player).length ? [descriptor('faction', playerId(player), true)] : [])]),
   ...(!lockedMission(game) ? ['killzone', 'critOp', 'layout'].map(field => descriptor(field, null, true)) : [])].filter(field => openField(game, field));
 }
 const key = field => `${field.playerId ?? ''}:${field.field}`;
@@ -69,8 +72,10 @@ function choicesFor(game, state, field) {
   let values;
   if (['crit', 'kill', 'tac'].includes(field.field)) values = [0, 1, 2, 3, 4, 5, 6];
   else if (field.field === 'primary') values = ['crit', 'kill', 'tac'];
-  else if (field.field === 'faction') values = factions(player).length ? factions(player) : ['', ...(game.tournament?.classifiedOnly ? classifiedTeams : KILL_TEAMS)];
-  else if (field.field === 'tacOp') values = ['', ...opsForGame(game).tacOpOptions];
+  else if (field.field === 'faction') {
+    const registered = factions(game, player);
+    values = registered.length ? registered : ['', ...(game.tournament?.classifiedOnly ? classifiedTeams : KILL_TEAMS)];
+  } else if (field.field === 'tacOp') values = ['', ...opsForGame(game).tacOpOptions];
   else if (field.field === 'killzone') values = ['', ...killzoneOptions];
   else if (field.field === 'critOp') values = ['', ...opsForGame(game).critOpOptions];
   else if (field.field === 'layout') return [
@@ -98,7 +103,8 @@ function createState(game, mode = 'submit') {
     const id = playerId(player);
     const prior = pending?.scores?.[id] || {};
     answers.scores[id] = Object.fromEntries(['crit', 'kill', 'tac', 'primary', 'faction', 'tacOp'].filter(field => prior[field] !== undefined).map(field => [field, prior[field]]));
-    if (factions(player).length === 1) answers.scores[id].faction = factions(player)[0];
+    const registered = factions(game, player);
+    if (registered.length === 1) answers.scores[id].faction = registered[0];
     const choice = game.revealedChoices?.[id];
     if (choice && !choice.passed) {
       for (const field of ['primary', 'faction', 'tacOp']) answers.scores[id][field] = choice[field];

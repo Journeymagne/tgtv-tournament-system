@@ -336,23 +336,23 @@ test("Classified only checks existing registrations, new players, administrative
   const admin = { client, params, user: root };
   const update = classifiedOnly => tournamentsApi.updateAdmin({ ...admin, body: { classifiedOnly } });
   await assert.rejects(tournamentsApi.updateAdmin({ ...own, body: { classifiedOnly: true } }), { status: 403 });
-  await tournamentsApi.join({ ...own, body: { factions: ["Kasrkin", "Kommandos"] } });
+  await tournamentsApi.join({ ...own, body: { factions: ["Deathwatch", "Kasrkin"] } });
   await assert.rejects(update(true), { status: 409 });
   const registration = require("../../src/api/my-registration");
   const form = await registration.get(own);
-  assert.deepEqual(form.factions, ["Kasrkin", "Kommandos"]);
+  assert.deepEqual(form.factions, ["Deathwatch", "Kasrkin"]);
   const edit = (version, factions) => inTransaction(client, () => registration.update({ ...own,
     body: { version, factions, registrationAnswers: {} } }));
-  await edit(form.version, ["Kasrkin"]);
+  await edit(form.version, ["Deathwatch"]);
   const previous = await registration.get(own);
   assert.equal((await update(true)).tournament.classifiedOnly, true);
   const detail = await tournamentsApi.getPublic({ client, user: null, params: { slug: tournament.slug } });
   assert.equal(detail.tournament.classifiedOnly, true);
   await assert.rejects(edit(previous.version, ["Ratlings"]), { status: 409 });
-  await assert.rejects(edit((await registration.get(own)).version, ["Kasrkin", "Legionaries"]), { status: 400 });
+  await assert.rejects(edit((await registration.get(own)).version, ["Deathwatch", "Legionaries"]), { status: 400 });
   await assert.rejects(tournamentsApi.addParticipant({ ...admin, body: { displayName: "Guest", faction: "Death Korps" } }), { status: 400 });
   const newcomer = await createUser("Newcomer");
-  const join = () => tournamentsApi.join({ ...own, user: newcomer, body: { faction: "Warp Coven" } });
+  const join = () => tournamentsApi.join({ ...own, user: newcomer, body: { faction: "Kasrkin" } });
   await assert.rejects(join(), { status: 400 });
   assert.equal((await update(false)).tournament.classifiedOnly, false);
   await join();
@@ -370,26 +370,27 @@ test("Classified only also checks unrestricted game pickers, pre-match choices a
   assert.equal(game.tournament.classifiedOnly, true);
   const preMatch = require("../../src/api/pre-match");
   const change = (user, body) => inTransaction(client, () => preMatch.change({ client, user, params: gameParams, body }));
-  await assert.rejects(change(a, { action: "confirm", faction: "Legionaries", tacOp: "Ritual", primary: "kill" }), /Classified/);
+  await assert.rejects(change(a, { action: "confirm", faction: "Kasrkin", tacOp: "Ritual", primary: "kill" }), /Classified/);
   await change(a, { action: "pass" });
   await change(b, { action: "pass" });
   await change(a, { action: "reveal" });
   const body = { scores: scores(a.id, b.id) };
   const submit = () => tournamentsApi.submitResult({ client, user: a, params: { ...params, matchId: match.id }, body });
-  await assert.rejects(submit(), /Classified/);
   body.scores[b.id].faction = "Ratlings";
+  await assert.rejects(submit(), /Classified/);
+  body.scores[a.id].faction = "Deathwatch";
   await submit();
 });
 
 test("Classified only rejects a Non-Classified Swap without spending the player's allowance", async () => {
   const { started, params } = await reviewSoloCup(4, {
     classifiedOnly: true, swapLimit: 1, swapRequiredLosses: 0
-  }, ["Kasrkin"]);
+  }, ["Deathwatch"]);
   const registration = transactionalApi(require("../../src/api/my-registration"));
   const user = await usersRepo.findById(client, started.rounds[0].matches[0].participantA.userId);
   const { version } = await registration.get({ client, user, params });
   const swap = team => registration.swap({ client, user, params, body: { version, factions: [team] } });
-  await assert.rejects(swap("Kommandos"), /Classified/);
+  await assert.rejects(swap("Navy Breachers"), /Classified/);
   const saved = await swap("Ratlings");
   assert.equal(saved.swap.remaining, 0);
   assert.deepEqual(saved.factions, ["Ratlings"]);
@@ -401,7 +402,7 @@ test("Classified only checks every active roster member and prevents incompatibl
   const team = await createThreePlayerTeam("Classified club", players);
   const settings = { participantMode: "team", format: "swiss", swissRoundCount: 3 };
   const body = { teamId: team.id, captainUserId: players[0].id, members: players.map((p, i) => ({
-    userId: p.id, faction: i === 2 ? "Kommandos" : "Kasrkin"
+    userId: p.id, faction: i === 2 ? "Hierotek Circle" : "Deathwatch"
   })) };
   const register = tournament => inTransaction(client, () => teamTournamentsApi.registerRoster({
     client, user: players[0], params: { id: tournament.id }, body }));

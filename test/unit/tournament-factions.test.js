@@ -37,11 +37,22 @@ test("faction limit defaults to one and applies to every tournament format", () 
   }
 });
 
-test("Classified only uses the same teams as statistics, including both wildcards, across all slots", () => {
-  const { CLASSIFIED_TRACK, WILDCARDS, KILL_TEAMS } = require("../../src/domain/kill-teams");
-  const { classifiedTeams } = require("../../public/entity-links");
-  const allowed = new Set([...CLASSIFIED_TRACK, ...WILDCARDS]);
-  assert.deepEqual(new Set(classifiedTeams), allowed);
+test("Classified only follows the Approved Ops 2026 rotation in all slots, independently of challenge steps", () => {
+  const { KILL_TEAMS } = require("../../src/domain/kill-teams");
+  const { classifiedTeams, classifiedTeamList } = require("../../public/entity-links");
+  const rotatedOut = [
+    "Kasrkin", "Exaction Squad", "Farstalker Kinband", "Fellgor Ravagers",
+    "Hand of the Archon", "Hearthkyn Salvagers", "Hierotek Circle", "Navy Breachers"
+  ];
+  assert.equal(classifiedTeams.length, 28);
+  const help = classifiedTeamList();
+  for (const team of rotatedOut) {
+    assert.ok(!help.includes(team), team);
+    assert.throws(() => normalizeFactions({ faction: team }, { classifiedOnly: true }), /Classified/, team);
+  }
+  for (const team of ["Chaos Cult", "Inquisitorial Agents", "XV26 Stealth Battlesuits", "Nobz Mob"]) {
+    assert.ok(help.includes(team), team);
+  }
   assert.equal(normalizeNewTournament({}, 1, "cup").classifiedOnly, false);
   assert.throws(() => normalizeTournamentPatch({ classifiedOnly: "true" }), /enabled or disabled/);
   assert.throws(() => normalizeNewTournament({ classifiedOnly: true, customAllowed: true }, 1, "cup"), /custom/);
@@ -49,16 +60,17 @@ test("Classified only uses the same teams as statistics, including both wildcard
   const cup = normalizeNewTournament({ classifiedOnly: true, factionCount: 3 }, 1, "cup");
   for (const team of KILL_TEAMS) {
     assert.deepEqual(normalizeFactions({ faction: team }, {}), [team]);
-    if (allowed.has(team)) assert.deepEqual(normalizeFactions({ faction: team }, cup), [team]);
-    else assert.throws(() => normalizeFactions({ factions: ["Kasrkin", "Ratlings", team] }, cup), /Classified/);
+    if (classifiedTeams.includes(team)) assert.deepEqual(normalizeFactions({ faction: team }, cup), [team]);
+    else assert.throws(() => normalizeFactions({ factions: ["Deathwatch", "Ratlings", team] }, cup), /Classified/);
   }
   assert.deepEqual(normalizeFactions({ faction: "Angel of Death" }, cup), ["Angels of Death"]);
   assert.throws(() => normalizeFactions({ faction: "Warp Coven" }, cup), /Classified/);
-  const studio = "studio:aaaaaaaa-0000-0000-0000-000000000001:Kasrkin";
+  assert.throws(() => normalizeFactions({ faction: "Imperial Navy Breachers" }, cup), /Classified/);
+  const studio = "studio:aaaaaaaa-0000-0000-0000-000000000001:Deathwatch";
   assert.throws(() => normalizeFactions({ faction: studio }, cup, { existing: [studio] }), /Classified/);
   assert.deepEqual(normalizeFactions({ factions: [] }, cup, { allowEmpty: true }), []);
   const players = [{ userId: 1 }, { userId: 2 }];
-  const result = { scores: { 1: { faction: "Kasrkin" }, 2: { faction: "Legionaries" } } };
+  const result = { scores: { 1: { faction: "Kasrkin" }, 2: { faction: "Ratlings" } } };
   assert.throws(() => validateResultFactions(cup, result, players), /Classified/);
   validateResultFactions({}, result, players);
 });

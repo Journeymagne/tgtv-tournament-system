@@ -158,8 +158,20 @@ test('a player without a registered team can only pick Classified teams in restr
   const index = view(flow).editableFields.findIndex(field => field.field === 'faction');
   event(flow, { type: 'edit', index });
   const teams = view(flow).choices.map(choice => choice.value);
-  assert.ok(teams.includes('Kasrkin'));
+  assert.ok(teams.includes('Inquisitorial Agents'));
+  assert.ok(!teams.includes('Kasrkin'));
+  assert.ok(!teams.includes('Navy Breachers'));
   assert.ok(!teams.includes('Kommandos'));
+});
+
+test('the Classified picker skips rotated teams in an existing multi-team registration', () => {
+  const context = game({ sourceType: 'tournament_match', tournament: { classifiedOnly: true } });
+  context.players[0].factions = ['Kasrkin', 'Deathwatch', 'Ratlings'];
+  context.players[1].factions = ['Navy Breachers', 'Scout Squad'];
+  const flow = start(context);
+  for (const value of [6, 5, 4, 'crit']) choose(flow, value);
+  assert.deepEqual(view(flow).choices.map(choice => choice.value), ['Deathwatch', 'Ratlings']);
+  assert.equal(flow.state.answers.scores[22].faction, 'Scout Squad');
 });
 
 test('Extras uses canonical Tac Op and map dictionaries, preserves unset values and filters valid layouts', () => {

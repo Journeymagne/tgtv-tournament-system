@@ -58,26 +58,24 @@
     "Raveners"
   ];
 
-  const nonClassifiedKillTeams = new Set([
-    "Novitiates",
-    "Elucidian Starstriders",
-    "Hunter Clade",
-    "Death Korps",
-    "Phobos Strike Team",
-    "Gellerpox Infected",
-    "Legionaries",
-    "Blooded",
-    "Warpcoven",
-    "Corsair Voidscarred",
-    "Wyrmblade",
-    "Void-Dancer Troupe",
-    "Kommandos",
-    "Pathfinders",
-    "Strike Force Variel"
+  // Approved Ops 2026 Tournament Companion, pp. 3–4. Challenge tracks keep their original steps.
+  // https://assets.warhammer-community.com/eng_09-12_kill_team_approved_ops_2026_key_downloads_tournament_companion-vhztk7wb6x-msxmxtfjb5.pdf#page=3
+  const classifiedRotation = new Set([
+    // Bheta-Decima
+    "Chaos Cult", "Inquisitorial Agents", "Blades of Khaine", "Scout Squad",
+    "Nemesis Claw", "Mandrakes", "Brood Brothers", "Hernkyn Yaegirs",
+    // Volkus
+    "Tempestus Aquilons", "Vespid Stingwings", "Plague Marines", "Angels of Death",
+    "Ratlings", "Wrecka Krew", "Goremongers", "Sanctifiers", "Battleclade", "Raveners",
+    // Tomb World
+    "Deathwatch", "Canoptek Circle", "Wolf Scouts", "XV26 Stealth Battlesuits",
+    "Celestian Insidiants", "Murderwing", "Spectre Squad", "Dragon Masters",
+    // Armageddon
+    "Nobz Mob", "Legion Of The Damned"
   ]);
 
-  const classifiedTeams = killTeamOptions.filter(team => !nonClassifiedKillTeams.has(team));
-  const isClassified = team => classifiedTeams.includes(team);
+  const isClassified = team => classifiedRotation.has(team);
+  const classifiedTeams = killTeamOptions.filter(isClassified);
 
   function classifiedBadge(locale) {
     const ru = locale === "ru";
