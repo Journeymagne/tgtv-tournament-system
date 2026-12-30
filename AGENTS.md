@@ -53,26 +53,16 @@ preview workflow.
 
 ## Выпуск в production
 
-- Для штатного патч-релиза передай в `npm run release -- --notes` через stdin JSON с массивами строк `ru` и `en` из чистой ветки с согласованными коммитами. Команда готовит версию и журналы, запускает CI и деплой, проверяет сайт и обе копии. Для локальной подготовки есть `--prepare`.
-- После остановки продолжай из подготовленной ветки командой `npm run release`. Используй короткие итоги команды, при ошибке читай лог нужного шага. Подробные проверки ниже выполняй вручную, если их не выполнила команда.
+- Сохраняй все проверки. Перед выпуском сверь по короткой сводке ветку, рабочее дерево, `origin/main`, версию, тег, последнюю запись журнала и состав коммитов. Выпускай из чистой ветки. При параллельных правках используй отдельную чистую копию согласованного коммита.
+- Для патча один раз запусти `npm run release -- --notes`, передав в stdin JSON с массивами строк `ru` и `en`. Для локальной подготовки есть `--prepare`. После остановки устрани причину и продолжай из подготовленной ветки через `npm run release` без `--notes`.
+- Скрипт сам следит за GitHub Actions. Жди завершения того же процесса длинными интервалами без параллельного опроса и сообщений при неизменном статусе. В контекст выводи только SHA, ссылки, строки `OK` или `STOP` и код выхода. При сбое читай сначала фрагмент лога упавшего шага.
+- Код 0 и строки `OK` для итогового SHA подтверждают выполненные проверки. Не дублируй их вручную. Отдельно выполни всё, что скрипт не покрыл, включая проверки изменённых сценариев UI и API. При смене SHA проверь новый коммит. В итоге кратко укажи версию, результат, ссылки на CI и деплой и непроверенные пункты.
 
-- Перед созданием релизного тега сверь состав коммитов, версию в `package.json` и `package-lock.json`, запись в `CHANGELOG.md` и обе публичные записи ниже.
-- Тег `vMAJOR.MINOR.PATCH` запускает [деплой](.github/workflows/deploy.yml). Проверь CI для SHA тега, затем результат деплоя, проверок приложений и серверной резервной копии для того же SHA.
-- Все локальные резервные копии KT Companion и временные файлы загрузки храни только на диске `Y:` в `Y:\Backups\KTCompanion`. Если диск недоступен, отложи копирование до восстановления доступа.
-- После успешной серверной копии один раз запусти `Y:\Backups\KTCompanion\Sync-Backups.ps1 -BackupRoot Y:\Backups\KTCompanion` на рабочем Windows-ПК. Проверь успешный код выхода, полный SHA релиза в `last-sync.json` и наличие не более двух полных локальных снимков. При ошибке сохрани имеющиеся копии. Если ПК недоступен, отметь локальную копию как ожидающую. Периодические задания, опрос и запуск при входе для этой операции отключены по договорённости с пользователем.
+### Обязательные проверки
 
-### Public changelog after production deploys
-
-- For each production release, write matching public release notes in
-  `docs/documentation/ru/changelog.md` and `docs/documentation/en/changelog.md`.
-  Record the version, release date and changes users can see.
-- After each successful production deploy, check the public Changelog in both
-  languages and publish any missing entry. The site serves these pages from
-  the database, so updating `CHANGELOG.md` or the seed files alone is insufficient.
-  Use the documentation editor or a scoped data migration, preserving earlier
-  entries and editorial changes.
-- Treat the release as complete only after the deployed version is visible in
-  both `/api/documentation/ru/changelog` and `/api/documentation/en/changelog`.
+- До тега сверь `package.json`, `package-lock.json`, ресурсы, миграцию, `CHANGELOG.md` и `docs/documentation/{ru,en}/changelog.md`. В обеих локалях укажи версию, дату и одинаковые по смыслу изменения для пользователей.
+- Для одного SHA требуются успешные CI релизной ветки и `main`, [деплой](.github/workflows/deploy.yml) тега `vMAJOR.MINOR.PATCH`, проверки приложений и серверной копии БД. Сверь `X-KT-Release` и обе записи из БД через `/api/documentation/ru/changelog` и `/api/documentation/en/changelog`. Недостающие записи опубликуй через редактор или точечную миграцию, сохранив ручные правки и историю. Повтори проверку.
+- После серверной копии штатная команда сама запускает `Y:\Backups\KTCompanion\Sync-Backups.ps1 -BackupRoot Y:\Backups\KTCompanion` на рабочем Windows-ПК. Синхронизация однократная. Проверь код 0, полный SHA в `last-sync.json`, целостность и наличие не более двух полных снимков. Копии и временные загрузки храни только в `Y:\Backups\KTCompanion`. При ошибке сохраняй имеющиеся копии. Если ПК или диск недоступен, отметь локальную копию как ожидающую и продолжи после восстановления доступа. Расписание, опрос и запуск при входе для копирования отключены.
 
 ## Shared services and clients
 
