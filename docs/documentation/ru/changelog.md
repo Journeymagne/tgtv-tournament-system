@@ -5,6 +5,7 @@
 ## 1.10.75 - 31 декабря 2026
 
 - В турнирах «Только Classified» доступны 28 команд из ротации Approved Ops 2026. Из списка исключены Kasrkin, Exaction Squad, Farstalker Kinband, Fellgor Ravagers, Hand of the Archon, Hearthkyn Salvagers, Hierotek Circle и Navy Breachers. В турнирах без этого ограничения их по-прежнему можно выбрать.
+- В карточках команд и статистике действует тот же список Classified. Выбор классификации в общей и турнирной статистике теперь сужает и список команд в поиске.
 
 ## 1.10.74 - 31 декабря 2026
 

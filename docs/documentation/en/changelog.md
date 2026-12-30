@@ -5,6 +5,7 @@ KT Companion release history, newest first.
 ## 1.10.75 - 31 December 2026
 
 - Classified-only tournaments now allow the 28 kill teams in the Approved Ops 2026 rotation. Kasrkin, Exaction Squad, Farstalker Kinband, Fellgor Ravagers, Hand of the Archon, Hearthkyn Salvagers, Hierotek Circle and Navy Breachers remain available in tournaments without this restriction.
+- Team pages and statistics use the same Classified list. Choosing a classification in global or tournament statistics now also filters the team picker.
 
 ## 1.10.74 - 31 December 2026
 

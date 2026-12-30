@@ -7208,6 +7208,7 @@ function renderStatistics() {
     return { games: chosen, seasonGames: filterGamesBySeason(chosen, season) };
   });
   const showSeasonSelector = ["killTeamWinrates", "tacOpWinrates", "teams", "customTeams"].includes(state.statisticsTab);
+  const filterTeams = statsFilterTeams(state.statisticsFilters);
   const custom = state.statisticsTab === "customTeams";
   const killTeamSummary = rememberedStatistics(["teams", custom, ...selection], () => killTeamWinrateSummary(seasonGames, custom));
   const statisticsContent = custom || state.statisticsTab === "teams"
@@ -7246,7 +7247,7 @@ function renderStatistics() {
           </select>
         </div>
       </div>
-      ${["killTeamWinrates", "tacOpWinrates"].includes(state.statisticsTab) ? statsFiltersMarkup() : ""}
+      ${["killTeamWinrates", "tacOpWinrates"].includes(state.statisticsTab) ? statsFiltersMarkup(filterTeams) : ""}
       ${["killTeamWinrates", "tacOpWinrates"].includes(state.statisticsTab) ? statisticsListControls("global:" + state.statisticsTab,
         state.statisticsTab === "killTeamWinrates" ? [["team", t("games.filter.teamLabel")], ["games", t("stats.column.games")], ["wins", t("stats.column.wins")], ["losses", t("stats.column.losses")], ["draws", t("stats.column.draws")], ["winRate", t("stats.column.winrate")]] : [["tacOp", t("op.tac")], ["games", t("stats.column.games")], ["wins", t("stats.column.wins")], ["winRate", t("stats.column.winrate")], ["avgPoints", t("stats.column.avgVp")], ["avgPrimaryPoints", t("stats.column.avgVpAsPrimary")]], "winRate", "desc") : ""}
       ${state.statisticsGames
@@ -7320,7 +7321,13 @@ function wireStatisticsSeasonSelector() {
   });
 }
 
-function statsFiltersMarkup() {
+function statsFilterTeams(filters) {
+  const available = killTeamOptions.filter(team => statsTeamFilterMatchesWithFilters(team, { classification: filters.classification }));
+  if (filters.team && !available.includes(filters.team)) filters.team = "";
+  return available;
+}
+
+function statsFiltersMarkup(filterTeams) {
   return `
     <div class="filter-row stats-filter-row">
       <div class="field compact-field">
@@ -7335,7 +7342,7 @@ function statsFiltersMarkup() {
         <label>${t("games.filter.teamLabel")}</label>
         <team-picker><select data-stats-team-filter>
           <option value="">${t("games.filter.allTeams")}</option>
-          ${killTeamOptions.map((team) => `<option value="${escapeHtml(team)}" ${state.statisticsFilters.team === team ? "selected" : ""}>${escapeHtml(team)}</option>`).join("")}
+          ${filterTeams.map((team) => `<option value="${escapeHtml(team)}" ${state.statisticsFilters.team === team ? "selected" : ""}>${escapeHtml(team)}</option>`).join("")}
         </select></team-picker>
       </div>
     </div>
@@ -12054,11 +12061,11 @@ function wireTournamentDataTables(data) {
     const factions = teams.map(row => row.key);
     enhance('[data-tournament-table-kind="tacOps"]', "tacOps", {
       types: { 0: "text" }, defaultSort: { column: 3, direction: "desc" }, gamesColumn: 1,
-      factions, classification: true, minimumGames: true, searchPlaceholder: "tournaments.table.searchTacOps",
+      factions, matchesClassification: statsTeamFilterMatchesWithFilters, minimumGames: true, searchPlaceholder: "tournaments.table.searchTacOps",
       filteredTable: filters => tournamentTacOpStatsTable(tacOpWinrateSummary(games, filters, false).rows)
     });
     enhance('[data-tournament-table-kind="killTeams"]', "killTeams", {
-      types: { 0: "text", 2: "record" }, factions, classification: true, minimumGames: true,
+      types: { 0: "text", 2: "record" }, factions, matchesClassification: statsTeamFilterMatchesWithFilters, minimumGames: true,
       metadata: teams.map(row => ({ factions: [row.key], games: row.matches })), matches: matchesFaction,
       searchPlaceholder: "tournaments.table.searchKillTeams"
     });

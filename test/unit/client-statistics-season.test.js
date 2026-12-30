@@ -11,6 +11,31 @@ const sourceOf = name => {
   return code;
 };
 
+test('team cards, stats rows and team choices use the same Classified rotation', () => {
+  const links = require('../../public/entity-links');
+  const names = ['killTeamClassification', 'statsTeamFilterMatchesWithFilters', 'statsFilterTeams'];
+  const ui = new Function('KTEntityLinks', 'KTCustomKillTeams',
+    'const { killTeamOptions, canonicalKillTeamName } = KTEntityLinks;\n' +
+    names.map(sourceOf).join('\n') + ';return {' + names.join(',') + '};')(links, require('../../public/custom-kill-teams'));
+  const filters = { classification: 'classified', team: 'Kasrkin' };
+  assert.equal(ui.killTeamClassification('Kasrkin'), 'Non-Classified');
+  assert.equal(ui.killTeamClassification('Imperial Navy Breachers'), 'Non-Classified');
+  assert.equal(ui.killTeamClassification('Inquisitorial Agents'), 'Classified');
+  assert.deepEqual(ui.statsFilterTeams(filters), links.classifiedTeams);
+  assert.equal(filters.team, '');
+  assert.equal(ui.statsTeamFilterMatchesWithFilters('Kasrkin', filters), false);
+  assert.equal(ui.statsTeamFilterMatchesWithFilters('XV26 Stealth Suits', filters), true);
+  filters.classification = 'non-classified';
+  filters.team = 'Kasrkin';
+  const retired = ui.statsFilterTeams(filters);
+  assert.ok(retired.includes('Kasrkin') && retired.includes('Navy Breachers'));
+  assert.equal(filters.team, 'Kasrkin');
+  assert.equal(ui.statsTeamFilterMatchesWithFilters('Kasrkin', filters), true);
+  assert.equal(ui.statsTeamFilterMatchesWithFilters('studio:aaaaaaaa-0000-0000-0000-000000000001:Kasrkin',
+    { classification: 'non-classified' }), false);
+  assert.deepEqual(ui.statsFilterTeams({ classification: 'all' }), links.killTeamOptions);
+});
+
 test('alltime remains selected and includes games from every season', () => {
   const state = { selectedSeasonId: 'alltime' };
   const ui = new Function('state', 'seasons', 'latestSeason', 'gameInSeason',

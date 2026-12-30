@@ -96,7 +96,7 @@
       fields.set(name, input);
     }
     field("query", t("tournaments.table.search"));
-    if (options.classification) field("classification", t("stats.filter.classificationLabel"), [
+    if (options.matchesClassification) field("classification", t("stats.filter.classificationLabel"), [
       ["all", t("stats.filter.all")], ["classified", t("stats.classification.classified")],
       ["non-classified", t("stats.classification.nonClassified")]
     ]);
@@ -156,7 +156,16 @@
       return { button, label, heading, column };
     });
 
+    let appliedClassification;
     function render() {
+      const teams = fields.get("team");
+      if (teams && options.matchesClassification && appliedClassification !== view.classification) {
+        appliedClassification = view.classification;
+        for (const option of teams.options) {
+          option.disabled = Boolean(option.value) && !options.matchesClassification(option.value, { classification: view.classification });
+        }
+        if (teams.selectedOptions[0]?.disabled) teams.value = view.team = "";
+      }
       let rows = originalRows;
       if (options.filteredTable) {
         const template = doc.createElement("template");
