@@ -23,7 +23,7 @@ function storage() {
 async function openEditor({ user, url = mapUrl, session = storage(), local = storage(), read = map, write }) {
   const elements = new Map(), calls = [];
   const element = id => {
-    if (!elements.has(id)) elements.set(id, { dataset: {} });
+    if (!elements.has(id)) elements.set(id, { dataset: {}, replaceChildren(...nodes) { this.children = nodes; } });
     return elements.get(id);
   };
   const location = new URL(url);
@@ -32,7 +32,7 @@ async function openEditor({ user, url = mapUrl, session = storage(), local = sto
     state: null, originalLayout: null, URL, URLSearchParams, location, sessionStorage: session, localStorage: local,
     crypto: { randomUUID: () => 'ec786e25-ff6a-457b-ab7e-c6dd35a60dec' },
     validState: doc => doc?.version === 1 && Array.isArray(doc.objects),
-    document: { getElementById: element, querySelector: element, addEventListener() {} },
+    document: { getElementById: element, querySelector: element, createElement: tagName => ({ tagName }), addEventListener() {} },
     window: {
       addEventListener() {}, confirm: () => true,
       history: { replaceState: (_state, _title, target) => location.assign(target) },
@@ -53,6 +53,18 @@ async function openEditor({ user, url = mapUrl, session = storage(), local = sto
   editor.changed();
   return { editor, context, element, calls, location };
 }
+
+test('a map author opens in a separate tab and a missing account stays plain text', async () => {
+  const editor = await openEditor({ user: null });
+  const [, author] = editor.element('mapAccess').children;
+  assert.equal(author.tagName, 'a');
+  assert.equal(author.href, '/tournament#/players/1');
+  assert.equal(author.textContent, 'Owner');
+  assert.equal(author.target, '_blank');
+  assert.equal(author.rel, 'noopener');
+  const old = await openEditor({ user: null, read: { ...map, author: { name: 'Former player' } } });
+  assert.equal(old.element('mapAccess').textContent, 'Карта автора Former player');
+});
 
 test('guest resumes edited public map after login and saves it as a private copy', async () => {
   const session = storage(), local = storage();

@@ -182,7 +182,8 @@ function entry(row, userId, { profile = false }) {
   return {
     id: game.id, source: sourceOf(game), teamGame: game.sourceType === "team_match_game", rating: game.ranked ? "ranked" : "unranked",
     playedAt: game.undated ? null : game.submittedAt, venue: game.venueMode, approvedOpsId: opsForGame(game).id, season: seasonOf(game),
-    outcome: row.outcome, technical, teamKey: factionKey(team), team: teamName(team), opponentTeam: teamName(opponentTeam),
+    outcome: row.outcome, technical, teamKey: factionKey(team), team: teamName(team),
+    opponentTeamKey: factionKey(opponentTeam), opponentTeam: teamName(opponentTeam),
     teamFromRegistration: Boolean(own.teamFromRegistration), opponentTeamFromRegistration: Boolean(opponent?.teamFromRegistration),
     opponent: { name: opponent?.name || "", userId: opponent?.hasProfile === false ? null : opponent?.userId || null },
     own: side(score), other: side(opponentScore),
@@ -190,7 +191,7 @@ function entry(row, userId, { profile = false }) {
     critOp: game.result.killzone?.critOp || "", tournament: game.tournament,
     ...(game.gameId && { gameId: game.gameId }),
     ...(!profile && { note: game.note, ...(game.manualId
-      ? { manualId: game.manualId, revision: game.revision, playedOn: game.playedOn, opponentTeamKey: factionKey(opponentTeam) }
+      ? { manualId: game.manualId, revision: game.revision, playedOn: game.playedOn }
       : { teamEditable: game.teamEditable }) })
   };
 }
@@ -234,7 +235,8 @@ function statistics(games, userId) {
   const profile = playerStatistics(games, userId);
   const rows = playerRows(games, userId);
   const teams = profile.teams.map(team => {
-    const own = rows.filter(row => row.counted && teamName(row.team) === team.name);
+    const key = factionKey(team.value || team.name);
+    const own = rows.filter(row => row.counted && factionKey(row.team) === key);
     const tables = operationTables(own);
     const { matchups } = playerStatistics(own.map(row => row.game), userId);
     return { ...team, own: averages(own), best: bestOperations(tables), matchups };

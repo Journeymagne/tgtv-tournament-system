@@ -5,13 +5,19 @@
   const OPS = ["crit", "tac", "kill"], OP_NAMES = { crit: "Crit Op", tac: "Tac Op", kill: "Kill Op" };
   const LETTERS = { wins: "W", draws: "D", losses: "L" }, PAGE = 20;
 
-  function create({ api, tr, esc, locale, icon, stat, heading, empty, websiteButton, done }) {
+  function create({ api, tr, esc, locale, icon, stat, heading, empty, playerName, teamLink, websiteButton, done }) {
     const view = { data: null, catalog: null, team: "", source: "", rating: "", shown: PAGE };
     const number = value => value == null ? "—" : new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(value);
     // Days follow Yerevan time, like the seasons counted on the server.
     const day = game => !game.playedAt ? tr("Дата не указана") : new Date(game.playedAt).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Yerevan" });
     const score = game => game.own.total == null || game.other.total == null ? "—" : `${game.own.total} : ${game.other.total}`;
     const teamName = name => name || tr("Команда не записана");
+    const opponentName = game => game.opponent.userId ? playerName(game.opponent) : esc(game.opponent.name);
+    function logTeam(name, key) {
+      if (!name) return esc(teamName(name));
+      // The log keeps the Studio identity separate from the recorded display name.
+      return teamLink(key?.startsWith("studio:") ? `${key}:${name}` : name);
+    }
     // A game added without teams is named after the opponent.
     const teamless = game => game.source === "manual" && !game.team && !game.opponentTeam;
     const title = game => teamless(game) ? game.opponent.name : `${teamName(game.team)} — ${teamName(game.opponentTeam)}`;
@@ -42,7 +48,14 @@
         <dl class="kt-metric-strip log-strip">${stat(games.length, tr("Игры"))}${stat(`${wins}-${count("draws")}-${count("losses")}`, "W-D-L")}${stat(games.length ? Math.round(wins / games.length * 100) + "%" : "—", tr("Винрейт"), true)}${whole && stats.score.games ? stat(`${number(stats.score.own)} : ${number(stats.score.opponent)}`, tr("Средний счёт")) : ""}</dl>`;
       if (!games.length) return html + empty(tr("Таких игр нет"), tr("Измените фильтры."), "", "log");
       const rest = games.length - view.shown;
-      html += games.slice(0, view.shown).map(game => `<a class="match-link" href="#log/${esc(game.id)}"><span><strong>${esc(title(game))}</strong><small>${esc([!teamless(game) && game.opponent.name, game.tournament?.name || sourceName(game), day(game)].filter(Boolean).join(" · "))}</small></span><span class="score log-score" data-outcome="${game.outcome}"><small>${LETTERS[game.outcome]}</small>${score(game)}</span></a>`).join("");
+      html += games.slice(0, view.shown).map(game => {
+        const opponent = opponentName(game);
+        const names = teamless(game) ? opponent : `${logTeam(game.team, game.teamKey)} — ${logTeam(game.opponentTeam, game.opponentTeamKey)}`;
+        const meta = [!teamless(game) && opponent, esc(game.tournament?.name || sourceName(game)), esc(day(game))].filter(Boolean).join(" · ");
+        const label = [tr("Открыть игру"), title(game), day(game), score(game)].join(" · ");
+        return `<div class="match-link"><span><strong>${names}</strong><small>${meta}</small></span>
+          <a class="score log-score" href="#log/${esc(game.id)}" aria-label="${esc(label)}" data-outcome="${game.outcome}"><small>${LETTERS[game.outcome]}</small>${score(game)}</a></div>`;
+      }).join("");
       if (rest > 0) html += `<button type="button" class="secondary wide" data-log-more>${tr("Показать ещё {count}", { count: Math.min(PAGE, rest) })}</button>`;
       return html + `<div class="actions log-actions">${websiteButton("/tournament#/games/analytics", tr("Аналитика на сайте"))}</div>`;
     }
@@ -58,17 +71,18 @@
       const primary = side => cell(side.primary) + (side.primaryOp ? ` (${OP_NAMES[side.primaryOp]})` : "");
       const rows = [...(detailed ? [...OPS.map(key => [OP_NAMES[key], cell(game.own[key]), cell(game.other[key])]), ["Primary", primary(game.own), primary(game.other)]] : []),
         [tr("Итог"), cell(game.own.total), cell(game.other.total)]];
-      const facts = [[tr("Соперник"), game.opponent.name || tr("Без имени")], [tr("Дата"), day(game)], [tr("Источник"), sourceName(game)], [tr("Рейтинг"), game.rating === "ranked" ? tr("Рейтинговая игра") : tr("Без рейтинга")],
+      const facts = [[tr("Дата"), day(game)], [tr("Источник"), sourceName(game)], [tr("Рейтинг"), game.rating === "ranked" ? tr("Рейтинговая игра") : tr("Без рейтинга")],
         game.venue && [tr("Площадка"), game.venue === "irl" ? tr("Вживую") : "TTS"],
         game.tournament && [tr("Турнир"), game.tournament.name + (game.tournament.round ? ` · ${tr("Раунд")} ${game.tournament.round}` : "")],
         game.killzone && [tr("Киллзона"), game.killzone], game.critOp && ["Crit Op", game.critOp],
         (game.own.tacOp || game.other.tacOp) && ["Tac Op", `${game.own.tacOp || "—"} / ${game.other.tacOp || "—"}`]].filter(Boolean);
       const registered = game.teamFromRegistration || game.opponentTeamFromRegistration;
       return heading(`${LETTERS[game.outcome]} · ${score(game)}`) + `<section class="card"><div class="table-scroll"><table class="log-points"><thead><tr><th></th><th scope="col">${tr("Вы")}</th><th scope="col">${tr("Соперник")}</th></tr></thead><tbody>
-          <tr><td>${tr("Киллтим")}</td><td>${esc(teamName(game.team))}</td><td>${esc(teamName(game.opponentTeam))}</td></tr>
+          <tr><td>${tr("Киллтим")}</td><td>${logTeam(game.team, game.teamKey)}</td><td>${logTeam(game.opponentTeam, game.opponentTeamKey)}</td></tr>
           ${rows.map(([label, own, other]) => `<tr><td>${esc(label)}</td><td>${esc(own)}</td><td>${esc(other)}</td></tr>`).join("")}</tbody></table></div>
           ${registered ? `<p class="subtle log-hint">${tr("Команда взята из заявки на турнир.")}</p>` : ""}${game.technical ? `<p class="subtle log-hint">${tr("Технический результат")}</p>` : ""}</section>
-        <dl class="match-facts log-facts">${facts.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl>` +
+        <dl class="match-facts log-facts"><div><dt>${tr("Соперник")}</dt><dd>${opponentName(game) || tr("Без имени")}</dd></div>
+          ${facts.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl>` +
         (game.manualId ? `${game.note ? `<section class="card log-note">${esc(game.note)}</section>` : ""}<p class="notice error" data-log-error role="alert" hidden></p>
           <div class="actions log-actions"><a class="primary" href="#log/${esc(game.id)}/edit">${tr("Изменить")}</a><button type="button" class="danger" data-log-remove="${esc(game.id)}">${tr("Удалить")}</button><a class="secondary" href="#log">${tr("К истории игр")}</a></div>`
           : `<form class="card" data-log-form="note" data-game="${esc(game.id)}">${game.teamEditable ? teamPicker("team", tr("Ваш киллтим"), game.teamKey) + `<p class="subtle">${tr("В турнире команда не записана. Ваш выбор виден только в этой истории и попадает в её статистику.")}</p>` : ""}<label class="log-field">${tr("Заметка")}<textarea name="note" maxlength="2000">${esc(game.note)}</textarea></label><p class="subtle">${tr("Заметку видите только вы.")}</p>

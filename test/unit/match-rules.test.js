@@ -17,6 +17,11 @@ test("current match prioritizes review, then new scores and then the player's ow
   assert.equal(mine.gameId, game.id);
   assert.equal(mine.preMatch, true);
   assert.equal(mine.opponent, "Beta");
+  assert.equal(mine.opponentUserId, 9);
+  for (const guest of [{ isProxy: true }, { hasProfile: false }, { userId: null }]) {
+    const opponent = { ...game.players[1], ...guest };
+    assert.equal(rules.currentTournamentMatch([{ ...game, players: [game.players[0], opponent] }], 21).opponentUserId, null);
+  }
   assert.equal(mine.tableNumber, 6);
   assert.equal(mine.mission, "Loot");
   assert.equal(rules.currentTournamentMatch([game, { ...game, id: 52 }], 21).gameId, 52);

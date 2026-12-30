@@ -104,3 +104,8 @@ body[data-companion-section="faq"] .companion-utility .companion-theme-button[ar
   :root .bookmark, :root .edit-card, :root .icon-button, :root .card-footer button { min-width: 44px; min-height: 44px; }
   :root .read-more { min-height: 44px; }
 }
+
+.team-tag-group{display:inline-flex;align-items:stretch;max-width:100%}
+.team-tag-group .team-tag{border-radius:5px 0 0 5px}
+.team-tag-stats{display:inline-grid;place-items:center;min-width:28px;border:1px solid var(--line);border-radius:0 5px 5px 0;text-decoration:none;color:var(--accent-text);font-weight:700}
+.team-tag-stats:is(:hover,:focus-visible){background:var(--panel-2)}

@@ -49,6 +49,51 @@ test("a guest who opened the statistics tab keeps it when the profile rerenders"
   assert.match(html, /data-profile-panel="activity" hidden/);
 });
 
+test("matchmaking profiles link real users without replacing challenge actions or exposing deleted accounts", () => {
+  const state = { me: { id: 3 }, searchResults: [{ id: 11, name: "<Friend>" }] };
+  const functions = ["challengeTitleMarkup", "challengeCard", "latestActiveMatchmakingItem", "activeMatchmakingPreview", "renderSearchResults"];
+  const render = new Function("state", "KTEntityLinks", "t", "document", `
+    const escapeHtml = String, challengeFormat = () => "IRL", challengeShareUrl = () => "", fmtDate = () => "";
+    const challengeOptions = () => "", searchResultMeta = () => "";
+    ${functions.map(extract).join("\n")}
+    return { challengeCard, latestActiveMatchmakingItem, activeMatchmakingPreview, renderSearchResults };
+  `)(state, require("../../public/entity-links"), (key, values) => values?.name || key, { querySelectorAll: () => [] });
+  const incoming = { id: 5, fromUserId: 11, toUserId: 3, from: state.searchResults[0] };
+  const card = render.challengeCard(incoming);
+  assert.match(card, /#\/players\/11"[^>]+>&lt;Friend&gt;<\/a>/);
+  assert.match(card, /data-challenge-action="accept"/);
+  assert.doesNotMatch(render.challengeCard({ ...incoming, from: null }), /#\/players\//);
+  const preview = render.latestActiveMatchmakingItem({ openGames: [], pendingIncoming: [], pendingOutgoing: [{ fromUserId: 3, to: incoming.from }] });
+  assert.match(render.activeMatchmakingPreview(preview), /#\/players\/11"/);
+  const box = {};
+  render.renderSearchResults(box);
+  assert.match(box.innerHTML, /#\/players\/11"[^>]+>&lt;Friend&gt;<\/a>/);
+  assert.match(box.innerHTML, /data-challenge-user="11"/);
+});
+
+test("clubs link current and former accounts and visible roster teams, never hidden picks or proxy IDs", () => {
+  const functions = ["profileTeamsMarkup", "clubNameMarkup", "teamMemberCards", "teamRosterHistory", "teamRosterLabel",
+    "teamRosterStatusLabel", "activeRosterMembersForUi", "teamPairingMemberMarkup", "tournamentFactionsLabel",
+    "tournamentRegisteredFactions", "tournamentFactionsMarkup"];
+  const render = new Function("KTEntityLinks", "t", "escapeHtml", "fmtDate", `
+    ${functions.map(extract).join("\n")}
+    return { profileTeamsMarkup, teamMemberCards, teamRosterHistory };
+  `)(require("../../public/entity-links"), key => messages[key] || key, String, String);
+  const members = [
+    { id: 10, userId: 91, displayNameSnapshot: "Alpha", faction: "Kommandos" },
+    { id: 11, userId: 92, displayNameSnapshot: "Beta", factionHidden: true, faction: "Kasrkin" },
+    { id: 12, userId: 93, displayNameSnapshot: "Proxy", isProxy: true, faction: "Pathfinders" }
+  ];
+  const history = render.teamRosterHistory([{ id: 44, name: "Club", members }]);
+  assert.match(history, /#\/players\/91"/);
+  assert.match(history, /#\/stats\/team\/Kommandos"/);
+  assert.doesNotMatch(history, /Kasrkin|#\/players\/93"/);
+  const list = render.teamMemberCards([members[0], { ...members[1], endedAt: "2026" }], {}, false);
+  assert.match(list, /#\/players\/91"[^>]*>Alpha<\/a>/);
+  assert.match(list, /#\/players\/92"[^>]*>Beta<\/a>/);
+  assert.match(render.profileTeamsMarkup([{ slug: "wolves", name: "Wolves" }]), /href="\/teams\/wolves"[^>]*>Wolves<\/a>/);
+});
+
 test("all account forms are grouped together in the owner's settings", () => {
   const state = { me: { id: 1, name: "Player" } };
   const render = new Function("state", "t", "escapeHtml", "avatarMarkup", "emailProfileMarkup", "window",

@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+require("../helpers/shared-rules-global");
 const path = require("node:path");
 const { defaultRosterName } = require("../../src/domain/player-teams");
 // The client is two files now: admin.js is fetched on demand and shares app.js
@@ -64,7 +65,7 @@ test("public roster preview shows names, captain and status while respecting fac
   data.rosters[0].members.forEach((member) => { member.factionHidden = false; });
   const revealed = publicRosterUi().tournamentInfoTabContent("participants", data);
   assert.match(revealed, /Kommandos/);
-  assert.match(revealed, /Angels of Death/);
+  assert.match(revealed, /href="\/tournament#\/stats\/team\/Angels%20of%20Death"[^>]*>Angels of Death<\/a>/);
   assert.doesNotMatch(revealed, /tournaments.participant.factionHidden/);
 });
 

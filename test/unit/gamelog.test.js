@@ -42,6 +42,22 @@ test('statistics of Companion games match the public profile', () => {
   assert.deepEqual(log.teams.map(({ best, own, matchups, ...team }) => team), profile.teams);
 });
 
+test('a Studio team and an official team with the same name keep separate matchups and game links', () => {
+  const key = 'studio:409920c5-14a8-4646-8ad8-65c419c4dec1', value = key + ':Kommandos';
+  const games = [companion(1, { own_faction: value }), companion(2, { opponent_faction: value })];
+  for (const profile of [true, false]) {
+    const log = domain.gameLog(games, 7, all, { profile });
+    assert.equal(log.games[0].teamKey, key);
+    assert.equal(log.games[1].opponentTeamKey, key);
+    assert.equal(log.games[1].opponentTeam, 'Kommandos');
+    const studio = log.statistics.teams.find(team => team.value === value);
+    const official = log.statistics.teams.find(team => !team.value);
+    assert.deepEqual(studio.matchups.map(team => team.name), ['Pathfinders']);
+    assert.deepEqual(official.matchups.map(team => team.value), [value]);
+    if (profile) assert.ok(log.games.every(game => !('manualId' in game) && !('note' in game)));
+  }
+});
+
 test('filters narrow games and statistics while every choice stays available', () => {
   const games = [companion(2), domain.manualGame(row('a', { team: 'Legionaries' }))];
   const filtered = domain.gameLog(games, 7, domain.filters(new URLSearchParams('source=manual')));

@@ -56,9 +56,12 @@ function publicIssue(issue) {
   return {code,field,tournamentId,action};
 }
 
-function rowSummary(row) {
+function rowSummary(row, bindings) {
   const {subjectKey,name,rank,points,eventCount,picks,criteriaValues,identityStatus}=row;
-  return {subjectKey,name,rank,points,eventCount,picks,criteriaValues,identityStatus};
+  // A league person can outlive an account. Only link the current binding, never a historical result key.
+  const person=/^person:(\d+)$/.exec(subjectKey);
+  const userId=person && bindings.people.get(Number(person[1]))?.userId;
+  return {subjectKey,name,rank,points,eventCount,picks,criteriaValues,identityStatus,...(userId && {userId})};
 }
 
 function calculate(bundles,bindings,rules,formats) {
@@ -127,9 +130,9 @@ async function standings(ctx) {
       return {tournamentId,tournamentName,tournamentDate,tournamentSlug,format,pairingType,sourceKey,subjectKey,name,
         displayName,aliases,rank,rawTp,metrics,picks,members,awardPlace,points,teamNameSnapshot};
     });
-    return response({row:{...rowSummary(row),history}});
+    return response({row:{...rowSummary(row,bindings),history}});
   }
-  return response({rows:rows.map(rowSummary),criteria:league.rules[track].criteria});
+  return response({rows:rows.map(row=>rowSummary(row,bindings)),criteria:league.rules[track].criteria});
 }
 
 async function sources({client,user,query}) {
@@ -234,7 +237,7 @@ async function configure(ctx,save) {
     return response({
       valid:issues.length===0,issues:[...issues,...computed.events.flatMap(e=>e.issues)],
       league:publicLeague({...current,ownerUserId:current?.ownerUserId ?? access.user.id,...draft,events:computed.events},access.user),
-      standings:Object.fromEntries(TRACKS.map(track=>[track,computed.standings[track].map(rowSummary)])),
+      standings:Object.fromEntries(TRACKS.map(track=>[track,computed.standings[track].map(row=>rowSummary(row,bindings))])),
       changes:Object.fromEntries(TRACKS.map(track=>[track,rankChanges(before[track],computed.standings[track])]))
     });
   }

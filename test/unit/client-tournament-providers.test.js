@@ -151,6 +151,7 @@ test('staff panel can revoke an explicit judge assignment that overlaps organiza
     ] } })
   })`, {
     state: { me: { isSuperAdmin: false } },
+    KTEntityLinks: require('../../public/entity-links'),
     adminLabel: (_ru, en) => en,
     escapeHtml: String,
     fmtDate: String

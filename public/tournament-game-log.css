@@ -78,6 +78,7 @@
 .gl-columns .gl-heading { display: grid; }
 
 .gl-game {
+  position: relative;
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr) minmax(0, 130px) 158px 76px;
   gap: 4px 16px;
@@ -94,6 +95,11 @@
 .gl-map { overflow-wrap: anywhere; }
 .gl-date { white-space: nowrap; }
 .gl-score { font-size: 17px; font-weight: 900; text-align: right; white-space: nowrap; }
+/* The score button also opens the rest of the row. Links sit above its hit area. */
+.gl-game button.gl-score { position: static; padding: 0; min-height: 0; background: none; color: inherit; }
+.gl-game button.gl-score::after { content: ""; position: absolute; inset: 0; border-radius: 8px; }
+.gl-game button.gl-score:focus-visible::after { outline: 2px solid var(--accent); }
+.gl-game .entity-link { position: relative; z-index: 1; }
 .gl-result { display: inline-grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--line-strong); border-radius: 7px; font-size: 14px; font-weight: 900; }
 .gl-result[data-outcome="wins"] { color: var(--good); border-color: currentColor; }
 .gl-result[data-outcome="losses"] { color: var(--danger); border-color: currentColor; }
@@ -111,7 +117,8 @@
 .gl-matchups > td { padding: 0 12px 14px 32px; }
 .gl-matchups table { border: 1px solid var(--line); background: var(--surface-well); }
 .gl-matchups :is(th, td) { padding: 8px 12px; }
-.gl-toggle { display: inline-flex; align-items: center; gap: 10px; min-height: 28px; padding: 0; background: none; color: var(--ink); font-weight: 900; text-align: left; }
+.gl-team-name { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; }
+.gl-toggle { display: inline-flex; align-items: center; gap: 10px; min-height: 28px; padding: 0; background: none; color: var(--muted); font-size: 13px; font-weight: 700; text-align: left; }
 .gl-toggle:hover { background: none; color: var(--accent-text); }
 .gl-toggle::before { content: ""; flex: none; width: 7px; height: 7px; border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
 .gl-toggle[aria-expanded="true"]::before { transform: rotate(45deg); }
@@ -140,7 +147,6 @@
 .gl-dialog .score-grid + .field-help { margin-top: 10px; }
 .gl-dialog .field + .field-help { margin: -6px 0 14px; }
 .gl-dialog .killzone-review { margin-top: 0; }
-.gl-dialog .score-card h4 .gl-link { min-height: 0; padding: 0; color: inherit; font: inherit; text-transform: inherit; }
 .gl-dialog .review-score-card .row-card { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; min-height: 0; padding: 6px 10px; }
 .gl-dialog .review-lines .row-main { flex: none; }
 .gl-dialog .review-lines .row-actions { width: auto; min-width: 0; flex-wrap: nowrap; }
@@ -212,7 +218,7 @@ p.gl-error:empty { display: none; }
   .gl-team-table tr:not(.gl-matchups) > td:first-child { grid-column: 1 / -1; padding: 8px 8px 4px; font-weight: 700; border: 0; }
   .gl-team-table td.gl-num { text-align: center; border: 0; padding: 2px 0 8px; }
   .gl-team-table td.gl-num::before { content: attr(data-label); display: block; color: var(--muted); font-size: 11px; }
-  .gl-team-table .gl-toggle { width: 100%; min-height: 32px; }
+  .gl-team-table .gl-toggle { min-height: 32px; }
   .gl-table :is(th, td) { padding: 10px 6px; }
   .gl-matchups > td { padding: 0 6px 12px; }
   .gl-month span { font-size: 10px; }

@@ -5,6 +5,7 @@
     "История": "History",
     "История игр": "Game history",
     "Записать игру": "Add a game",
+    "Открыть игру": "Open game",
     "В истории пока нет игр": "No games yet",
     "Турнирные игры и челленджи появятся здесь сами. Остальные можно записать.": "Tournament games and challenges will appear here on their own. You can add the rest.",
     "Киллтим": "Kill team",

@@ -105,6 +105,7 @@ function teamContributions(bundle, output, base) {
     }
     const members = (roster.members || []).map(member => ({
       id: member.id, name: member.displayNameSnapshot, slot: member.slot, joinedAt: member.joinedAt, endedAt: member.endedAt,
+      ...(!member.isProxy && member.userId && {userId: member.userId}),
       picks: playedOrDeclared(picksByMember.get(member.id) || [], member.factions)
     }));
     output.contributions.push({ ...base, sourceKey: tournament.id + ":roster:" + id, subjectKey: "team:" + roster.teamId,

@@ -148,8 +148,8 @@ function adminPendingGamesCard(profile) {
         ${games.length ? games.map((game) => `
           <div class="row-card">
             <div class="row-main">
-              <div class="row-title">${escapeHtml(gameTitle(game))}</div>
-              <div class="row-meta">${escapeHtml(pendingResultSummary(game))}</div>
+              <div class="row-title">${gamePlayerLinks(game)}</div>
+              <div class="row-meta">${pendingResultSummary(game, { links: true })}</div>
             </div>
             <div class="row-actions">
               <a href="/tournament#/administration/games/game/${game.id}" data-app-link class="small-button" data-admin-pending-open="${game.id}">${t("tournaments.card.open")}</a>
@@ -1325,8 +1325,8 @@ function adminTournamentParticipantAdminRow(player, canSeed, owner, { hasActions
   const state = removed ? "removed" : ["active", "joined"].includes(player.status) ? "active" : "other";
   const status = escapeHtml(tournamentParticipantStatusLabel(player.status));
   const name = tournamentParticipantProfileLink(player);
-  const team = escapeHtml(tournamentFactionsLabel(player));
-  const proxyFor = owner && escapeHtml(t("admin.players.proxyFor", { name: owner.displayName }));
+  const team = tournamentFactionsMarkup(player);
+  const proxyFor = owner && t("admin.players.proxyFor", { name: KTEntityLinks.player(owner) });
   const contact = proxyFor || participantContactMarkup(player.user, false, player.registrationContact);
   const label = escapeHtml(t("admin.players.actions", { name: player.displayName }));
   return `<div class="participant-line participant-admin-row is-${state}" data-live-key="participant-${player.id}" role="group" aria-label="${escapeHtml(player.displayName)}, ${status}">
@@ -1401,10 +1401,10 @@ function participantContacts(player) {
   const field = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
   return `<div class="participant-contacts">
     <dl>
-      ${field(t("admin.players.player"), escapeHtml(player.displayName))}
+      ${field(t("admin.players.player"), KTEntityLinks.player(player))}
       ${field(t("tournaments.field.telegram"), participantContactMarkup(player.user, false, player.registrationContact) || "—")}
-      ${field("TGTV", escapeHtml(player.user?.name || participantUserLabel(player)))}
-      ${field(t("admin.players.team"), escapeHtml(tournamentFactionsLabel(player)))}
+      ${field("TGTV", KTEntityLinks.player(player, player.user?.name || participantUserLabel(player)))}
+      ${field(t("admin.players.team"), tournamentFactionsMarkup(player))}
       ${field(t("admin.players.seed"), player.seed || "—")}
       ${field(t("admin.players.status"), escapeHtml(tournamentParticipantStatusLabel(player.status)))}
     </dl>
@@ -1444,7 +1444,7 @@ function participantMenuPage(page, player, data) {
   return `<div class="participant-menu-body">
     <div class="participant-menu-top">
       ${page === "home" ? "" : `<button type="button" data-player-action="back" aria-label="${t("common.back")}">${participantIcon("back")}</button>`}
-      <strong>${page === "home" ? escapeHtml(player.displayName) : t(title[page])}</strong>
+      <strong>${page === "home" ? KTEntityLinks.player(player) : t(title[page])}</strong>
       <button type="button" data-player-action="close" aria-label="${t("common.close")}">${participantIcon("close")}</button>
     </div>
     ${content()}
@@ -1520,8 +1520,8 @@ function adminActiveGamesPanel() {
           return `
             <div class="row-card">
               <div class="row-main">
-                <div class="row-title">${escapeHtml(gameTitle(game))}</div>
-                <div class="row-meta">${escapeHtml(pending ? pendingResultSummary(game) : t("admin.games.acceptedMatch", { date: fmtDate(game.createdAt) }))}</div>
+                <div class="row-title">${gamePlayerLinks(game)}</div>
+                <div class="row-meta">${pending ? pendingResultSummary(game, { links: true }) : escapeHtml(t("admin.games.acceptedMatch", { date: fmtDate(game.createdAt) }))}</div>
               </div>
               <div class="row-actions">
                 <span class="status ${pending ? "pending" : "open"}">${pending ? t("play.game.status.pending") : t("admin.games.status.open")}</span>
@@ -1559,7 +1559,7 @@ function adminTeamRostersContent(data) {
           </div></div>
           <div class="team-roster-members">${activeRosterMembersForUi(roster).map((member) => `
             <div class="team-roster-player">
-              <div>${escapeHtml(member.displayNameSnapshot)}${participantContactMarkup(member.user)} · ${escapeHtml(tournamentFactionsLabel(member))}${member.userId && member.userId === roster.captainUserId ? ` · ${t("teams.role.captain")}` : ""}</div>
+              <div>${KTEntityLinks.player(member, member.displayNameSnapshot)}${participantContactMarkup(member.user)} · ${tournamentFactionsMarkup(member)}${member.userId && member.userId === roster.captainUserId ? ` · ${t("teams.role.captain")}` : ""}</div>
               ${tournament.checkInEnabled && typeof member.checkedIn === "boolean" ? participantCheckIn(member, ["completed", "cancelled"].includes(tournament.status), true) : ""}
             </div>`).join("")}</div>
           ${adminRegistrationAnswerDetails(roster, "rosters", tournament)}
@@ -1762,7 +1762,7 @@ function adminTeamPairingOverrideForm(match) {
   if (match.phase !== "environment_selection" || (match.games || []).length || !(match.pairings || []).length) return "";
   const membersA = activeRosterMembersForUi(match.rosterA);
   const membersB = activeRosterMembersForUi(match.rosterB);
-  const options = (members, selectedId) => members.map((member) => `<option value="${member.id}" ${member.id === Number(selectedId) ? "selected" : ""}>${escapeHtml(teamPairingMemberLabel(member))}</option>`).join("");
+  const options = (members, selectedId) => members.map((member) => `<option value="${member.id}" data-profile-id="${KTEntityLinks.playerId(member)}" ${member.id === Number(selectedId) ? "selected" : ""}>${escapeHtml(teamPairingMemberLabel(member))}</option>`).join("");
   return `<form class="team-pairing-override" data-team-pairings-override="${match.id}" data-pairing-phase="${escapeHtml(match.phase)}">
     <strong>${t("teams.pairing.override")}</strong>
     ${(match.pairings || []).map((pairing, index) => `<div class="team-pairing-override-row"><span>${index + 1}</span><select name="pair-a-${index + 1}" data-user-search data-user-search-label="${t("admin.roundSetup.playerA")}" required>${options(membersA, pairing.rosterAMemberId)}</select><span>vs</span><select name="pair-b-${index + 1}" data-user-search data-user-search-label="${t("admin.roundSetup.playerB")}" required>${options(membersB, pairing.rosterBMemberId)}</select></div>`).join("")}
@@ -1804,6 +1804,7 @@ function wireAdminUserRowControls() {
 }
 
 function wireAdminGameButtons() {
+  wireLeaderboardProfiles();
   document.querySelectorAll("[data-admin-game-open]").forEach((button) => {
     onLive(button, "click", async () => {
       await openGameDetail(Number(button.dataset.adminGameOpen));
@@ -2288,6 +2289,7 @@ function openParticipantMenu(trigger, data) {
   function render(page, focusAction) {
     dialog.dataset.page = page;
     dialog.innerHTML = participantMenuPage(page, player, data);
+    scopeAdministrationLinks(dialog);
     dialog.scrollTop = 0;
     if (page === "account") {
       wireComboFields(dialog);
@@ -2320,7 +2322,7 @@ function openParticipantMenu(trigger, data) {
   }
 
   dialog.addEventListener("click", event => {
-    if (event.target === dialog) return dialog.close();
+    if (event.target === dialog || event.target.closest("a[data-app-route]")) return dialog.close();
     const button = event.target.closest("[data-player-action]");
     if (!button) return;
     const action = button.dataset.playerAction;
@@ -3507,9 +3509,10 @@ function wireAdminSpecialUserControls() {
   wireRemoteAdminSearch('[data-admin-special-users-search]','adminSpecialUsersQuery','adminSpecialUsersPage',loadAdminSpecialUsers,()=>{
     const results=document.querySelector('[data-admin-special-users-results]');if(!results)return;
     results.innerHTML=adminUsersResultsMarkup(state.adminSpecialUsers||[],{special:true});
-    wirePaginationControls();wireRoleUserButtons();
+    wirePaginationControls(); wireRoleUserButtons(); wireLeaderboardProfiles();
   });
   wireRoleUserButtons();
+  wireLeaderboardProfiles();
 }
 
 function adminPeoplePanel() {
@@ -3590,6 +3593,9 @@ function administrationDialog(title, body) {
   dialog.innerHTML=`<header class="administration-dialog-heading"><h3 id="administration-dialog-title">${escapeHtml(title)}</h3></header><div class="administration-dialog-body">${body}</div><p data-dialog-error role="alert"></p><div class="row-actions administration-dialog-actions" data-dialog-actions><button type="button" class="small-button" data-dialog-close>${adminLabel('Закрыть', 'Close')}</button></div>`;
   document.body.appendChild(dialog);
   dialog.querySelector('[data-dialog-close]').onclick=()=>dialog.close();
+  dialog.addEventListener('click', event => {
+    if (event.target.closest('a[data-app-route]')) dialog.close();
+  });
   dialog.addEventListener('close',()=>dialog.remove());
   wireRemoteUserPickers(dialog);
   dialog.showModal();
@@ -3615,7 +3621,7 @@ function adminTournamentStaffContent(data) {
       if (person.expiresAt) access.push(fmtDate(person.expiresAt));
     }
     return `<div class="row-card">
-      <div class="row-main"><strong>${escapeHtml(person.name)}</strong><div class="row-meta">${escapeHtml(access.join(' · '))}</div></div>
+      <div class="row-main"><strong>${KTEntityLinks.player(person)}</strong><div class="row-meta">${escapeHtml(access.join(' · '))}</div></div>
       ${person.canRevoke ? `<button type="button" class="danger-button" data-judge-revoke="${person.userId}">${adminLabel('Отозвать назначение', 'Revoke judge assignment')}</button>` : ''}
     </div>`;
   }).join('');
@@ -3683,6 +3689,8 @@ async function showRoleUser(id) {
     </section>` : ''}
     ${state.me.isSuperAdmin ? `<section class="card panel admin-user-section" aria-labelledby="admin-user-rating-title"><header class="admin-user-section-heading"><h4 id="admin-user-rating-title">${adminLabel('Коррекция рейтинга', 'Rating correction')}</h4><p class="muted">${adminLabel('Общий рейтинг и рейтинги по формату игры', 'Combined rating and ratings by game format')}</p></header><form class="admin-dialog-form" data-user-rating><div class="admin-rating-fields">${['Combined', 'Tts', 'Irl'].map(mode => `<label>${mode === 'Combined' ? t('venue.combined') : mode.toUpperCase()}<input type="number" min="0" max="5000" name="rating${mode}" value="${playerRating(user, mode.toLowerCase())}" required></label>`).join('')}</div><label>${adminLabel('Причина', 'Reason')}<input name="reason" required maxlength="1000"></label><div class="row-actions"><button type="submit" class="danger-button">${adminLabel('Подтвердить коррекцию', 'Confirm correction')}</button></div></form></section>` : ''}</div>`);
   dialog.classList.add('admin-user-dialog');
+  dialog.querySelector('#administration-dialog-title').innerHTML = KTEntityLinks.player({ userId: user.id, name: user.name });
+  scopeAdministrationLinks(dialog);
   if (state.me.isSuperAdmin) {
     const quotas = document.createElement('button');
     quotas.type = 'button'; quotas.className = 'small-button';
@@ -3708,6 +3716,7 @@ async function showAdministrativeAudit() {
 
 function showAuditEvents(events,pagination=null,endpoint=null) {
   const normalize = events => events.map(event => ({
+    userId: event.actor_user_id ?? event.actorUserId,
     actor: event.actor_name || event.metadata?.actorName || `#${event.actorUserId || '—'}`,
     type: event.event_type || event.eventType,
     entity: event.entity_id || event.entityId,
@@ -3725,11 +3734,12 @@ function showAuditEvents(events,pagination=null,endpoint=null) {
     dialog.querySelector('[data-audit-entries]').innerHTML = normalized
       .filter(event => `${event.actor} ${event.type} ${event.entity} ${event.reason}`.toLowerCase().includes(query))
       .map(event => `<div class="row-card"><div class="row-main">
-        <strong>${escapeHtml(event.actor)}</strong><div>${escapeHtml(event.type)} · #${event.entity || '—'}</div>
+        <strong>${KTEntityLinks.player(event, event.actor)}</strong><div>${escapeHtml(event.type)} · #${event.entity || '—'}</div>
         <p class="muted">${fmtDate(event.date)} · ${escapeHtml(event.reason)}</p>
         <details><summary>${adminLabel('Изменения', 'Changes')}</summary>
           <pre>${escapeHtml(JSON.stringify({before:event.before, after:event.after}, null, 2))}</pre>
         </details></div></div>`).join('') || adminLabel('Нет записей', 'No entries');
+    scopeAdministrationLinks(dialog);
   };
   dialog.querySelector('[data-audit-search]').addEventListener('input', render);
   render();

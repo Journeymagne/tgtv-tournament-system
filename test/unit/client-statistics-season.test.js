@@ -59,12 +59,28 @@ test('opening a statistics killteam scrolls to the beginning after rendering its
   const state = {}, actions = [];
   let click;
   const button = { dataset: { statTeam: 'Kommandos' }, addEventListener: (_event, handler) => { click = handler; } };
-  const wire = new Function('KTCustomKillTeams', 'state', 'document', 'window', 'renderStatistics', 'wireGameButtons',
+  const wire = new Function('KTCustomKillTeams', 'state', 'document', 'window', 'renderStatistics', 'wireGameButtons', 'syncAppHash',
     `${sourceOf('wireTeamStatistics')};return wireTeamStatistics;`)(require('../../public/custom-kill-teams'), state,
     { querySelectorAll: () => [button], querySelector: () => null },
-    { scrollTo: (...args) => actions.push(args) }, () => actions.push(state.selectedStatisticsTeam), () => {});
+    { scrollTo: (...args) => actions.push(args) }, () => actions.push(state.selectedStatisticsTeam), () => {},
+    () => actions.push('route:' + state.selectedStatisticsTeam));
   wire();
   click();
   assert.equal(state.statisticsTab, 'teams');
-  assert.deepEqual(actions, ['Kommandos', [0, 0]]);
+  assert.deepEqual(actions, ['route:Kommandos', 'Kommandos', [0, 0]]);
+});
+
+test('team URLs round trip the venue and Studio identity, including embedded route delimiters', () => {
+  const win = { location: {} };
+  const ui = new Function('window', 'tournamentSlugFromLocation', 'sharedChallengeTokenFromHash',
+    ['hashSegments', 'appRouteFromHash'].map(sourceOf).join('\n') +
+    ';return {appRouteFromHash};')(win, () => '', () => '');
+  const custom = require('../../public/custom-kill-teams').encode('12345678-1234-4321-8321-123456789abc', 'A / B?#');
+  for (const venue of ['combined', 'tts', 'irl']) {
+    for (const team of ['Canoptek Circle', custom]) {
+      win.location.hash = require('../../public/entity-links').statisticsHash(venue, team);
+      assert.deepEqual(ui.appRouteFromHash(), { view: 'statistics', statisticsVenue: venue, selectedStatisticsTeam: team });
+    }
+  }
+  assert.equal(require('../../public/entity-links').statisticsHash('combined', null), '#/stats');
 });

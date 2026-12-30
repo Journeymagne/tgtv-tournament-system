@@ -45,7 +45,7 @@
 
   // Only the prototype supplies an in-memory transport. Live clients receive
   // readiness flags from the server and receive both choices together on reveal.
-  function mount(host, { players, critOp, locale = "ru", read, write, onPhase }) {
+  function mount(host, { players, critOp, locale = "ru", read, write, onPhase, playerName = player => escape(player.name) }) {
     const L = (ru, en) => locale === "ru" ? ru : en;
     const archetypes = window.AO2026_ARCHETYPES;
     const draft = { faction: "", tacOp: "", primary: "", aspectArchetype: "", pass: false, passOpponent: false };
@@ -66,7 +66,7 @@
       if (theirsDone) draft.passOpponent = false;
       let content = "";
       if (state.phase === "choosing") {
-        const statuses = players.map(p => `<span class="ao-status ${ready(p.id) ? "ao-done" : ""}">${esc(p.name)} · ${ready(p.id) ? L("Готово", "Ready") : L("Выбирает", "Choosing")}</span>`).join("");
+        const statuses = players.map(p => `<span class="ao-status ${ready(p.id) ? "ao-done" : ""}">${playerName(p)} · ${ready(p.id) ? L("Готово", "Ready") : L("Выбирает", "Choosing")}</span>`).join("");
         content += `<div class="ao-statuses">${statuses}</div>`;
         if (me && !mineDone) {
           const factions = me.factions?.filter(Boolean).length ? me.factions : me.faction ? [me.faction] : Object.keys(archetypes);
@@ -74,7 +74,7 @@
           if (!draft.faction && factions.length === 1) draft.faction = factions[0];
           const custom = window.KTCustomKillTeams?.parse(draft.faction);
           let allowed = (custom ? state.customArchetypes?.[custom.id] : archetypes[draft.faction]) || [];
-          content += `<fieldset class="ao-picker"><legend>${esc(me.name)}</legend>`;
+          content += `<fieldset class="ao-picker"><legend>${playerName(me)}</legend>`;
           content += `<label>${L("Киллтим", "Kill team")} <team-picker><select data-ao-faction aria-label="${L("Киллтим", "Kill team")}" required><option value="">${L("Найти киллтим", "Search kill teams")}</option>${factions.map(f => `<option value="${esc(f)}" ${f === draft.faction ? "selected" : ""}>${esc(labels?.get(f) ?? f)}</option>`).join("")}</select></team-picker></label>`;
           if (draft.faction === "Blades of Khaine") {
             const aspects = { Security:"Dire Avenger", Recon:"Howling Banshee", Infiltration:"Striking Scorpion" };
@@ -111,7 +111,7 @@
         content = players.map(p => {
           const choice = state.choices[p.id];
           if (!choice) return "";
-          return `<div class="ao-summary"><b>${esc(p.name)}</b>${choice.passed ? `<span>${L("Пас · ручной ввод", "Pass · manual entry")}</span>` :
+          return `<div class="ao-summary"><b>${playerName(p)}</b>${choice.passed ? `<span>${L("Пас · ручной ввод", "Pass · manual entry")}</span>` :
             `<span>${esc(choice.tacOp)}</span><span>Primary · ${esc(opLabel[choice.primary])}</span>`}</div>`;
         }).join("");
       }
@@ -169,7 +169,7 @@
     update();
   }
   // The website and Mini App keep their native score entry and validation.
-  function attachForm({ form, game, locale, read, write, mini = false, allowManualResult = false, refresh = () => {} }) {
+  function attachForm({ form, game, locale, read, write, playerName, mini = false, allowManualResult = false, refresh = () => {} }) {
     const players = game.players;
     const crit = form.elements.namedItem("critOp");
     const mission = game.teamTournamentGame?.mission || game.tournamentMatch?.mission || game.mission || {};
@@ -202,9 +202,9 @@
       } else if (control[0]?.type === "radio") {
         for (const input of control) input.disabled = true;
       } else {
-        const teamPicker = control.closest?.("team-picker");
-        teamPicker?.sync?.();
-        (teamPicker || control).inert = true;
+        // Keep the selected value in the submission and its statistics link usable.
+        control.inert = true;
+        control.closest?.("team-picker")?.sync?.();
       }
     };
     const skip = document.createElement("button");
@@ -239,7 +239,7 @@
       form.querySelector("input:not([type=hidden]), select")?.focus();
     };
     form.hidden = true;
-    mount(section, { players, critOp: crit?.value || mission.critOp, locale, read, write, onPhase: updateForm });
+    mount(section, { players, critOp: crit?.value || mission.critOp, locale, read, write, playerName, onPhase: updateForm });
   }
   window.AO2026Match = { mount, cardHelp, killOpButton, attachForm };
 })();

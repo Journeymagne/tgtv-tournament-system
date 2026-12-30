@@ -1,5 +1,16 @@
 team-picker { display: block; position: relative; min-width: 0; }
 team-picker > input { box-sizing: border-box; width: 100%; padding-inline-end: 2rem; }
+:is(team-picker, opponent-picker):has(> .picker-link:not([hidden])) {
+  --picker-link-width: 36px;
+  display: grid; grid-template-columns: minmax(0, 1fr) var(--picker-link-width); column-gap: 4px;
+}
+:is(team-picker, opponent-picker, .combo-control) > .picker-link:not([hidden]) {
+  display: grid; place-items: center; min-height: 36px; font: 700 18px/1 var(--font-ui, sans-serif);
+  color: var(--accent-text, LinkText); text-decoration: none; border-radius: var(--button-radius, 6px);
+  border: 1px solid var(--line-strong, currentColor);
+}
+:is(team-picker, opponent-picker, .combo-control) > .picker-link:is(:hover, :focus-visible) { border-color: currentColor; }
+team-picker:has(> .picker-link:not([hidden]))::after { inset-inline-end: calc(.85rem + var(--picker-link-width) + 4px); }
 team-picker:has(> input)::after {
   content: ""; position: absolute; inset-inline-end: 0.85rem; top: calc(50% - 0.22rem);
   width: 0.45rem; height: 0.45rem; border: solid currentColor; border-width: 0 1.5px 1.5px 0;

@@ -131,6 +131,8 @@ test('registry cards survive renames, account deletion, republication, and claim
   const {rows}=await ranking(league);
   assert.equal(rows.length,3);
   const leader=rows.find(row=>row.name==='Rook');
+  assert.equal(leader.userId,rook.id);
+  assert.ok(rows.filter(row=>row.name==='Стриж').every(row=>!row.userId));
   assert.deepEqual([leader.points,leader.eventCount,leader.criteriaValues],[15,2,[92]]);
   assert.equal(rows.filter(row=>row.name==='Стриж').length,2);
   const history=(await call('standings',{user:null,params:{slug:league.slug,subjectKey:leader.subjectKey},q:'track=solo'})).row.history;
@@ -151,6 +153,7 @@ test('registry cards survive renames, account deletion, republication, and claim
   await pool.query('DELETE FROM accounts.users WHERE id=$1',[rook.id]);
   const orphan=(await ranking(league)).rows.find(row=>row.subjectKey===leader.subjectKey);
   assert.equal(orphan.name,'Rook II');
+  assert.equal(orphan.userId,undefined);
   assert.equal(orphan.points,15);
   await publish(a,[result(p1,1,10,45),result(g1,2,6,32)]);
   const counts=async()=>(await pool.query('SELECT (SELECT count(*) FROM league_people) AS people,(SELECT count(*) FROM league_person_bindings) AS bindings')).rows[0];

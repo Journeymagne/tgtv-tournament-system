@@ -12,7 +12,7 @@ const functions = names.map(name => {
 const render = new Function('i18n', 't', 'escapeHtml', 'killTeamLogoSrc', 'state', 'window',
   `${functions}; return { achievementCards, profileAchievementMarkup };`)(
   { getLocale: () => 'ru' }, key => key, value => String(value), () => '/team-logo.svg', {},
-  { KTTrainingJourneyUI: { achievement: journey => journey ? '<a>Know Thy Kill Team</a>' : '' } }
+  { KTEntityLinks: require('../../public/entity-links'), KTTrainingJourneyUI: { achievement: journey => journey ? '<a>Know Thy Kill Team</a>' : '' } }
 );
 const team = 'hand-of-the-archon';
 const questions = [{ id: 'a', team }, { id: 'b', team }];
@@ -52,6 +52,7 @@ test('profile preserves an earned Wilson badge while hiding unearned training te
   const html = render.profileAchievementMarkup({ achievements: [], trainingAchievement: {},
     trainingTeamAchievements: teams.progress(questions), wilsonAchievements: [{ team: 'Tempestus Aquilons',
       name: 'Опытный', nameEn: 'Experienced', emoji: '🥉', wilsonScore: 52.301386, threshold: 50, wins: 9, games: 11 }] }, true);
+  assert.match(html, /stats\/team\/Tempestus%20Aquilons/);
   assert.match(html, /Know Thy Kill Team/);
   assert.match(html, /Опытный: Tempestus Aquilons/);
   assert.doesNotMatch(html, /Знаток команды: Hand of the Archon/);

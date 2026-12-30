@@ -83,6 +83,8 @@ main.home {
 .home-poster:is(:hover, :focus-visible) .home-cta { background: var(--accent-hover); }
 
 .home-match {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -95,8 +97,10 @@ main.home {
 }
 .home-match strong { color: var(--accent-text); font-size: 14px; }
 .home-match h2 { margin: 4px 0; }
-.home-match .home-cta { margin: 0; flex-shrink: 0; max-width: 100%; }
-.home-match:is(:hover, :focus-visible) .home-cta { background: var(--accent-hover); }
+.home-match .home-opponent { position: relative; z-index: 1; text-decoration: underline; text-underline-offset: .15em; }
+.home .home-match .home-cta { margin: 0; flex-shrink: 0; max-width: 100%; color: var(--on-accent); }
+.home-match .home-cta::after { content: ""; position: absolute; inset: 0; }
+.home-match .home-cta:is(:hover, :focus-visible) { background: var(--accent-hover); }
 
 .home-live { display: flex; flex-direction: column; width: 100%; }
 .home-rows { display: grid; flex: 1; }

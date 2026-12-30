@@ -122,7 +122,7 @@ test('Mini App only enables matching tagged standings controls', () => {
 });
 
 test('post-match operation breakdown shows scores in participant order without rule hints', () => {
-  const render = appFunction('operationScores', { scores: () => ({ 1: { crit: 2 }, 2: { crit: 4 } }), esc: String, tr: String });
+  const render = appFunction('operationScores', { playerName: player => player.name, scores: () => ({ 1: { crit: 2 }, 2: { crit: 4 } }), esc: String, tr: String });
   for (const approvedOpsId of ['approved-ops-2025', 'approved-ops-2026']) {
     const html = render({ approvedOpsId, players: [{ id: 1, name: 'Zulu' }, { id: 2, name: 'Alpha' }] });
     assert.ok(html.indexOf('Zulu') < html.indexOf('Alpha'));

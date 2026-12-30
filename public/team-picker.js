@@ -37,6 +37,11 @@
       const select = this.select = this.querySelector("select");
       const input = this.input = document.createElement("input");
       const list = this.list = document.createElement("div");
+      this.link = Object.assign(document.createElement("a"), {
+        className: "picker-link", textContent: "↗", target: "_blank", rel: "noopener", hidden: true
+      });
+      this.link.dataset.external = "";
+      this.link.dataset.uiSkip = "";
       const id = "team-picker-" + ++nextId;
       input.type = "text";
       input.autocomplete = "off";
@@ -58,7 +63,7 @@
           .map(node => node.textContent.trim()).filter(Boolean).join(" "));
       if (labelText) input.setAttribute("aria-label", labelText);
       select.hidden = true;
-      this.append(input, list);
+      this.append(input, this.link, list);
       select.addEventListener("change", () => this.sync());
       select.addEventListener("invalid", event => {
         event.preventDefault();
@@ -76,6 +81,7 @@
       input.addEventListener("input", event => {
         event.stopPropagation();
         this.dirty = true;
+        this.updateLink();
         this.validate();
         this.show(input.value);
       });
@@ -126,7 +132,10 @@
           const team = KTCustomKillTeams.parse(option.value);
           if (team) option.textContent = labels.get(option.value);
         }
-        if (!this.dirty && this.select.value) this.input.value = this.select.selectedOptions[0].label;
+        if (!this.dirty && this.select.value) {
+          this.input.value = this.select.selectedOptions[0].label;
+          this.updateLink();
+        }
         if (this.dirty) this.validate();
         // Updating available options must preserve the query and keyboard focus.
         this.observer.takeRecords();
@@ -153,19 +162,30 @@
       this.input.setCustomValidity(valid ? "" : en ? "Choose a team from the list." : "Выберите команду из списка.");
       return valid;
     }
+    updateLink() {
+      // The same picker also holds roster IDs and initiative sides. Never infer a team from its label.
+      const path = !this.dirty && this.select.value && window.KTEntityLinks?.teamPath(this.select.value);
+      this.link.hidden = !path;
+      if (!path) return this.link.removeAttribute("href");
+      const en = document.documentElement.lang.startsWith("en");
+      this.link.href = path;
+      this.link.title = en ? "Open statistics for " + this.input.value : "Открыть статистику команды «" + this.input.value + "»";
+      this.link.setAttribute("aria-label", this.link.title);
+    }
     sync() {
       const { input, select } = this;
       this.dirty = false;
-      input.disabled = select.disabled;
+      input.disabled = select.disabled || select.inert;
       input.required = select.required;
       input.placeholder = this.options().find(option => !option.value)?.label ||
         (document.documentElement.lang.startsWith("en") ? "Search teams" : "Найти команду");
       input.value = select.value ? select.selectedOptions[0].label : "";
       input.setCustomValidity("");
+      this.updateLink();
       this.close();
     }
     commit(option) {
-      if (option?.disabled || (!option?.value && this.select.required)) return;
+      if (this.select.inert || this.select.disabled || option?.disabled || (!option?.value && this.select.required)) return;
       const value = option?.value || "";
       if (this.select.value !== value) {
         this.select.value = value;

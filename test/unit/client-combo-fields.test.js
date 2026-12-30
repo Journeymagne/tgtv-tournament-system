@@ -147,8 +147,46 @@ test("TBD is a choice in the primary picker only and never becomes a submitted f
   assert.deepEqual(read(form, "faction"), ["Kommandos", "Kasrkin"]);
 });
 
+test("picker shortcuts use committed team values and linked player IDs only", () => {
+  const classes = {};
+  const document = { documentElement: { lang: "ru" }, addEventListener() {} };
+  const window = { KTEntityLinks: require("../../public/entity-links") };
+  for (const name of ["team-picker", "opponent-picker"]) {
+    const js = fs.readFileSync(path.join(__dirname, "../../public/" + name + ".js"), "utf8");
+    new Function("HTMLElement", "customElements", "window", "document", js)(
+      class {}, { define(tag, ctor) { classes[tag] = ctor; } }, window, document);
+  }
+  const link = () => ({ setAttribute(key, value) { this[key] = value; }, removeAttribute(key) { delete this[key]; } });
+  const team = new classes["team-picker"]();
+  team.link = link();
+  team.input = { value: "Kasrkin" };
+  team.select = { value: "71" };
+  team.updateLink();
+  assert.equal(team.link.hidden, true, "a roster named Kasrkin is not a kill team");
+  team.select.value = "studio:aaaaaaaa-0000-0000-0000-000000000001:Kasrkin";
+  team.updateLink();
+  assert.equal(team.link.href, "/tournament#/stats/team/" + encodeURIComponent(team.select.value));
+  assert.match(team.link["aria-label"], /статистику.*Kasrkin/);
+  team.select.inert = true;
+  team.commit({ value: "Kommandos" });
+  assert.match(team.select.value, /^studio:/, "a revealed pre-match choice cannot be replaced");
+  team.dirty = true;
+  team.updateLink();
+  assert.equal(team.link.href, undefined);
+  document.documentElement.lang = "en";
+  const rival = new classes["opponent-picker"]();
+  Object.assign(rival, { link: link(), input: { value: "Rival" }, account: { value: "15" }, status: {}, dataset: {} });
+  rival.describe();
+  assert.equal(rival.link.href, "/tournament#/players/15");
+  assert.match(rival.link["aria-label"], /profile.*Rival/);
+  rival.account.value = "";
+  rival.describe();
+  assert.equal(rival.link.hidden, true);
+  assert.equal(rival.link.href, undefined);
+});
+
 test("manual AO 2026 tournament score cards accept an empty Tac Op", () => {
-  const render = new Function("t", "escapeHtml", "playerProfileLink", "factionPicker", "killTeamOptions", "opLabels",
+  const render = new Function("t", "escapeHtml", "formPlayerLink", "factionPicker", "killTeamOptions", "opLabels",
     ["normalizeComboOptions", "comboField", "scoreCard"].map(extract).join("\n") + ";return scoreCard;")(
       String, String, () => "", () => "", [], {});
   for (const [pack, manual, required] of [

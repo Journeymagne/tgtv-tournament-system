@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+require("../helpers/shared-rules-global");
 const log = require("../../src/api/team-pairing-log");
 const app = fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf8");
 const sourceOf = name => app.match(new RegExp("(?:async )?function " + name + "\\([^\\n]*\\) \\{[\\s\\S]*?\\r?\\n\\}"))[0];
@@ -103,7 +104,10 @@ test("the timeline explains who chose each Kill Team and table in English and Ru
   for (const locale of ["en", "ru"]) {
     const html = renderer(locale)([table, revealed]);
     assert.ok(html.indexOf('data-pairing-event="51"') < html.indexOf('data-pairing-event="50"'));
-    for (const text of ["Captain at selection", "Jane", "Alice (Kasrkin)", "Bob (Novitiates)", "42", "Volkus", "6"]) assert.ok(html.includes(text), text);
+    const visible = html.replace(/<[^>]+>/g, "");
+    for (const text of ["Captain at selection", "Jane", "Alice (Kasrkin)", "Bob (Novitiates)", "42", "Volkus", "6"]) assert.ok(visible.includes(text), text);
+    assert.match(html, /href="\/tournament#\/players\/10"[^>]*>Captain at selection<\/a>/);
+    assert.match(html, /href="\/tournament#\/stats\/team\/Kasrkin"[^>]*>Kasrkin<\/a>/);
     assert.ok(html.includes(locale === "ru" ? "Открыт щит" : "Shield revealed"));
     assert.ok(html.includes('datetime="2026-09-20T12:30:00.000Z"'));
   }
@@ -113,13 +117,27 @@ test("log text escapes user data and supports empty and old audit records", () =
   const event = log.eventView(row("shields_reveal"), {}, a, b, null);
   event.actorName = '<img src=x onerror="alert(1)">';
   event.choice.playerName = "<script>attack</script>";
+  event.rosterName = '<iframe>';
+  event.revealedChoices[0].rosterName = '<svg>';
   const html = renderer()([event]);
   assert.ok(!html.includes("<img"));
   assert.ok(!html.includes("<script>"));
   assert.ok(html.includes("&lt;img"));
+  assert.doesNotMatch(html, /<iframe|<svg/);
   assert.match(renderer()([]), /No actions yet/);
   const legacy = log.eventView({ id: 1, event_type: "shield_select", actor_user_id: null, metadata: null, created_at: null }, {}, a, b, null);
   assert.doesNotThrow(() => renderer()([legacy]));
+});
+
+test("log links only the visible real roster member and never discloses a hidden pick", () => {
+  const current = { ...a, members: [{ ...a.members[0], userId: 77, factionHidden: true }] };
+  const proxy = { ...b, members: [{ ...b.members[0], userId: 78, isProxy: true }] };
+  const reveal = log.eventView(row("shields_reveal"), {}, current, proxy, null);
+  const html = renderer()([reveal]);
+  assert.match(html, /players\/77"[^>]*>Alice<\/a>/);
+  assert.doesNotMatch(html, /players\/78"|Kasrkin/);
+  const hidden = log.eventView(row("shield_select"), {}, current, proxy, null);
+  assert.doesNotMatch(renderer()([hidden]), /players\/77"|Alice|Kasrkin/);
 });
 
 test("incoming log events retain the reader's position while a reader at the top sees the latest event", () => {

@@ -901,3 +901,7 @@ body[data-companion-section="studio"] .workspace {
   body:has(> [data-companion-nav]) { padding-left: 0; }
   .companion-rail { display: none !important; }
 }
+
+/* Profile and kill team links inside the different Companion tools. */
+a.entity-link { color: inherit; text-decoration: underline dotted var(--muted); text-underline-offset: .18em; overflow-wrap: anywhere; }
+a.entity-link:is(:hover, :focus-visible) { color: var(--accent-text); text-decoration: underline; }

@@ -124,7 +124,7 @@ async function create(client, id, user, input) {
   await audit(client,row,user.id,"create");
   await saveRating(client,row);
   const payload = { id: "studio_review:"+row.id, type:"studio_review", createdAt:row.created_at,
-    authorName:user.name, teamName:team.name, href:"/studio#/library/"+id+"/reviews?review="+row.id };
+    authorId:user.id, authorName:user.name, publicationId:id,  teamName:team.name, href:"/studio#/library/"+id+"/reviews?review="+row.id };
   await client.query(`INSERT INTO studio.notification_messages(user_id,notification_id,payload,created_at)
     SELECT $1,$2,$3,NOW() WHERE COALESCE((SELECT notifications FROM studio_review_preferences WHERE user_id=$1),TRUE)
     ON CONFLICT DO NOTHING`,[team.owner_id,payload.id,payload]);

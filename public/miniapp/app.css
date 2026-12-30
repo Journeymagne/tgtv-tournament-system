@@ -14,6 +14,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .45; }
 a { color: var(--accent-text); text-decoration: none; }
+.entity-link { text-decoration: underline; text-underline-offset: .16em; overflow-wrap: anywhere; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
 .mini-shell { max-width: 860px; margin: 0 auto; padding: 22px var(--mini-inset-right) calc(100px + var(--mini-inset-bottom)) var(--mini-inset-left); }
@@ -61,8 +62,11 @@ p { line-height: 1.55; }
 .picker { display: grid; gap: 8px; margin: 0 0 16px; font-size: 13px; font-weight: 700; color: var(--muted); }
 select, input:not([type="checkbox"]) { background: var(--surface-input); color: var(--ink); border: 1px solid var(--line); border-radius: 7px; min-height: 44px; padding: 10px 12px; width: 100%; min-width: 0; font-size: 16px; }
 select { text-overflow: ellipsis; }
-.match-link { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; text-align: left; color: var(--ink); background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin: 0 0 10px; overflow-wrap: anywhere; }
+.match-link { position: relative; isolation: isolate; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; text-align: left; color: var(--ink); background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin: 0 0 10px; overflow-wrap: anywhere; }
 .match-link > span:first-child { min-width: 0; }
+/* The score opens the whole row except its independent player and faction links. */
+.match-link .score::after { content: ""; position: absolute; inset: 0; }
+.match-link .entity-link { position: relative; z-index: 1; }
 .match-link:hover { border-color: var(--accent); }
 .match-link strong { display: block; font-size: 16px; line-height: 1.4; }
 .match-link small { display: block; margin-top: 5px; color: var(--muted); font-size: 13px; line-height: 1.4; }

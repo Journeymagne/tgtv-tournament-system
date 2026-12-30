@@ -82,7 +82,7 @@ async function openTraining({ user = account, initialBank = bank(1) } = {}) {
     KTUI: { locale: () => 'ru' }, KTCompanion: { ready: Promise.resolve({ user }), loginUrl: () => '/login' },
     KTTrainingQuestionLanguage: { localize: value => value },
     KTTrainingTeams: { valid: () => true, teams: [], progress: () => [] },
-    KTTrainingJourneyUI: {}, KTTrainingModeration: () => ({}),
+    KTEntityLinks: require('../../public/entity-links'), KTTrainingJourneyUI: {}, KTTrainingModeration: () => ({}),
     KTTrainingAPI: {
       async questions() {
         const response = banks.length ? banks.shift() : initialBank;
@@ -165,7 +165,7 @@ test('training initial account and guest setup both accept their first progress 
     const app = await openTraining({ user });
     assert.match(app.nodes.get('#main').innerHTML, /Current question/);
     assert.match(app.nodes.get('#main').innerHTML, /0 XP/);
-    if (user) assert.match(app.nodes.get('#save-status').textContent, /Trainee/);
+    if (user) assert.match(app.nodes.get('#save-status').innerHTML, /players\/41"[^>]*>Trainee<\/a>/);
   }
 });
 

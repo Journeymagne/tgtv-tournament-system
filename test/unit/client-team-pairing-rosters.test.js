@@ -2,13 +2,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+require('../helpers/shared-rules-global');
 
 const source = fs.readFileSync(path.join(__dirname, '../../public/app.js'), 'utf8');
 const messages = require('../../public/i18n/en');
 const translate = (key, values = {}) => (messages[key] || key).replace(/\{(\w+)\}/g, (_, name) => values[name]);
 const escape = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 const names = ['teamPairingRostersMarkup', 'activeRosterMembersForUi', 'teamSizeFor',
-  'teamRosterLabel', 'tournamentRegisteredFactions', 'tournamentFactionsLabel',
+  'teamRosterLabel', 'tournamentRegisteredFactions', 'tournamentFactionsLabel', 'tournamentFactionsMarkup',
   'tournamentParticipantProfileLink', 'playerProfileLink'];
 const render = new Function('t', 'escapeHtml', names.map(name => {
   const body = source.match(new RegExp(`function ${name}\\([^\\n]*\\) \\{[\\s\\S]*?\\r?\\n\\}`))?.[0];

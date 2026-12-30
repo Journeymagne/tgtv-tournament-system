@@ -332,59 +332,7 @@ const opLabels = {
   tac: "op.tac"
 };
 
-const killTeamOptions = [
-  "Celestian Insidiants",
-  "Novitiates",
-  "Battleclade",
-  "Hunter Clade",
-  "Elucidian Starstriders",
-  "Exaction Squad",
-  "Navy Breachers",
-  "Inquisitorial Agents",
-  "Sanctifiers",
-  "Death Korps",
-  "Kasrkin",
-  "Ratlings",
-  "Spectre Squad",
-  "Tempestus Aquilons",
-  "Angels of Death",
-  "Deathwatch",
-  "Dragon Masters",
-  "Legion Of The Damned",
-  "Phobos Strike Team",
-  "Scout Squad",
-  "Strike Force Variel",
-  "Wolf Scouts",
-  "Gellerpox Infected",
-  "Legionaries",
-  "Murderwing",
-  "Nemesis Claw",
-  "Blooded",
-  "Chaos Cult",
-  "Fellgor Ravagers",
-  "Plague Marines",
-  "Warpcoven",
-  "Goremongers",
-  "Corsair Voidscarred",
-  "Blades of Khaine",
-  "Hand of the Archon",
-  "Mandrakes",
-  "Void-Dancer Troupe",
-  "Brood Brothers",
-  "Wyrmblade",
-  "Hearthkyn Salvagers",
-  "Hernkyn Yaegirs",
-  "Canoptek Circle",
-  "Hierotek Circle",
-  "Kommandos",
-  "Nobz Mob",
-  "Wrecka Krew",
-  "Farstalker Kinband",
-  "Pathfinders",
-  "Vespid Stingwings",
-  "XV26 Stealth Battlesuits",
-  "Raveners"
-];
+const { killTeamOptions, killTeamAliases, statKey, canonicalKillTeamName, validKillTeamName, statisticsHash } = window.KTEntityLinks;
 
 const nonClassifiedKillTeams = new Set([
   "Novitiates",
@@ -402,61 +350,6 @@ const nonClassifiedKillTeams = new Set([
   "Kommandos",
   "Pathfinders",
   "Strike Force Variel"
-]);
-
-const killTeamAliases = new Map([
-  ["angel of death", "Angels of Death"],
-  ["angels of death", "Angels of Death"],
-  ["brood brother", "Brood Brothers"],
-  ["brood brothers", "Brood Brothers"],
-  ["celestian insidiant", "Celestian Insidiants"],
-  ["celestian insidiants", "Celestian Insidiants"],
-  ["corsair voidscarred", "Corsair Voidscarred"],
-  ["dragon master", "Dragon Masters"],
-  ["dragon masters", "Dragon Masters"],
-  ["elucidian starstrider", "Elucidian Starstriders"],
-  ["elucidian starstriders", "Elucidian Starstriders"],
-  ["farstalker kinband", "Farstalker Kinband"],
-  ["fellgor ravager", "Fellgor Ravagers"],
-  ["fellgor ravagers", "Fellgor Ravagers"],
-  ["goremonger", "Goremongers"],
-  ["goremongers", "Goremongers"],
-  ["hearthkyn salvager", "Hearthkyn Salvagers"],
-  ["hearthkyn salvagers", "Hearthkyn Salvagers"],
-  ["hernkyn yaegir", "Hernkyn Yaegirs"],
-  ["hernkyn yaegirs", "Hernkyn Yaegirs"],
-  ["imperial navy breacher", "Navy Breachers"],
-  ["imperial navy breachers", "Navy Breachers"],
-  ["inquisitorial agent", "Inquisitorial Agents"],
-  ["inquisitorial agents", "Inquisitorial Agents"],
-  ["legionary", "Legionaries"],
-  ["legionaries", "Legionaries"],
-  ["navy breacher", "Navy Breachers"],
-  ["navy breachers", "Navy Breachers"],
-  ["novitiate", "Novitiates"],
-  ["novitiates", "Novitiates"],
-  ["kommando", "Kommandos"],
-  ["kommandos", "Kommandos"],
-  ["tempestus aquilons", "Tempestus Aquilons"],
-  ["tempestus aquillons", "Tempestus Aquilons"],
-  ["vespid stingwings", "Vespid Stingwings"],
-  ["void dancer troupe", "Void-Dancer Troupe"],
-  ["void dancer", "Void-Dancer Troupe"],
-  ["void-dancer troupe", "Void-Dancer Troupe"],
-  ["warp coven", "Warpcoven"],
-  ["warpcoven", "Warpcoven"],
-  ["stealth battlesuit", "XV26 Stealth Battlesuits"],
-  ["stealth battlesuits", "XV26 Stealth Battlesuits"],
-  ["stealth suit", "XV26 Stealth Battlesuits"],
-  ["stealth suits", "XV26 Stealth Battlesuits"],
-  ["xv 26 stealth battlesuit", "XV26 Stealth Battlesuits"],
-  ["xv 26 stealth battlesuits", "XV26 Stealth Battlesuits"],
-  ["xv 26 stealth suit", "XV26 Stealth Battlesuits"],
-  ["xv 26 stealth suits", "XV26 Stealth Battlesuits"],
-  ["xv26 stealth battlesuit", "XV26 Stealth Battlesuits"],
-  ["xv26 stealth battlesuits", "XV26 Stealth Battlesuits"],
-  ["xv26 stealth suit", "XV26 Stealth Battlesuits"],
-  ["xv26 stealth suits", "XV26 Stealth Battlesuits"]
 ]);
 
 let tournamentRefreshEpoch = 0;
@@ -978,60 +871,65 @@ function notificationIcon(type) {
 
 function notificationTitle(item) {
   if (item.type === "tournament_provider_invitation") {
-    return t("providers.invitations.notification", { name: item.provider?.name || item.payload?.providerName || "" });
+    return t("providers.invitations.notification", { name: escapeHtml(item.provider?.name || item.payload?.providerName || "") });
   }
-  if (item.title) return item.title;
-  if (item.type === "studio_comment") return (document.documentElement.lang === "en" ? (item.isReply ? "New reply: " : "New question: ") : (item.isReply ? "Новый ответ: " : "Новый вопрос: ")) + (item.teamName || "");
-  if (item.type === "studio_review") return (document.documentElement.lang === "en" ? "New review: " : "Новый обзор: ") + (item.teamName || "");
-  if (item.type === "tournament_started") return t("notifications.tournamentStarted.title", { tournament: item.tournament?.name || "" });
+  if (item.title) return escapeHtml(item.title);
+  const team = item.publicationId && item.teamName
+    ? KTEntityLinks.team(KTCustomKillTeams.encode(item.publicationId, item.teamName), item.teamName)
+    : escapeHtml(item.teamName || "");
+  if (item.type === "studio_comment") return (document.documentElement.lang === "en" ? (item.isReply ? "New reply: " : "New question: ") : (item.isReply ? "Новый ответ: " : "Новый вопрос: ")) + team;
+  if (item.type === "studio_review") return (document.documentElement.lang === "en" ? "New review: " : "Новый обзор: ") + team;
+  if (item.type === "tournament_started") return t("notifications.tournamentStarted.title", { tournament: escapeHtml(item.tournament?.name || "") });
   if (item.type === "table_game") return item.state === "removed"
     ? document.documentElement.lang === "en" ? "Your opponent removed the game from the TTS table" : "Соперник удалил игру со стола TTS"
     : document.documentElement.lang === "en" ? "The game from the TTS table is saved" : "Игра со стола TTS сохранена";
-  const unknown = t("notifications.unknownPlayer");
+  const actor = KTEntityLinks.player({ userId: item.actor?.id }, item.actor?.name || t("notifications.unknownPlayer"));
   if (item.type === "result_change") {
-    return t(item.action === "annul" ? "games.change.annulBy" : "games.change.correctBy", { name: item.actor?.name || unknown });
+    return t(item.action === "annul" ? "games.change.annulBy" : "games.change.correctBy", { name: actor });
   }
   if (item.type === "game_challenge") {
-    return t("notifications.challenge.title", { name: item.actor?.name || unknown });
+    return t("notifications.challenge.title", { name: actor });
   }
   if (item.type === "team_invitation") {
     return t("notifications.teamInvitation.title", {
-      name: item.actor?.name || unknown,
-      team: item.team?.name || ""
+      name: actor,
+      team: escapeHtml(item.team?.name || "")
     });
   }
   if (item.type === "team_tournament_pairing") {
-    return t("notifications.teamTournamentPairing.title", { tournament: item.tournament?.name || "" });
+    return t("notifications.teamTournamentPairing.title", { tournament: escapeHtml(item.tournament?.name || "") });
   }
-  return t("notifications.tournamentPairing.title", { tournament: item.tournament?.name || "" });
+  return t("notifications.tournamentPairing.title", { tournament: escapeHtml(item.tournament?.name || "") });
 }
 
 function notificationMetadata(item) {
-  if (item.type === "game_challenge" && item.venueMode) return challengeFormat(item);
-  if (['faq_submission','faq_reply','knowthykt_session'].includes(item.type)) return item.excerpt || '';
-  if (item.type === "studio_comment") return [item.authorName,item.excerpt].filter(Boolean).join(" · ");
-  if (item.type === "studio_review") return item.authorName || "";
+  if (item.type === "game_challenge" && item.venueMode) return escapeHtml(challengeFormat(item));
+  if (['faq_submission','faq_reply','knowthykt_session'].includes(item.type)) return escapeHtml(item.excerpt || '');
+  if (item.type === "studio_comment" || item.type === "studio_review") {
+    const author = KTEntityLinks.player({ userId: item.authorId }, item.authorName || "");
+    return [author, escapeHtml(item.excerpt || "")].filter(Boolean).join(" · ");
+  }
   const parts = [];
-  if (item.opponent?.name) parts.push(t("notifications.opponent", { name: item.opponent.name }));
-  if (item.opponentTeam?.name) parts.push(t("notifications.opponentTeam", { name: item.opponentTeam.name }));
-  if (item.roundNumber) parts.push(t("notifications.round", { number: item.roundNumber }));
+  if (item.opponent?.name) parts.push(t("notifications.opponent", { name: KTEntityLinks.player({ userId: item.opponent.id }, item.opponent.name) }));
+  if (item.opponentTeam?.name) parts.push(t("notifications.opponentTeam", { name: escapeHtml(item.opponentTeam.name) }));
+  if (item.roundNumber) parts.push(t("notifications.round", { number: escapeHtml(item.roundNumber) }));
   const mission = item.mission?.critOp || item.mission?.name || (typeof item.mission === "string" ? item.mission : "");
-  if (mission) parts.push(t("notifications.mission", { name: mission }));
-  if (item.table?.number) parts.push(t("notifications.table", { number: item.table.number }));
+  if (mission) parts.push(t("notifications.mission", { name: escapeHtml(mission) }));
+  if (item.table?.number) parts.push(t("notifications.table", { number: escapeHtml(item.table.number) }));
   return parts.join(" · ");
 }
 
-function notificationItemMarkup(item) {
+function notificationItemMarkup(item, index) {
   const meta = notificationMetadata(item);
   return `
-    <button class="notification-item ${item.unread ? "is-unread" : ""}" type="button" data-notification-item="${escapeHtml(item.id)}">
-      <span class="notification-item-icon" aria-hidden="true">${notificationIcon(item.type)}</span>
+    <div class="notification-item ${item.unread ? "is-unread" : ""}">
+      <button class="notification-item-icon" type="button" data-notification-item="${escapeHtml(item.id)}" aria-labelledby="notification-title-${index}">${notificationIcon(item.type)}</button>
       <span class="notification-item-copy">
-        <span class="notification-item-title">${escapeHtml(notificationTitle(item))}</span>
-        ${meta ? `<span class="notification-item-meta">${escapeHtml(meta)}</span>` : ""}
+        <span class="notification-item-title" id="notification-title-${index}">${notificationTitle(item)}</span>
+        ${meta ? `<span class="notification-item-meta">${meta}</span>` : ""}
         <span class="notification-item-time">${escapeHtml(fmtDate(item.createdAt))} · ${t(item.unread ? "notifications.unread" : "notifications.read")}</span>
       </span>
-    </button>`;
+    </div>`;
 }
 
 function renderNotificationControl() {
@@ -1310,6 +1208,7 @@ function wireNotificationControl() {
       await loadNotifications();
       return;
     }
+    if (event.target.closest("a.entity-link")) return closeNotifications();
     const button = event.target.closest("[data-notification-item]");
     if (!button) return;
     const item = state.notifications.find((candidate) => candidate.id === button.dataset.notificationItem);
@@ -1497,6 +1396,8 @@ async function handleHashNavigation() {
       window.requestAnimationFrame(() => {
         if (requestId === navigationRequestId) window.scrollTo(0, context.scrollY);
       });
+    } else if (requestId === navigationRequestId && (route?.selectedStatisticsTeam || route?.view === "player")) {
+      window.scrollTo(0, 0);
     }
   } catch (err) {
     if (app.querySelector(".app-skeleton")) throw err;
@@ -1629,9 +1530,12 @@ function appRouteFromHash(routeSegments = null) {
     };
   }
   if (section === "stats" || section === "statistics") {
+    const venue = ["tts", "irl"].includes(subroute) ? subroute : "combined";
+    const [resource, team] = segments.slice(venue === "combined" ? 1 : 2);
     return {
       view: "statistics",
-      statisticsVenue: ["tts", "irl"].includes(subroute) ? subroute : "combined"
+      statisticsVenue: venue,
+      ...(resource === "team" && team ? { selectedStatisticsTeam: team } : {})
     };
   }
   if (section === "profile") return { view: "profile", ...(subroute === "history" && { profileHistory: true }) };
@@ -1773,6 +1677,10 @@ async function applyAppRoute(route) {
     else await loadTeamsDashboard();
   } else if (route.view === "statistics") {
     state.statisticsVenue = route.statisticsVenue || "combined";
+    const team = route.selectedStatisticsTeam;
+    const custom = KTCustomKillTeams.parse(team);
+    state.selectedStatisticsTeam = custom ? team : validKillTeamName(team) || null;
+    if (state.selectedStatisticsTeam) state.statisticsTab = custom ? "customTeams" : "teams";
     await loadStatisticsGames();
   } else if (route.view === "profile") {
     await loadChallengeProgress(state.me?.id);
@@ -1842,7 +1750,7 @@ function appHashForState() {
         : state.teamsTab === "admin" && state.me?.isAdmin ? "#/teams/admin" : "#/teams";
     }
     if (state.view === "statistics") {
-      return state.statisticsVenue === "combined" ? "#/stats" : `#/stats/${state.statisticsVenue}`;
+      return statisticsHash(state.statisticsVenue, state.selectedStatisticsTeam);
     }
     const historySuffix = id => state.profileTab === "history" && state.profileTabUserId === id ? "/history" : "";
     if (state.view === "profile") return "#/profile" + historySuffix(state.me?.id);
@@ -2316,10 +2224,10 @@ function publicTournamentViewerActions(data) {
   }
   if (viewer.participantId && ["draft", "registration_open", "registration_closed"].includes(tournament.status)) {
     const participant = data.participants?.find(player => player.id === viewer.participantId);
-    const faction = participant && !participant.factionHidden ? tournamentFactionsLabel(participant) : "";
+    const faction = participant && !participant.factionHidden ? tournamentFactionsMarkup(participant) : "";
     const checkIn = tournamentCheckInButton(tournament);
     return `<section class="registration-summary">
-      <strong role="status">${t("tournaments.registration.joined")}${faction ? " · " + escapeHtml(faction) : ""}</strong>
+      <strong role="status">${t("tournaments.registration.joined")}${faction ? " · " + faction : ""}</strong>
       ${checkIn ? `<p data-arrival-hint ${tournament.myCheckIn ? "hidden" : ""}>${t(tournament.venueMode === "irl" ? "tournaments.registration.onArrival" : "tournaments.registration.online")}</p>` : ""}
       <div class="row-actions">
         ${checkIn}
@@ -2759,6 +2667,12 @@ function tournamentFactionsLabel(participant = {}) {
   return participant.factionHidden ? t("tournaments.participant.factionHidden")
     : participant.tbd ? "TBD"
     : tournamentRegisteredFactions(participant).map(globalThis.KTCustomKillTeams?.display || String).join(" / ") || t("tournaments.participant.factionMissing");
+}
+
+function tournamentFactionsMarkup(participant = {}) {
+  if (participant.factionHidden || participant.tbd) return escapeHtml(tournamentFactionsLabel(participant));
+  return tournamentRegisteredFactions(participant).map(team => KTEntityLinks.team(team)).join(" / ")
+    || escapeHtml(t("tournaments.participant.factionMissing"));
 }
 
 function factionPicker(label, name, choices, selected, placeholder, { optional = false, disabled = false, customAllowed = false, allowTbd = false } = {}) {
@@ -3359,11 +3273,11 @@ function currentMatchMarkup(match) {
   const label = match.mode === "review" ? "play.action.reviewResult" : match.pending ? "play.action.editResult"
     : match.preMatch ? "play.action.preMatchAndScore" : "play.action.enterResult";
   const target = `/tournament#/games/game/${match.gameId}`;
-  const opponent = t("play.currentMatch.opponent", { name: match.opponent || t("tournaments.player.fallback") });
+  const opponent = KTEntityLinks.player({ userId: match.opponentUserId }, match.opponent || t("tournaments.player.fallback"));
   return `<section class="row-card current-match" data-live-key="current-match">
     <div class="row-main">
       <div class="row-title">${t("play.currentMatch.title")}</div>
-      <strong>${escapeHtml(opponent)}</strong>
+      <strong>${t("play.currentMatch.opponent", { name: opponent })}</strong>
       ${setup ? `<div class="row-meta">${escapeHtml(setup)}</div>` : ""}
       ${match.pending ? `<div class="row-meta">${escapeHtml(t("tournaments.status.pendingConfirmation"))}</div>` : ""}
     </div>
@@ -3603,7 +3517,7 @@ function publicStandingsTable(data) {
               <tr>
                 <td class="rank">${row.rank}</td>
                 <td>${participant?.status === "removed" ? `<s title="${escapeHtml(tournamentParticipantStatusLabel("removed"))}">${name}</s>` : name}</td>
-                <td>${escapeHtml(tournamentFactionsLabel(participant || {}))}</td>
+                <td>${tournamentFactionsMarkup(participant || {})}</td>
                 <td>${row.matchPoints}</td>
                 <td>${row.wins}-${row.draws}-${row.losses}</td>
                 ${tiebreakerColumns.map((column) => `<td>${column.value(row)}</td>`).join("")}
@@ -3624,7 +3538,7 @@ function publicParticipantsList(participants) {
         <div class="row-card compact-row-card">
           <div class="row-main">
             <div class="row-title">${tournamentParticipantProfileLink(participant)}</div>
-            <div class="row-meta">${escapeHtml(tournamentFactionsLabel(participant))}</div>
+            <div class="row-meta">${tournamentFactionsMarkup(participant)}</div>
           </div>
           <span class="status ${participant.status === "active" ? "completed" : participant.status === "pending_placement" ? "pending" : ""}">${escapeHtml(tournamentParticipantStatusLabel(participant.status))}</span>
         </div>
@@ -3775,15 +3689,15 @@ function publicMatchMarkup(match, tournament = {}, actions = publicMatchActions(
   const mission = matchPreviewMission(match);
   const meta = matchSetupMeta(match, mission);
   const name = player => {
-    const link = escapeHtml(player?.displayName || t("tournaments.participant.fallback"));
+    const link = tournamentParticipantProfileLink(player);
     const nick = match.doubleForfeit || player?.status === "removed" ? `<s>${link}</s>` : link;
     if (!player || player.factionHidden) return nick;
     const result = match.result || match.pendingResult?.result;
     const playerScore = result?.scoresByParticipantId?.[player.id] ?? result?.scores?.[player.resultKey ?? player.userId ?? -player.id];
     const played = !result?.technical && playerScore?.faction;
-    const faction = played ? globalThis.KTCustomKillTeams?.display(played) || played
-      : player.factions?.length || player.faction ? tournamentFactionsLabel(player) : "";
-    return faction ? `${nick} <small class="muted">(${escapeHtml(faction)})</small>` : nick;
+    const faction = played ? KTEntityLinks.team(played)
+      : player.factions?.length || player.faction ? tournamentFactionsMarkup(player) : "";
+    return faction ? `${nick} <small class="muted">(${faction})</small>` : nick;
   };
   return `
     <details class="row-card tournament-match-disclosure" data-match-disclosure="${match.id}" ${state.tournamentMatchViews?.[tournament.id]?.expanded?.[match.id] ? "open" : ""}>
@@ -3795,7 +3709,6 @@ function publicMatchMarkup(match, tournament = {}, actions = publicMatchActions(
         <span class="status ${match.status === "active" || match.status === "pending_confirmation" ? "pending" : match.status === "completed" ? "completed" : ""}">${escapeHtml(tournamentMatchStatusLabel(match.status, tournament, match.roundNumber))}</span>
       </summary>
       <div class="tournament-match-content">
-        <div class="row-actions match-player-links">${[match.participantA, match.participantB].filter(player => player?.userId).map(player => tournamentParticipantProfileLink(player)).join("")}</div>
         ${meta ? `<div class="row-meta">${escapeHtml(meta)}</div>` : ""}
         ${match.isBye ? "" : teamTableImageMarkup(match.table?.imageId ? match.table : mission)}
         ${pairingWarningsMarkup(match.pairingWarnings)}
@@ -4663,7 +4576,7 @@ function providerEventField(data, id, personalKey) {
 
 function loadTournamentProvidersUi() {
   tournamentProvidersUiPromise ??= loadTournamentAssets(["tournament-providers.css", "tournament-providers.js"],
-    "1.7.3", "TGTV_TOURNAMENT_PROVIDERS", t("providers.loadError")).catch(error => {
+    "tournaments-1.10.72", "TGTV_TOURNAMENT_PROVIDERS", t("providers.loadError")).catch(error => {
     tournamentProvidersUiPromise = null;
     throw error;
   });
@@ -4701,7 +4614,7 @@ async function mountTournamentLeagues(container, options) {
   container.innerHTML = `<section class="card panel" role="status">${t("common.loading")}</section>`;
   try {
     tournamentLeaguesUiPromise ??= loadTournamentAssets(
-      ["tournament-leagues.css", "tournament-leagues-editor.js", "tournament-leagues.js"], "1.8.0",
+      ["tournament-leagues.css", "tournament-leagues-editor.js", "tournament-leagues.js"], "tournaments-1.10.72",
       "KTLeagues", adminLabel("Не удалось загрузить лиги", "Could not load leagues")
     ).catch(error => { tournamentLeaguesUiPromise = null; throw error; });
     const ui = await tournamentLeaguesUiPromise;
@@ -5074,6 +4987,7 @@ function teamPairingsPanelMarkup(pairings) {
 }
 
 function wireMyGamesPairings() {
+  wireRosterLinks();
   document.querySelectorAll("[data-captain-pairings] [data-team-pairing-open]").forEach((button) => {
     onLive(button, "click", () => openTeamPairing(button.dataset.teamPairingOpen));
   });
@@ -5090,7 +5004,7 @@ function teamPairingCard(pairing) {
   }) : teamPairingPhaseLabel(pairing);
   return `<article class="row-card captain-pairing-card">
     <div class="row-main">
-      <div class="row-title">${escapeHtml(own?.name || "")} vs ${escapeHtml(opponent?.name || "")}</div>
+      <div class="row-title">${teamRosterLabel(own)} vs ${teamRosterLabel(opponent)}</div>
       <div class="row-meta">${escapeHtml(pairing.tournament?.name || "")} · ${t("notifications.round", { number: pairing.roundNumber })}</div>
       <div class="captain-pairing-progress">${escapeHtml(status)}</div>
     </div>
@@ -5098,12 +5012,15 @@ function teamPairingCard(pairing) {
   </article>`;
 }
 
+function challengeTitleMarkup(challenge) {
+  const outgoing = challenge.fromUserId === state.me?.id;
+  const other = outgoing ? challenge.to : challenge.from;
+  const name = KTEntityLinks.player({ userId: other?.id }, other?.name || t("feedback.inbox.deletedPlayer"));
+  return t(outgoing ? "profile.matchmaking.youChallenged" : "profile.matchmaking.challengeFrom", { name });
+}
+
 function challengeCard(challenge) {
   const other = challenge.fromUserId === state.me?.id ? challenge.to : challenge.from;
-  const otherName = other?.name || t("feedback.inbox.deletedPlayer");
-  const direction = challenge.fromUserId === state.me?.id
-    ? t("profile.matchmaking.youChallenged", { name: otherName })
-    : t("profile.matchmaking.challengeFrom", { name: otherName });
   const shareUrl = challengeShareUrl(challenge);
   const shareAction = shareUrl
     ? `<button class="small-button" data-challenge-share="${escapeHtml(shareUrl)}">${t("admin.tournament.detail.copyLink")}</button>`
@@ -5116,7 +5033,7 @@ function challengeCard(challenge) {
   return `
     <div class="row-card ${focused ? "notification-target-highlight" : ""}" data-challenge-card="${challenge.id}" tabindex="-1">
       <div class="row-main">
-        <div class="row-title">${escapeHtml(direction)}</div>
+        <div class="row-title">${challengeTitleMarkup(challenge)}</div>
         <div class="row-meta">${escapeHtml(challengeFormat(challenge))}</div>
         <div class="row-meta">${escapeHtml(t("profile.matchmaking.ratingElo", { rating: other?.ratings?.[challenge.venueMode] ?? other?.rating ?? "-" }))} &middot; ${fmtDate(challenge.createdAt)}</div>
       </div>
@@ -5257,7 +5174,7 @@ function gameCard(game, { active = false, action = gameCardAction(game) } = {}) 
   const result = game.status === "completed"
     ? resultSummary(game)
     : isPending
-      ? pendingResultSummary(game)
+      ? pendingResultSummary(game, { links: true })
       : t("play.game.waitingForResult");
   const mainAction = action === "review"
     ? `<button class="primary-button" data-game-review="${game.id}">${t("play.action.reviewResult")}</button>`
@@ -5275,16 +5192,21 @@ function gameCard(game, { active = false, action = gameCardAction(game) } = {}) 
     ? `<a href="/tournaments/${escapeHtml(game.tournament.slug)}" data-app-link class="small-button" data-tournament-game-open="${escapeHtml(game.tournament.slug)}">${t("play.tournamentMatch.openAction")}</a>`
     : "";
   const meta = isTournamentGame && !tournamentInfo
-    ? t("play.tournamentMatch.meta", { label: tournamentMatchLabel(game), result })
+    ? t("play.tournamentMatch.meta", { label: escapeHtml(tournamentMatchLabel(game)), result })
     : result;
+  const teams = game.status === "completed" && !game.result?.technical ? players.map(player => {
+    const score = game.result?.scores?.[player.id];
+    return player.factionHidden ? "" : KTEntityLinks.team(score?.faction || score?.killTeam || score?.team);
+  }) : [];
   return `
     <div class="row-card"${active ? ` data-live-key="active-game-${game.id}"` : ""}>
       <div class="row-main">
         <div class="row-title">${title}</div>
+        ${teams.some(Boolean) ? `<div class="row-meta">${teams.map(team => team || "—").join(" vs ")}</div>` : ""}
         ${tournamentInfo}
         ${game.sourceType === "challenge" ? `<div class="row-meta">${escapeHtml(challengeFormat(game))}</div>` : ""}
         ${game.resultChange ? `<strong>${t(game.resultChange.requestedBy === state.me?.id ? "games.change.waiting" : "games.change.review")}</strong>` : ""}
-        ${active && !isPending ? "" : `<div class="row-meta">${escapeHtml(meta)}</div>`}
+        ${active && !isPending ? "" : `<div class="row-meta">${meta}</div>`}
       </div>
       <div class="row-actions game-row-actions">
         <div class="game-status-row">
@@ -5332,28 +5254,30 @@ function getKnownTournamentGame(matchId) {
   ) || null;
 }
 
-function pendingResultSummary(game) {
+function pendingResultSummary(game, { links = false } = {}) {
   const pending = game.pendingResult;
   const result = pending?.result;
   const players = game.players || [];
-  const submitter = players.find((player) => player.id === pending?.submittedBy);
+  const submitter = players.find((player) => gameCardPlayerId(player) === pending?.submittedBy);
   if (!result) return t("games.pendingResult.awaitingConfirmation");
-  const score = resultHeadline(game, result);
+  const score = resultHeadline(game, result, { links });
   const submitterName = pending?.submittedBy === state.me?.id
     ? t("play.game.you")
     : submitter?.name || pending?.submittedByName || t("games.pendingResult.opponentFallback");
   const waiting = game.sourceType === "team_match_game" ? teamGamePendingMessage(game) : players.some((player) => player.hasProfile === false || Number(player.id) < 0)
     ? t("games.pendingResult.waitingForAdmin")
     : t("games.pendingResult.waitingForConfirmation");
-  return t("games.pendingResult.summary", { name: submitterName, score, waiting });
+  const name = links && submitter ? playerProfileLink({ ...submitter, name: submitterName })
+    : links ? escapeHtml(submitterName) : submitterName;
+  return t("games.pendingResult.summary", { name, score, waiting: links ? escapeHtml(waiting) : waiting });
 }
 
 function resultSummary(game) {
   const players = game.players || [];
   if (!game.result) return t("games.result.savedFallback");
-  const score = resultHeadline(game, game.result);
+  const score = resultHeadline(game, game.result, { links: true });
   if (!game.elo) return score;
-  const eloParts = players.map((player) => `${player.name} ${signed(game.elo?.[player.id]?.delta ?? 0)}`);
+  const eloParts = players.map((player) => `${playerProfileLink(player)} ${escapeHtml(signed(game.elo?.[player.id]?.delta ?? 0))}`);
   return t("games.result.withElo", { score, elo: eloParts.join(", ") });
 }
 
@@ -5434,8 +5358,8 @@ function feedbackInboxMarkup() {
         <div class="row-card feedback-card">
           <div class="row-main">
             <div class="row-title">${escapeHtml(item.screen)}</div>
-            <div class="row-meta">${escapeHtml(item.user?.name || t("feedback.inbox.deletedPlayer"))} &middot; ${fmtDate(item.createdAt)}</div>
-            ${item.status === "resolved" ? `<div class="row-meta">${item.resolvedByUser?.name ? t("feedback.inbox.resolvedBy", { name: escapeHtml(item.resolvedByUser.name) }) : t("feedback.inbox.resolvedLabel")}${item.resolvedAt ? ` &middot; ${fmtDate(item.resolvedAt)}` : ""}</div>` : ""}
+            <div class="row-meta">${KTEntityLinks.player({ userId: item.user?.id }, item.user?.name || t("feedback.inbox.deletedPlayer"))} &middot; ${fmtDate(item.createdAt)}</div>
+            ${item.status === "resolved" ? `<div class="row-meta">${item.resolvedByUser?.name ? t("feedback.inbox.resolvedBy", { name: KTEntityLinks.player({ userId: item.resolvedByUser.id, name: item.resolvedByUser.name }) }) : t("feedback.inbox.resolvedLabel")}${item.resolvedAt ? ` &middot; ${fmtDate(item.resolvedAt)}` : ""}</div>` : ""}
             <p class="feedback-description">${escapeHtml(item.description)}</p>
             ${item.screenshotCount ? `<div class="feedback-images">${Array.from({length: item.screenshotCount}, (_, i) => {
               const url = `/api/admin/feedback/${item.id}/screenshots/${i+1}`;
@@ -5626,7 +5550,7 @@ function achievementCards(achievements, { compact = false, trainingTeams = [], w
       emoji: award.emoji, kind: 'player',
       description: t('achievements.wilson.description', { score: formatWilsonScore(award.wilsonScore), threshold: award.threshold,
         wins: award.wins, games: award.games }),
-      href: '/tournament#/statistics'
+      href: window.KTEntityLinks.teamPath(award.team) || '/tournament#/statistics'
     })),
     ...trainingTeams.filter(course => course.earned).map(course => ({
       name: course.kind === 'missions' ? (en ? course.titleEn : course.title) : `${en ? 'Team expert' : 'Знаток команды'}: ${course.name}`,
@@ -6205,6 +6129,7 @@ function profileStatisticsMarkup(data, history, view) {
   const record = { key: "wins", label: t("tournaments.standings.column.wdl"), value: row => `${row.wins}-${row.draws}-${row.losses}` };
   const average = { key: "avgPoints", label: t("profile.statistics.averageShort"), value: row => statDecimal(row.avgPoints) };
   const table = (id, name, rows, columns, nameCell) => profileStatisticsTable({ id, name, rows, columns, nameCell }, view);
+  const teamCell = row => KTEntityLinks.team(row.value || row.name, row.name);
   const section = (title, body, hint = "") => `<section class="team-detail-section">
     <div class="panel-header"><div><h3>${title}</h3>${hint ? `<p class="muted">${hint}</p>` : ""}</div></div>${body}</section>`;
   return `
@@ -6217,8 +6142,8 @@ function profileStatisticsMarkup(data, history, view) {
       ${recent}
     </dl>
     ${section(t("profile.statistics.elo"), profileStatisticsElo(history, view))}
-    ${section(t(view.userId === state.me?.id ? "profile.statistics.ownTeams" : "profile.statistics.teams"), table("teams", t("games.filter.teamLabel"), data.teams, [record, average]))}
-    ${section(t("profile.statistics.matchups"), table("matchups", t("profile.statistics.opponentTeam"), data.matchups, [record, average]),
+    ${section(t(view.userId === state.me?.id ? "profile.statistics.ownTeams" : "profile.statistics.teams"), table("teams", t("games.filter.teamLabel"), data.teams, [record, average], teamCell))}
+    ${section(t("profile.statistics.matchups"), table("matchups", t("profile.statistics.opponentTeam"), data.matchups, [record, average], teamCell),
       t("profile.statistics.matchupsHint"))}
     ${section(t("profile.statistics.operations"), data.operations.games ? `<dl class="kt-metric-strip">
       ${[["crit", "Crit Op"], ["tac", "Tac Op"], ["kill", "Kill Op"], ["primary", "Primary"]].map(([key, label]) =>
@@ -6231,7 +6156,7 @@ function profileStatisticsMarkup(data, history, view) {
     ${section(t("profile.statistics.killzones"), table("killzones", t("games.result.killzoneLabel"), data.killzones || [], [record, average]),
       t("profile.statistics.killzonesHint"))}
     ${section(t("profile.statistics.rivals"), table("rivals", t("games.filter.playerLabel"), data.rivals, [record, average],
-      row => `<a href="/tournament#/players/${row.userId}" data-app-link data-app-route class="text-link-button inline-profile-link">${escapeHtml(row.name)}</a>`), t("profile.statistics.rivalsHint"))}`;
+      row => KTEntityLinks.player(row)), t("profile.statistics.rivalsHint"))}`;
 }
 
 function profileStatisticsElo(history, view) {
@@ -6357,7 +6282,15 @@ function renderProfile() {
 }
 
 function profileTeamsMarkup(teams = []) {
-  return `<div class="panel-header"><h3>${t("teams.profile.title")}</h3></div><div class="list">${teams.length ? teams.map((team) => `<div class="row-card compact-row-card"><div class="row-main"><div class="row-title">${escapeHtml(team.name)}</div></div><a href="/teams/${escapeHtml(team.slug)}" data-app-link class="small-button" data-profile-team="${escapeHtml(team.slug)}">${t("common.open")}</a></div>`).join("") : `<div class="empty">${t("teams.profile.empty")}</div>`}</div>`;
+  return `<div class="panel-header"><h3>${t("teams.profile.title")}</h3></div><div class="list">${teams.length ? teams.map((team) => `<div class="row-card compact-row-card">
+    <div class="row-main"><div class="row-title">${clubNameMarkup(team)}</div></div>
+    <a href="/teams/${escapeHtml(team.slug)}" data-app-link class="small-button" data-profile-team="${escapeHtml(team.slug)}">${t("common.open")}</a>
+  </div>`).join("") : `<div class="empty">${t("teams.profile.empty")}</div>`}</div>`;
+}
+
+function clubNameMarkup(team) {
+  const name = escapeHtml(team?.name || "");
+  return team?.slug ? `<a href="/teams/${encodeURIComponent(team.slug)}" data-app-link data-app-route class="text-link-button entity-link">${name}</a>` : name;
 }
 
 function wireProfileTeamLinks() {
@@ -6399,10 +6332,10 @@ function profileChallengeNextCard(progress) {
   return `
     <div class="row-card profile-challenge-next-card">
       <div class="profile-challenge-next-main">
-        <img class="profile-challenge-logo" src="${killTeamLogoSrc(current.team)}"${killTeamLogoAttrs(86, { lazy: false })} alt="${escapeHtml(t("profile.challenge.teamLogoAlt", { team: current.team }))}">
+        ${challengeTeamLogo(current.team, true)}
         <div class="row-main">
           <p class="profile-label">${t("profile.challenge.nextLabel")}</p>
-          <div class="row-title">${escapeHtml(current.team)}</div>
+          <div class="row-title">${KTEntityLinks.team(current.team)}</div>
           <div class="row-meta">${t("challenge.detail.progress", { completed: progress.completedCount, total: progress.total })}</div>
         </div>
       </div>
@@ -6443,19 +6376,19 @@ function latestActiveMatchmakingItem(stats) {
     ...stats.openGames.map((game) => ({
       type: "game",
       id: game.id,
-      title: gameTitle(game),
-      meta: game.status === "pending_confirmation" ? pendingResultSummary(game) : `${t("profile.matchmaking.acceptedMatch")} · ${fmtDate(game.createdAt)}`,
+      title: gamePlayerLinks(game),
+      meta: game.status === "pending_confirmation" ? pendingResultSummary(game, { links: true }) : `${t("profile.matchmaking.acceptedMatch")} · ${fmtDate(game.createdAt)}`,
       at: game.submittedAt || game.updatedAt || game.createdAt
     })),
     ...stats.pendingIncoming.map((challenge) => ({
       type: "challenge",
-      title: t("profile.matchmaking.challengeFrom", { name: challenge.from?.name || t("tournaments.player.fallback") }),
+      title: challengeTitleMarkup(challenge),
       meta: `${challengeFormat(challenge)} · ${t("profile.matchmaking.ratingElo", { rating: challenge.from?.ratings?.[challenge.venueMode] ?? challenge.from?.rating ?? "-" })} · ${fmtDate(challenge.createdAt)}`,
       at: challenge.updatedAt || challenge.createdAt
     })),
     ...stats.pendingOutgoing.map((challenge) => ({
       type: "challenge",
-      title: t("profile.matchmaking.youChallenged", { name: challenge.to?.name || t("tournaments.player.fallback") }),
+      title: challengeTitleMarkup(challenge),
       meta: `${challengeFormat(challenge)} · ${t("profile.matchmaking.ratingElo", { rating: challenge.to?.ratings?.[challenge.venueMode] ?? challenge.to?.rating ?? "-" })} · ${fmtDate(challenge.createdAt)}`,
       at: challenge.updatedAt || challenge.createdAt
     }))
@@ -6467,8 +6400,8 @@ function activeMatchmakingPreview(item) {
   return `
     <div class="row-card">
       <div class="row-main">
-        <div class="row-title">${escapeHtml(item.title)}</div>
-        <div class="row-meta">${escapeHtml(item.meta)}</div>
+        <div class="row-title">${item.title}</div>
+        <div class="row-meta">${item.type === "game" ? item.meta : escapeHtml(item.meta)}</div>
       </div>
       <div class="row-actions">
         <span class="status ${item.type === "game" ? "open" : "pending"}">${item.type === "game" ? t("play.game.status.active") : t("play.game.status.pending")}</span>
@@ -7336,6 +7269,7 @@ function renderStatistics() {
       state.statisticsTab = button.dataset.statisticsTab;
       state.statisticsTeamQuery = "";
       state.selectedStatisticsTeam = null;
+      syncAppHash();
       renderStatistics();
     });
   });
@@ -7773,7 +7707,7 @@ function factionPlayerTable(rows, provisional = false) {
     <thead><tr>${columns.map(([key, label]) => serverSortHeader(label, key, "faction-players")).join("")}</tr></thead>
     <tbody>${rows.length ? sortStatisticsRows(rows, serverSortState("faction-players")).slice(0, 5).map(row => `
       <tr data-provisional="${provisional}"${provisional ? "" : ` data-player-rank="${row.rank}"`}>
-        <td>${provisional ? "" : `<span class="muted">${row.rank}.</span> `}<strong>${escapeHtml(row.name)}</strong></td>
+        <td>${provisional ? "" : `<span class="muted">${row.rank}.</span> `}<strong>${playerProfileLink({ id: row.userId, name: row.name })}</strong></td>
         <td data-label="${escapeHtml(t("stats.column.games"))}">${row.games}</td>
         <td data-label="${escapeHtml(t("stats.column.wins"))}">${row.wins}</td>
         <td data-label="${escapeHtml(t("stats.column.winrate"))}"><span class="rating-pill stat-rate">${row.winRate}%</span></td>
@@ -7840,7 +7774,7 @@ function renderTeamDetail(detail) {
                 ${detail.matchups.length
                   ? detail.matchups.map((row) => `
                     <tr>
-                      <td><strong>${escapeHtml(row.team)}</strong></td>
+                      <td><strong>${killTeamStatisticsLink(row.value || row.team)}</strong></td>
                       <td data-label="${escapeHtml(t("stats.column.games"))}">${row.games}</td>
                       <td data-label="${escapeHtml(t("stats.column.wins"))}">${row.wins}</td>
                       <td data-label="${escapeHtml(t("stats.column.losses"))}">${row.losses}</td>
@@ -7947,7 +7881,7 @@ function teamDetailSummary(team, games, allTimeGames = games) {
       opponent: opponent.player,
       score: entry.score,
       opponentScore: opponent.score,
-      opponentTeam: opponent.custom?.name || opponent.team,
+      opponentTeam: opponent.team,
       result
     })),
     players: allTimeGames === games ? players : KTTeamTotals.teamTotals(targetTeam, allTimeGames, killTeamOfScore).players,
@@ -7971,11 +7905,19 @@ function teamRecentGameCard(item) {
   const opponentScore = approvedTotal(item.opponentScore);
   const resultLabel = item.result === "wins" ? t("stats.result.won") : item.result === "losses" ? t("stats.result.lost") : t("stats.result.draw");
   const resultStatus = item.result === "wins" ? t("stats.result.status.win") : item.result === "losses" ? t("stats.result.status.loss") : t("stats.result.status.draw");
+  const player = side => playerProfileLink({ id: KTTeamTotals.realUserId(side, item.game), name: side.name });
+  const tacOp = side => {
+    const name = KTTeamTotals.tacOpName(side.tacOp, item.game);
+    if (!name) return "";
+    return escapeHtml(name) + (Number.isFinite(side.tac) ? `&nbsp;(${side.tac}&nbsp;VP)` : "");
+  };
+  const ownTac = tacOp(item.score), opponentTac = tacOp(item.opponentScore);
   return `
     <div class="row-card">
       <div class="row-main">
-        <div class="row-title">${escapeHtml(item.player.name)} vs ${escapeHtml(item.opponent.name)}</div>
-        <div class="row-meta">${resultLabel}, ${score}-${opponentScore} · vs ${escapeHtml(item.opponentTeam)} · ${fmtDate(item.game.submittedAt || item.game.createdAt)}</div>
+        <div class="row-title">${player(item.player)} vs ${player(item.opponent)}</div>
+        <div class="row-meta">${resultLabel}, ${score}-${opponentScore} · vs ${killTeamStatisticsLink(item.opponentTeam)} · ${fmtDate(item.game.submittedAt || item.game.createdAt)}</div>
+        ${ownTac || opponentTac ? `<div class="row-meta">${t("op.tac")} · ${ownTac || "—"} vs ${opponentTac || "—"}</div>` : ""}
       </div>
       <div class="row-actions">
         <span class="status ${item.result === "wins" ? "completed" : item.result === "losses" ? "pending" : "open"}">${resultStatus}</span>
@@ -8004,17 +7946,23 @@ function killTeamRulesUrl(team) {
   return `https://wahapedia.ru/kill-team3/kill-teams/${slug}/`;
 }
 
+function killTeamStatisticsLink(value) {
+  return window.KTEntityLinks.team(value, undefined, state.view === "statistics" ? state.statisticsVenue : undefined) || "-";
+}
+
 function wireTeamStatistics() {
   document.querySelectorAll("[data-stat-team]").forEach((button) => {
     button.addEventListener("click", () => {
       state.statisticsTab = KTCustomKillTeams.parse(button.dataset.statTeam) ? "customTeams" : "teams";
       state.selectedStatisticsTeam = button.dataset.statTeam;
+      syncAppHash();
       renderStatistics();
       window.scrollTo(0, 0);
     });
   });
   document.querySelector("[data-team-back]")?.addEventListener("click", () => {
     state.selectedStatisticsTeam = null;
+    syncAppHash();
     renderStatistics();
   });
   wireGameButtons();
@@ -8023,10 +7971,6 @@ function wireTeamStatistics() {
 function formatAverage(value) {
   const rounded = Math.round(Number(value || 0) * 10) / 10;
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
-}
-
-function statKey(value) {
-  return String(value || "").trim().toLowerCase().replace(/[`']/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 }
 
 function searchKey(value) {
@@ -8061,31 +8005,6 @@ function searchTextStartsWith(text, query) {
   return String(text || "").toLowerCase().startsWith(rawQuery) || searchKey(text).startsWith(queryKey);
 }
 
-// Statistics resolve a name for every player of every game, so the catalogue is
-// keyed once instead of being scanned on each call. The first name wins a shared key.
-function optionsByStatKey(options) {
-  const byKey = new Map();
-  for (const item of options) {
-    const key = statKey(item);
-    if (!byKey.has(key)) byKey.set(key, item);
-  }
-  return byKey;
-}
-let killTeamOptionByKey = null;
-
-function canonicalKillTeamName(value) {
-  const raw = String(value || "").trim();
-  if (!raw) return "";
-  const key = statKey(raw);
-  killTeamOptionByKey ||= optionsByStatKey(killTeamOptions);
-  return killTeamAliases.get(key) || killTeamOptionByKey.get(key) || raw;
-}
-
-function validKillTeamName(value) {
-  const canonical = canonicalKillTeamName(value);
-  return killTeamOptions.includes(canonical) ? canonical : "";
-}
-
 function comboOptionMatchesQuery(option, query) {
   const optionLabel = comboOptionLabel(option);
   if (searchTextMatches(comboOptionSearchText(option), query)) return true;
@@ -8103,7 +8022,7 @@ function renderChallenge() {
   const activeProgress = selected ? challengeTrackProgress(selected) : null;
   const subtitle = selected?.user?.id === state.me?.id
     ? t("challenge.subtitle.mine")
-    : t("challenge.subtitle.other", { name: selected ? escapeHtml(selected.user.name) : t("challenge.subtitle.otherPlayer") });
+    : t("challenge.subtitle.other", { name: selected ? KTEntityLinks.player({ userId: selected.user.id, name: selected.user.name }) : t("challenge.subtitle.otherPlayer") });
   content.innerHTML = `
     <section class="card panel">
       <div class="panel-header">
@@ -8146,13 +8065,13 @@ function challengeTrackProgress(progress) {
 function challengeDetail(progress) {
   const progressLine = t("challenge.detail.progress", { completed: progress.completedCount, total: progress.total });
   const progressTail = progress.nextTeam
-    ? t("challenge.detail.next", { team: escapeHtml(progress.nextTeam) })
+    ? t("challenge.detail.next", { team: KTEntityLinks.team(progress.nextTeam) })
     : t("challenge.detail.complete");
   return `
     <section class="card panel">
       <div class="panel-header">
         <div>
-          <h2>${escapeHtml(progress.user.name)}</h2>
+          <h2>${KTEntityLinks.player({ userId: progress.user.id, name: progress.user.name })}</h2>
           <p class="muted">${progressLine} &middot; ${progressTail}</p>
         </div>
         ${canEditChallengeProgress(progress) ? adminUi().adminChallengeActions(progress) : ""}
@@ -8200,10 +8119,18 @@ function killTeamLogoAttrs(size, { lazy = true } = {}) {
   return ` width="${size}" height="${size}" decoding="async"${lazy ? ' loading="lazy"' : ""}`;
 }
 
+function challengeTeamLogo(team, profile = false) {
+  const path = KTEntityLinks.teamPath(team);
+  const image = `<img class="${profile ? "profile-challenge-logo" : "challenge-team-logo"}" src="${killTeamLogoSrc(team)}"${killTeamLogoAttrs(profile ? 86 : 96, { lazy: !profile })} alt="">`;
+  return path ? `<a href="${escapeHtml(path)}" data-app-link data-app-route class="text-link-button" tabindex="-1" aria-label="${escapeHtml(team)}">${image}</a>` : image;
+}
+
 function challengeTeamCard(item, wildcard = false, userId = null) {
   const credit = item.credit;
+  const game = credit?.source === "game" && Number.isSafeInteger(credit.gameId) && credit.gameId > 0
+    ? `<a href="/tournament#/games/game/${credit.gameId}" data-app-link data-app-route class="text-link-button entity-link">${t("games.detail.title", { id: credit.gameId })}</a>` : "";
   const meta = credit
-    ? `${credit.source === "manual" ? t("challenge.card.manualCredit") : t("games.detail.title", { id: credit.gameId })} - ${fmtDate(credit.at)}`
+    ? `${game || t("challenge.card.manualCredit")} - ${fmtDate(credit.at)}`
     : item.status === "current" ? t("challenge.card.currentTarget") : item.status === "available" ? t("challenge.card.availableAnytime") : t("challenge.card.locked");
   const canEdit = userId && canEditChallengeProgress({ user: { id: userId } });
   const adminAction = canEdit
@@ -8220,11 +8147,11 @@ function challengeTeamCard(item, wildcard = false, userId = null) {
   return `
     <div class="challenge-team-card ${item.status}">
       <div class="challenge-team-main">
-        <img class="challenge-team-logo" src="${killTeamLogoSrc(item.team)}"${killTeamLogoAttrs(96)} alt="">
+        ${challengeTeamLogo(item.team)}
         <div>
           <span>${wildcard ? t("challenge.card.wildcard") : `#${item.order}`}</span>
-          <strong>${escapeHtml(item.team)}</strong>
-          <small>${escapeHtml(meta)}</small>
+          <strong>${KTEntityLinks.team(item.team)}</strong>
+          <small>${meta}</small>
         </div>
       </div>
       <div class="row-actions">
@@ -8246,12 +8173,12 @@ function challengeChangePanel(game) {
   const proposed = pending.result;
   const mine = pending.requestedBy === state.me?.id;
   const actor = game.players.find(player => player.id === pending.requestedBy);
-  const title = t(proposed ? "games.change.correctBy" : "games.change.annulBy", { name: actor?.name });
+  const title = t(proposed ? "games.change.correctBy" : "games.change.annulBy", { name: actor ? playerProfileLink(actor) : "" });
   return `
     <section class="killzone-panel">
-      <h3>${escapeHtml(title)}</h3>
+      <h3>${title}</h3>
       ${proposed ? `
-        <div class="result-headline">${escapeHtml(resultHeadline(game, proposed))}</div>
+        <div class="result-headline">${resultHeadline(game, proposed, { links: true })}</div>
         ${killzoneReview(proposed, game)}
         <div class="score-grid">${game.players.map(player => reviewScoreCard(player, proposed.scores[player.id])).join("")}</div>
         ${proposed.tiebreakers?.enabled ? tieBreakerReview(game, proposed) : ""}
@@ -8375,8 +8302,8 @@ function renderGameDetail(live = false) {
       ${teamTableImageMarkup(game.teamTournamentGame?.mission)}
       ${canChange && game.resultChange ? `<h3>${t("games.change.current")}</h3>` : ""}
       ${result ? `
-        <div class="result-headline">${escapeHtml(resultHeadline(game, result))}</div>
-        ${submitter ? `<p class="muted">${t("games.detail.submittedBy", { name: escapeHtml(submitter.name) })}${game.submittedAt ? ` &middot; ${fmtDate(game.submittedAt)}` : ""}</p>` : ""}
+        <div class="result-headline">${resultHeadline(game, result, { links: true })}</div>
+        ${submitter ? `<p class="muted">${t("games.detail.submittedBy", { name: playerProfileLink(submitter) })}${game.submittedAt ? ` &middot; ${fmtDate(game.submittedAt)}` : ""}</p>` : ""}
         ${killzoneReview(result, game)}
 
         <div class="score-grid">
@@ -8442,15 +8369,22 @@ function gamePlayerLinks(game) {
 }
 
 function playerProfileLink(player) {
-  const userId = Number(player?.userId || (player?.hasProfile === false ? 0 : player?.id));
+  const id = player?.userId === undefined ? player?.id : player.userId;
+  const userId = player?.isProxy || player?.hasProfile === false ? 0 : Number(id);
   if (!Number.isSafeInteger(userId) || userId <= 0) return escapeHtml(player?.name || t("tournaments.player.fallback"));
   return `<a href="/tournament#/players/${userId}" data-app-link class="text-link-button inline-profile-link" data-profile-user="${userId}">${escapeHtml(player.name)}</a>`;
 }
 
+// Preserve unsaved changes when opening a profile from a form or a dialog.
+function formPlayerLink(player) {
+  const userId = player.userId === undefined ? player.id : player.userId;
+  return window.KTEntityLinks.player({ ...player, userId }, player.name || t("tournaments.player.fallback"), { newTab: true });
+}
+
 function tournamentParticipantProfileLink(participant, fallbackName = t("tournaments.participant.fallback")) {
   const displayName = participant?.displayName || fallbackName;
-  if (!participant?.userId) return escapeHtml(displayName);
-  return playerProfileLink({ id: participant.userId, name: displayName });
+  if (!participant?.userId || participant.isProxy || participant.hasProfile === false) return escapeHtml(displayName);
+  return playerProfileLink({ userId: participant.userId, name: displayName });
 }
 
 function eloReview(game) {
@@ -8461,7 +8395,7 @@ function eloReview(game) {
         ${(game.players || []).map((player) => {
           const item = game.elo?.[player.id] || {};
           if (item.fixed) return metricRow(player.name, t("games.detail.guestRating", { rating: item.before }));
-          return metricRow(player.name, `${item.before ?? "-"} -> ${item.after ?? "-"} (${signed(item.delta ?? 0)})`);
+          return metricRowMarkup(playerProfileLink(player), escapeHtml(`${item.before ?? "-"} -> ${item.after ?? "-"} (${signed(item.delta ?? 0)})`));
         }).join("")}
       </div>
     </section>
@@ -8478,13 +8412,17 @@ function metricCard(label, value, wide = false, note = "") {
 }
 
 function metricRow(label, value) {
+  return metricRowMarkup(escapeHtml(label), escapeHtml(value));
+}
+
+function metricRowMarkup(labelHtml, valueHtml) {
   return `
     <div class="row-card">
       <div class="row-main">
-        <div class="row-title">${escapeHtml(label)}</div>
+        <div class="row-title">${labelHtml}</div>
       </div>
       <div class="row-actions">
-        <span class="status">${escapeHtml(value)}</span>
+        <span class="status">${valueHtml}</span>
       </div>
     </div>
   `;
@@ -8538,7 +8476,7 @@ function renderSearchResults(box) {
   box.innerHTML = state.searchResults.length ? state.searchResults.map((user) => `
     <div class="row-card suggestion-card">
       <div class="row-main">
-        <div class="row-title">${escapeHtml(user.name)}</div>
+        <div class="row-title">${KTEntityLinks.player({ userId: user.id, name: user.name })}</div>
         <div class="row-meta">${escapeHtml(searchResultMeta(user))}</div>
       </div>
       <div class="game-challenge-actions">
@@ -8609,6 +8547,7 @@ function wireGameButtons() {
   document.querySelectorAll("[data-game-open]").forEach((button) => {
     onLive(button, "click", async () => {
       await openGameDetail(Number(button.dataset.gameOpen));
+      if (state.view === "gameDetail") window.scrollTo(0, 0);
     });
   });
   document.querySelectorAll("[data-game-result]").forEach((button) => {
@@ -8648,7 +8587,7 @@ async function exitOpenGame(gameId) {
 function attachApprovedOpsMatch(form, game, refresh, allowManualResult = false) {
   if (!game.tournament || opsForGame(game).id !== "approved-ops-2026") return;
   const path = `/api/games/${encodeURIComponent(game.id)}/pre-match`;
-  AO2026Match.attachForm({ form, game, locale: i18n.getLocale(), refresh, allowManualResult,
+  AO2026Match.attachForm({ form, game, playerName: formPlayerLink, locale: i18n.getLocale(), refresh, allowManualResult,
     read: () => api(path), write: body => api(path, { method: "POST", body }) });
 }
 
@@ -8848,7 +8787,7 @@ function renderResultForm(gameId, options = {}) {
                 <label>${t("games.result.tiebreaker.rollOffWinnerLabel")}</label>
                 <select data-tiebreaker-input data-user-search name="rollOffWinnerId">
                   <option value="">${t("games.result.tiebreaker.selectIfTied")}</option>
-                  ${game.players.map((player) => `<option value="${player.id}" ${existingResult?.tiebreakers?.rollOffWinnerId === player.id ? "selected" : ""}>${escapeHtml(player.name)}</option>`).join("")}
+                  ${game.players.map((player) => `<option value="${player.id}" data-profile-id="${player.isProxy || player.hasProfile === false ? "" : player.userId === undefined ? player.id : player.userId || ""}" ${existingResult?.tiebreakers?.rollOffWinnerId === player.id ? "selected" : ""}>${escapeHtml(player.name)}</option>`).join("")}
                 </select>
               </div>
             </div>
@@ -8935,19 +8874,18 @@ function renderResultReview(gameId) {
   state.gameDetailMode = "review";
   syncAppHash();
   const content = document.querySelector("[data-content]");
-  const submitter = game.players.find((player) => player.id === pending.submittedBy);
-  const reviewSummary = resultHeadline(game, result);
+  const submitter = game.players.find((player) => gameCardPlayerId(player) === pending.submittedBy);
   content.innerHTML = `
     <section class="card panel">
       <div class="panel-header">
         <div>
           <h2>${t("games.review.title")}</h2>
           ${game.sourceType === "challenge" ? `<p>${escapeHtml(challengeFormat(game))}</p>` : ""}
-          <p class="muted">${t("games.review.submittedBy", { name: escapeHtml(submitter?.name || pending.submittedByName || t("games.review.opponentFallback")) })}</p>
+          <p class="muted">${t("games.review.submittedBy", { name: submitter ? playerProfileLink(submitter) : escapeHtml(pending.submittedByName || t("games.review.opponentFallback")) })}</p>
         </div>
         <button class="ghost-button" data-back>${t("games.result.back")}</button>
       </div>
-      <div class="result-headline">${escapeHtml(reviewSummary)}</div>
+      <div class="result-headline">${resultHeadline(game, result, { links: true })}</div>
       ${killzoneReview(result, game)}
       <div class="score-grid">
         ${(game.players || []).map((player) => reviewScoreCard(player, result.scores?.[player.id])).join("")}
@@ -9010,14 +8948,16 @@ function findTournamentMatch(data, matchId) {
 
 function participantResultPlayer(participant) {
   if (!participant) return null;
+  const userId = participant.isProxy || participant.hasProfile === false ? null : participant.userId ?? null;
   return {
     id: participant.resultKey ?? participant.userId ?? -participant.id,
-    userId: participant.userId ?? null,
+    userId,
     participantId: participant.id,
     name: participant.displayName || participant.user?.name || t("tournaments.player.fallback"),
     faction: participant.faction || "",
     factions: tournamentRegisteredFactions(participant),
-    hasProfile: Boolean(participant.userId)
+    factionHidden: participant.factionHidden,
+    hasProfile: Boolean(userId)
   };
 }
 
@@ -9157,7 +9097,7 @@ function renderTournamentResultForm(data, match, options = {}) {
                 <label>${t("games.result.tiebreaker.rollOffWinnerLabel")}</label>
                 <select data-tiebreaker-input data-user-search name="rollOffWinnerId">
                   <option value="">${t("games.result.tiebreaker.selectIfTied")}</option>
-                  ${game.players.map((player) => `<option value="${player.id}" ${Number(existingResult?.tiebreakers?.rollOffWinnerId) === player.id ? "selected" : ""}>${escapeHtml(player.name)}</option>`).join("")}
+                  ${game.players.map((player) => `<option value="${player.id}" data-profile-id="${player.isProxy || player.hasProfile === false ? "" : player.userId === undefined ? player.id : player.userId || ""}" ${Number(existingResult?.tiebreakers?.rollOffWinnerId) === player.id ? "selected" : ""}>${escapeHtml(player.name)}</option>`).join("")}
                 </select>
               </div>
             </div>
@@ -9226,17 +9166,17 @@ function renderTournamentResultReview(data, match, options = {}) {
   const game = { ...tournamentGameLike(match), tournament };
   const result = match.pendingResult?.result;
   if (!result || game.players.length !== 2) return;
-  const submitter = game.players.find((player) => player.id === match.pendingResult?.submittedBy);
+  const submitter = game.players.find((player) => gameCardPlayerId(player) === match.pendingResult?.submittedBy);
   const panel = `
     <section class="card panel">
       <div class="panel-header">
         <div>
           <h2>${t("tournaments.review.title")}</h2>
-          <p class="muted">${t("games.review.submittedBy", { name: escapeHtml(submitter?.name || t("games.review.opponentFallback")) })}</p>
+          <p class="muted">${t("games.review.submittedBy", { name: submitter ? playerProfileLink(submitter) : t("games.review.opponentFallback") })}</p>
         </div>
         <button class="ghost-button" data-tournament-review-back>${t("games.result.back")}</button>
       </div>
-      <div class="result-headline">${escapeHtml(resultHeadline(game, result))}</div>
+      <div class="result-headline">${resultHeadline(game, result, { links: true })}</div>
       ${killzoneReview(result, game)}
       <div class="score-grid">
         ${(game.players || []).map((player) => reviewScoreCard(player, result.scores?.[player.id])).join("")}
@@ -9327,9 +9267,9 @@ function killzoneReview(result = {}, game) {
 function reviewScoreCard(player, score = {}, technical = false) {
   return `
     <div class="score-card review-score-card">
-      <h4>${playerNameMarkup(player)}</h4>
+      <h4>${playerProfileLink(player)}</h4>
       ${technical ? "" : `<div class="review-lines">
-        ${metricRow(t("games.filter.teamLabel"), score.faction ? KTCustomKillTeams.display(canonicalKillTeamName(score.faction)) : "-")}
+        ${metricRowMarkup(escapeHtml(t("games.filter.teamLabel")), player.factionHidden ? escapeHtml(t("tournaments.participant.factionHidden")) : killTeamStatisticsLink(killTeamOfScore(score, player)))}
         ${metricRow(t("op.tac"), score.tacOp || "-")}
         ${metricRow(t("op.crit"), score.crit ?? 0)}
         ${metricRow(t("tournaments.review.tacOpVp"), score.tac ?? 0)}
@@ -9345,27 +9285,23 @@ function reviewScoreCard(player, score = {}, technical = false) {
   `;
 }
 
-function playerNameMarkup(player) {
-  return player?.id > 0 && player.hasProfile !== false
-    ? playerProfileLink(player)
-    : escapeHtml(player?.name || t("tournaments.player.fallback"));
-}
-
 function tieBreakerReview(game, result) {
   const summary = tieBreakerReviewSummary(game, result);
   const winner = game.players.find((player) => player.id === summary.winnerId);
+  const rollOffWinner = game.players.find((player) => player.id === summary.rollOffWinnerId);
+  const winnerName = winner ? playerProfileLink(winner) : t("tournaments.tiebreaker.draw");
   const winnerText = winner && summary.decidedBy
-    ? t("tournaments.tiebreaker.winnerBy", { name: winner.name, reason: tieBreakerLabel(summary.decidedBy) })
-    : winner?.name || t("tournaments.tiebreaker.draw");
+    ? t("tournaments.tiebreaker.winnerBy", { name: winnerName, reason: tieBreakerLabel(summary.decidedBy) })
+    : winnerName;
   return `
     <section class="tiebreaker-panel">
       <h3>${t("tournaments.tiebreaker.title")}</h3>
       <div class="review-lines">
-        ${metricRow(t("games.result.tiebreaker.primary"), tieValueLine(game, summary.primary))}
-        ${metricRow(t("games.result.tiebreaker.tacCrit"), tieValueLine(game, summary.critTac))}
-        ${metricRow(t("games.result.tiebreaker.apl"), tieValueLine(game, summary.apl))}
-        ${metricRow(t("games.result.tiebreaker.rollOff"), game.players.find((player) => player.id === summary.rollOffWinnerId)?.name || "-")}
-        ${metricRow(t("tournaments.tiebreaker.winner"), winnerText)}
+        ${metricRowMarkup(t("games.result.tiebreaker.primary"), tieValueLine(game, summary.primary))}
+        ${metricRowMarkup(t("games.result.tiebreaker.tacCrit"), tieValueLine(game, summary.critTac))}
+        ${metricRowMarkup(t("games.result.tiebreaker.apl"), tieValueLine(game, summary.apl))}
+        ${metricRowMarkup(t("games.result.tiebreaker.rollOff"), rollOffWinner ? playerProfileLink(rollOffWinner) : "-")}
+        ${metricRowMarkup(t("tournaments.tiebreaker.winner"), winnerText)}
       </div>
     </section>
   `;
@@ -9425,13 +9361,13 @@ function primaryBonusForReview(score = {}, fallbackValue = 0) {
 }
 
 function tieValueLine(game, values = {}) {
-  return game.players.map((player) => `${player.name}: ${values[player.id] ?? 0}`).join(" / ");
+  return game.players.map((player) => `${playerProfileLink(player)}: ${escapeHtml(values[player.id] ?? 0)}`).join(" / ");
 }
 
 function scoreCard(player, score = {}, pack, manualTournamentResult = false) {
   return `
     <div class="score-card" data-score-card="${player.id}">
-      <h4>${playerProfileLink(player)}</h4>
+      <h4>${formPlayerLink(player)}</h4>
       <div class="score-meta-grid">
         ${factionPicker(t("games.filter.teamLabel"), `faction-${player.id}`, player.factions?.length ? player.factions : killTeamOptions,
           player.factions?.length ? (player.factions.includes(score.faction) ? score.faction : player.factions[0]) : score.faction || player.faction,
@@ -9648,6 +9584,22 @@ function enhanceUserSelects(root = document) {
   });
 }
 
+function syncPickerProfileLink(combo, userId, label) {
+  const path = label && KTEntityLinks.playerPath({ userId });
+  let link = combo.querySelector(".picker-link");
+  if (!path) return link?.remove();
+  if (!link) {
+    link = Object.assign(document.createElement("a"), {
+      className: "picker-link", target: "_blank", rel: "noopener", textContent: "↗"
+    });
+    link.dataset.uiSkip = "";
+    combo.querySelector("[data-combo-toggle]").after(link);
+  }
+  link.href = path;
+  link.title = t("nav.openProfile") + " · " + label;
+  link.setAttribute("aria-label", link.title);
+}
+
 function syncUserSelect(select, resetQuery = false) {
   const combo = select.closest("[data-combo]");
   if (!combo) return;
@@ -9664,7 +9616,13 @@ function syncUserSelect(select, resetQuery = false) {
   }
   valueInput.value = select.value;
   input.disabled = select.disabled;
-  combo.querySelector("[data-combo-toggle]").disabled = select.disabled;
+  const toggle = combo.querySelector("[data-combo-toggle]");
+  toggle.disabled = select.disabled;
+  // A seat or pairing slot can have the same number as an unrelated account.
+  const option = select.selectedOptions[0];
+  const byAccount = select.dataset.userSearchRemote !== undefined || /^(userId|captainUserId|member-\d+)$/.test(select.name);
+  const userId = byAccount ? select.value : option?.dataset.profileId;
+  syncPickerProfileLink(combo, userId, option?.dataset.userName || input.value);
   combo.dispatchEvent(new Event("combo-options-change"));
 }
 
@@ -9697,6 +9655,9 @@ function wireComboFields(root = document) {
         }
         const current = options.find((option) => option.value === valueInput.value);
         if (!current || input.value !== current.label) valueInput.value = "";
+        if (optionsKey === "users" && (valueInput.name === "userId" || valueInput.dataset.adminParticipantReplaceUser)) {
+          syncPickerProfileLink(combo, valueInput.value, current?.search || typed);
+        }
         if (valueInput.value || (optional && !typed)) {
           input.setCustomValidity("");
           return true;
@@ -9878,15 +9839,15 @@ function updateResultPreview(game) {
 
   const summary = el.closest("form").querySelector("[data-live-score]");
   const [left, right] = game.players;
-  summary.innerHTML = `<span>${escapeHtml(left.name)}</span><strong>${scoreFromForm(left.id).total} : ${scoreFromForm(right.id).total}</strong><span>${escapeHtml(right.name)}</span>`;
+  summary.innerHTML = `<span>${formPlayerLink(left)}</span><strong>${scoreFromForm(left.id).total} : ${scoreFromForm(right.id).total}</strong><span>${formPlayerLink(right)}</span>`;
   el.innerHTML = `
-    <div class="preview-summary">${preview.steps.length ? escapeHtml(preview.headline) : ""}</div>
+    <div class="preview-summary">${preview.steps.length ? preview.headline : ""}</div>
     ${preview.steps.length ? `
       <div class="preview-steps">
         ${preview.steps.map((step) => `
           <div class="preview-step ${step.state}">
             <span>${escapeHtml(step.label)}</span>
-            <strong>${escapeHtml(step.text)}</strong>
+            <strong>${step.text}</strong>
           </div>
         `).join("")}
       </div>
@@ -9908,7 +9869,7 @@ function calculateResultPreview(game) {
     const winner = scoreA.total > scoreB.total ? a : b;
     return {
       winnerId: winner.id,
-      headline: t("games.result.playerWon", { name: winner.name, score: winnerScoreText(winner, a, b, scoreA, scoreB) }),
+      headline: t("games.result.playerWon", { name: formPlayerLink(winner), score: winnerScoreText(winner, a, b, scoreA, scoreB) }),
       steps: []
     };
   }
@@ -9935,7 +9896,7 @@ function calculateResultPreview(game) {
     if (steps.at(-1)?.state === "winner" || steps.at(-1)?.state === "skipped") {
       steps.push({ label, text: t("games.result.preview.notReached"), state: "skipped" });
     } else if (step === "rollOff") {
-      steps.push({ label, text: winner ? t("games.result.preview.winsName", { name: winner.name }) : t("games.result.preview.selectRollOffWinner"),
+      steps.push({ label, text: winner ? t("games.result.preview.winsName", { name: formPlayerLink(winner) }) : t("games.result.preview.selectRollOffWinner"),
         state: winner ? "winner" : "pending" });
     } else steps.push(previewStep(label, outcome[step], a, b, outcome.decidedBy === step ? winner : null));
   }
@@ -9988,8 +9949,8 @@ function approvedOpsPayloadFromForm(players = []) {
 }
 
 function previewStep(label, values, a, b, winner) {
-  const compareLine = t("games.result.preview.compareLine", { aName: a.name, aValue: values[a.id], bName: b.name, bValue: values[b.id] });
-  const suffix = winner ? ` - ${t("games.result.preview.winsName", { name: winner.name })}` : ` - ${t("games.result.preview.tied")}`;
+  const compareLine = t("games.result.preview.compareLine", { aName: formPlayerLink(a), aValue: values[a.id], bName: formPlayerLink(b), bValue: values[b.id] });
+  const suffix = winner ? ` - ${t("games.result.preview.winsName", { name: formPlayerLink(winner) })}` : ` - ${t("games.result.preview.tied")}`;
   return {
     label,
     text: `${compareLine}${suffix}`,
@@ -10001,12 +9962,12 @@ function previewFromWinner(winner, scoreText, steps, decidedBy = null) {
   const suffix = decidedBy ? ` ${t("games.result.decidedBySuffix", { reason: tieBreakerLabel(decidedBy) })}` : "";
   return {
     winnerId: winner.id,
-    headline: `${t("games.result.playerWon", { name: winner.name, score: scoreText })}${suffix}`,
+    headline: `${t("games.result.playerWon", { name: formPlayerLink(winner), score: scoreText })}${suffix}`,
     steps
   };
 }
 
-function resultHeadline(game, result) {
+function resultHeadline(game, result, { links = false } = {}) {
   const players = game.players || [];
   const [a, b] = players;
   const scoreA = result?.scores?.[a?.id];
@@ -10022,7 +9983,9 @@ function resultHeadline(game, result) {
     ? winnerScoreText(winner, a, b, scoreA, scoreB)
     : `${scoreA.total}-${scoreB.total}`;
   const suffix = result.technical ? ` (${t("games.result.technical.label")})` : tiebreakerSummary?.decidedBy ? ` ${t("games.result.decidedBySuffix", { reason: tieBreakerLabel(tiebreakerSummary.decidedBy) })}` : "";
-  return winner ? `${t("games.result.playerWon", { name: winner.name, score: scoreText })}${suffix}` : t("games.result.draw", { score: scoreText });
+  const score = links ? escapeHtml(scoreText) : scoreText;
+  if (!winner) return t("games.result.draw", { score });
+  return t("games.result.playerWon", { name: links ? playerProfileLink(winner) : winner.name, score }) + suffix;
 }
 
 function winnerScoreText(winner, a, b, scoreA, scoreB) {
@@ -10241,6 +10204,7 @@ function wireLeaderboardProfiles() {
     onLive(button, "click", async () => {
       try {
         await openPlayerProfile(Number(button.dataset.profileUser));
+        if (state.view === "player" || state.view === "profile") window.scrollTo(0, 0);
       } catch (err) {
         setMessage(err.message, true);
       }
@@ -10476,7 +10440,7 @@ function tournamentKillTeamStatsTable(rows, picksHidden) {
           <tbody>
             ${rows.length ? rows.map((row) => `
               <tr>
-                <td>${escapeHtml(row.name)}</td>
+                <td>${row.technical ? escapeHtml(row.name) : KTEntityLinks.team(row.key, row.name)}</td>
                 <td>${picksHidden ? "—" : row.picks}</td>
                 <td>${row.wins}-${row.draws}-${row.losses}</td>
                 <td>${row.matches ? `${Math.round((row.wins / row.matches) * 100)}%` : "—"}</td>
@@ -10722,8 +10686,8 @@ function renderRosterProfile() {
       <dl class="kt-metric-strip">${metrics.map(([label, value]) => metricCard(label, value)).join("")}</dl>
     </section>
     <section class="card panel"><h3>${t("teams.roster.players")}</h3><div class="list">${members.map((member) => `<div class="row-card"><div class="row-main">
-      <div class="row-title">${tournamentParticipantProfileLink({ userId: member.userId, displayName: member.displayNameSnapshot })}${member.userId && member.userId === roster.captainUserId && !member.endedAt ? ` · ${t("teams.role.captain")}` : ""}</div>
-      <div class="row-meta">${escapeHtml(tournamentFactionsLabel(member))}${member.endedAt ? ` · ${t("teams.roster.formerPlayer")} · ${fmtDate(member.endedAt)}` : ""}</div>
+      <div class="row-title">${tournamentParticipantProfileLink({ ...member, displayName: member.displayNameSnapshot })}${member.userId && member.userId === roster.captainUserId && !member.endedAt ? ` · ${t("teams.role.captain")}` : ""}</div>
+      <div class="row-meta">${tournamentFactionsMarkup(member)}${member.endedAt ? ` · ${t("teams.roster.formerPlayer")} · ${fmtDate(member.endedAt)}` : ""}</div>
     </div></div>`).join("")}</div></section>
     <section class="card panel"><h3>${t("teams.roster.matchHistory")}</h3><div class="list">${rosterMatchHistoryMarkup(data)}</div></section>
     <div class="message" data-message></div>
@@ -10843,7 +10807,7 @@ function openTeamRosterDetailsEditor(data, roster, options = {}) {
       </select>
     </div>
     <div class="team-roster-member-grid">${members.map((member) => `<div class="team-roster-player-row">
-      <div class="field"><label>${t("teams.tournament.player", { number: member.slot })}</label><strong>${escapeHtml(member.displayNameSnapshot)}</strong></div>
+      <div class="field"><label>${t("teams.tournament.player", { number: member.slot })}</label><strong>${KTEntityLinks.player(member, member.displayNameSnapshot, { newTab: true })}</strong></div>
       <div>${tournamentFactionFields(data.tournament, `roster-details-faction-${member.id}`, member, { optional: member.isProxy })}</div>
     </div>`).join("")}</div>
     <div class="message error" data-roster-details-message role="alert" hidden></div>
@@ -10892,7 +10856,7 @@ function publicTeamRostersList(rosters, data) {
           <div class="row-meta">${rosterTeamLinkMarkup(roster)} · ${escapeHtml(teamRosterStatusLabel(roster.status))}</div>
         </div></div>
         <div class="team-roster-members">${activeRosterMembersForUi(roster).slice().sort((a, b) => a.slot - b.slot).map((member) => `
-          <span>${tournamentParticipantProfileLink({ userId: member.userId, displayName: member.displayNameSnapshot })} · ${escapeHtml(tournamentFactionsLabel(member))}${member.userId && member.userId === roster.captainUserId ? ` · ${t("teams.role.captain")}` : ""}</span>
+          <span>${tournamentParticipantProfileLink({ ...member, displayName: member.displayNameSnapshot })} · ${tournamentFactionsMarkup(member)}${member.userId && member.userId === roster.captainUserId ? ` · ${t("teams.role.captain")}` : ""}</span>
         `).join("")}</div>
       </div>
       ${canEditTeamRosterDetails(data, roster) ? `<div class="row-actions"><button class="small-button" data-roster-details-edit="${roster.id}">${t("teams.roster.editDetails")}</button></div>` : ""}
@@ -11024,13 +10988,21 @@ function teamTournamentStandingsContent(data) {
 
 function teamIndividualStandingsTable(data) {
   const rows = data.individualStandings || [];
+  const rosters = new Map((data.rosters || []).map(roster => [roster.id, roster]));
+  const rosterLinks = row => {
+    // IDs and labels in the standings are sorted independently.
+    const teams = (row.rosterIds || []).map(id => rosters.get(id)).filter(Boolean);
+    if (!teams.length || teams.length !== row.rosterIds.length) return escapeHtml((row.rosterNames || []).join(" · ") || "—");
+    const name = roster => roster.name || roster.teamNameSnapshot || roster.team?.name || "—";
+    return teams.sort((a, b) => name(a).localeCompare(name(b))).map(roster => teamRosterLabel(roster, name(roster))).join(" · ");
+  };
   const hint = `<p class="field-help">${t("teams.tournament.individualStandingsHint")}</p>`;
   if (!rows.length) return `${hint}<div class="empty">${t("teams.tournament.individualStandingsEmpty")}</div>`;
   return `${hint}<div class="table-wrap">
     <table data-statistics-table="team-personal-standings" class="data-table team-individual-standings-table" style="--table-metric-count:5">
       <colgroup><col class="table-col-rank"><col><col class="table-col-text"><col span="5" class="table-col-number"></colgroup>
       <thead><tr><th class="rank">#</th><th>${t("tournaments.player.fallback")}</th><th>${t("teams.tournament.roster")}</th><th>${t("teams.tournament.individualGames")}</th><th>${t("tournaments.standings.column.tp")}</th><th>${t("teams.tournament.individualGp")}</th><th>${t("teams.tournament.individualDiff")}</th><th>${t("tournaments.standings.column.wdl")}</th></tr></thead>
-      <tbody>${rows.map(row => `<tr><td class="rank">${row.rank}</td><td>${tournamentParticipantProfileLink({ userId: row.isProxy ? null : row.userId, displayName: row.name }, t("tournaments.player.fallback"))}</td><td>${escapeHtml((row.rosterNames || []).join(" · ") || "—")}</td><td>${row.gamesPlayed ?? 0}</td><td>${row.matchPoints ?? 0}</td><td>${row.totalGp ?? 0}</td><td>${row.gpDiff ?? 0}</td><td>${row.wins ?? 0}-${row.draws ?? 0}-${row.losses ?? 0}</td></tr>`).join("")}</tbody>
+      <tbody>${rows.map(row => `<tr><td class="rank">${row.rank}</td><td>${tournamentParticipantProfileLink({ ...row, displayName: row.name }, t("tournaments.player.fallback"))}</td><td>${rosterLinks(row)}</td><td>${row.gamesPlayed ?? 0}</td><td>${row.matchPoints ?? 0}</td><td>${row.totalGp ?? 0}</td><td>${row.gpDiff ?? 0}</td><td>${row.wins ?? 0}-${row.draws ?? 0}-${row.losses ?? 0}</td></tr>`).join("")}</tbody>
     </table>
   </div>`;
 }
@@ -11091,8 +11063,15 @@ function teamPairingMemberLabel(member) {
   return `${name} (${faction})`;
 }
 
-function teamRosterMemberLabel(roster, memberId) {
-  return teamPairingMemberLabel((roster?.members || []).find((member) => member.id === Number(memberId)));
+function teamPairingMemberMarkup(member) {
+  if (!member) return escapeHtml(t("tournaments.player.fallback"));
+  const name = KTEntityLinks.player(member, member.displayNameSnapshot || t("tournaments.player.fallback"));
+  return `${name} (${tournamentFactionsMarkup(member)})`;
+}
+
+function teamRosterMemberLabel(roster, memberId, links = false) {
+  const member = (roster?.members || []).find(item => item.id === Number(memberId));
+  return links ? teamPairingMemberMarkup(member) : teamPairingMemberLabel(member);
 }
 
 function teamPairingRostersMarkup(match) {
@@ -11118,10 +11097,9 @@ function teamPairingRostersMarkup(match) {
   const id = `team-pairing-rosters-${Number(match.id)}`;
   const memberMarkup = (member, side) => {
     if (!member) return `<div aria-hidden="true"></div>`;
-    const faction = tournamentFactionsLabel(member);
     return `<div class="team-pairing-roster-member" aria-labelledby="${id}-${side}">
-      <strong>${tournamentParticipantProfileLink({ userId: member.userId, displayName: member.displayNameSnapshot }, t("tournaments.player.fallback"))}</strong>
-      <span class="team-pairing-roster-faction">${escapeHtml(faction)}</span>
+      <strong>${tournamentParticipantProfileLink({ ...member, displayName: member.displayNameSnapshot }, t("tournaments.player.fallback"))}</strong>
+      <span class="team-pairing-roster-faction">${tournamentFactionsMarkup(member)}</span>
     </div>`;
   };
   return `<section class="team-pairing-rosters" aria-labelledby="${id}">
@@ -11133,17 +11111,17 @@ function teamPairingRostersMarkup(match) {
   </section>`;
 }
 
-function teamPairingMatchupLabel(match, slot) {
+function teamPairingMatchupLabel(match, slot, links = false) {
   const pairing = (match.pairings || []).find((item) => Number(item.slot) === Number(slot));
-  if (!pairing) return t("teams.pairing.game", { number: slot });
+  if (!pairing) return t("teams.pairing.game", { number: links ? escapeHtml(slot) : slot });
   return t("teams.pairing.matchup", {
-    playerA: teamRosterMemberLabel(match.rosterA, pairing.rosterAMemberId),
-    playerB: teamRosterMemberLabel(match.rosterB, pairing.rosterBMemberId)
+    playerA: teamRosterMemberLabel(match.rosterA, pairing.rosterAMemberId, links),
+    playerB: teamRosterMemberLabel(match.rosterB, pairing.rosterBMemberId, links)
   });
 }
 
 function teamPairingChoiceLabel(roster, memberId, confirmed) {
-  if (memberId) return teamRosterMemberLabel(roster, memberId);
+  if (memberId) return teamRosterMemberLabel(roster, memberId, true);
   return confirmed ? t("teams.pairing.choiceLocked") : t("teams.pairing.choiceWaiting");
 }
 
@@ -11165,8 +11143,8 @@ function teamPairingSideMarkup(match, side) {
       <span class="status-pill">${escapeHtml(role)}</span>
     </div>
     <dl class="team-pairing-choices">
-      <div><dt>${t("teams.pairing.shield")}</dt><dd>${escapeHtml(teamPairingChoiceLabel(roster, shieldId, shieldConfirmed))}</dd></div>
-      <div><dt>${t("teams.pairing.sword")}</dt><dd>${escapeHtml(teamPairingChoiceLabel(opponent, swordId, swordConfirmed))}</dd></div>
+      <div><dt>${t("teams.pairing.shield")}</dt><dd>${teamPairingChoiceLabel(roster, shieldId, shieldConfirmed)}</dd></div>
+      <div><dt>${t("teams.pairing.sword")}</dt><dd>${teamPairingChoiceLabel(opponent, swordId, swordConfirmed)}</dd></div>
     </dl>
   </section>`;
 }
@@ -11177,7 +11155,7 @@ function teamPairingSelectionsMarkup(match) {
     const winner = match.attackerRosterId === match.rosterAId ? match.rosterA : match.rosterB;
     const own = state?.tableSide === 'a' ? match.rosterA : match.rosterB;
     const summary = state?.right ? `<p>${escapeHtml(t('wtcDoubles.rightChosen',{name:winner?.name || '',right:t('wtcDoubles.'+state.right)}))}</p>` : '';
-    const tableChoices = (state?.tables || []).map(choice=>`<p>${escapeHtml(teamRosterMemberLabel(own,choice.memberId))} · ${escapeHtml(tableLabel((match.tables || []).find(table=>table.id === choice.tableId) || {tableNumber:choice.tableId}))}</p>`).join('');
+    const tableChoices = (state?.tables || []).map(choice=>`<p>${teamRosterMemberLabel(own, choice.memberId, true)} · ${escapeHtml(tableLabel((match.tables || []).find(table=>table.id === choice.tableId) || {tableNumber:choice.tableId}))}</p>`).join('');
     return teamRollHistoryMarkup(match) + summary + tableChoices + teamPairingTablesPreviewMarkup(match) + teamMissionPoolMarkup(match);
   }
   if (match.captainPairingEnabled === false) return teamPairingTablesPreviewMarkup(match) + teamMissionPoolMarkup(match);
@@ -11214,16 +11192,16 @@ function teamMissionPoolMarkup(match) {
   const used = new Set((match.environment?.assignments || []).map((item) => item.mission?.critOp));
   const turn = match.nextAction;
   const next = turn && match.pairingType === 'wtc_doubles' && turn.kind !== 'ban'
-    ? t('wtcDoubles.turn',{name:(turn.side === 'a' ? match.rosterA : match.rosterB)?.name || turn.side,action:t('wtcDoubles.'+turn.kind)})
+    ? escapeHtml(t('wtcDoubles.turn',{name:(turn.side === 'a' ? match.rosterA : match.rosterB)?.name || turn.side,action:t('wtcDoubles.'+turn.kind)}))
     : turn ? t(turn.kind === "either" ? "classic.firstChoice" : turn.kind === "ban" ? "teams.pairing.turnBan" : turn.kind === "table" ? "teams.pairing.turnTable" : "teams.pairing.turnMission", {
-    name: (turn.side === "a" ? match.rosterA : match.rosterB)?.name || turn.side.toUpperCase(),
-    matchup: turn.kind === "ban" ? "" : teamPairingMatchupLabel(match, turn.slot)
+    name: escapeHtml((turn.side === "a" ? match.rosterA : match.rosterB)?.name || turn.side.toUpperCase()),
+    matchup: turn.kind === "ban" ? "" : teamPairingMatchupLabel(match, turn.slot, true)
   }) : "";
   return `<section class="team-mission-pool"><h4>${t("teams.pairing.pool")}</h4><div class="team-mission-options">${(match.missions || []).map(({ critOp }) => {
     const ban = bans.find((item) => item.mission === critOp);
     const label = ban ? t("teams.pairing.bannedBy", { name: (ban.side === "a" ? match.rosterA : match.rosterB)?.name || ban.side }) : used.has(critOp) ? t("teams.pairing.assigned") : "";
     return `<span class="team-mission-option ${ban ? "is-banned" : used.has(critOp) ? "is-assigned" : ""}">${escapeHtml(critOp)}${label ? `<small>${escapeHtml(label)}</small>` : ""}</span>`;
-  }).join("")}</div>${next ? `<p class="team-pairing-turn">${escapeHtml(next)}</p>` : ""}</section>`;
+  }).join("")}</div>${next ? `<p class="team-pairing-turn">${next}</p>` : ""}</section>`;
 }
 
 function teamTournamentTables(tournamentId) {
@@ -11257,8 +11235,8 @@ function teamMatchGamesMarkup(match, options = {}) {
     const game = link?.game;
     const players = link || pairing;
     const matchup = players ? t("teams.pairing.matchup", {
-      playerA: teamRosterMemberLabel(match.rosterA, players.rosterAMemberId),
-      playerB: teamRosterMemberLabel(match.rosterB, players.rosterBMemberId)
+      playerA: teamRosterMemberLabel(match.rosterA, players.rosterAMemberId, true),
+      playerB: teamRosterMemberLabel(match.rosterB, players.rosterBMemberId, true)
     }) : options.preview ? t("teams.pairing.awaitingMatchup") : "";
     const mission = link?.mission || assignment?.mission || {};
     const tableId = link?.tableId ?? assignment?.tableId;
@@ -11293,7 +11271,7 @@ function teamMatchGamesMarkup(match, options = {}) {
       : link?.permissions?.canReview ? `<button class="primary-button" data-team-game-review="${game?.id}">${t("play.action.reviewResult")}</button>` : "";
     const awaitingReview = game?.status === "pending_confirmation"
       ? `<p class="row-meta">${escapeHtml(teamGamePendingMessage({ ...game, teamMatch: match, resultPermissions: link.permissions }))}</p>` : "";
-    return `<div class="team-match-game" data-team-game-slot="${slot}"${game ? ` data-team-game-status="${escapeHtml(game.status || "open")}"` : ""}><div class="row-main"><strong>${t("teams.pairing.game", { number: slot })}${matchup ? ` · ${escapeHtml(matchup)}` : ""}</strong>${environment ? `<div class="row-meta">${escapeHtml(environment)}</div>` : ""}${pairingWarningsMarkup(teamPairingWarnings(match, slot))}${tableImage}${result}${awaitingReview}</div>${game?.id ? `<div class="row-actions team-game-actions">${resultAction}${tournamentGameDetailsLink(game.id)}</div>` : ""}</div>`;
+    return `<div class="team-match-game" data-team-game-slot="${slot}"${game ? ` data-team-game-status="${escapeHtml(game.status || "open")}"` : ""}><div class="row-main"><strong>${t("teams.pairing.game", { number: slot })}${matchup ? ` · ${matchup}` : ""}</strong>${environment ? `<div class="row-meta">${escapeHtml(environment)}</div>` : ""}${pairingWarningsMarkup(teamPairingWarnings(match, slot))}${tableImage}${result}${awaitingReview}</div>${game?.id ? `<div class="row-actions team-game-actions">${resultAction}${tournamentGameDetailsLink(game.id)}</div>` : ""}</div>`;
   }).join("")}</div>`;
 }
 
@@ -11405,7 +11383,7 @@ function teamPairingControlForSide(match, tournament, side) {
 
 function teamMemberChoiceForm(match, action, roster, label, side, selectedId) {
   const members = (roster.members || []).filter((member) => !member.endedAt);
-  return `<form class="team-pairing-control" data-team-pairing-form="${action}" data-team-match-id="${match.id}" data-side="${side}"><div class="field"><label>${escapeHtml(label)}</label><select name="memberId" data-user-search required>${members.map((member) => `<option value="${member.id}" ${member.id === selectedId ? "selected" : ""}>${escapeHtml(teamPairingMemberLabel(member))}</option>`).join("")}</select></div><button class="primary-button" type="submit">${t("common.confirm")}</button></form>`;
+  return `<form class="team-pairing-control" data-team-pairing-form="${action}" data-team-match-id="${match.id}" data-side="${side}"><div class="field"><label>${escapeHtml(label)}</label><select name="memberId" data-user-search required>${members.map((member) => `<option value="${member.id}" data-profile-id="${KTEntityLinks.playerId(member)}" ${member.id === selectedId ? "selected" : ""}>${escapeHtml(teamPairingMemberLabel(member))}</option>`).join("")}</select></div><button class="primary-button" type="submit">${t("common.confirm")}</button></form>`;
 }
 
 function teamEnvironmentChoiceForm(match, name, choices, slot, side) {
@@ -11486,36 +11464,38 @@ function teamTournamentMatchMarkup(match, tournament, options = {}) {
 
 function teamPairingLogMember(member) {
   if (!member) return t("tournaments.player.fallback");
-  const faction = member.factionHidden ? t("tournaments.participant.factionHidden") : globalThis.KTCustomKillTeams?.display(member.faction) ?? member.faction;
-  return [member.playerName || t("tournaments.player.fallback"), faction ? `(${faction})` : ""].filter(Boolean).join(" ");
+  const faction = member.factionHidden ? t("tournaments.participant.factionHidden") : KTEntityLinks.team(member.faction);
+  const name = KTEntityLinks.player(member, member.playerName || t("tournaments.player.fallback"));
+  return faction ? `${name} (${faction})` : name;
 }
 
 function teamPairingLogAssignment(assignment) {
-  const parts = [t("teams.pairing.game", { number: assignment.slot })];
+  const parts = [t("teams.pairing.game", { number: escapeHtml(assignment.slot) })];
   if (assignment.playerA && assignment.playerB) parts.push(t("teams.pairing.matchup", {
     playerA: teamPairingLogMember(assignment.playerA), playerB: teamPairingLogMember(assignment.playerB)
   }));
-  if (assignment.table) parts.push(t("teams.pairing.log.table", {
+  if (assignment.table) parts.push(escapeHtml(t("teams.pairing.log.table", {
     number: assignment.table.number, killzone: assignment.table.killzone, layout: assignment.table.layout
-  }));
-  if (assignment.mission) parts.push(assignment.mission);
+  })));
+  if (assignment.mission) parts.push(escapeHtml(assignment.mission));
   return parts.join(" · ");
 }
 
 function teamPairingLogEvent(event) {
-  const actorName = event.actorName || t("teams.pairing.log.unknownActor");
-  let actor = t(`teams.pairing.log.actor.${event.actorRole || "player"}`, { name: actorName });
-  if (event.rosterName) actor = t("teams.pairing.log.actorTeam", { actor, team: event.rosterName });
+  const actorName = event.actorName ? KTEntityLinks.player({ userId: event.actorUserId }, event.actorName) : t("teams.pairing.log.unknownActor");
+  const role = ["captain", "admin"].includes(event.actorRole) ? event.actorRole : "player";
+  let actor = t(`teams.pairing.log.actor.${role}`, { name: actorName });
+  if (event.rosterName) actor = t("teams.pairing.log.actorTeam", { actor, team: escapeHtml(event.rosterName) });
   let text = "", details = [];
   if (event.type === "team_match_roll") {
-    text = event.initiative ? `${t("classic.initiative")}: ${event.attackerName || event.initiative.toUpperCase()}`
-      : t(event.manual ? "teams.pairing.log.manualRoll" : "teams.pairing.log.roll", { actor, result: event.result ?? "?" });
+    text = event.initiative ? `${t("classic.initiative")}: ${escapeHtml(event.attackerName || event.initiative.toUpperCase())}`
+      : t(event.manual ? "teams.pairing.log.manualRoll" : "teams.pairing.log.roll", { actor, result: escapeHtml(event.result ?? "?") });
     if (event.tied) details.push(t("teams.pairing.log.tie"));
-    if (event.attackerName && !event.initiative) details.push(t("teams.pairing.log.roles", { attacker: event.attackerName, defender: event.defenderName }));
+    if (event.attackerName && !event.initiative) details.push(escapeHtml(t("teams.pairing.log.roles", { attacker: event.attackerName, defender: event.defenderName })));
   } else if (event.type === "mission_ban") {
-    text = t("teams.pairing.log.ban", { actor, mission: event.mission || "?" });
+    text = t("teams.pairing.log.ban", { actor, mission: escapeHtml(event.mission || "?") });
   } else if (event.type === 'wtc_doubles_select') {
-    text = t('wtcDoubles.turn',{name:actor,action:t('wtcDoubles.'+(event.right || event.kind))});
+    text = t('wtcDoubles.turn',{name:actor,action:escapeHtml(t('wtcDoubles.'+(event.right || event.kind)))});
     details = (event.assignments || []).map(teamPairingLogAssignment);
   } else if (["shield_select", "shields_reveal", "sword_select", "swords_reveal"].includes(event.type)) {
     const kind = event.type.startsWith("shield") ? "shield" : "sword";
@@ -11525,13 +11505,13 @@ function teamPairingLogEvent(event) {
       : t(`teams.pairing.log.recorded.${kind}`, { actor });
     if (event.confirmed === false) details.push(t("teams.pairing.log.notConfirmed"));
     for (const revealed of event.revealedChoices || []) details.push(t(`teams.pairing.log.revealed.${kind}`, {
-      team: revealed.rosterName, choice: teamPairingLogMember(revealed.choice)
+      team: escapeHtml(revealed.rosterName), choice: teamPairingLogMember(revealed.choice)
     }));
   } else if (event.type === "environment_select") {
     const selection = (event.assignments || []).find(item => item.slot === event.slot);
     text = event.kind === "table"
-      ? t("teams.pairing.log.tableChoice", { actor, number: selection?.table?.number ?? "?", slot: event.slot ?? "?" })
-      : t("teams.pairing.log.missionChoice", { actor, mission: event.mission || selection?.mission || "?", slot: event.slot ?? "?" });
+      ? t("teams.pairing.log.tableChoice", { actor, number: escapeHtml(selection?.table?.number ?? "?"), slot: escapeHtml(event.slot ?? "?") })
+      : t("teams.pairing.log.missionChoice", { actor, mission: escapeHtml(event.mission || selection?.mission || "?"), slot: escapeHtml(event.slot ?? "?") });
     details = (event.assignments || []).map(teamPairingLogAssignment);
   } else if (event.type === "personal_games_create") {
     text = t("teams.pairing.log.gamesCreated", { actor });
@@ -11540,9 +11520,9 @@ function teamPairingLogEvent(event) {
     const actions = { roll: "roll", banMission: "ban", selectShield: "shield", selectSword: "sword", selectEnvironment: "environment" };
     const action = t(`teams.pairing.log.action.${actions[event.undoneAction] || "previous"}`);
     text = t("teams.pairing.log.undo", { actor, action });
-    if (event.phase) details.push(teamMatchPhaseLabel(event.phase));
+    if (event.phase) details.push(escapeHtml(teamMatchPhaseLabel(event.phase)));
   } else if (event.type === "team_match_reset") {
-    text = t("teams.pairing.log.reset", { actor, phase: teamMatchPhaseLabel(event.phase) });
+    text = t("teams.pairing.log.reset", { actor, phase: escapeHtml(teamMatchPhaseLabel(event.phase)) });
   } else if (event.type === "team_pairings_override") {
     text = t("teams.pairing.log.override", { actor });
     details = (event.assignments || []).map(teamPairingLogAssignment);
@@ -11550,7 +11530,7 @@ function teamPairingLogEvent(event) {
     text = t("teams.pairing.log.tablesUpdated", { actor });
   } else {
     const actions = { team_game_result_submit: "submit", team_game_result_confirm: "confirm", team_game_result_reject: "reject", "team_game_result_admin-save": "edit" };
-    if (actions[event.type]) text = t(`teams.pairing.log.result.${actions[event.type]}`, { actor, slot: event.slot ?? "?" });
+    if (actions[event.type]) text = t(`teams.pairing.log.result.${actions[event.type]}`, { actor, slot: escapeHtml(event.slot ?? "?") });
   }
   return { text, details };
 }
@@ -11563,7 +11543,7 @@ function teamPairingLogMarkup(events = []) {
     ${items.length ? `<ol class="team-pairing-log-list" data-team-pairing-log-list tabindex="0" aria-label="${t("teams.pairing.log.title")}">
       ${items.map(({ event, text, details }) => `<li data-pairing-event="${Number(event.id)}">
         <time class="muted" datetime="${escapeHtml(event.at || "")}">${escapeHtml(fmtDate(event.at))}</time>
-        <div><p>${escapeHtml(text)}</p>${details.length ? `<ul class="team-pairing-log-details">${details.map(detail => `<li>${escapeHtml(detail)}</li>`).join("")}</ul>` : ""}</div>
+        <div><p>${text}</p>${details.length ? `<ul class="team-pairing-log-details">${details.map(detail => `<li>${detail}</li>`).join("")}</ul>` : ""}</div>
       </li>`).join("")}
     </ol>` : `<p class="empty">${t("teams.pairing.log.empty")}</p>`}
   </section>`;
@@ -12207,7 +12187,7 @@ function renderRoundSetupModal(preview) {
           </div>` : ""}
           ${preview.activePairings ? `<div class="field-help" data-round-setup-unassigned></div>${preview.lockedMatches.length ? `<section class="admin-subpanel"><h3>${t("admin.round.lockedPairings")}</h3><div class="list">${preview.lockedMatches.map(match => {
             const side = player => {
-              const name = escapeHtml(player?.displayName || "—");
+              const name = KTEntityLinks.player(player, player?.displayName || "—", { newTab: true });
               return match.doubleForfeit || player?.status === "removed" ? `<s>${name}</s>` : name;
             };
             const label = match.doubleForfeit ? t("tournaments.match.doubleForfeit") : tournamentMatchStatusLabel(match.status);
@@ -12468,8 +12448,8 @@ function roundSetupPlayerSelect(name, selectedId = "", pool) {
       <select name="${name}" data-user-search>
         <option value="">${t("admin.roundSetup.emptySlot")}</option>
         ${participants.map((participant) => `
-          <option value="${participant.id}" data-user-name="${escapeHtml(participant.displayName)}" ${Number(selectedId) === participant.id ? "selected" : ""}>
-            ${escapeHtml(participant.displayName)}${participant.faction ? ` / ${escapeHtml(KTCustomKillTeams.display(participant.faction))}` : ""}
+          <option value="${participant.id}" data-profile-id="${KTEntityLinks.playerId(participant)}" data-user-name="${escapeHtml(participant.displayName)}" ${Number(selectedId) === participant.id ? "selected" : ""}>
+            ${escapeHtml(participant.displayName)}${participant.faction && !participant.factionHidden ? ` / ${escapeHtml(KTCustomKillTeams.display(participant.faction))}` : ""}
           </option>
         `).join("")}
       </select>
@@ -13321,9 +13301,10 @@ function teamInvitationCards(invitations, direction) {
   if (!invitations.length) return `<div class="empty">${t("teams.invitations.empty")}</div>`;
   return invitations.map((invitation) => {
     const focused = direction === "incoming" && Number(state.focusInvitationId) === Number(invitation.id);
+    const other = direction === "incoming" ? invitation.invitedBy : invitation.invitee;
     return `
     <div class="row-card compact-row-card ${focused ? "notification-target-highlight" : ""}" data-invitation-card="${invitation.id}" tabindex="-1">
-      <div class="row-main"><div class="row-title">${escapeHtml(invitation.team?.name || "")}</div><div class="row-meta">${direction === "incoming" ? escapeHtml(invitation.invitedBy?.name || "") : escapeHtml(invitation.invitee?.name || "")}</div></div>
+      <div class="row-main"><div class="row-title">${clubNameMarkup(invitation.team)}</div><div class="row-meta">${KTEntityLinks.player({ userId: other?.id, name: other?.name })}</div></div>
       <div class="row-actions">
         ${direction === "incoming" ? `<button class="primary-button" data-invitation-action="accept" data-invitation-id="${invitation.id}">${t("teams.invitations.accept")}</button><button class="small-button" data-invitation-action="decline" data-invitation-id="${invitation.id}">${t("teams.invitations.decline")}</button>` : `<button class="danger-button" data-invitation-action="revoke" data-invitation-id="${invitation.id}">${t("teams.invitations.revoke")}</button>`}
       </div>
@@ -13492,7 +13473,10 @@ function renderPlayerTeamProfile(data) {
 function teamMemberCards(members, team, canManage) {
   if (!members.length) return `<div class="empty">${t("teams.members.empty")}</div>`;
   return members.map((membership) => `
-    <div class="row-card compact-row-card"><div class="row-main"><div class="row-title">${escapeHtml(membership.user?.name || membership.displayNameSnapshot)}</div><div class="row-meta">${membership.role === "leader" ? t("teams.role.leader") : t("teams.role.member")} / ${fmtDate(membership.joinedAt)}${membership.endedAt ? ` - ${fmtDate(membership.endedAt)}` : ""}</div></div><div class="row-actions">${membership.userId ? `<a href="/tournament#/players/${membership.userId}" data-app-link class="small-button" data-team-player="${membership.userId}">${t("common.open")}</a>` : ""}${canManage && (membership.role !== "leader" || (state.administrationContext && team.viewer?.canAdmin)) && !membership.endedAt ? `<button class="danger-button" data-team-member-remove="${membership.id}">${t("teams.action.remove")}</button>` : ""}</div></div>`).join("");
+    <div class="row-card compact-row-card"><div class="row-main">
+      <div class="row-title">${KTEntityLinks.player(membership, membership.user?.name || membership.displayNameSnapshot)}</div>
+      <div class="row-meta">${membership.role === "leader" ? t("teams.role.leader") : t("teams.role.member")} / ${fmtDate(membership.joinedAt)}${membership.endedAt ? ` - ${fmtDate(membership.endedAt)}` : ""}</div>
+    </div><div class="row-actions">${KTEntityLinks.playerPath(membership) ? `<a href="/tournament#/players/${membership.userId}" data-app-link class="small-button" data-team-player="${membership.userId}">${t("common.open")}</a>` : ""}${canManage && (membership.role !== "leader" || (state.administrationContext && team.viewer?.canAdmin)) && !membership.endedAt ? `<button class="danger-button" data-team-member-remove="${membership.id}">${t("teams.action.remove")}</button>` : ""}</div></div>`).join("");
 }
 
 function teamRosterHistory(rosters) {
@@ -13503,7 +13487,7 @@ function teamRosterHistory(rosters) {
     : `<div class="row-card compact-row-card"><div class="row-main">
     <div class="row-title">${teamRosterLabel(roster)}</div>
     <div class="row-meta">${escapeHtml(roster.tournament?.name || "")} / ${t("teams.roster.seed", { seed: roster.seed || "-" })} / ${escapeHtml(teamRosterStatusLabel(roster.status))}</div>
-    ${activeRosterMembersForUi(roster).map((member) => `${escapeHtml(member.displayNameSnapshot)} (${escapeHtml(tournamentFactionsLabel(member))})${member.userId && member.userId === roster.captainUserId ? ` — ${t("teams.role.captain")}` : ""}`).join("<br>")}
+    ${activeRosterMembersForUi(roster).map((member) => `${teamPairingMemberMarkup(member)}${member.userId && member.userId === roster.captainUserId ? ` — ${t("teams.role.captain")}` : ""}`).join("<br>")}
   </div><a href="/tournament#/rosters/${roster.id}" data-app-link class="small-button" data-roster-profile-link="${roster.id}">${t("common.open")}</a></div>`).join("");
 }
 
@@ -13513,7 +13497,7 @@ function activeRosterMembersForUi(roster) {
 
 function teamGameHistory(games) {
   if (!games.length) return `<div class="empty">${t("teams.history.empty")}</div>`;
-  return games.map((game) => `<div class="row-card compact-row-card"><div class="row-main"><div class="row-title">${escapeHtml(game.tournament?.name || "")}</div><div class="row-meta">${t("tournaments.round.title", { number: game.roundNumber })} / ${escapeHtml(game.rosterA?.name || "")} vs ${escapeHtml(game.rosterB?.name || "")}</div></div><a href="/tournament#/games/game/${game.id}" data-app-link class="small-button" data-team-game="${game.id}">${t("common.open")}</a></div>`).join("");
+  return games.map((game) => `<div class="row-card compact-row-card"><div class="row-main"><div class="row-title">${escapeHtml(game.tournament?.name || "")}</div><div class="row-meta">${t("tournaments.round.title", { number: game.roundNumber })} / ${teamRosterLabel(game.rosterA)} vs ${teamRosterLabel(game.rosterB)}</div></div><a href="/tournament#/games/game/${game.id}" data-app-link class="small-button" data-team-game="${game.id}">${t("common.open")}</a></div>`).join("");
 }
 
 function teamManagementPanel(data) {

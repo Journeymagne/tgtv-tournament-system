@@ -2,6 +2,8 @@
 (function (scope) {
   "use strict";
 
+  const links = typeof module !== "undefined" && module.exports ? require("./entity-links") : scope.KTEntityLinks;
+
   function defaultRule(track) {
     return {primary: track === "solo" ? "tp" : "place", scale: [10, 8, 6, 4, 0], criteria: []};
   }
@@ -271,12 +273,14 @@
         shown.map(track => {
           const rows = p.standings?.[track] || [];
           const changes = p.changes?.[track] || [];
+          const players = new Map(track === "solo" ? rows.filter(row => row.subjectKey).map(row => [row.subjectKey, row]) : []);
+          const name = row => links.player(players.get(row.subjectKey), row.name, {newTab: true});
           const criteria = p.league?.rules?.[track]?.criteria || this.rules[track].criteria;
           return `<h3>${this.screen.trackTitle(track)}</h3>${rows.length ? list(rows.map(row =>
-            `<div><strong>#${this.screen.num(row.rank)} · ${escape(row.name)}</strong>
+            `<div><strong>#${this.screen.num(row.rank)} · ${name(row)}</strong>
               <small>${escape(criteria.map((c, i) => this.screen.criterion(c) + " " + this.screen.num(row.criteriaValues?.[i])).join(" · "))}</small></div>
               <strong>${this.t("points")} · ${this.screen.num(row.points)}</strong>`)) : status(this.tr("Пока нет учтённых выступлений.", "No appearances counted yet."))}
-              ${changes.length ? `<details><summary>${this.tr("Изменения мест", "Rank changes")} (${changes.length})</summary>${list(changes.map(c => `<span>${escape(c.name)}</span><b>${this.screen.num(c.from)} → ${this.screen.num(c.to)}</b>`))}</details>` : ""}`;
+              ${changes.length ? `<details><summary>${this.tr("Изменения мест", "Rank changes")} (${changes.length})</summary>${list(changes.map(c => `<span>${name(c)}</span><b>${this.screen.num(c.from)} → ${this.screen.num(c.to)}</b>`))}</details>` : ""}`;
         }).join("");
     }
     changed(focus) {

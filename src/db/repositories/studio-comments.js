@@ -92,7 +92,7 @@ async function create(client,id,user,input){
   const recipients=[...new Set([team.owner_id,root?.author_id,parent?.author_id])].filter(value=>value&&value!==user.id);
   for(const recipient of recipients){
     const payload={id:'studio_comment:'+row.id,type:'studio_comment',commentId:row.id,createdAt:row.created_at,
-      authorName:user.name,teamName:team.name,excerpt:row.body.slice(0,160),isReply:!!parent,
+      authorId:user.id, authorName:user.name, publicationId:id, teamName:team.name,excerpt:row.body.slice(0,160),isReply:!!parent,
       href:'/studio#/library/'+id+'/discussion?comment='+row.id};
     await client.query(`INSERT INTO studio.notification_messages(user_id,notification_id,payload,created_at)
       SELECT $1,$2,$3,NOW() WHERE COALESCE((SELECT notifications FROM studio_review_preferences WHERE user_id=$1),TRUE)

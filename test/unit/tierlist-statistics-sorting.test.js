@@ -159,13 +159,14 @@ test('all-time player rankings remain visible when the current season has no gam
   for (const id of ['team-stats-season', 'team-stats-pack']) {
     targets.set(id, { options: [], replaceChildren(...options) { this.options = options; } });
   }
-  const context = { teamStats: { teamId: 'aquilons', status: 'ready', data: { season: current, availableSeasons: [current, previous],
+  const context = { window: { KTEntityLinks: require('../../public/entity-links') }, teamStats: { teamId: 'aquilons', status: 'ready', data: { season: current, availableSeasons: [current, previous],
     games: 0, winRate: null, topPlayers: [{ userId: 1, games: 11, wins: 9, wilsonScore: 52.3014 }], topTacOps: [] } },
     state: { selected: 'aquilons', teamsById: new Map([['aquilons', { id: 'aquilons', name: 'Tempestus Aquilons' }]]) },
     $: get, t: key => key, locale: () => 'en', statsPercent: () => '—', location: { origin: 'http://localhost' }, URL,
     Option: class { constructor(text, value) { this.text = text; this.value = value; } },
     renderStatsRows() {}, positionTeamStats() {}, cancelTeamStats() {} };
   loadFunction('renderTeamStats', context)();
+  assert.match(get('team-stats-title').innerHTML, /stats\/team\/Tempestus%20Aquilons/);
   assert.equal(get('team-stats-rankings').hidden, false);
   assert.equal(get('team-stats-empty').hidden, false);
   assert.equal(get('team-stats-season-field').hidden, false);

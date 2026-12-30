@@ -14,10 +14,10 @@ function client(locale = "en") {
   };
   const state = {};
   const names = ["recentGamesMarkup", "profileStatisticsMarkup", "profileStatisticsElo", "profileStatisticsTable", "statDecimal", "metricCard"];
-  const render = new Function("state", "t", "plural", "i18n", "KTSeasonHistory", "escapeHtml",
+  const render = new Function("state", "t", "plural", "i18n", "KTSeasonHistory", "KTEntityLinks", "escapeHtml",
     `${require("../helpers/statistics-client-source")}\n${names.map(extract).join("\n")}; return profileStatisticsMarkup;`)(
     state, t, (key, count) => { assert.ok(key in messages, key); return `${count} ${key}`; }, { getLocale: () => locale }, seasonUi,
-    value => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;"));
+    require("../../public/entity-links"), value => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;"));
   return { state, render };
 }
 const row = (name, games, wins, extra = {}) => ({ name, games, wins, draws: 0, losses: games - wins, winRate: Math.round(wins / games * 100), avgPoints: 12.5, ...extra });
@@ -35,10 +35,18 @@ test("both languages render every block with escaped names and a link to a rival
   for (const locale of ["ru", "en"]) {
     const html = client(locale).render(data(), history, view());
     assert.match(html, locale === "ru" ? /13,9 : 11/ : /13\.9 : 11/);
-    assert.match(html, /&lt;b>Custom/);
-    assert.match(html, /href="\/tournament#\/players\/9" data-app-link data-app-route/, "the application router opens the rival");
+    assert.match(html, /&lt;b&gt;Custom/);
+    assert.match(html, /href="\/tournament#\/stats\/team\/Kasrkin" data-app-link[^>]* data-app-route/);
+    assert.match(html, /href="\/tournament#\/players\/9" data-app-link[^>]* data-app-route/, "the application router opens the rival");
     assert.doesNotMatch(html, /undefined|NaN|<b>Custom/);
   }
+});
+
+test("opponent teams link by publication and other statistics stay plain", () => {
+  const value = "studio:542b959e-e85b-4033-945f-8c4f8c3b9431:Kasrkin";
+  const html = client().render(data({ matchups: [row("Kasrkin", 3, 2, { value })] }), history, view());
+  assert.ok(html.includes('href="/tournament#/stats/team/' + encodeURIComponent(value) + '"'));
+  assert.doesNotMatch(html, /stats\/team\/(?:Volkus|Plant|%3C)/);
 });
 
 test("the profile shows the latest results first, with localized Yerevan dates and a readable outcome", () => {
@@ -89,10 +97,10 @@ test("long tables offer the remaining rows and remember that they are open", () 
 
 test("the most played rows come first until the viewer picks another column", () => {
   const { state, render } = client();
-  const order = () => [...render(data(), history, view()).matchAll(/<td><strong>(Kasrkin|&lt;b>)/g)].map(match => match[1]);
-  assert.deepEqual(order(), ["Kasrkin", "&lt;b>"]);
+  const order = () => [...render(data(), history, view()).matchAll(/<td><strong>(?:<a [^>]+>)?(Kasrkin|&lt;b&gt;)/g)].map(match => match[1]);
+  assert.deepEqual(order(), ["Kasrkin", "&lt;b&gt;"]);
   state.statisticsSorts["profile:7:teams"] = { key: "winRate", dir: "asc" };
-  assert.deepEqual(order(), ["&lt;b>", "Kasrkin"]);
+  assert.deepEqual(order(), ["&lt;b&gt;", "Kasrkin"]);
 });
 
 test("missing data is said in words, and a failed graph leaves the other blocks", () => {

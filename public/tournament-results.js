@@ -1,8 +1,8 @@
 (function (root, factory) {
-  const api = factory();
+  const api = factory(typeof module === 'object' && module.exports ? require('./entity-links') : root.KTEntityLinks);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.TGTVTournamentResults = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (links) {
   'use strict';
   const defaultIndividualTiebreakers = Object.freeze(['head_to_head', 'strength_of_schedule', 'total_vp', 'vp_diff']);
   const number = value => Number.isFinite(Number(value)) ? Number(value) : 0;
@@ -48,10 +48,13 @@
       const logo = team
         ? logoSource(entity.team && Object.hasOwn(entity.team, 'logoData') ? entity.team.logoData : entity.teamLogoSnapshot)
         : /^\/api\/users\/\d+\/avatar(?:\?v=[a-z0-9_-]+)?$/i.test(entity.user?.avatarUrl) ? entity.user.avatarUrl : null;
+      const members = team ? (entity.members || []).filter(member => !member.endedAt && (member.displayNameSnapshot || member.name)) : [];
       return { id, rank: number(row.rank), removed: !team && entity.status === 'removed',
+        href: team ? (Number.isSafeInteger(id) && id > 0 && entity.id ? '/tournament#/rosters/' + id : '') : links.playerPath(entity),
         name: entity.name || entity.displayName || entity.displayNameSnapshot || entity.teamNameSnapshot || '',
         logo, initials: team ? teamName.slice(0, 2).toUpperCase() || '?' : initial(entity.displayName || entity.displayNameSnapshot || entity.name),
-        members: team ? (entity.members || []).filter(member => !member.endedAt).map(member => member.displayNameSnapshot || member.name).filter(Boolean) : [],
+        members: members.map(member => member.displayNameSnapshot || member.name),
+        memberHrefs: members.map(links.playerPath),
         tp: number(team ? row.teamTournamentPoints : row.matchPoints), gp: number(team ? row.teamGamePoints : row.totalVp),
         showGp: !team || tournament.pairingType !== 'sword_shield_classic',
         wins: number(row.wins), draws: number(row.draws), losses: number(row.losses) };
@@ -59,7 +62,7 @@
     const entries = ranked.slice(0, 10);
     const podium = [1, 2, 3].map(place => ranked.filter(row => row.rank === place)).filter(group => group.length);
     const personalWinners = team ? (data.individualStandings || []).filter(row => number(row.rank) === 1 && number(row.gamesPlayed) + number(row.byes) > 0)
-      .map(row => ({ name: row.name || '', rosters: (row.rosterNames || []).join(' · '), tp: number(row.matchPoints), gp: number(row.totalGp), diff: number(row.gpDiff) })) : [];
+      .map(row => ({ name: row.name || '', href: links.playerPath(row), rosters: (row.rosterNames || []).join(' · '), tp: number(row.matchPoints), gp: number(row.totalGp), diff: number(row.gpDiff) })) : [];
     return { name: tournament.name || '', slug: tournament.slug || String(tournament.id || 'tournament'), team, entries, personalWinners,
       podium, sharedPodium: podium.some(group => group.length > 1),
       entryCount: all.length, playerCount: team ? (data.individualStandings || []).length : all.length,
@@ -85,15 +88,23 @@
     const model = buildModel(data);
     if (!model) return '';
     const gpLabel = model.team ? 'GP' : 'VP';
-    const name = row => row.removed
-      ? `<s title="${escape(t('tournaments.participant.status.removed'))}">${escape(label(row, t))}</s>`
-      : escape(label(row, t));
-    const avatar = row => `<span class="tournament-result-avatar" aria-hidden="true">${row.logo ? `<img src="${escape(row.logo)}" alt="" decoding="async">` : escape(row.initials)}</span>`;
+    const link = (href, name) => href
+      ? `<a class="text-link-button entity-link" href="${escape(href)}" data-app-link data-app-route>${escape(name)}</a>` : escape(name);
+    const name = row => {
+      const text = link(row.href, label(row, t));
+      return row.removed ? `<s title="${escape(t('tournaments.participant.status.removed'))}">${text}</s>` : text;
+    };
+    const avatar = row => {
+      const image = row.logo ? `<img src="${escape(row.logo)}" alt="" decoding="async">` : escape(row.initials);
+      return row.href
+        ? `<a class="tournament-result-avatar" href="${escape(row.href)}" data-app-link data-app-route aria-label="${escape(label(row, t))}" tabindex="-1">${image}</a>`
+        : `<span class="tournament-result-avatar" aria-hidden="true">${image}</span>`;
+    };
     const card = row => `<section class="tournament-result-card ${row.rank === 1 && !model.sharedPodium ? 'tournament-result-champion' : 'tournament-result-runner'}${row.rank === 1 ? ' is-champion' : ''}">
       <div class="tournament-result-card-heading"><span>${row.rank === 1 ? trophy : ''}${escape(medalLabel(row, t))}</span><strong>${row.tp} TP</strong></div>
       <span class="tournament-result-watermark" aria-hidden="true">${String(row.rank).padStart(2, '0')}</span>
       ${avatar(row)}<h3>${name(row)}</h3>
-      ${row.rank === 1 && row.members.length ? `<p class="tournament-result-members">${row.members.map(escape).join(' · ')}</p>` : ''}
+      ${row.rank === 1 && row.members.length ? `<p class="tournament-result-members">${row.members.map((member, i) => link(row.memberHrefs[i], member)).join(' · ')}</p>` : ''}
       <div class="tournament-result-card-footer"><span>${record(row)}</span>${row.showGp ? `<strong>${row.gp} ${gpLabel}</strong>` : ''}</div>
     </section>`;
     const table = rows => `<div class="tournament-result-table-wrap" data-table-viewport><table class="tournament-result-table"><caption class="visually-hidden">${escape(t(model.team ? 'results.topTeams' : 'results.topPlayers'))}</caption><thead><tr><th scope="col">#</th><th scope="col">${escape(t(model.team ? 'results.roster' : 'results.player'))}</th><th scope="col">TP</th>${model.showGp ? `<th scope="col">${gpLabel}</th>` : ''}<th scope="col">${escape(t('results.wdl'))}</th></tr></thead><tbody>${rows.map(row => `<tr data-result-entry="${row.id}" class="${row.rank === 1 ? 'is-champion' : ''}"><td>${String(row.rank).padStart(2, '0')}</td><th scope="row">${model.team ? "" : avatar(row)}${name(row)}</th><td>${row.tp}</td>${model.showGp ? `<td>${row.gp}</td>` : ''}<td>${record(row)}</td></tr>`).join('')}</tbody></table></div>`;
@@ -106,7 +117,7 @@
       <p class="tournament-result-eyebrow">${escape(t('results.final'))}</p><h2>${escape(t('results.title'))}</h2>
       <h3 class="tournament-result-event-name">${escape(model.name)}</h3><p class="tournament-result-meta">${escape(metadata(model, locale))}</p>
       <div class="tournament-result-podium">${podium}</div>
-      ${winners.length ? `<section class="tournament-result-card tournament-result-personal">${star}<div><p class="tournament-result-eyebrow">${escape(t('results.personalWinner'))}</p><h3>${winners.map(row => escape(label(row, t))).join(' · ')}</h3><p class="tournament-result-meta">${escape([...new Set(winners.map(row => row.rosters).filter(Boolean))].join(' · '))}</p></div><div class="tournament-result-personal-score"><strong>${winners[0].tp} <small>TP</small></strong><span>${winners[0].gp} Total GP · <em>${signed(winners[0].diff)} Diff GP</em></span></div></section>` : ''}
+      ${winners.length ? `<section class="tournament-result-card tournament-result-personal">${star}<div><p class="tournament-result-eyebrow">${escape(t('results.personalWinner'))}</p><h3>${winners.map(name).join(' · ')}</h3><p class="tournament-result-meta">${escape([...new Set(winners.map(row => row.rosters).filter(Boolean))].join(' · '))}</p></div><div class="tournament-result-personal-score"><strong>${winners[0].tp} <small>TP</small></strong><span>${winners[0].gp} Total GP · <em>${signed(winners[0].diff)} Diff GP</em></span></div></section>` : ''}
       <section class="tournament-result-card tournament-result-topten"><h3>${escape(t(model.team ? 'results.topTeams' : 'results.topPlayers'))}</h3><div class="tournament-result-tables">${table(model.entries.slice(0, 5))}${model.entries.length > 5 ? table(model.entries.slice(5)) : ''}</div></section>
       <footer class="tournament-result-summary"><span>${model.entryCount} ${escape(t(model.team ? 'results.rosters' : 'results.players'))}${model.team ? ` · ${model.playerCount} ${escape(t('results.players'))}` : ''} · ${model.roundCount} ${escape(t('results.rounds'))}</span><span>${escape(t('results.published'))} ${escape(formatDate(model.completedAt, locale))}</span></footer>
       <p class="field-help" data-tournament-results-error role="status" aria-live="polite"></p>

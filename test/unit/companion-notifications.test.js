@@ -144,6 +144,22 @@ test('verified same-account sign-in restores the inbox after an unauthorized ref
   assert.doesNotMatch(app.panel.textContent, /ALPHA CONTENT BEFORE EXPIRY/);
 });
 
+test('team, author and notification itself have separate destinations and guests stay plain text', async () => {
+  const app = await boot(account(1));
+  const publicationId = '12345678-1234-4321-8321-123456789abc';
+  const data = inbox('Question');
+  Object.assign(data.items[0], { type: 'studio_comment', teamName: 'Warp Coven', publicationId, authorId: 21, authorName: 'A & B', href: '/studio#/library/' + publicationId });
+  data.items.push({ id: 'pair:1', type: 'tournament_pairing', opponent: { name: 'Guest' } });
+  await app.respond(0, data);
+  const [message, team, author, pairing] = app.panel.querySelectorAll('a');
+  assert.match(message.href, /studio#\/library/);
+  assert.equal(team.href, '/tournament#/stats/team/' + encodeURIComponent('studio:' + publicationId + ':Warp Coven'));
+  assert.equal(author.href, '/tournament#/players/21');
+  assert.equal(author.textContent, 'A & B');
+  assert.match(pairing.parentElement.textContent, /Guest/);
+  assert.equal(pairing.parentElement.querySelectorAll('a').length, 1);
+});
+
 test('the close button and the backdrop close the shared panel without marking anything read', async () => {
   const app = await boot(account(1));
   await app.respond(0, inbox('UNREAD EXCERPT'));

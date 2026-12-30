@@ -42,6 +42,7 @@ function visibleMember(member, rosters) {
   if (!member) return null;
   const current = rosters.find(roster => roster?.id === member.rosterId)?.members?.find(item => item.id === member.memberId);
   return { playerName: member.playerName || "", rosterName: member.rosterName || "",
+    userId: current?.isProxy ? null : current?.userId ?? null,
     faction: current?.factionHidden ? null : member.faction || null,
     factionHidden: Boolean(current?.factionHidden) };
 }
@@ -59,6 +60,7 @@ function eventView(row, match, rosterA, rosterB, user) {
   // Reveal events store only the two choices that were actually made public.
   const canReadChoice = isReveal || (!isCaptain && canManageTournament(user, match.tournamentId)) || Boolean(user?.id && roster?.captainUserId === user.id);
   const view = { id: row.id, type: row.event_type, at: toIso(row.created_at),
+    actorUserId: row.actor_user_id ?? null,
     actorName: metadata.actorName || row.actor_name || null,
     actorRole: (metadata.actorIsAdmin ?? row.actor_is_admin) ? "admin" : side ? "captain" : "player",
     rosterName: metadata.rosterName || roster?.name || roster?.teamNameSnapshot || null };

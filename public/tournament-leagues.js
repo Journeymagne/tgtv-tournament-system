@@ -2,6 +2,7 @@
 (function (scope) {
   "use strict";
 
+  const links = typeof module !== "undefined" && module.exports ? require("./entity-links") : scope.KTEntityLinks;
   const escape = value => String(value ?? "").replace(/[&<>"']/g, char => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   }[char]));
@@ -243,8 +244,11 @@
           const open = this.expanded === row.subjectKey;
           const meta = ["guest", "missing_nickname"].includes(row.identityStatus) ? this.t(row.identityStatus) : "";
           const picks = row.picks || [];
+          const profile = solo && links.playerPath(row);
+          const expand = button(profile ? "" : row.name, "expand", index, {className: "lg-name", expanded: open,
+            title: profile ? this.tr("Выступления игрока", "Player appearances") + " · " + row.name : ""});
           return `<tr class="lg-standing${row.rank === 1 ? " lg-leader" : ""}"><td class="lg-rank">${this.num(row.rank)}</td>
-            <td class="lg-who">${button(row.name, "expand", index, {className: "lg-name", expanded: open})}${meta ? `<small>${escape(meta)}</small>` : ""}</td>
+            <td class="lg-who">${profile ? `<div class="lg-profile">${expand}${links.player(row)}</div>` : expand}${meta ? `<small>${escape(meta)}</small>` : ""}</td>
             <td class="lg-score" data-label="${this.t("points")}">${this.num(row.points)}</td>
             ${first ? `<td class="lg-tie" data-label="${escape(tieLabel)}">${this.num(row.criteriaValues?.[0])}</td>` : ""}
             <td class="lg-count" data-label="${this.t("events")}">${this.num(row.eventCount)}</td>
@@ -261,7 +265,7 @@
     fullPicks(picks = []) {
       return picks.length ? `<ul class="lg-full-picks">${picks.map(pick => {
         const logo = scope.killTeamLogoSrc?.(pick.name) || "/kill-team-logos/" + pathPart(pick.name === "Navy Breachers" ? "Imperial Navy Breachers" : pick.name) + ".webp";
-        return `<li>${pick.code ? `<img src="${escape(logo)}" width="24" height="24" loading="lazy" alt=""><b class="lg-chip lg-${this.pickSide(pick)}">${escape(pick.code)}</b>` : ""}${escape(this.pickText(pick))}</li>`;
+        return `<li>${pick.code ? `<img src="${escape(logo)}" width="24" height="24" loading="lazy" alt=""><b class="lg-chip lg-${this.pickSide(pick)}">${escape(pick.code)}</b>` : ""}${links.team(pick.name, this.pickText(pick))}</li>`;
       }).join("")}</ul>` : "";
     }
     history(row, index) {
@@ -276,9 +280,9 @@
           const values = [c.rank == null ? "" : `#${this.num(c.rank)}`, c.rawTp == null ? "" : `${this.num(c.rawTp)} ${this.t("tpShort")}`, ...facts,
             this.tr(`в лигу +${this.num(c.points)}`, `league +${this.num(c.points)}`)].filter(Boolean);
           const names = [...new Set([c.displayName, ...(c.aliases || []), c.teamNameSnapshot].filter(Boolean))];
-          return `<div><strong>${tournamentLink(c.tournamentName, c.tournamentSlug)}</strong> ${escape(names.join(" · "))}
+          return `<div><strong>${tournamentLink(c.tournamentName, c.tournamentSlug)}</strong> ${solo ? links.player(row, names.join(" · ")) : escape(names.join(" · "))}
             <small>${escape([this.dateLabel(c.tournamentDate), ...values].filter(Boolean).join(" · "))}</small>${this.fullPicks(c.picks)}
-            ${(c.members || []).map(member => `<div class="lg-member"><strong>${escape(member.name)}</strong>${this.fullPicks(member.picks)}</div>`).join("")}</div>`;
+            ${(c.members || []).map(member => `<div class="lg-member"><strong>${links.player(member)}</strong>${this.fullPicks(member.picks)}</div>`).join("")}</div>`;
         }))}`;
     }
     async expand(index, retry = false) {
@@ -308,7 +312,8 @@
       const dialog = document.createElement("dialog");
       dialog.className = "lg-dialog";
       dialog.setAttribute("aria-label", this.t("picks"));
-      dialog.innerHTML = `<h2>${escape(row.name)}</h2>${this.fullPicks(all ? row.picks : [row.picks[pickIndex]])}<form method="dialog"><button class="lg-button">${this.t("close")}</button></form>`;
+      dialog.innerHTML = `<h2>${links.player(row)}</h2>${this.fullPicks(all ? row.picks : [row.picks[pickIndex]])}<form method="dialog"><button class="lg-button">${this.t("close")}</button></form>`;
+      dialog.addEventListener("click", event => { if (event.target.closest("a[data-app-route]")) dialog.close(); });
       const trigger = document.activeElement;
       dialog.addEventListener("close", () => { dialog.remove(); if (trigger?.isConnected) trigger.focus(); }, {once: true});
       this.root.append(dialog);
@@ -335,7 +340,7 @@
       const eventName = id => this.league.events.find(event => String(event.id) === String(id))?.name || `#${id}`;
       return head + tabs([["pending", this.tr("Требуют сверки", "Pending review")], ["all", this.tr("Все записи", "All records")]], r.all ? "all" : "pending", "registry-filter", this.t("registry")) +
         `<div class="lg-split"><section class="lg-panel"><h2>${this.tr("Исходные выступления", "Source appearances")}</h2>${bindings.length ? list(bindings.map((binding, index) =>
-          `<div><strong>${escape(binding.name)}</strong><small>${escape(eventName(binding.tournamentId))} · ${binding.confirmed ? this.tr("Подтверждено", "Confirmed") : this.t("guest")}</small>
+          `<div><strong>${this.sourceName(binding)}</strong><small>${escape(eventName(binding.tournamentId))} · ${binding.confirmed ? this.tr("Подтверждено", "Confirmed") : this.t("guest")}</small>
           <small>${escape(binding.sourceKey)}</small></div>${button(binding.confirmed ? this.tr("Исправить", "Correct") : this.tr("Сверить", "Review"), "select-binding", index, {expanded: r.selected === index})}`
         )) : status(this.tr("Нет записей для сверки.", "No appearances to review."))}
         ${places.length ? `<h2>${this.tr("Получатели очков за место", "Placement recipients")}</h2>${list(places.map((place, index) =>
@@ -345,18 +350,23 @@
         </section><aside class="lg-panel" data-registry-panel>${this.bindingPanel()}</aside></div>
         ${r.writeError ? this.errorBox(r.writeError, "") : ""}`;
     }
+    sourceName(binding) {
+      // A manual correction changes the linked account, not the recorded source name.
+      return binding.manual ? escape(binding.name) : links.player(binding, binding.name, {newTab: true});
+    }
     bindingPanel() {
       const r = this.registry;
       const binding = r.bindings?.[r.selected];
       if (!binding) return status(this.tr("Выберите выступление для сверки с Реестром.", "Select an appearance to match it to the registry."));
       const candidates = r.results || [];
-      return `<h2>${escape(binding.name)}</h2><p class="lg-note">${escape(this.league.events.find(e => String(e.id) === String(binding.tournamentId))?.name || "")}</p>
+      return `<h2>${this.sourceName(binding)}</h2><p class="lg-note">${escape(this.league.events.find(e => String(e.id) === String(binding.tournamentId))?.name || "")}</p>
         <form data-form="binding-search" class="lg-search"><label>${this.tr("Никнейм в Реестре", "Registry nickname")}<input name="query" maxlength="120" value="${escape(r.query || "")}"></label><button class="lg-button">${this.t("search")}</button></form>
-        ${binding.confirmed ? `<p class="lg-note">${this.tr("Текущая карточка", "Current card")} · ${escape(binding.cardName || binding.registerNickname || binding.name)} · #${escape(binding.personId)}</p>` : ""}
+        ${binding.confirmed ? `<p class="lg-note">${this.tr("Текущая карточка", "Current card")} · ${links.player(binding, binding.cardName || binding.registerNickname || binding.name, {newTab: true})} · #${escape(binding.personId)}</p>` : ""}
         ${r.searching ? status(this.t("load")) : r.searchError ? this.errorBox(r.searchError, "candidate-retry") : `<form data-form="bind" class="lg-form">
           <fieldset><legend>${this.tr("Карточки Реестра", "Registry matches")}</legend>${candidates.length ? candidates.map((c, i) => {
-            const ids = [c.userId && this.tr(`профиль #${c.userId}`, `profile #${c.userId}`), c.personId && this.tr(`карточка #${c.personId}`, `card #${c.personId}`)].filter(Boolean).join(" · ");
-            return `<label class="lg-option"><input type="radio" name="candidate" value="${i}" required><span><strong>${escape(c.registerNickname || c.name)}</strong><small>${escape([c.displayName, ids].filter(Boolean).join(" · "))}</small></span></label>`;
+            const card = c.personId && this.tr(`карточка #${c.personId}`, `card #${c.personId}`);
+            const profile = c.userId && links.player(c, this.tr(`профиль #${c.userId}`, `profile #${c.userId}`), {newTab: true});
+            return `<div class="lg-option"><input id="lg-candidate-${i}" type="radio" name="candidate" value="${i}" required><span><label for="lg-candidate-${i}"><strong>${escape(c.registerNickname || c.name)}</strong><small>${escape([c.displayName, card].filter(Boolean).join(" · "))}</small></label>${profile || ""}</span></div>`;
           }).join("") : status(this.tr("Подходящих карточек не найдено.", "No matching cards found."))}</fieldset>
           ${candidates.length ? `
             ${binding.confirmed && binding.personId && !binding.userId ? `<label class="lg-option"><input type="checkbox" name="claimCard"><span>${this.tr("Связать с выбранным профилем все выступления этой гостевой карточки", "Link all appearances on this guest card to the selected profile")}</span></label>` : ""}

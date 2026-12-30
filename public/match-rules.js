@@ -110,6 +110,7 @@
           (game.approvedOpsId || game.tournament.approvedOpsId) === 'approved-ops-2026',
         tournamentName: game.tournament.name, slug: game.tournament.slug,
         opponent: opponent.name || opponent.displayName || '',
+        opponentUserId: opponent.isProxy || opponent.hasProfile === false ? null : opponent.userId ?? null,
         roundNumber: match.roundNumber, tableNumber: assignment?.table?.tableNumber,
         mission: mission?.critOp || game.pendingResult?.result?.killzone?.critOp,
         killzone: mission?.killzone || assignment?.table?.killzone

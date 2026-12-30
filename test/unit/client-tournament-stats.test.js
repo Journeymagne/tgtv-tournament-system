@@ -79,7 +79,7 @@ test("team picks count current roster members once, including players with no co
     assert.ok(html.includes(empty));
     assert.equal((html.match(/class="admin-subpanel tournament-stat-table"/g) || []).length, 1);
     assert.match(html, new RegExp(`<th>${factionLabel}</th>\\s*<th>${pickLabel}</th>`));
-    assert.match(html, /Kommandos<\/td>\s*<td>2<\/td>\s*<td>0-0-0<\/td>/);
+    assert.match(html, /href="\/tournament#\/stats\/team\/Kommandos"[^>]*>Kommandos<\/a><\/td>\s*<td>2<\/td>\s*<td>0-0-0<\/td>/);
     assert.doesNotMatch(html, /tournament-faction-picks/);
   }
 });

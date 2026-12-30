@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+require('../helpers/shared-rules-global');
 const source = fs.readFileSync(path.join(__dirname,'../../public/admin.js'),'utf8');
 function extract(name) {
   const match=source.match(new RegExp(`(?:async )?function ${name}\\([^\\n]*\\) \\{[\\s\\S]*?\\r?\\n\\}`));
@@ -78,8 +79,25 @@ test('Players and teams exposes three tabs and renders the selected independent 
   state.adminPeopleTab='teams';assert.match(panel(),/<p>Teams<\/p>/);
 });
 
+test('the admin directory activates profile links initially and after a search', () => {
+  let update, profileBindings = 0;
+  const results = {};
+  const wire = helper('wireAdminSpecialUserControls', {
+    document: {querySelector: () => results}, state: {adminSpecialUsers: []}, loadAdminSpecialUsers() {},
+    wireRemoteAdminSearch: (...args) => { update = args.at(-1); },
+    wireLeaderboardProfiles: () => { profileBindings++; },
+    wireRoleUserButtons() {}, wirePaginationControls() {}, adminUsersResultsMarkup: () => 'people'
+  });
+  wire();
+  assert.equal(profileBindings, 1);
+  update();
+  assert.equal(results.innerHTML, 'people');
+  assert.equal(profileBindings, 2);
+});
+
 test('ordinary administrators can transfer organizers through the existing tournament controls',()=>{
   const render=helper('adminTournamentStaffContent',{state:{me:administrator},fmtDate:value=>value});
   const html=render({staff:{canManageJudges:true,staff:[{userId:5,name:'Admin with explicit judge grant',role:'judge',active:true,assigned:true,automatic:true,canRevoke:true}]}});
   assert.match(html,/data-transfer-owner/);assert.match(html,/data-judge-assign/);assert.match(html,/data-judge-revoke="5"/);
+  assert.match(html,/href="\/tournament#\/players\/5"[^>]*>Admin with explicit judge grant<\/a>/);
 });

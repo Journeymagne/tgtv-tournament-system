@@ -33,8 +33,17 @@
         title.textContent = map.title;
         const details = document.createElement("small");
         const date = new Date(map.updatedAt);
-        details.textContent = [map.author?.name, mine ? (map.published ? "Опубликована" : "Личная") : "",
+        if (map.author?.name) {
+          if (Number.isSafeInteger(map.author.id) && map.author.id > 0) {
+            const author = document.createElement("a");
+            author.href = "/tournament#/players/" + map.author.id;
+            author.textContent = map.author.name;
+            details.append(author);
+          } else details.append(map.author.name);
+        }
+        const meta = [mine ? (map.published ? "Опубликована" : "Личная") : "",
           Number.isNaN(date.valueOf()) ? "" : date.toLocaleDateString("ru-RU")].filter(Boolean).join(" · ");
+        if (meta) details.append((map.author?.name ? " · " : "") + meta);
         row.append(title, details);
         list.append(row);
       }

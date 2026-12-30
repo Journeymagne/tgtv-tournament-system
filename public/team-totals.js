@@ -114,7 +114,7 @@
       add(totals, result);
       add(rowFor(players, playerKey(entry.player, game), () => record({ id: entry.player.id,
         userId: realUserId(entry.player, game), name: entry.player.name || 'Player' })), result);
-      add(rowFor(matchups, opponent.key, () => record({ team: opponent.custom?.name || opponent.team })), result);
+      add(rowFor(matchups, opponent.key, () => record({ team: opponent.custom?.name || opponent.team, value: opponent.team })), result);
       addTacOp(tacOps, game, entry, result);
       played.push({ game, entry, opponent, result });
     }

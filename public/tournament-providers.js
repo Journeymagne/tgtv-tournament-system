@@ -86,8 +86,8 @@
           const isFocused = focused === String(invitation.id);
           return `<div class="row-card provider-member${isFocused ? ' provider-invitation-focus' : ''}" data-provider-invitation="${esc(invitation.id)}"${isFocused ? ' data-provider-invitation-focus tabindex="-1"' : ''}>
             <div class="row-main">
-              <div class="row-title">${outgoing ? esc(invitation.inviteeName) : routeLink(profileUrl(invitation.provider.slug), invitation.provider.name)}</div>
-              <div class="row-meta">${esc(roleName(invitation))}${!outgoing && invitation.invitedByName ? ` · ${esc(tr('invitations.from', { name: invitation.invitedByName }))}` : ''}</div>
+              <div class="row-title">${outgoing ? window.KTEntityLinks.player({userId:invitation.inviteeUserId, name:invitation.inviteeName}) : routeLink(profileUrl(invitation.provider.slug), invitation.provider.name)}</div>
+              <div class="row-meta">${esc(roleName(invitation))}${!outgoing && invitation.invitedByName ? ` · ${tr('invitations.from', { name: window.KTEntityLinks.player({userId:invitation.invitedByUserId, name:invitation.invitedByName}) })}` : ''}</div>
             </div>
             <div class="row-actions">${outgoing ? button('revoke', tr('invitations.revoke'), 'danger-button') :
               button('accept', tr('invitations.accept'), 'primary-button') + button('decline', tr('invitations.decline'))}</div>
@@ -481,7 +481,7 @@
           return { userId: id, role: form.elements.role.value };
         }, refresh);
       } else if (action === 'changeRole') {
-        const current = showDialog(tr('members.changeRole'), `<p>${esc(member.name)}</p>${roleSelect('provider-member-role', member.role)}`,
+        const current = showDialog(tr('members.changeRole'), `<p>${window.KTEntityLinks.player(member, member.name, { newTab: true })}</p>${roleSelect('provider-member-role', member.role)}`,
           opener, () => canManageMembers() && profile.members.some(row => row.userId === member.userId && !row.isOwner));
         writeForm(current, `${base}/members/${member.userId}`, 'PATCH', form => ({ role: form.elements.role.value }), refresh);
       } else {

@@ -251,7 +251,13 @@ import { createTierlistJpeg } from './jpeg.js?v=1.8.3';
         card.setAttribute('aria-expanded', String(selected));
       }
     });
-    $('selection-note').textContent = state.selected ? t('selected', { name: state.teamsById.get(state.selected).name }) : mobileBoard.matches ? t('touchHelp') : '';
+    const selected = state.teamsById.get(state.selected);
+    if (selected) {
+      const note = $('selection-note');
+      note.innerHTML = t('selected', { name: window.KTEntityLinks.team(selected.statsName || selected.name, selected.name) });
+      const link = note.querySelector('a');
+      if (link) { link.target = '_blank'; link.rel = 'noopener'; }
+    } else $('selection-note').textContent = mobileBoard.matches ? t('touchHelp') : '';
     syncTeamStats();
   }
   function clearSelection(returnFocus = false) {
@@ -354,7 +360,7 @@ import { createTierlistJpeg } from './jpeg.js?v=1.8.3';
     const team = state.teamsById.get(teamStats.teamId);
     if (!team || state.selected !== team.id) { cancelTeamStats(); return; }
     const panel = $('team-stats'); panel.hidden = false;
-    $('team-stats-title').textContent = team.name;
+    $('team-stats-title').innerHTML = window.KTEntityLinks.team(team.statsName || team.name, team.name);
     const image = $('team-stats-logo');
     let logo = null;
     try { const url = new URL(team.logo, location.origin); if (url.origin === location.origin && url.pathname.startsWith('/kill-team-logos/')) logo = url.href; } catch {}

@@ -54,6 +54,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 var(
 body[data-account-locked] :is(.layout,.map-library) { visibility: hidden; }
 .cloud-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 14px; }
 #mapAccess { color: var(--muted); }
+#mapAccess a, #mapList small a { color: var(--accent-text); font-size: inherit; text-decoration: underline; text-underline-offset: .15em; overflow-wrap: anywhere; }
 .cloud-actions #cloudFeedback { flex-basis: 100%; color: var(--accent-text); }
 #cloudFeedback:empty { display: none; }
 @media (max-width: 480px) {

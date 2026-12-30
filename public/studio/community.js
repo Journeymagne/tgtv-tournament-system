@@ -43,12 +43,16 @@ let teamFilter='all',teamQuery='';
 function logoImage(team){
  return KTModel.isLogo(team.logo)?'<img class="team-tile-logo" src="'+esc(team.logo)+'" alt="" width="96" height="96" loading="lazy">':'';
 }
+function publicationName(id,name){
+ const label=name||tr('Без названия','Untitled');
+ return root.KTEntityLinks.team(root.KTCustomKillTeams.encode(id,label),label);
+}
 function card(team){
  const logo=logoImage(team);
  return `<article class="team-tile">
   <div class="team-tile-top"><span class="team-state">ОПУБЛИКОВАНО</span>${team.contestEntry?'<span class="team-state">На конкурс</span>':''}<span>v. ${esc(team.version||'1.0')}</span></div>
   ${logo||team.approval?.granted?'<div class="team-tile-brand">'+logo+approvalBadge(team)+'</div>':''}
-  <h2>${esc(team.name||'Без названия')}</h2><p>${esc(team.subtitle||tr('Авторская команда Kill Team','Custom Kill Team'))}</p>
+  <h2>${publicationName(team.id,team.name)}</h2><p>${esc(team.subtitle||tr('Авторская команда Kill Team','Custom Kill Team'))}</p>
   <p class="team-author">${authorLink(team)}</p>${root.KTReviews.summary(team.ratingSummary,team.id)}${root.KTDiscussion.countButton(team.commentCount,team.id)}
   <div class="team-tile-meta"><span>${esc(date(team.updatedAt))}</span></div>
   <div class="team-tile-actions">
@@ -112,7 +116,7 @@ function teamCard(team){
    </details>
   </div>
   ${logo||team.approval?.granted?`<div class="team-tile-brand">${logo}${approvalBadge(team)}</div>`:''}
-  <h2>${esc(name)}</h2><p>${esc(team.subtitle||tr('Авторская команда Kill Team','Custom Kill Team'))}</p>
+  <h2>${listed && team.publicationId ? publicationName(team.publicationId, name) : `<button type="button" class="draft-name" data-open-draft="${id}">${esc(name)}</button>`}</h2><p>${esc(team.subtitle||tr('Авторская команда Kill Team','Custom Kill Team'))}</p>
   <div class="my-team-info">
    ${team.error?`<div class="my-team-error">${tr('Правки не сохранены','Edits not saved')}${action('retry',tr('Повторить','Retry'))}</div>`:team.dirty||team.saving?`<small>${tr('Сохраняю…','Saving…')}</small>`:''}
    ${listed?teamFeedback(team):''}
@@ -294,7 +298,7 @@ function renderPublication(){
  if(!approvalButton){approvalButton=document.createElement('button');approvalButton.id='publication-approval';approvalButton.dataset.uiSkip='';$('.publication-actions').append(approvalButton)}
  approvalButton.hidden=!publication.canManageApproval;approvalButton.disabled=busy;approvalButton.textContent=approvalText(publication.approval?.granted);
  approvalButton.classList.toggle('danger',!!publication.approval?.granted);
- $('#publication-title').textContent=project.team.name;
+ $('#publication-title').innerHTML=mode ? esc(project.team.name) : publicationName(publication.id,project.team.name);
  $('#publication-info').textContent=tr('Версия ','Version ')+(project.team.version||'1.0')+' · '+(playtest?'':tr('опубликовано ','published '))+date(publication.updatedAt);
  $('#publication-author').innerHTML=authorLink(publication);
  const sections=mode?labels:{...labels,reviews:(root.KTUI?.text('Обзоры')||'Обзоры')+' · '+(publication.ratingSummary?.count||0),discussion:(root.KTUI?.text('Обсуждение')||'Обсуждение')+' · '+(publication.commentCount||0)};

@@ -3,6 +3,7 @@
 const KTArchive = (() => {
   "use strict";
 
+  const links = typeof module !== "undefined" && module.exports ? require("../entity-links") : globalThis.KTEntityLinks;
   const en = () => globalThis.KTAppearance?.locale === "en";
   const t = (ru, english) => en() ? english : ru;
   const esc = value => String(value ?? "").replace(/[&<>"']/g,
@@ -118,12 +119,12 @@ const KTArchive = (() => {
 
   function participant(entry, isTeam, side = {}) {
     const name = entry?.name || side.name || side.entryId || "—";
-    const faction = side.faction || entry?.faction;
-    const label = entry?.identityId && !entry.placeholder && !entry.isProxy ? (isTeam
+    const faction = !entry?.factionHidden && !side.factionHidden && (side.faction || entry?.faction);
+    const label = entry?.identityId && !entry.placeholder && !entry.isProxy && !side.isProxy ? (isTeam
       ? textLink(entry.teamSlug ? "/teams/" + encodeURIComponent(entry.teamSlug) + "?tab=history" : "/tournament#/teams/archive/" + encodeURIComponent(entry.teamId || entry.identityId), name)
       : link({ player: entry.identityId }, name)) : esc(name);
     const proxy = entry?.isProxy || side.isProxy ? tag(t("Прокси", "Proxy")) : "";
-    return label + proxy + (faction ? `<small>${esc(faction)}</small>` : "");
+    return label + proxy + (faction ? `<small>${links.team(faction, faction)}</small>` : "");
   }
 
   function stageText(stage, group, round) {
@@ -228,7 +229,7 @@ const KTArchive = (() => {
           ${people.length ? select("focus", t("Участник", "Entrant"), people.map(p => [p.identityId, p.name]), focus) : ""}
           ${rounds.length > 1 ? select("round", t("Этап или раунд", "Stage or round"), rounds.map(r => [r, r])) : ""}
         </div>
-        ${selected ? `<p class="muted">${t("Выбран участник", "Selected entrant")} · <b>${esc(selected.name)}</b> ·
+        ${selected ? `<p class="muted">${t("Выбран участник", "Selected entrant")} · <b>${participant(selected, e.teams && entries.get(selected.id) === selected)}</b> ·
           ${link({ event: e.key }, t("Показать всех", "Show everyone"))}</p>` : ""}
       </section>
       <section class="archive-panels">
@@ -236,7 +237,7 @@ const KTArchive = (() => {
         <details class="card panel" open data-matches><summary>${t("Матчи", "Matches")} · ${matches.length}</summary>
           ${games}
           ${visibleByes.length ? `<section class="archive-group" data-group="BYE · ${byesHeading}">${listHeading("BYE · " + byesHeading, visibleByes.length)}
-            ${visibleByes.map(b => `<div class="bye">${esc(b.name)} <small>${esc(stageText(b.stage, b.group, b.round))}</small></div>`).join("")}</section>` : ""}
+            ${visibleByes.map(b => `<div class="bye">${participant(entries.get(b.entryId), e.teams, b)} <small>${esc(stageText(b.stage, b.group, b.round))}</small></div>`).join("")}</section>` : ""}
         </details>
       </section>`;
   }
@@ -315,7 +316,7 @@ const KTArchive = (() => {
     const places = new Map(records.flatMap(record => Object.entries(record.places || {})));
     const events = data.events.filter(e => focuses.has(e.key));
     return `<section class="card panel">
-      <div class="panel-header"><div><h2>${esc(p.name)}</h2><p class="muted">${esc(names.join(" · "))}</p></div>
+      <div class="panel-header"><div><h2>${links.player(p)}</h2><p class="muted">${esc(names.join(" · "))}</p></div>
         ${p.userId ? `<a class="small-button" ${route} href="/tournament#/players/${encodeURIComponent(p.userId)}">${t("Профиль игрока", "Player profile")}</a>`
           : tag(t("Гость", "Guest"))}</div>
       ${claimLists(data, p.id)}${claimForm(data, p)}

@@ -1,7 +1,7 @@
 (function(){
   'use strict';
   const host=document.querySelector('.companion-tools');if(!host)return;
-  const styles=document.createElement('link');styles.rel='stylesheet';styles.href='/companion-notifications.css?v=shared-d6ca410dd792';document.head.append(styles);
+  const styles=document.createElement('link');styles.rel='stylesheet';styles.href='/companion-notifications.css?v=shared-702c8ad46d94';document.head.append(styles);
   const panel=document.createElement('details');panel.className='shared-notifications';panel.hidden=true;
   const toggle=document.createElement('summary');toggle.setAttribute('aria-label','Уведомления');
   toggle.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z"/><path d="M10 21h4"/></svg>';
@@ -29,12 +29,24 @@
     readAll.hidden=!inbox?.items.length;readAll.disabled=!inbox?.unreadCount;
     const version=generation;
     for(const item of inbox?.items||[]){
-      const link=document.createElement('a');link.href=destination(item);link.className=item.unread?'unread':'';link.dataset.uiSkip='';
+      const row=document.createElement('div');row.className='shared-notification-row'+(item.unread?' unread':'');
+      const link=document.createElement('a');link.href=destination(item);link.dataset.uiSkip='';
       const name=document.createElement('strong');name.textContent=title(item);const info=document.createElement('span');
-      info.textContent=[item.provider?.name||item.teamName||item.tournament?.name||item.team?.name,item.authorName||item.actor?.name,item.excerpt].filter(Boolean).join(' · ');
-      const time=document.createElement('small');time.textContent=window.KTUI.date(item.createdAt,{time:true});link.append(name,info,time);
+      function detail(text,hash){
+        if(!text)return;
+        if(info.textContent)info.append(document.createTextNode(' · '));
+        if(!hash){info.append(document.createTextNode(text));return;}
+        const target=document.createElement('a');target.className='entity-link';target.href='/tournament#/'+hash;
+        target.dataset.uiSkip='';target.textContent=text;info.append(target);
+      }
+      const person=item.authorName?{id:item.authorId,name:item.authorName}:item.actor||item.opponent;
+      const studio=item.publicationId&&item.teamName?'studio:'+item.publicationId+':'+item.teamName:'';
+      detail(item.provider?.name||item.teamName||item.tournament?.name||item.team?.name,studio&&'stats/team/'+encodeURIComponent(studio));
+      detail(person?.name,/^[1-9]\d*$/.test(person?.id)&&'players/'+person.id);
+      detail(item.excerpt);
+      const time=document.createElement('small');time.textContent=window.KTUI.date(item.createdAt,{time:true});link.append(name);
       link.addEventListener('click',async event=>{if(event.button||event.ctrlKey||event.metaKey||event.shiftKey)return;event.preventDefault();if(version!==generation)return;try{if(item.unread)await api('/read',{id:item.id,expectedAccountId:userId});if(version===generation)location.assign(link.href);}catch(error){showError(error,version);}});
-      list.append(link);
+      row.append(link,info,time);list.append(row);
     }
     if(inbox&&!inbox.items.length)status.textContent=english()?'No notifications yet':'Пока нет уведомлений';
   }

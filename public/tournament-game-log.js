@@ -42,7 +42,8 @@ window.KTGameLog = (() => {
     empty: ["Пока нет игр. Сыграйте турнир или челлендж в компаньоне либо добавьте игру вручную.", "No games yet. Play a tournament or a challenge in Companion, or add a game by hand."],
     noMatches: ["По этим фильтрам игр нет.", "No games match these filters."], reset: ["Сбросить", "Reset"], more: ["Показать ещё {count}", "Show {count} more"],
     activity: ["Игры по месяцам", "Games by month"],
-    ownTeams: ["Мои киллтимы", "My kill teams"], ownTeamsHint: ["Лучшие операции выбраны по взвешенному среднему, минимум три игры. Нажмите на команду, чтобы увидеть матчапы.", "Best operations use a weighted average over at least three games. Select a team to see its matchups."],
+    ownTeams: ["Мои киллтимы", "My kill teams"], ownTeamsHint: ["Лучшие операции выбраны по взвешенному среднему, минимум три игры.", "Best operations use a weighted average over at least three games."],
+    matchups: ["Матчапы", "Matchups"], details: ["Подробнее об игре", "Game details"],
     bestOps: ["Лучшие операции", "Best operations"], average: ["Ср. счёт", "Avg score"], noMatchups: ["Матчапов пока нет: зеркальные игры не учитываются.", "No matchups yet: mirror games are not counted."], against: ["Против", "Against"],
     opsAverage: ["Средние очки", "Average points"],
     opsEmpty: ["Пока нет игр с разбивкой очков.", "No games with a point breakdown yet."], primary: ["Primary", "Primary"], primaryPoints: ["Бонус Primary", "Primary bonus"], opScale: ["Средние очки из {max}. Сначала самые частые.", "Average points out of {max}. Most played first."],
@@ -205,7 +206,8 @@ window.KTGameLog = (() => {
     const first = games.findLast(game => game.playedAt);
     const topVenue = mostPlayed(games, "venue");
     const highlights = analytics
-      ? metric(t("favoriteTeam"), data.teams[0]?.name || "—") + metric(t("bestStreak"), data.bestStreak) + metric(t("firstGame"), first ? day(first) : "—")
+      ? `<div><dt>${esc(t("favoriteTeam"))}</dt><dd>${data.teams.length ? statsTeam(data.teams[0]) : "—"}</dd></div>` +
+        metric(t("bestStreak"), data.bestStreak) + metric(t("firstGame"), first ? day(first) : "—")
       : metric(t("averageScore"), averageScore(data)) + metric(t("bestStreak"), data.bestStreak) +
         metric(t("topMap"), mostPlayed(games, "killzone") || "—") + metric(t("topVenue"), topVenue === "irl" ? t("irl") : topVenue || "—");
     return `<div class="gl-block gl-overview ${analytics ? "gl-expanded" : ""}">
@@ -231,17 +233,24 @@ window.KTGameLog = (() => {
   const score = game => game.own.total == null || game.other.total == null ? "—" : `${game.own.total} : ${game.other.total}`;
   // A game added without teams is named after the opponent.
   const teamless = game => game.source === "manual" && !game.team && !game.opponentTeam;
-  const title = game => teamless(game) ? game.opponent.name : `${game.team || t("unknownTeam")} ${t("versus")} ${game.opponentTeam || t("unknownTeam")}`;
+  const opponentLink = game => KTEntityLinks.player(game.opponent, game.opponent.name || t("unknownPlayer"));
+  const teamLink = (name, key) => name
+    ? KTEntityLinks.team(key?.startsWith("studio:") ? `${key}:${name}` : name, name)
+    : esc(t("unknownTeam"));
+  const statsTeam = row => KTEntityLinks.team(row.value || row.name, row.name);
+  const title = game => teamless(game) ? opponentLink(game)
+    : `${teamLink(game.team, game.teamKey)} ${esc(t("versus"))} ${teamLink(game.opponentTeam, game.opponentTeamKey)}`;
   function gamesMarkup() {
     const games = selectedGames(), visible = games.slice(0, view.shown), rest = games.length - visible.length;
     if (!games.length) return `<div class="empty">${esc(t(filtered() ? "noMatches" : context.profileId ? "profileEmpty" : "empty"))}</div>`;
-    return `<div class="list">${visible.map(game => `<button type="button" class="row-card gl-game" data-game="${esc(game.id)}">
+    return `<div class="list">${visible.map(game => `<article class="row-card gl-game">
         ${resultBadge(game)}
-        <span class="row-main"><span class="row-title">${esc(title(game))}</span>
-          <span class="row-meta">${[!teamless(game) && (game.opponent.name || t("unknownPlayer")), game.tournament?.name || t(game.source + "One"), game.note && t("hasNote")].filter(Boolean).map(esc).join(" · ")}</span></span>
+        <span class="row-main"><span class="row-title">${title(game)}</span>
+          <span class="row-meta">${[!teamless(game) && opponentLink(game), esc(game.tournament?.name || t(game.source + "One")), game.note && esc(t("hasNote"))].filter(Boolean).join(" · ")}</span></span>
         <span class="gl-map">${esc(game.killzone || "")}${game.critOp ? `<small>${esc(game.critOp)}</small>` : ""}</span>
         <span class="gl-date">${esc(day(game))}<small>${[game.venue && venue(game), esc(t(game.rating === "ranked" ? "rankedGame" : "unranked"))].filter(Boolean).join(" · ")}</small></span>
-        <span class="gl-score">${score(game)}</span></button>`).join("")}</div>
+        <button type="button" class="gl-score" data-game="${esc(game.id)}"
+          aria-label="${esc([t("details"), game.opponent.name, day(game), score(game)].filter(Boolean).join(" · "))}">${score(game)}</button></article>`).join("")}</div>
       ${rest > 0 ? `<div class="gl-more"><button type="button" class="small-button" data-more>${esc(t("more", { count: Math.min(PAGE, rest) }))}</button></div>` : ""}`;
   }
 
@@ -273,11 +282,13 @@ window.KTGameLog = (() => {
     const headers = label => `<tr><th>${esc(t(label))}</th><th class="gl-num">${esc(t("games"))}</th><th class="gl-num">${esc(t("winRate"))}</th><th class="gl-num">W-D-L</th><th class="gl-num gl-optional">${esc(t("average"))}</th></tr>`;
     const values = row => `<td class="gl-num" data-label="${esc(t("games"))}">${row.games}</td><td class="gl-num" data-label="${esc(t("winRate"))}">${rate(row)}</td><td class="gl-num" data-label="W-D-L">${record(row)}</td><td class="gl-num gl-optional" data-label="${esc(t("average"))}">${number(row.avgPoints)}</td>`;
     const rows = teams.map((team, index) => {
-      const open = view.open.includes(team.name), id = "matchups-" + index;
+      const key = team.value || team.name, open = view.open.includes(key), id = "matchups-" + index;
       const matchups = team.matchups.length ? `<table class="gl-table"><thead>${headers("against")}</thead><tbody>
-        ${team.matchups.map(row => `<tr><td>${esc(row.name)}</td>${values(row)}</tr>`).join("")}</tbody></table>`
+        ${team.matchups.map(row => `<tr><td>${statsTeam(row)}</td>${values(row)}</tr>`).join("")}</tbody></table>`
         : `<p class="gl-hint">${esc(t("noMatchups"))}</p>`;
-      return `<tr><td><button type="button" class="gl-toggle" data-team="${esc(team.name)}" aria-expanded="${open}" aria-controls="${id}">${esc(team.name)}</button></td>${values(team)}</tr>
+      return `<tr><td><div class="gl-team-name">${statsTeam(team)}
+        <button type="button" class="gl-toggle" data-team="${esc(key)}" aria-expanded="${open}" aria-controls="${id}"
+          aria-label="${esc(t("matchups") + " · " + team.name)}">${esc(t("matchups"))}</button></div></td>${values(team)}</tr>
         <tr class="gl-matchups" id="${id}" ${open ? "" : "hidden"}><td colspan="5">${teamDetails(team)}${matchups}</td></tr>`;
     }).join("");
     return section(t("ownTeams"), "", `<p class="gl-hint">${esc(t("ownTeamsHint"))}</p>` + (teams.length ?
@@ -305,11 +316,11 @@ window.KTGameLog = (() => {
   }
 
   // The cards of the game page, so a game looks the same wherever it is opened.
-  function scoreCard(heading, team, side) {
-    const row = (label, value) => `<div class="row-card"><div class="row-main"><div class="row-title">${esc(label)}</div></div><div class="row-actions"><span class="status">${esc(value)}</span></div></div>`;
-    const lines = [[t("team"), team || t("unknownTeam")], ...(side.crit == null ? [] : [["Tac Op", side.tacOp || "—"], [t("critPoints"), side.crit], [t("tacPoints"), side.tac],
-      [t("killPoints"), side.kill], ["Primary Op", OP_NAMES[side.primaryOp] || "—"], [t("primaryPoints"), side.primary ?? 0]])];
-    return `<div class="score-card review-score-card"><h4>${heading}</h4><div class="review-lines">${lines.map(line => row(...line)).join("")}</div>
+  function scoreCard(heading, team, key, side) {
+    const row = (label, content) => `<div class="row-card"><div class="row-main"><div class="row-title">${esc(label)}</div></div><div class="row-actions"><span class="status">${content}</span></div></div>`;
+    const lines = side.crit == null ? [] : [["Tac Op", side.tacOp || "—"], [t("critPoints"), side.crit], [t("tacPoints"), side.tac],
+      [t("killPoints"), side.kill], ["Primary Op", OP_NAMES[side.primaryOp] || "—"], [t("primaryPoints"), side.primary ?? 0]];
+    return `<div class="score-card review-score-card"><h4>${heading}</h4><div class="review-lines">${row(t("team"), teamLink(team, key))}${lines.map(([label, value]) => row(label, esc(value))).join("")}</div>
       <div class="total-line"><span>${esc(t("total"))}</span><span>${side.total ?? "—"} VP</span></div></div>`;
   }
   function waitingMarkup() {
@@ -317,7 +328,7 @@ window.KTGameLog = (() => {
     if (!games.length) return "";
     return section(t("waitingTitle"), t("waitingHint"), `<div class="list">${games.map(game => `<article class="row-card gl-game gl-waiting" data-waiting="${game.id}">
         ${resultBadge({ outcome: game.own.total > game.other.total ? "wins" : game.own.total < game.other.total ? "losses" : "draws" })}
-        <span class="row-main"><span class="row-title">${esc(`${game.own.team || t("unknownTeam")} ${t("versus")} ${game.other.team || t("unknownTeam")}`)}</span>
+        <span class="row-main"><span class="row-title">${teamLink(game.own.team)} ${esc(t("versus"))} ${teamLink(game.other.team)}</span>
           <span class="row-meta">${[game.opponent.name || t("unknownPlayer"), t(game.rated ? "rated" : "unrated"), t("waitingUntil", { date: new Date(game.expiresAt).toLocaleDateString(locale(), { day: "numeric", month: "short" }) })].map(esc).join(" · ")}</span></span>
         <span class="gl-map">${esc(game.killzone)}${game.critOp ? `<small>${esc(game.critOp)}</small>` : ""}</span>
         <span class="gl-date">${esc(day({ playedAt: game.sentAt }))}<small>TTS</small></span>
@@ -368,7 +379,7 @@ window.KTGameLog = (() => {
     const game = log.data.games.find(item => item.id === id);
     if (!game || game.teamEditable && !await loadCatalog()) return;
     const detailed = [game.own, game.other].some(side => side.crit != null);
-    const opponent = game.opponent.userId ? `<a class="gl-link" data-app-link data-app-route href="/tournament#/players/${game.opponent.userId}">${esc(game.opponent.name)}</a>` : esc(game.opponent.name || t("unknownPlayer"));
+    const player = KTEntityLinks.player({ userId: context.profileId || context.userId }, context.profileId ? log.data.playerName : t("you"));
     const facts = [[t("rating"), esc(t(game.rating === "ranked" ? "rankedGame" : "unranked"))],
       game.tournament && [t("tournamentName"), `<a class="gl-link" data-app-link data-app-route href="/tournaments/${encodeURIComponent(game.tournament.slug)}">${esc(game.tournament.name)}</a>${game.tournament.round ? ", " + esc(t("round", { round: game.tournament.round })) : ""}`],
       !game.tournament && [t("source"), esc(t(game.source + "One"))], game.venue && [t("venue"), venue(game)]].filter(Boolean);
@@ -377,7 +388,7 @@ window.KTGameLog = (() => {
     const page = game.gameId > 0 ? `<a class="small-button gl-start" href="/tournament#/games/game/${game.gameId}" data-app-link data-app-route>${esc(t("openPage"))}</a>` : "";
     const element = openDialog(`${LETTERS[game.outcome]} · ${score(game)}`, day(game),
       `${mission ? `<div class="killzone-review">${esc(mission)}</div>` : ""}
-      <div class="score-grid">${scoreCard(esc(context.profileId ? log.data.playerName : t("you")), game.team, game.own)}${scoreCard(opponent, game.opponentTeam, game.other)}</div>
+      <div class="score-grid">${scoreCard(player, game.team, game.teamKey, game.own)}${scoreCard(opponentLink(game), game.opponentTeam, game.opponentTeamKey, game.other)}</div>
       ${game.teamFromRegistration || game.opponentTeamFromRegistration ? `<p class="field-help">${esc(t("fromRegistration"))}</p>` : ""}
       ${game.technical ? `<p class="field-help">${esc(t("technical"))}</p>` : detailed ? "" : `<p class="field-help">${esc(t("onlyTotal"))}</p>`}
       <dl class="gl-facts">${facts.map(([label, value]) => `<dt>${esc(label)}</dt><dd>${value}</dd>`).join("")}</dl>` +

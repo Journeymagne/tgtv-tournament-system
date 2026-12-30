@@ -13,7 +13,7 @@ function sourceOf(name) {
 
 function captainControls(user, overrides = {}, administrationContext = true) {
   const roster = (id, captainUserId) => ({ id, name: `Roster ${id}`, captainUserId,
-    members: [1, 2, 3].map((n) => ({ id: id * 10 + n, displayNameSnapshot: `Player ${id}-${n}`, factionSnapshot: "Kasrkin" })) });
+    members: [1, 2, 3].map((n) => ({ id: id * 10 + n, userId: id * 100 + n, isProxy: n === 3, displayNameSnapshot: `Player ${id}-${n}`, factionSnapshot: "Kasrkin" })) });
   const match = { id: 7, tournamentId: 4, pairingVersion: 2, phase: "awaiting_roll", rollRound: 1,
     rosterA: roster(1, 101), rosterB: roster(2, 202), rollHistory: [], missions: [{ critOp: "Orb" }, { critOp: "Loot" }],
     missionBans: [], tableIds: [1, 2, 3], ...overrides };
@@ -67,7 +67,8 @@ test("admin controls carry the chosen side through every phase and keep turn ord
   assert.doesNotMatch(ban, /data-team-pairing-form="ban"[^>]*data-side="a"/);
   const shield = captainControls(user, { phase: "shield_selection", shieldAMemberId: 12, shieldAConfirmed: true });
   assert.equal((shield.match(/data-team-pairing-form="shield"/g) || []).length, 2);
-  assert.match(shield, /value="12" selected/);
+  assert.match(shield, /value="12" data-profile-id="102" selected/);
+  assert.match(shield, /value="13" data-profile-id=""/);
   const sword = captainControls(user, { phase: "sword_selection", shieldAMemberId: 11, shieldBMemberId: 21 });
   assert.equal((sword.match(/data-team-pairing-form="sword"/g) || []).length, 2);
   assert.doesNotMatch(sword, /option value="(11|21)"/);
@@ -135,10 +136,11 @@ test("each game keeps one card as pairings, partial environment choices and resu
   };
   let html = render(match);
   assert.equal((html.match(/class="team-match-game"/g) || []).length, 2);
-  assert.match(html, /Game 1 · Alice \(Novitiates\) vs Carol \(Sanctifiers\)/);
+  assert.match(html.replace(/<[^>]+>/g, ""), /Game 1 · Alice \(Novitiates\) vs Carol \(Sanctifiers\)/);
   assert.match(html, /shield A · Table 2 \/ Volkus \/ Deployment 6/);
-  assert.match(html, /Game 2 · Bob \(Kasrkin\) vs Dave \(Kommandos\)/);
-  assert.doesNotMatch(html, /data-app-route|team-match-progress|data-team-game-status/);
+  assert.match(html.replace(/<[^>]+>/g, ""), /Game 2 · Bob \(Kasrkin\) vs Dave \(Kommandos\)/);
+  assert.equal((html.match(/\/stats\/team\//g) || []).length, 4);
+  assert.doesNotMatch(html, /\/games\/game\/|\/players\/|team-match-progress|data-team-game-status/);
 
   match.environment.assignments.unshift({ slot: 2, mission: { critOp: "Loot", killzone: "Gallowdark", layout: 4 } });
   match.environment.assignments[1].mission = { critOp: "Orb", killzone: "Volkus", layout: 6 };
@@ -227,7 +229,7 @@ test("team result banners use awarded TTP, including draws with unequal GP, and 
 
 test("My Games previews show confirmed game count and GP in the captain's displayed roster order", () => {
   const messages = require("../../public/i18n/en.js");
-  const render = new Function("t", "escapeHtml", `${sourceOf("teamMatchPhaseLabel")}\n${sourceOf("teamPairingPhaseLabel")}\n${sourceOf("teamPairingCard")}; return teamPairingCard;`)(
+  const render = new Function("t", "escapeHtml", `${sourceOf("teamMatchPhaseLabel")}\n${sourceOf("teamPairingPhaseLabel")}\n${sourceOf("teamRosterLabel")}\n${sourceOf("teamPairingCard")}; return teamPairingCard;`)(
     (key, values = {}) => (messages[key] || key).replace(/\{(\w+)\}/g, (_, name) => values[name]), String
   );
   const match = { id: 3, phase: "in_progress", roundNumber: 1, rosterA: { name: "Crimson" }, rosterB: { name: "Solar" },

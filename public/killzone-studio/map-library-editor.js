@@ -20,9 +20,18 @@ const MapLibraryEditor = (() => {
   function feedback(text) { byId("cloudFeedback").textContent = text; }
   function controls() {
     const owned = Boolean(remote?.owned && account.user);
-    byId("mapAccess").textContent = remote
-      ? owned ? (remote.published ? "Ваша опубликованная карта" : "Ваша личная карта") : "Карта автора " + remote.author.name
-      : "Черновик";
+    const access = byId("mapAccess");
+    if (remote && !owned && Number.isSafeInteger(remote.author?.id) && remote.author.id > 0 && remote.author.name) {
+      const author = document.createElement("a");
+      author.href = "/tournament#/players/" + remote.author.id;
+      author.target = "_blank";
+      author.rel = "noopener";
+      author.textContent = remote.author.name;
+      access.replaceChildren("Карта автора ", author);
+    } else {
+      access.textContent = !remote ? "Черновик" : owned ? (remote.published ? "Ваша опубликованная карта" : "Ваша личная карта")
+        : remote.author?.name ? "Карта автора " + remote.author.name : "Опубликованная карта";
+    }
     byId("cloudSave").textContent = !account.user ? "Войти и сохранить" : owned
       ? (remote.published ? "Обновить публикацию" : "Сохранить изменения")
       : remote ? "Сохранить личную копию" : "Сохранить в мои карты";

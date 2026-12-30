@@ -181,6 +181,8 @@ test("legacy recovery uses format scoring, exact WTC opponent average and histor
   const tournament = { id: 20, status: "completed", ...team, pairingType: "wtc_doubles", finalResults:
     [{ rosterId: 1, rank: 2 }, { rosterId: 2, rank: 1, teamTournamentPoints: 5 }, { rosterId: 3, rank: 3, teamTournamentPoints: 2 }] };
   const rosters = [1, 2, 3].map(id => ({ id, teamId: 40 + id, name: "Roster " + id, members: [{ id: 10 * id, displayNameSnapshot: "Player" }] }));
+  rosters[0].members[0].userId = 77;
+  Object.assign(rosters[1].members[0], {userId: 78, isProxy: true});
   const games = id => [1, 2].map(slot => ({ slot, rosterAMemberId: 10, rosterBMemberId: id * 10,
     game: { status: "completed", resultPlayerIds: [17, -23], result: { scores: {
       17: { total: 14, tac: 3, faction: "Fellgor Ravagers" }, "-23": { total: 9, tac: 2, faction: "Mandrakes" }
@@ -193,6 +195,8 @@ test("legacy recovery uses format scoring, exact WTC opponent average and histor
   assert.equal(event.status, "counted");
   assert.deepEqual([row.rawTp, row.metrics.average_sos, row.metrics.tac_op], [6, 4, 18]);
   assert.deepEqual(row.members[0].picks.map(p => p.code), ["FR"]);
+  assert.equal(row.members[0].userId, 77);
+  assert.equal(event.contributions.find(item => item.rosterId === 2).members[0].userId, undefined);
   tournament.finalResults[1].teamTournamentPoints = 6;
   const changed = buildEventContributions({ tournament, rosters, teamMatches }, {}, rule);
   assert.equal(changed.contributions[0].metrics.average_sos, 14 / 3);

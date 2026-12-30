@@ -100,7 +100,8 @@
     return course?.kind === 'missions' ? journeyUI.courseTitle(course, window.KTUI.locale())
       : course?.name || t('Общие правила', 'Core rules');
   };
-  const sessionName = session => courseName(session.team) + ' · ' + (session.items[0]?.targetQuestionId ? t('Выбранный вопрос', 'Selected question') : modeName(session.mode));
+  const courseLink = id => window.KTEntityLinks.team(courseName(id));
+  const sessionLabel = session => courseLink(session.team) + ' · ' + esc(session.items[0]?.targetQuestionId ? t('Выбранный вопрос', 'Selected question') : modeName(session.mode));
   const sessionAccuracy = session => Math.round(score(session) / Math.max(1, answered(session)) * 100);
   const sessionAchievement = session => session.team && session.team !== 'core'
     ? journeyUI.teamAchievement(teamAchievements().find(course => course.id === session.team), { locale: window.KTUI.locale() }) : achievement();
@@ -115,13 +116,15 @@
     $('#toast').hidden = false;
     toastTimer = setTimeout(() => { $('#toast').hidden = true; }, 7000);
   }
-  function status(message, error = false) {
-    $('#save-status').textContent = message;
+  function status(message, error = false, user = null) {
+    const output = $('#save-status');
+    if (user?.name) output.innerHTML = esc(message) + ' · ' + window.KTEntityLinks.player({userId:user.id, name:user.name});
+    else output.textContent = message;
     $('#save-status').classList.toggle('save-error', error);
   }
   function updateProfile() {
     $('[data-nav="moderation"]').hidden = !state.user?.isAdmin;
-    if (!busy) status(state.user ? 'Прогресс в аккаунте · ' + state.user.name : state.localPersistence ? 'Гостевой прогресс · в этом браузере' : 'Гостевой прогресс · только в этой вкладке');
+    if (!busy) status(state.user ? 'Прогресс в аккаунте' : state.localPersistence ? 'Гостевой прогресс · в этом браузере' : 'Гостевой прогресс · только в этой вкладке', false, state.user);
   }
   function signinPanel() {
     return '<section class="signin-panel"><div><h2>Тренируйтесь без регистрации</h2><p>Гостевой прогресс сохраняется в этом браузере отдельно от аккаунта. Войдите для тренировок с синхронизацией между устройствами.</p></div><a class="button primary" href="' + esc(window.KTCompanion.loginUrl()) + '">Войти через Компаньон</a></section>';
@@ -164,7 +167,7 @@
       const unlocked = teamAchievements().find(course => course.earned && !earnedTeams.has(course.id));
       if (unlocked) notify(t('Ачивка получена: ', 'Achievement earned: ') + journeyUI.courseTitle(unlocked, window.KTUI.locale()));
       $('#connection-notice').hidden = true;
-      status(state.user ? 'Сохранено в аккаунте · ' + state.user.name : state.localPersistence ? 'Сохранено в этом браузере' : 'Прогресс только в этой вкладке');
+      status(state.user ? 'Сохранено в аккаунте' : state.localPersistence ? 'Сохранено в этом браузере' : 'Прогресс только в этой вкладке', false, state.user);
       return true;
     } catch (error) {
       if (error.status === 409 || error.status === 403) {
@@ -196,7 +199,7 @@
       <div class="journey-xp"><strong data-ui-skip>${j.xp.toLocaleString(window.KTUI.locale())} <small>XP</small></strong><span>${j.recertification ? `Ещё ${j.recertificationRemaining} XP курса до переаттестации` : j.next ? `Ещё ${j.remaining} XP курса до следующего ранга` : 'Путь пройден'}</span></div>
       <div class="kt-xp-track" role="progressbar" aria-label="${j.recertification ? 'Прогресс переаттестации' : 'Прогресс до следующего ранга'}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${j.percent}"><span style="width:${j.percent}%"></span></div>
       <div class="journey-hero-actions"><button class="button primary" data-journey-start>${state.active ? 'Продолжить сессию' : 'Начать тренировку'} <span>→</span></button><a class="button secondary" href="#training">Выбрать сложность</a></div>
-      <p class="small muted">${state.active ? `${answered(state.active)} из ${state.active.items.length} ответов сохранено · ${esc(sessionName(state.active))}` : 'До 20 вопросов · без таймера · с разбором ответов'}</p></section>
+      <p class="small muted">${state.active ? `${answered(state.active)} из ${state.active.items.length} ответов сохранено · ${sessionLabel(state.active)}` : 'До 20 вопросов · без таймера · с разбором ответов'}</p></section>
       <aside class="journey-achievement"><div id="journey-achievement-card">${achievement()}</div><p>Одна ачивка на весь путь. Её ранг, знак и шкала обновляются после ответов и видны в профиле Компаньона.</p><div class="journey-mini-stats"><div><strong>${j.solved}<small> / ${j.total}</small></strong><span>Решено в актуальной базе</span></div><div><strong>${j.mastered}<small> / ${j.total}</small></strong><span>Закреплено в актуальной базе</span></div></div><p>За всё время: решено ${j.lifetimeSolved}, закреплено ${j.lifetimeMastered}. Ответы на снятые вопросы сохранены.</p></aside></div>
       <section class="journey-map"><div class="section-heading"><div><span class="eyebrow">ШЕСТЬ РАНГОВ · ОДИН ПУТЬ</span><h2>От Нубика до Судьи</h2></div><span class="small muted">Нажмите на ранг, чтобы узнать больше</span></div>
       <ol class="journey-route" style="--path-progress:${pathPercent / 100}">${j.ranks.map(rank => `<li class="${rank.tier < j.rank.tier ? 'reached' : rank.id === j.rank.id ? 'current' : 'locked'}"><button class="journey-stop" data-rank="${rank.id}" aria-pressed="${rank.id === selectedRank.id}"><span class="journey-node">${journeyUI.emblem(rank.tier)}<span class="journey-node-status" aria-hidden="true">${rank.tier < j.rank.tier ? '✓' : String(rank.tier).padStart(2, '0')}</span></span><strong>${esc(rank.name)}</strong><span class="journey-stop-xp" data-ui-skip>${rank.xp.toLocaleString(window.KTUI.locale())} XP</span><small>${rank.id === j.rank.id ? 'Вы здесь' : rank.tier < j.rank.tier ? 'Открыт' : 'Впереди'}</small></button></li>`).join('')}</ol>
@@ -230,7 +233,7 @@
     main.innerHTML = `<section class="hero"><div class="hero-copy"><span class="eyebrow">KILL TEAM 2024 · ПОДГОТОВКА К ИГРЕ</span><h1>KNOW THY <span>KILL TEAM</span></h1><p>Проверьте знание правил, разберите сложные ситуации и подготовьтесь к следующей игре.</p><div class="hero-meta"><span><strong>${questions.length}</strong> вопросов</span><span><strong>4</strong> сложности</span><span><strong>${t('до 20', 'up to 20')}</strong> в сессии</span></div></div><span class="hero-emblem" aria-hidden="true">D6</span></section>
       ${!state.user ? signinPanel() : ''}
       <dl class="kt-metric-strip" aria-label="Ваш прогресс">${metric('ИЗУЧЕНО ВОПРОСОВ', `${stats.seen}<small> / ${questions.length}</small>`, 'Уникальные вопросы с ответом')}${metric('ТОЧНОСТЬ', stats.accuracy === null ? '—' : `${stats.accuracy}<small>%</small>`, stats.attempts ? `${stats.correct} верных из ${stats.attempts} ответов` : 'Начните первую тренировку', true)}${metric('ЗАВЕРШЕНО СЕССИЙ', String(stats.completed).padStart(2, '0'), 'До 20 вопросов без повторов')}${metric('НУЖНО ПОВТОРИТЬ', String(stats.seen - stats.mastered).padStart(2, '0'), 'Последний ответ был неверным')}</dl>
-      ${state.active ? `<section class="resume-card"><div><span class="eyebrow">СЕССИЯ СОХРАНЕНА</span><strong>${esc(sessionName(state.active))} · ${answered(state.active)} из ${state.active.items.length} ответов</strong><span class="small muted">Можно продолжить с того же места.</span></div><button class="button secondary" data-action="resume">Продолжить <span>→</span></button></section>` : ''}
+      ${state.active ? `<section class="resume-card"><div><span class="eyebrow">СЕССИЯ СОХРАНЕНА</span><strong>${sessionLabel(state.active)} · ${answered(state.active)} из ${state.active.items.length} ответов</strong><span class="small muted">Можно продолжить с того же места.</span></div><button class="button secondary" data-action="resume">Продолжить <span>→</span></button></section>` : ''}
       ${bankSnapshot.questions.some(q => q.status === 'review') ? `<p class="moderation-notice">На проверке: ${bankSnapshot.questions.filter(q => q.status === 'review').length}. Эти вопросы временно исключены из сессий.</p>` : ''}<section class="training-setup"><div class="section-heading"><div><span class="eyebrow">ВЫБЕРИТЕ УРОВЕНЬ ПОДГОТОВКИ</span><h2>Следующая операция</h2></div><span class="small muted">Четыре уровня сложности</span></div>
       <div class="levels" role="group" aria-label="Сложность сессии">${levels.map(level => {
         const pool = coursePool.filter(q => q.difficulty === level.id);
@@ -299,7 +302,7 @@
     }
     const submitted = item.selected !== null;
     if (submitted) selectedAnswer = item.selected;
-    main.innerHTML = `<section class="session-view"><div class="session-top"><a href="#training" class="text-link">← К тренировкам</a><span class="small muted">${esc(sessionName(session))} <span class="divider">/</span> Без таймера</span></div>
+    main.innerHTML = `<section class="session-view"><div class="session-top"><a href="#training" class="text-link">← К тренировкам</a><span class="small muted">${sessionLabel(session)} <span class="divider">/</span> Без таймера</span></div>
       <div class="session-rank-strip"><a href="#journey">${esc(journey().rank.name)} <span>↗</span></a><strong data-ui-skip>${journey().xp} XP</strong><span>${journey().recertification ? `Ещё ${journey().recertificationRemaining} XP курса до переаттестации` : journey().next ? `До следующего ранга: ${journey().remaining} XP` : 'Все ранги открыты'}</span></div>
       <div class="question-tracker"><span class="eyebrow">ВОПРОС <strong>${String(index + 1).padStart(2, '0')}</strong> / ${session.items.length}</span><span class="small muted">${count} проверено <span class="divider">·</span> ${score(session)} верно</span></div>
       <div class="question-steps" aria-label="${count} из ${session.items.length} вопросов проверено">${session.items.map((i, n) => `<span title="Вопрос ${n + 1}${i.selected === null ? '' : i.correct ? ': верно' : ': ошибка'}" class="${n === index ? 'current ' : ''}${i.selected === null ? '' : i.correct ? 'correct' : 'incorrect'}"></span>`).join('')}</div>
@@ -311,7 +314,7 @@
       const course = teamAchievements().find(value => value.id === session.team);
       const strip = main.querySelector('.session-rank-strip');
       strip.setAttribute('data-ui-skip', '');
-      strip.innerHTML = `<strong>${esc(courseName(session.team))}</strong><span>${course.kind === 'missions' ? t('Верных ответов', 'Correct answers') : t('Знаток команды', 'Team expert')} · ${course.solved} / ${course.total}${course.earned ? ' ✓' : ''}</span>`;
+      strip.innerHTML = `<strong>${courseLink(session.team)}</strong><span>${course.kind === 'missions' ? t('Верных ответов', 'Correct answers') : t('Знаток команды', 'Team expert')} · ${course.solved} / ${course.total}${course.earned ? ' ✓' : ''}</span>`;
     }
     main.querySelectorAll('[data-option]').forEach(button => button.addEventListener('click', () => {
       selectedAnswer = Number(button.dataset.option);
@@ -343,7 +346,7 @@
     const total = answered(result);
     const percentage = Math.round(correct / Math.max(1, total) * 100);
     const mistakes = result.items.filter(i => i.selected !== null && !i.correct);
-    main.innerHTML = `${pageTitle(result.status === 'completed' ? 'ОПЕРАЦИЯ ЗАВЕРШЕНА' : 'СЕССИЯ ЗАВЕРШЕНА ДОСРОЧНО', 'Разбор полётов', `${esc(sessionName(result))} · ${formatDate(result.finishedAt)}`)}
+    main.innerHTML = `${pageTitle(result.status === 'completed' ? 'ОПЕРАЦИЯ ЗАВЕРШЕНА' : 'СЕССИЯ ЗАВЕРШЕНА ДОСРОЧНО', 'Разбор полётов', `${sessionLabel(result)} · ${formatDate(result.finishedAt)}`)}
       <section class="result-panel"><div class="result-ring" style="--percent:${percentage}%"><div><strong>${percentage}<small>%</small></strong><span>ТОЧНОСТЬ</span></div></div><div class="result-copy"><span class="eyebrow">${correct === result.items.length ? 'БЕЗУПРЕЧНАЯ ПОДГОТОВКА' : percentage >= 75 ? 'УВЕРЕННАЯ РАБОТА' : 'КАЖДЫЙ РАЗБОР ДЕЛАЕТ ВАС СИЛЬНЕЕ'}</span><h2>${correct} из ${total} ответов верны</h2><p class="muted">${mistakes.length ? `Разберите ${mistakes.length} ошибок ниже. Вопросы доступны и в разделе «База вопросов».` : 'Отличный результат. Попробуйте другой уровень или новую случайную сессию.'}${result.status === 'abandoned' ? ' <span>Эта сессия не учитывается как завершённая.</span>' : ''}</p><div class="result-actions"><button class="button primary" id="again">Ещё одна сессия <span>↗</span></button><a class="button secondary" href="#progress">Мой прогресс</a></div></div></section>
       <div class="result-journey">${sessionAchievement(result)}<a class="button secondary" href="#journey">Посмотреть мой путь →</a></div>
       <div class="section-heading"><h2>Разбор ответов</h2><label class="checkbox-label"><input type="checkbox" id="only-errors" ${mistakes.length ? 'checked' : ''}> Только ошибки</label></div><div id="review-list">${(mistakes.length ? mistakes : result.items.filter(i => i.selected !== null)).map(reviewCard).join('')}</div>`;
@@ -374,7 +377,7 @@
       <dl class="kt-metric-strip">${metric('ОБЩАЯ ТОЧНОСТЬ', stats.accuracy === null ? '—' : `${stats.accuracy}<small>%</small>`, `${stats.correct} верных / ${stats.attempts} попыток`, true)}${metric('ОХВАТ БАЗЫ', `${stats.seen}<small> / ${questions.length}</small>`, 'Вопросы, на которые вы ответили')}${metric('ВЕРНО В ПОСЛЕДНИЙ РАЗ', stats.mastered, 'Число вопросов с последним верным ответом')}${metric('ПОЛНЫХ СЕССИЙ', stats.completed, 'До 20 вопросов без повторов')}</dl>
       <div class="progress-grid"><section class="panel"><div class="section-heading"><h2>Подготовка по темам</h2><span class="eyebrow">ТОЧНОСТЬ</span></div>${topicStats().map(t => `<div class="topic-stat"><div><span>${esc(displayQuestion(questions.find(q => q.topic === t.topic)).topic)}</span><strong>${t.accuracy === null ? '—' : `${t.accuracy}%`}</strong></div><div class="bar"><span style="width:${t.accuracy || 0}%"></span></div><span class="small muted">${t.attempts ? `${t.correct} верных из ${t.attempts} ответов` : `${t.count} вопросов · ещё не изучали`}</span></div>`).join('')}</section>
       <div><section class="panel recommendation"><span class="eyebrow">СЛЕДУЮЩИЙ ШАГ</span><span class="recommendation-icon">⌖</span><h2>${weak ? esc(displayQuestion(questions.find(q => q.topic === weak.topic)).topic) : 'Время первой сессии'}</h2><p class="muted">${weak ? `Точность по теме — ${weak.accuracy}%. Повторите вопросы этой темы и закрепите знания.` : 'Выберите сложность и пройдите 20 вопросов. Здесь появится ваша статистика.'}</p><button class="button secondary full" id="recommendation-action">${weak ? 'Повторить тему' : 'К тренировкам'} <span>→</span></button></section><section class="panel recent-panel"><div class="section-heading"><h2>Последние сессии</h2></div>${completed.length ? `<div class="chart" aria-label="Точность последних ${Math.min(8, completed.length)} завершённых сессий">${completed.slice(0, 8).reverse().map((s, i) => `<div class="chart-column"><span>${sessionAccuracy(s)}%</span><div class="chart-track"><div style="height:${sessionAccuracy(s)}%"></div></div><small>${i + 1}</small></div>`).join('')}</div><p class="small muted">От более ранней к последней, до 8 сессий.</p>` : '<p class="muted">График появится после завершения первой сессии.</p>'}</section></div></div>
-      <div class="section-heading"><h2>Журнал тренировок</h2><span class="small muted">${state.history.length} записей · последние 100</span></div>${state.history.length ? `<div class="history-list">${state.history.map(s => `<button class="history-row" data-result="${esc(s.id)}"><span class="history-icon">${s.status === 'completed' ? '✓' : '↩'}</span><span><strong>${esc(sessionName(s))}</strong><small>${formatDate(s.finishedAt)}${s.status !== 'completed' ? t(' · Досрочно', ' · Ended early') : ''}</small></span><span class="history-score">${score(s)}<small> / ${answered(s)}</small></span><span class="history-link">Разбор →</span></button>`).join('')}</div>` : '<div class="empty-state"><span>▥</span><h3>Журнал пока пуст</h3><p>Завершите первую тренировку — результат появится здесь.</p><a class="text-link" href="#training">Начать подготовку →</a></div>'}`;
+      <div class="section-heading"><h2>Журнал тренировок</h2><span class="small muted">${state.history.length} записей · последние 100</span></div>${state.history.length ? `<div class="history-list">${state.history.map(s => `<div class="history-row"><span class="history-icon">${s.status === 'completed' ? '✓' : '↩'}</span><span><strong>${sessionLabel(s)}</strong><small>${formatDate(s.finishedAt)}${s.status !== 'completed' ? t(' · Досрочно', ' · Ended early') : ''}</small></span><span class="history-score">${score(s)}<small> / ${answered(s)}</small></span><button class="history-link" data-result="${esc(s.id)}" aria-label="${esc(courseName(s.team))} · ${formatDate(s.finishedAt)}">Разбор →</button></div>`).join('')}</div>` : '<div class="empty-state"><span>▥</span><h3>Журнал пока пуст</h3><p>Завершите первую тренировку — результат появится здесь.</p><a class="text-link" href="#training">Начать подготовку →</a></div>'}`;
     $('#progress-refresh').addEventListener('click', () => pull(true));
     $('#recommendation-action').addEventListener('click', () => { if (weak) { bankTopic = weak.topic; bankLevel = 'all'; bankSearch = ''; bankMistakes = false; bankUnsolved = false; changePage('bank'); } else changePage('training'); });
     main.querySelectorAll('[data-result]').forEach(button => button.addEventListener('click', () => { lastResultId = button.dataset.result; changePage('results'); }));

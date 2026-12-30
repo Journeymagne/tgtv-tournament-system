@@ -111,7 +111,11 @@
     if (!match) return matchPanel.replaceChildren();
     const title = el('div');
     title.append(el('strong', t('Ваш матч', 'Your match') + ' · ' + match.tournamentName));
-    title.append(el('h2', t('Соперник — ', 'Opponent — ') + (match.opponent || t('Игрок', 'Player'))));
+    const heading = el('h2', t('Соперник — ', 'Opponent — '));
+    heading.append(match.opponent && Number.isSafeInteger(match.opponentUserId) && match.opponentUserId > 0
+      ? link('/tournament#/players/' + match.opponentUserId, match.opponent, 'home-opponent')
+      : match.opponent || t('Игрок', 'Player'));
+    title.append(heading);
     const setup = [
       match.roundNumber && t('Раунд ', 'Round ') + match.roundNumber,
       match.tableNumber && t('Стол ', 'Table ') + match.tableNumber,
@@ -124,9 +128,9 @@
       : match.pending ? t('Изменить результат', 'Edit result')
       : match.preMatch ? t('Пре-матч и счёт', 'Pre-match and score') : t('Ввести результат', 'Enter result');
     const target = '/tournament#/games/game/' + match.gameId + (match.mode ? '/' + match.mode : '');
-    const action = el('span', label, 'home-cta');
+    const action = link(target, label, 'home-cta');
     action.append(icon('arrow'));
-    const card = link(target, '', 'home-match');
+    const card = el('div', '', 'home-match');
     card.append(title, action);
     fill(matchPanel, card);
   }

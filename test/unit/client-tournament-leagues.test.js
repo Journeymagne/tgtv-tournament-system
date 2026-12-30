@@ -42,13 +42,14 @@ test("public standings expose two accessible pick buttons plus overflow and fetc
       {tournamentName: "Volkus", tournamentSlug: "volkus", displayName: "Ворон", points: 9, rank: 1, picks: [row.picks[0]]},
       {tournamentName: "October", tournamentSlug: "october", displayName: "Raven_17", points: 6, picks: [row.picks[1]]}
     ]}};
-    return {rows: [row], criteria: rule.criteria};
+    return {rows: [{...row, userId: 17}], criteria: rule.criteria};
   }});
   await view.load();
   assert.equal(requests.length, 2);
   assert.equal((view.root.innerHTML.match(/data-action="pick"/g) || []).length, 2);
   assert.match(view.root.innerHTML, /data-action="more-picks"/);
   assert.match(view.root.innerHTML, /aria-label="Angels of Death · Loyalists"/);
+  assert.match(view.root.innerHTML, /data-action="expand"[^>]*><\/button><a [^>]*href="\/tournament#\/players\/17"[^>]*>Rook<\/a>/);
   assert.doesNotMatch(view.root.innerHTML, /data-action="edit"|data-value="registry"/);
   await view.expand(0);
   assert.equal(requests[2], "/api/leagues/autumn/standings/person%3A1?track=solo");
@@ -58,6 +59,8 @@ test("public standings expose two accessible pick buttons plus overflow and fetc
   assert.match(expanded, /href="\/tournaments\/volkus"/);
   assert.match(expanded, /league \+9/);
   assert.match(expanded, /Angels of Death · Loyalists/);
+  assert.match(expanded, /href="\/tournament#\/stats\/team\/Angels%20of%20Death"/);
+  assert.doesNotMatch(expanded, /href="\/tournament#\/players\/1"/);
   await view.expand(0);
   assert.equal(view.expanded, "");
 });
@@ -69,12 +72,14 @@ test("organizations expose every roster with its participants and historical pic
   const team = {subjectKey: "team:4", name: "Fresh Meat", points: 24, eventCount: 2};
   view.details.set(team.subjectKey, {history: [8, 10, 6].map((points, index) => ({
     tournamentName: index ? "3×3" : "2×2", displayName: ["FM Север", "FM Красные", "FM Белые"][index],
-    points, members: [{name: "Mira", picks: [row.picks[0]]}]
+    points, members: [{userId: 49, name: "Mira", picks: [row.picks[0]]}, {id: 45, name: "Guest"}]
   }))});
   const html = view.history(team, 0);
   assert.match(html, /FM Север/);
   assert.match(html, /FM Красные/);
   assert.match(html, /FM Белые/);
+  assert.match(html, /href="\/tournament#\/players\/49"[^>]*>Mira<\/a>/);
+  assert.doesNotMatch(html, /players\/45"/);
   assert.equal((html.match(/Angels of Death · Лоялы/g) || []).length, 3);
 });
 
@@ -110,6 +115,33 @@ test("draft snapshots keep independent track rules, distinct stages and the expe
   assert.equal(editor.canSave(), false);
 });
 
+test("registry review keeps the original name separate from a reassigned account and opens profiles in new tabs", () => {
+  const view = screen();
+  view.league = league;
+  const source = {name: "Rook", tournamentId: 11, userId: 17, personId: 8, confirmed: true};
+  view.registry = {selected: 1, bindings: [source, {...source, name: "<Alias>", cardName: "New owner", manual: true, userId: 25}],
+    results: [{userId: 26, name: "Candidate"}, {personId: 99, name: "Guest"}]};
+  const html = view.registryView();
+  assert.match(html, /href="\/tournament#\/players\/17"[^>]*target="_blank"[^>]*>Rook<\/a>/);
+  assert.match(html, /<h2>&lt;Alias&gt;<\/h2>/);
+  assert.match(html, /href="\/tournament#\/players\/25"[^>]*target="_blank"[^>]*>New owner<\/a>/);
+  assert.match(html, /href="\/tournament#\/players\/26"[^>]*target="_blank"[^>]*>profile #26<\/a>/);
+  assert.doesNotMatch(html, /players\/(?:8|99)"|<a[^>]*>&lt;Alias&gt;|players\/\d+"[^>]*data-app-link/);
+});
+
+test("editor preview and rank changes link bound solo players only, keeping the draft open", () => {
+  const view = screen({track: "solo"});
+  view.league = league;
+  const editor = new LeagueEditor(view, shared, 3);
+  editor.preview = {valid: true, standings: {solo: [{...row, userId: 17}]}, changes: {solo: [
+    {subjectKey: "person:1", name: "Rook", from: 2, to: 1}, {subjectKey: "person:2", name: "Former", from: 1, to: null}
+  ]}};
+  const html = editor.previewPanel();
+  assert.equal((html.match(/href="\/tournament#\/players\/17"[^>]*target="_blank"[^>]*>Rook<\/a>/g) || []).length, 2);
+  assert.match(html, /<span>Former<\/span>/);
+  assert.doesNotMatch(html, /data-app-link/);
+});
+
 test("custom rule metrics respect selected sources and previews use server ranks and values", () => {
   const view = screen({track: "org"});
   view.league = {...league, formats: ["doubles", "team"]};
@@ -118,10 +150,11 @@ test("custom rule metrics respect selected sources and previews use server ranks
   editor.sources.set("12", {id: 12, format: "team", supportedMetrics: ["total_vp", "events"]});
   editor.selected.add("12");
   assert.deepEqual(editor.availableMetrics(), ["total_vp", "events"]);
-  editor.preview = {valid: true, standings: {org: [{...row, name: "Fresh Meat", rank: 1, points: 24}]},
+  editor.preview = {valid: true, standings: {org: [{...row, name: "Fresh Meat", userId: 17, rank: 1, points: 24}]},
     league: {events: [{status: "counted"}]}, changes: {org: [{name: "Fresh Meat", from: 2, to: 1}]}};
   const preview = editor.previewPanel();
   assert.match(preview, /Fresh Meat/);
+  assert.doesNotMatch(preview, /players\/17/);
   assert.match(preview, /Points · 24/);
   assert.match(preview, /2 → 1/);
 });

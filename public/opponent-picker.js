@@ -7,11 +7,17 @@ class OpponentPicker extends HTMLElement {
   connectedCallback() {
     if (this.input) return;
     [this.input, this.account] = this.querySelectorAll("input");
+    this.initialAccount = this.account.value;
     const id = (this.input.id || this.input.name) + "-players";
     this.menu = Object.assign(document.createElement("div"), { className: "opponent-picker-menu", id, hidden: true });
     this.menu.setAttribute("role", "listbox");
     this.status = Object.assign(document.createElement("p"), { className: "opponent-picker-status", id: id + "-status" });
-    this.input.after(this.menu);
+    this.link = Object.assign(document.createElement("a"), {
+      className: "picker-link", textContent: "↗", target: "_blank", rel: "noopener", hidden: true
+    });
+    this.link.dataset.external = "";
+    this.link.dataset.uiSkip = "";
+    this.input.after(this.link, this.menu);
     this.append(this.status);
     for (const [name, value] of Object.entries({ role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": id, "aria-describedby": this.status.id })) this.input.setAttribute(name, value);
     this.input.addEventListener("input", () => { this.account.value = ""; this.describe(); this.find(); });
@@ -26,7 +32,16 @@ class OpponentPicker extends HTMLElement {
     });
     this.describe();
   }
-  describe() { this.status.textContent = this.account.value ? this.dataset.linked : this.dataset.free; }
+  describe() {
+    this.status.textContent = this.account.value ? this.dataset.linked : this.dataset.free;
+    const path = this.input.value.trim() && window.KTEntityLinks?.playerPath({ userId: this.account.value });
+    this.link.hidden = !path;
+    if (!path) return this.link.removeAttribute("href");
+    const en = document.documentElement.lang.startsWith("en");
+    this.link.href = path;
+    this.link.title = (en ? "Open player profile for " : "Открыть профиль игрока ") + this.input.value;
+    this.link.setAttribute("aria-label", this.link.title);
+  }
   find() {
     clearTimeout(this.timer);
     const query = this.input.value.trim(), serial = this.serial = (this.serial || 0) + 1;
@@ -74,3 +89,12 @@ class OpponentPicker extends HTMLElement {
   }
 }
 customElements.define("opponent-picker", OpponentPicker);
+// Hidden inputs retain their latest value on reset. Restore the ID paired with the original name.
+document.addEventListener("reset", event => queueMicrotask(() => {
+  if (event.defaultPrevented) return;
+  event.target.querySelectorAll("opponent-picker").forEach(picker => {
+    picker.account.value = picker.initialAccount;
+    picker.close();
+    picker.describe();
+  });
+}));

@@ -3,7 +3,8 @@ async function showResourceQuotas(userId) {
   let data;
   try { data = await api(`/api/admin/users/${userId}/quotas`); }
   catch (error) { setMessage(error.message, true); return; }
-  const dialog = administrationDialog(adminLabel('Квоты: ', 'Quotas: ') + data.user.name, `
+  const title = adminLabel('Квоты', 'Quotas');
+  const dialog = administrationDialog(title, `
     <p>${adminLabel('Индивидуальные квоты действуют и для игроков, и для администраторов. Пустое поле возвращает стандартный лимит. Существующие данные не удаляются.', 'Individual quotas apply to players and administrators. Leave a field empty to restore its default. Existing data is preserved.')}</p>
     <form data-resource-quotas class="admin-dialog-form">
       <div class="resource-quota-grid">${data.catalog.map(rule => {
@@ -18,6 +19,7 @@ async function showResourceQuotas(userId) {
       <div class="row-actions"><button type="button" class="small-button" data-quota-reset>${adminLabel('Вернуть стандартные квоты', 'Restore default quotas')}</button>
       <button type="submit" class="primary-button">${t('common.save')}</button></div>
     </form>`);
+  dialog.querySelector('#administration-dialog-title').innerHTML = title + ' · ' + KTEntityLinks.player({ userId }, data.user.name, { newTab: true });
   dialog.classList.add('resource-quota-dialog');
   const form = dialog.querySelector('[data-resource-quotas]');
   dialog.querySelector('[data-quota-reset]').onclick = () => { for (const rule of data.catalog) form.elements[rule.key].value = ''; };
@@ -39,12 +41,22 @@ function wireRemoteUserPickers(root) {
     if(select.dataset.remoteReady)return; select.dataset.remoteReady='true';
     const input=root.querySelector('[data-judge-search]')||document.createElement('input'); input.type='search'; input.placeholder=adminLabel('Поиск игрока','Find a player');
     input.setAttribute('aria-label',input.placeholder); if(!input.isConnected)select.before(input);
+    const profile = document.createElement('span');
+    select.after(profile);
+    const updateProfile = () => {
+      const option = select.selectedOptions[0];
+      profile.innerHTML = option ? KTEntityLinks.player({ userId: option.value }, t('nav.openProfile') + ' · ' + option.textContent, { newTab: true }) : '';
+      profile.hidden = !option;
+    };
+    select.addEventListener('change', updateProfile);
+    updateProfile();
     let timer,sequence=0;
     input.oninput=()=>{clearTimeout(timer);const current=++sequence;timer=setTimeout(async()=>{
       try {const data=await api('/api/users/search?q='+encodeURIComponent(input.value));
         if(current!==sequence||!input.isConnected)return;
         select.replaceChildren(...data.users.map(user=>new Option(user.name,user.id)));
         select.disabled=!data.users.length;
+        updateProfile();
       }catch(error){setMessage(error.message,true);}
     },220);};
   });

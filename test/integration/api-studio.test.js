@@ -241,6 +241,9 @@ test("Studio reviews enforce identity, ownership and one vote, with idempotent n
   assert.equal((await request(path + '/' + created.body.id, outsider, { method: "PATCH", body: { ...body, revision: 1 } })).status, 403);
   const notifications = (await request('/api/notifications', owner)).body;
   assert.equal(notifications.items.filter(item => item.id === `studio_review:${created.body.id}`).length, 1);
+  const note = notifications.items.find(item => item.id === `studio_review:${created.body.id}`);
+  assert.equal(note.authorId, reviewer.id);
+  assert.equal(note.publicationId, publication);
   assert.equal((await request('/api/notifications/read', owner, { method: "POST", body: { id: `studio_review:${created.body.id}` } })).status, 200);
 });
 

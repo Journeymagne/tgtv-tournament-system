@@ -50,7 +50,8 @@ test("tournament previews show scores and expose pending result review only to t
     for (const resultState of ["completed", "pending", "unplayed"]) {
       assert.match(html, new RegExp(`class="match-result-state" data-result-state="${resultState}"`));
     }
-    assert.match(html, /A1 \(Novitiates\) vs B4 \(Kasrkin\)/);
+    assert.match(html.replace(/<[^>]+>/g, ""), /A1 \(Novitiates\) vs B4 \(Kasrkin\)/);
+    assert.match(html, /href="\/tournament#\/stats\/team\/Novitiates"[^>]*>Novitiates<\/a>/);
     assert.match(html, /Orb · Volkus · Layout 6/);
     assert.equal((html.match(/class="team-match-game"/g) || []).length, 3);
     assert.match(html, /data-team-pairing-open="7"/);

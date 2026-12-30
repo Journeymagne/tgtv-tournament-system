@@ -21,12 +21,16 @@ test("карточки повторяют порядок и статусы се�
 });
 
 test("у администратора нет кнопки зачёта заблокированной команды", () => {
-  const render = new Function("t", "escapeHtml", "fmtDate", "canEditChallengeProgress", "killTeamLogoSrc", "killTeamLogoAttrs",
-    `${extract("challengeTeamCard")}; return challengeTeamCard;`
-  )((key) => key, String, String, () => true, () => "logo.webp", () => "");
+  const render = new Function("t", "escapeHtml", "fmtDate", "canEditChallengeProgress", "killTeamLogoSrc", "killTeamLogoAttrs", "KTEntityLinks",
+    `${extract("challengeTeamLogo")}; ${extract("challengeTeamCard")}; return challengeTeamCard;`
+  )((key) => key, String, String, () => true, () => "logo.webp", () => "", require("../../public/entity-links"));
   const card = (status) => render({ team: "Kasrkin", order: 1, status }, false, 1);
   assert.doesNotMatch(card("locked"), /data-credit-team=/);
   assert.match(card("current"), /data-credit-team=/);
   assert.match(card("available"), /data-credit-team=/);
   assert.match(card("completed"), /data-remove-credit-team=/);
+  const linked = render({ team: "Kasrkin", status: "completed", credit: { source: "game", gameId: 84 } }, false, 1);
+  assert.equal(linked.match(/href="\/tournament#\/stats\/team\/Kasrkin"/g).length, 2);
+  assert.match(linked, /href="\/tournament#\/games\/game\/84"/);
+  assert.doesNotMatch(linked, /<button[^>]*>[^<]*<a/);
 });

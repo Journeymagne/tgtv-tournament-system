@@ -11,13 +11,13 @@ function sourceOf(name) {
 }
 
 test("joined players see their faction, optional arrival action and separate registration controls", () => {
-  const render = new Function("state", "t", "escapeHtml", "tournamentParticipantLimit", "tournamentRegistrationCount", "tournamentFactionsLabel",
-    ["publicTournamentViewerActions", "tournamentCheckInButton"].map(sourceOf).join("\n") + "; return publicTournamentViewerActions;"
-  )({ me: { id: 11 } }, key => key, String, () => 8, () => 8, player => player.faction);
+  const render = new Function("state", "t", "escapeHtml", "tournamentParticipantLimit", "tournamentRegistrationCount",
+    ["publicTournamentViewerActions", "tournamentCheckInButton", "tournamentFactionsMarkup", "tournamentRegisteredFactions"].map(sourceOf).join("\n") + "; return publicTournamentViewerActions;"
+  )({ me: { id: 11 } }, key => key, String, () => 8, () => 8);
   const data = { tournament: { id: 2, status: "registration_open", venueMode: "irl", viewer: { participantId: 7 },
     checkInEnabled: true, myCheckIn: false }, participants: [{ id: 7, faction: "Novitiates" }] };
   const html = render(data);
-  assert.match(html, /tournaments.registration.joined · Novitiates/);
+  assert.match(html, /tournaments.registration.joined · <a [^>]*href="\/tournament#\/stats\/team\/Novitiates"[^>]*>Novitiates<\/a>/);
   assert.match(html, /tournaments.registration.onArrival/);
   assert.match(html, /data-my-check-in="2"/);
   assert.match(html, /data-focus-registration/);
@@ -30,17 +30,17 @@ test("joined players see their faction, optional arrival action and separate reg
 });
 
 function adminMatchRenderer(state = {}) {
-  return new Function("state", "t", "escapeHtml", "publicMatchScore", "TGTVMapCatalog", "tournamentParticipantProfileLink", "tournamentMatchStatusLabel", "pairingWarningsMarkup", "individualPairingWarnings",
-    `${["matchPreviewMission", "matchSetupMeta", "mapLayoutLabel", "teamTableImageMarkup", "tournamentRegisteredFactions", "tournamentFactionsLabel", "publicMatchMarkup"].map(sourceOf).join("\n")}; ${sourceOf("tournamentGameDetailsLink")}; ${sourceOf("adminCompletedMatchEditable")}; ${sourceOf("adminTournamentMatchMarkup")}; return adminTournamentMatchMarkup;`
-  )(state, (key, args) => args?.layout || key, String, () => "13:12", require("../../public/map-catalog"), player => player?.displayName || "", String, () => "", () => []);
+  return new Function("state", "t", "escapeHtml", "publicMatchScore", "TGTVMapCatalog", "tournamentMatchStatusLabel", "pairingWarningsMarkup", "individualPairingWarnings",
+    `${["matchPreviewMission", "matchSetupMeta", "mapLayoutLabel", "teamTableImageMarkup", "tournamentRegisteredFactions", "tournamentFactionsLabel", "tournamentFactionsMarkup", "tournamentParticipantProfileLink", "playerProfileLink", "publicMatchMarkup"].map(sourceOf).join("\n")}; ${sourceOf("tournamentGameDetailsLink")}; ${sourceOf("adminCompletedMatchEditable")}; ${sourceOf("adminTournamentMatchMarkup")}; return adminTournamentMatchMarkup;`
+  )(state, (key, args) => args?.layout || key, String, () => "13:12", require("../../public/map-catalog"), String, () => "", () => []);
 }
 
 test("individual participant rows keep the seed and identity visible and defer forms until the menu opens", () => {
-  const render = new Function("t", "tournamentFactionsLabel", "tournamentParticipantStatusLabel",
+  const render = new Function("t", "tournamentParticipantStatusLabel",
     `${["escapeHtml", "playerProfileLink", "tournamentParticipantProfileLink", "participantContactMarkup",
-      "participantIcon", "registrationPaymentCheckbox", "participantCheckIn", "adminTournamentParticipantAdminRow"].map(sourceOf).join("\n")}
+      "tournamentFactionsMarkup", "tournamentFactionsLabel", "tournamentRegisteredFactions", "participantIcon", "registrationPaymentCheckbox", "participantCheckIn", "adminTournamentParticipantAdminRow"].map(sourceOf).join("\n")}
       return adminTournamentParticipantAdminRow;`
-  )((key, args) => args?.name || key, p => p.faction, String);
+  )((key, args) => args?.name || key, String);
   const player = { id: 8, seed: 12, displayName: "Mira <9>", status: "joined", faction: "Kasrkin",
     user: { telegramContact: "@mira" }, paid: true };
   const open = render(player, true);
@@ -150,15 +150,25 @@ test("individual match summaries use the played or registered faction and respec
     participantB: { id: 12, displayName: "Bravo", faction: "Deathwatch", factionHidden: true }
   };
   const before = render(match);
-  assert.match(before, /Alpha .*\(Kasrkin \/ Kommandos\).* vs Bravo/);
+  assert.match(before.replace(/<a [^>]*>|<\/a>/g, ""), /Alpha .*\(Kasrkin \/ Kommandos\).* vs Bravo/);
+  assert.match(before, /href="\/tournament#\/stats\/team\/Kasrkin"[^>]*>Kasrkin<\/a> \/ <a [^>]*href="\/tournament#\/stats\/team\/Kommandos"/);
   assert.doesNotMatch(before, /Deathwatch/);
   match.result = { scoresByParticipantId: { 10: { faction: "Kommandos" }, 12: { faction: "Deathwatch" } } };
-  assert.match(render(match), /Alpha .*\(Kommandos\)/);
+  assert.match(render(match), /Alpha .*\(<a [^>]*>Kommandos<\/a>\)/);
   assert.doesNotMatch(render(match), /Kasrkin|Deathwatch/);
   match.participantB.factionHidden = false;
   match.participantB.resultKey = -22;
   match.result = { scores: { "-22": { faction: "Pathfinders" } } };
-  assert.match(render(match), /Bravo .*\(Pathfinders\)/);
+  assert.match(render(match), /Bravo .*\(<a [^>]*>Pathfinders<\/a>\)/);
+});
+
+test("match disclosure links real profiles directly and keeps proxy and seat IDs out of the href", () => {
+  const match = { id: 91, gameId: 17, participantA: { id: 71, userId: 5, displayName: "Ann" },
+    participantB: { id: 72, userId: 6, isProxy: true, displayName: "Proxy" } };
+  const html = adminMatchRenderer()(match);
+  assert.match(html, /<summary>[^]*href="\/tournament#\/players\/5"[^>]*>Ann<\/a> vs Proxy[^]*<\/summary>/);
+  assert.doesNotMatch(html, /players\/(6|71|72)"/);
+  assert.match(html, /href="\/tournament#\/games\/game\/17"/);
 });
 
 test("double forfeits show both crossed out names and individual returns instead of score editing", () => {

@@ -158,7 +158,7 @@
         }
         const data = await api("/api/auth/email");
         if (ownGeneration !== generation) return;
-        $("content").innerHTML = '<p class="subtle">' + escape(user.name) + "</p>" +
+        $("content").innerHTML = '<p class="subtle"><a class="entity-link" href="/tournament#/profile">' + escape(user.name) + "</a></p>" +
           (data.email ? '<p class="address">' + escape(data.email) + '</p><span class="badge">' + t("confirmed") + "</span>" : "<p>" + t("empty") + "</p>") +
           (data.pendingEmail ? '<div class="pending"><p>' + t("pending") + '</p><p class="address">' + escape(data.pendingEmail) + '</p><p class="subtle">' + t("pendingHint") + '</p><div class="actions">' + action("resend", "resend", true) + action("cancel", "cancel", true) + "</div></div>" : "") +
           "<hr><h2>" + t(data.email ? "change" : "bind") + '</h2><p class="subtle">' + t(data.email ? "changeHint" : "bindHint") + '</p><form id="email-form">' +

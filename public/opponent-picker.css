@@ -1,4 +1,7 @@
-opponent-picker { position: relative; display: block; }
+opponent-picker { position: relative; display: block; min-width: 0; }
+opponent-picker > input { min-width: 0; }
+opponent-picker > .picker-link[hidden] { display: none !important; }
+opponent-picker > .opponent-picker-status { grid-column: 1 / -1; }
 .opponent-picker-menu { position: absolute; z-index: 18; top: calc(var(--button-height, 44px) + 4px); left: 0; right: 0; display: grid; gap: 3px; max-height: 240px; padding: 5px; overflow: auto; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface-input); box-shadow: var(--shadow); }
 .opponent-picker-menu[hidden] { display: none; }
 .opponent-picker-option { min-height: 40px; padding: 9px 10px; border-radius: 6px; color: var(--ink); font-size: 15px; font-weight: 700; line-height: 1.4; letter-spacing: 0; text-transform: none; overflow-wrap: anywhere; cursor: pointer; }

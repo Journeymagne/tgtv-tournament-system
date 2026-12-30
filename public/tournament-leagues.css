@@ -97,6 +97,10 @@
 .lg-name[aria-expanded="true"]::before, .kt-leagues details[open] > summary::before { transform: rotate(135deg); }
 .kt-leagues summary::-webkit-details-marker { display: none; }
 .kt-leagues .lg-name:hover { color: var(--accent-text); }
+.kt-leagues .lg-profile { display: flex; align-items: center; gap: 4px; }
+.kt-leagues .lg-profile .lg-name { flex: 0 0 32px; justify-content: center; }
+.kt-leagues .lg-profile .lg-name::before { margin: 0; }
+.kt-leagues .lg-profile a { overflow-wrap: anywhere; }
 .lg-list, .lg-full-picks, .lg-steps { list-style: none; padding: 0; }
 .lg-list > li, .lg-criterion-list > li {
   display: flex;

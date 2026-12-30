@@ -82,3 +82,8 @@
   .training-page .journey-node-status { font-size: 10px; }
   .training-content .text-link { display: inline-flex; align-items: center; min-height: 44px; }
 }
+
+.training-page .history-row {position:relative;box-sizing:border-box}
+.training-page .history-row .history-link {border:0;background:none;padding:0;box-shadow:none;font:inherit;color:var(--accent-text)}
+.training-page .history-row .history-link::after {content:"";position:absolute;inset:0}
+.training-page .history-row a.entity-link {position:relative;z-index:1}

@@ -128,12 +128,26 @@ test("archive navigation contains only tournaments and players, even for adminis
   for (const view of ["identities", "review", "audit"]) assert.equal(destination({ view }), "/history/");
 });
 
+test("archive keeps the archived identity and links only visible, recognizable factions", () => {
+  const event = structuredClone(cup);
+  event.entries[0].members[0].faction = "Kasrkin";
+  event.entries[1].members[0].faction = "Deathwatch";
+  event.entries[1].members[0].factionHidden = true;
+  const html = eventDetail(event);
+  assert.match(html, /player=player-a/);
+  assert.match(html, /href="\/tournament#\/stats\/team\/Kasrkin"[^>]*>Kasrkin<\/a>/);
+  assert.doesNotMatch(html, /Deathwatch|players\/player-a/);
+});
+
 test("every internal archive link stays inside the tournament app", () => {
   const data = { events: [cup], players: [{ id: "early", name: "Early", userId: 1, eventKeys: [cup.key] }] };
   for (const html of [tabs("events"), eventDetail(cup), profile(data, "early")]) {
     const links = html.match(/<a [^>]*href="\/[^>]*>/g);
     assert.ok(links.length);
-    for (const link of links) assert.match(link, /data-app-link data-app-route/);
+    for (const link of links) {
+      assert.match(link, /\bdata-app-link\b/);
+      assert.match(link, /\bdata-app-route\b/);
+    }
   }
 });
 

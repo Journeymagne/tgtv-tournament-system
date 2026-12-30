@@ -16,7 +16,7 @@ const fixture = () => ({ tournament: { id: 42, participantMode: 'team', pairingT
 ] });
 
 function uiHarness(state = {}, dictionary = {}) {
-  const names = ['playerProfileLink', 'tournamentParticipantProfileLink', 'teamIndividualStandingsTable', 'teamTournamentStandingsContent', 'tournamentInfoTabContent'];
+  const names = ['playerProfileLink', 'tournamentParticipantProfileLink', 'teamRosterLabel', 'teamIndividualStandingsTable', 'teamTournamentStandingsContent', 'tournamentInfoTabContent'];
   return new Function('state', 't', 'escapeHtml', 'teamStandingsTable', 'publicStandingsTable',
     `${names.map(sourceOf).join('\n')}; return { teamIndividualStandingsTable, teamTournamentStandingsContent, tournamentInfoTabContent };`
   )(state, key => dictionary[key] || key, escapeHtml, () => '<table class="official-team-places"></table>', () => 'solo standings');
@@ -37,6 +37,14 @@ test('personal standings show GP totals and differences, keep saved ranks and li
   assert.match(html, /&lt;Guest&gt;/);
   assert.equal((html.match(/<td class="rank">1<\/td>/g) || []).length, 2);
   assert.deepEqual(data, before, 'rendering must not change personal ranks or official results');
+});
+
+test('personal standings associate each roster link with its own name regardless of the sort order', () => {
+  const data = fixture();
+  data.rosters = [{ id: 3, name: 'Old <Roster>' }, { id: 4, name: 'New & Roster' }];
+  const html = uiHarness().teamIndividualStandingsTable(data);
+  assert.match(html, /href="\/tournament#\/rosters\/4"[^>]*>New &amp; Roster<\/a> · <a href="\/tournament#\/rosters\/3"[^>]*>Old &lt;Roster&gt;<\/a>/);
+  assert.doesNotMatch(html, /players\/99/);
 });
 
 test('both languages label personal totals and differences as GP and explain GP scoring', () => {

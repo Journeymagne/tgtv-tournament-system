@@ -185,7 +185,7 @@ async function moderationList(ctx) {
 }
 async function detail(ctx) {
   const question = questionFrom(ctx);
-  const { rows } = await ctx.client.query(`SELECT e.id,e.action,e.comment,e.snapshot,e.created_at,u.name AS author
+  const { rows } = await ctx.client.query(`SELECT e.id,e.action,e.comment,e.snapshot,e.created_at,u.id AS author_id,u.name AS author
     FROM knowthykt.training_question_events e LEFT JOIN users u ON u.id=e.actor_id
     WHERE e.question_id=$1 ORDER BY e.id DESC`, [question.id]);
   return { body: { question, events: rows }, headers: { 'Cache-Control': 'no-store' } };

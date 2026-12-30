@@ -47,7 +47,8 @@ function group(rows, identify) {
 }
 
 function teamIdentity(team) {
-  return team && { key: factionKey(team), name: customTeams.parse(team)?.name || team };
+  const custom = customTeams.parse(team);
+  return team && { key: factionKey(team), name: custom?.name || team, ...(custom && { value: team }) };
 }
 
 function tacOpIdentity({ game, score }) {

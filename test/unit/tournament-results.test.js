@@ -98,6 +98,25 @@ test('published results identify and strike removed players without putting them
   assert.doesNotMatch(html, /<s\b[^>]*>Roster/);
 });
 
+test('podium links use the account or roster rather than a seat, preserving unlinked and proxy names', () => {
+  const solo = finalData(false);
+  Object.assign(solo.participants[11], { userId: 101, displayNameSnapshot: '<Ace>' });
+  Object.assign(solo.participants[10], { userId: 102, isProxy: true });
+  const singles = results.render(solo, { t: key => key });
+  assert.equal((singles.match(/href="\/tournament#\/players\/101"/g) || []).length, 4);
+  assert.match(singles, /href="\/tournament#\/players\/101"[^>]+>&lt;Ace&gt;<\/a>/);
+  assert.doesNotMatch(singles, /players\/(12|11|102)"|\/rosters\/|<Ace>/);
+  const teams = finalData(true);
+  teams.rosters[11].members[0].userId = 103;
+  teams.rosters[11].members.push({ userId: 104, displayNameSnapshot: 'Sub', isProxy: true });
+  teams.individualStandings[0].userId = 105;
+  const team = results.render(teams, { t: key => key });
+  assert.match(team, /href="\/tournament#\/rosters\/12"[^>]+>Roster 12<\/a>/);
+  assert.match(team, /href="\/tournament#\/players\/103"[^>]+>Player &lt;one&gt;<\/a> · Sub/);
+  assert.match(team, /href="\/tournament#\/players\/105"[^>]+>&lt;Raven&gt;<\/a>/);
+  assert.doesNotMatch(team, /players\/104"|players\/12"|<Raven>/);
+});
+
 test('results preserve published ranks, top ten, shared personal winners and source data', () => {
   for (const team of [true, false]) {
     const data = finalData(team), before = structuredClone(data), model = results.buildModel(data);

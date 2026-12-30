@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+require("../helpers/shared-rules-global");
 const source = fs.readFileSync(path.join(__dirname, "../../public/app.js"), "utf8");
 const names = ["normalizeTournamentMatchSearch", "tournamentMatchSearchText", "tournamentPreviewRound",
   "roundDeadlinePayload", "roundPairingsText", "tournamentRegisteredFactions", "tournamentFactionsLabel", "roundSetupPayload", "teamTableSetupPayload", "datetimeLocalToIso", "datetimeLocalValue"];
@@ -24,7 +25,10 @@ test("the overview links the recorded player's live game and never uses organize
   const solo = { gameId: 1, status: "active", roundNumber: 2,
     participantA: { userId: 12 }, participantB: { userId: 7, displayName: "<Beta>" } };
   const data = { tournament: { status: "in_progress" }, rounds: [{ status: "active", matches: [solo] }] };
-  assert.match(render(data), /&lt;Beta>/);
+  assert.match(render(data), /href="\/tournament#\/players\/7"[^>]*>&lt;Beta&gt;<\/a>/);
+  solo.participantB.isProxy = true;
+  assert.doesNotMatch(render(data), /players\/7/);
+  solo.participantB.isProxy = false;
   assert.match(render(data), /games\/game\/1\/result" data-app-link data-app-route data-personal-game/);
   solo.participantA = { id: 12, userId: 9 };
   assert.equal(render(data), "");

@@ -167,10 +167,10 @@ test('a verified unlinked restart permits a different account only after a new e
 // This small DOM host executes the real app and controller. It models event
 // delivery and rendered content, without adding a browser dependency to CI.
 function appHarness(replies, url = 'https://example.test/miniapp') {
-  const calls = [], elements = new Map(), documentEvents = new Map(), windowEvents = new Map();
+  const calls = [], opened = [], elements = new Map(), documentEvents = new Map(), windowEvents = new Map();
   function element(id) {
     if (!elements.has(id)) elements.set(id, { id, value: '', innerHTML: '', hidden: false, disabled: false, dataset: {},
-      setAttribute(name, value) { this[name] = value; }, focus() {}, querySelectorAll: () => [],
+      setAttribute(name, value) { this[name] = value; }, focus() {}, querySelector: () => null, querySelectorAll: () => [],
       addEventListener(name, handler) { this[name] = handler; } });
     return elements.get(id);
   }
@@ -183,9 +183,9 @@ function appHarness(replies, url = 'https://example.test/miniapp') {
     addEventListener: (name, handler) => documentEvents.set(name, handler) };
   const location = new URL(url);
   const noop = () => {};
-  const window = { document, KTMiniI18n: i18n, KTCustomKillTeams: { display: String },
+  const window = { document, KTMiniI18n: i18n, KTCustomKillTeams: require('../../public/custom-kill-teams'), KTEntityLinks: require('../../public/entity-links'),
     Telegram: { WebApp: { initData: 'signed-launch', initDataUnsafe: { user: { language_code: 'en' } }, colorScheme: 'dark',
-      ready: noop, expand: noop, BackButton: { show: noop, hide: noop, onClick: noop } } },
+      ready: noop, expand: noop, openLink: href => opened.push(href), BackButton: { show: noop, hide: noop, onClick: noop } } },
     addEventListener: (name, handler) => windowEvents.set(name, handler), scrollTo: noop };
   const context = vm.createContext({ window, document, location, navigator: { language: 'en' },
     history: { replaceState: (_state, _title, href) => { location.href = new URL(href, location).href; } },
@@ -204,12 +204,21 @@ function appHarness(replies, url = 'https://example.test/miniapp') {
   vm.runInContext(fs.readFileSync(sortingPath, 'utf8'), context, { filename: sortingPath });
   window.KTMiniSorting = context.KTMiniSorting;
   for (const name of ['gamelog.js', 'app.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../../public/miniapp', name), 'utf8'), context);
-  return { calls, element, documentEvents, windowEvents, location,
+  return { calls, opened, element, documentEvents, windowEvents, location,
     click: attribute => documentEvents.get('click')({ preventDefault: noop,
       target: { closest() { return this; }, hasAttribute: name => name === attribute } }),
     submit: () => documentEvents.get('submit')({ preventDefault: noop, target: { id: 'link-form' } }) };
 }
 const settleApp = () => new Promise(resolve => setImmediate(resolve));
+
+function assertSeparateLinks(html) {
+  let inside = false;
+  for (const [tag] of html.matchAll(/<\/?a\b/g)) {
+    assert.equal(inside, tag === '</a', 'A match or log link must not wrap another link');
+    inside = !inside;
+  }
+  assert.equal(inside, false);
+}
 
 const cup = { id: 1, slug: 'cup', name: 'Cup', status: 'in_progress', venueMode: 'tts' };
 const teams = { id: 2, slug: 'teams-live', name: 'WTC', status: 'in_progress', participantMode: 'team', teamSize: 3,
@@ -220,6 +229,82 @@ const summary = () => ({ user: authenticated().user, locale: 'en', tournaments: 
   games: [], teamPairings: [pairing] });
 const teamDetail = { tournament: teams, teamMatches: [pairing] };
 const launch = (data, ...replies) => [response(authenticated()), response(data), ...replies.map(body => response(body))];
+
+test('Mini App standings link real players and visible teams, keeping clubs and hidden teams separate', async () => {
+  const studio = 'studio:23a74d17-2775-4977-81dc-ec94e4f7e87e:Alpha & Beta';
+  const solo = { tournament: cup, standings: [1, 2, 3].map(participantId => ({ participantId, rank: participantId })),
+    participants: [
+      { id: 1, userId: 86, displayName: '<Rival>', factions: ['Legionary', studio] },
+      { id: 2, userId: 87, displayName: 'Proxy', isProxy: true, factionHidden: true, faction: 'Kasrkin', factions: ['Kasrkin'] },
+      { id: 3, displayName: 'Guest', faction: 'Unrecognized' }
+    ] };
+  const h = appHarness(launch(summary(), solo), 'https://example.test/miniapp?tournament=cup#standings');
+  await settleApp();
+  const html = h.element('content').innerHTML;
+  assert.match(html, /href="\/tournament#\/players\/86"[^>]*>&lt;Rival&gt;<\/a>/);
+  assert.match(html, /href="\/tournament#\/stats\/team\/Legionaries"/);
+  assert.ok(html.includes('href="/tournament#/stats/team/' + encodeURIComponent(studio) + '"'));
+  assert.match(html, /Alpha &amp; Beta<\/a>/);
+  assert.doesNotMatch(html, /Kasrkin|players\/(?:87|3)"|team\/Unrecognized/);
+  const roster = { ...teamDetail, standings: [{ rosterId: 9 }], rosters: [{ id: 9, name: 'Group A', team: { name: 'Kommandos', slug: 'club' } }] };
+  const club = appHarness(launch(summary(), roster), 'https://example.test/miniapp?tournament=teams-live#standings');
+  await settleApp();
+  assert.match(club.element('content').innerHTML, /href="\/teams\/club"[^>]*>Kommandos<\/a>/);
+  assert.doesNotMatch(club.element('content').innerHTML, /stats\/team|players\/9/);
+});
+
+test('Mini App opens the profile on the current host and keeps match navigation and scores separate', async () => {
+  const game = { id: 8, tournament: cup, sourceType: 'tournament_match', status: 'completed', resultPermissions: {},
+    players: [{ id: 1, userId: 56, name: 'Opponent', faction: 'Kasrkin' }, { id: 2, name: 'Guest', faction: 'Kommandos' }],
+    result: { scores: { 1: { total: 12, faction: 'Angels of Death' }, 2: { total: 9 } } } };
+  const data = { ...summary(), games: [game], profile: { stats: {}, recentGames: [game], teams: [{ name: 'Club', slug: 'club' }] } };
+  for (const screen of ['profile', 'tournament', 'match/8']) {
+    const h = appHarness(launch(data, ...screen.startsWith('match') ? [{ game }, { tournament: cup }] : [{ tournament: cup }]),
+      'https://second.example/miniapp?tournament=cup#' + screen);
+    await settleApp();
+    const html = h.element('content').innerHTML;
+    assertSeparateLinks(html);
+    assert.match(html, /data-external href="\/tournament#\/players\/56"[^>]*>Opponent<\/a>/);
+    assert.doesNotMatch(html, /players\/[12]"/);
+    if (screen === 'match/8') {
+      assert.match(html, /\/stats\/team\/Angels%20of%20Death/);
+      assert.match(html, /\/stats\/team\/Kommandos/);
+      assert.doesNotMatch(html, /\/stats\/team\/Kasrkin/);
+      assert.equal(html.match(/players\/56"/g).length, 2);
+    } else assert.match(html, /href="#match\/8"[^>]*>12 : 9<\/a>/);
+    if (screen === 'profile') {
+      assert.match(html, /href="\/teams\/club"/);
+      assert.match(html, /href="\/tournament#\/profile"[^>]*>Companion<\/a>/);
+    }
+    const href = html.match(/data-external href="([^"]*players\/56)"/)[1];
+    await h.documentEvents.get('click')({ preventDefault() {}, target: { closest() { return this; }, dataset: {},
+      hasAttribute: name => name === 'data-external', getAttribute: name => name === 'href' && href } });
+    assert.deepEqual(h.opened, ['https://second.example/tournament#/players/56']);
+    assert.equal(h.location.hash, '#' + screen);
+  }
+});
+
+test('Mini App log retains the Studio publication even when it shares an official name', async () => {
+  const key = 'studio:23a74d17-2775-4977-81dc-ec94e4f7e87e';
+  const game = { id: 'c1', own: { total: 13 }, other: { total: 10 }, opponent: { userId: 10, name: 'Rival' },
+    outcome: 'wins', source: 'challenge', team: 'Kommandos', opponentTeam: 'Kasrkin', opponentTeamKey: key };
+  const guest = { ...game, id: 'm2', source: 'manual', team: '', opponentTeam: '', opponent: { name: '<Guest>' } };
+  const data = { games: [game, guest], total: 2, options: { teams: [] }, statistics: { score: {} } };
+  for (const screen of ['log', 'log/c1']) {
+    const h = appHarness(launch(summary(), data), 'https://example.test/miniapp#' + screen);
+    await settleApp();
+    const html = h.element('content').innerHTML;
+    assertSeparateLinks(html);
+    assert.match(html, /players\/10"[^>]*>Rival<\/a>/);
+    assert.match(html, /stats\/team\/Kommandos/);
+    assert.ok(html.includes('stats/team/' + encodeURIComponent(key + ':Kasrkin')));
+    assert.doesNotMatch(html, /stats\/team\/Kasrkin/);
+    if (screen === 'log') {
+      assert.match(html, /href="#log\/c1"/);
+      assert.match(html, /<strong>&lt;Guest&gt;<\/strong>/);
+    }
+  }
+});
 
 test('an event launch survives tab changes, reload and switching tournaments when storage is blocked', async () => {
   const h = appHarness(launch({ ...summary(), tournaments: [cup] }, teamDetail, teamDetail),
