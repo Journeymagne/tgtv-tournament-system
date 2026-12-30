@@ -2,6 +2,12 @@
 
 KT Companion release history, newest first.
 
+## 1.10.77 - 31 December 2026
+
+- Organizers can schedule registration to close automatically, lock faction choices at closing and restrict results to registered teams. Tournament rules now support up to 60,000 characters.
+- Individual Swiss tournaments support up to 128 players. With an odd number of players, organizers can replace a bye with a match against an opponent of the player’s choice. Judges can record a 0–0 loss for both players without removing them from the tournament.
+- Organizers can enable a fifth turn if all tiebreakers are tied. It decides the winner while preserving the four-turn score. If the tie persists, a roll-off decides the winner.
+
 ## 1.10.76 - 31 December 2026
 
 - The tournament page now shows the faction limit per player and the “Classified only” badge next to the venue. In tournament lists, the badge appears after the round count. Select “!” to see the eligible kill teams.
