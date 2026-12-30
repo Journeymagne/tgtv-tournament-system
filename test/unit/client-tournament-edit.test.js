@@ -72,7 +72,8 @@ test("admin tournament rows share the same card button layout for every status",
     `${sourceOf("adminTournamentRow")}; return adminTournamentRow;`
   )((key) => key, String, () => "Swiss", String, () => "open", String);
   for (const status of ["draft", "registration_open", "registration_closed", "in_progress", "completed", "cancelled"]) {
-    const html = render({ id: 6, name: "Test", slug: "test-cup", status });
+    const html = render({ id: 6, name: "Test", slug: "test-cup", status, classifiedOnly: true });
+    assert.doesNotMatch(html, /classified-badge/);
     assert.match(html, /class="row-card tournament-card"/);
     assert.match(html, /class="tournament-card-actions">\s*<span class="status [^"]+">[^<]+<\/span>\s*<div class="tournament-card-buttons">\s*<a href="\/tournament#\/administration\/tournaments\/admin\/6" data-app-link class="small-button" data-admin-tournament-open="6"/);
   }

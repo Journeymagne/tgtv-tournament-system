@@ -21,7 +21,7 @@ function openForm(name, args, { me, game }) {
     args, document: {
       querySelector: selector => selector === "[data-content]" ? content : element,
       querySelectorAll: selector => selector !== "[data-technical-win]" ? [] :
-        [...content.innerHTML.matchAll(/data-technical-win="(\d+)"/g)].map(([, id]) => ({
+        [...content.innerHTML.matchAll(/data-technical-win="(\d+|both)"/g)].map(([, id]) => ({
           dataset: { technicalWin: id }, addEventListener(type, handler) { handlers["win" + id] = handler; } }))
     },
     setTournamentResultContent: html => { content.innerHTML = html; },
@@ -44,6 +44,25 @@ const player = { id: 2, managedTournamentIds: [] }, organizer = { id: 2, managed
 const game = { id: 1236, sourceType: "tournament_match", status: "open", resultRevision: "r1", tournament: { id: 39 },
   players: [{ id: 61, name: "solevoy" }, { id: 2, name: "Journey" }] };
 const submit = { preventDefault() {} };
+
+test("double forfeit is available to Swiss judges from either result form and sends the reviewed pairing", async () => {
+  const tournament = { id: 39, format: "swiss", status: "in_progress", participantMode: "individual", slug: "cup" };
+  const side = id => ({ id: id + 100, userId: id, displayName: String(id), factions: [], status: "active" });
+  const match = { id: 729, gameId: game.id, status: "active", resultRevision: "m2", participantA: side(61), participantB: side(2) };
+  const open = (me, options = {}) => openForm("renderTournamentResultForm",
+    [{ tournament: { ...tournament, ...options } }, match, { publicRoute: true }], { me });
+  for (const form of [open(organizer), openForm("renderResultForm", [game.id], {
+    me: organizer, game: { ...game, tournament, tournamentMatch: match } })]) {
+    assert.match(form.html, /data-technical-win="both"/);
+    await form.handlers.winboth();
+    assert.deepEqual(form.calls[0], ["/api/admin/tournaments/39/matches/729/result",
+      { doubleForfeit: true, expectedGameId: 1236, expectedMatchRevision: "m2" }]);
+  }
+  for (const form of [open(player), open(organizer, { format: "single_elimination" }),
+    open(organizer, { participantMode: "team" }), open(organizer, { status: "completed" })]) {
+    assert.doesNotMatch(form.html, /data-technical-win="both"/);
+  }
+});
 
 test("an organizer who plays records a technical win from the player form", async () => {
   const form = openForm("renderResultForm", [game.id], { me: organizer, game });

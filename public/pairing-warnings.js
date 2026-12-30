@@ -17,6 +17,7 @@
   function individual(match, participants = [], tables = []) {
     const person = (side) => {
       const id = match[`participant${side}Id`];
+      if (side === "B" && match.isProxyMatch && !id) return { key: `proxy:${match.roundNumber}`, name: "Proxy" };
       const current = match[`participant${side}`] || participants.find(item => item.id === Number(id));
       return player(match.participantSnapshots?.[id] || current, id);
     };

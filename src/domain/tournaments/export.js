@@ -19,6 +19,7 @@ function roundValues(match, participant, participants, tables) {
   if (match.isBye && match.winnerParticipantId === participant.id) {
     return [table, null, null, null, null, 0, 0, 3];
   }
+  if (match.judgeDoubleForfeit) return [table, null, null, null, null, 0, 0, 0];
   if (match.doubleForfeit) return [table, null, null, null, null, null, null, 0];
   // Pending submissions must not look like confirmed scores (or zero-point losses).
   if (match.status !== "completed" || !match.result) return [table, ...Array(7).fill(null)];

@@ -21,6 +21,7 @@ let stopResourceCleanup = async () => {};
 let stopTelegramWorker = async () => {};
 let stopNotificationWorker = async () => {};
 let stopTournamentNotifications = async () => {};
+let stopRegistrationDeadlines = async () => {};
 let stopSpawnerUpdates = async () => {};
 const { loadUserFromRequest } = require("./src/api/auth");
 
@@ -81,6 +82,11 @@ async function start() {
     require('./src/telegram/config').configuration();
     stopTelegramWorker = require('./src/telegram/worker').startWorker();
     stopTournamentNotifications = require('./src/notifications/tournament-worker').startWorker();
+    stopRegistrationDeadlines = require('./src/notifications/loop').startLoop(
+      'tournament registration deadline failed',
+      () => withTransaction(require('./src/api/tournaments').closeDueRegistration),
+      { idle: 5000, listen: () => () => {} }
+    );
   }
   if (['monolith','notifications'].includes(service)) stopNotificationWorker = require('./src/notifications/worker').startWorker();
   if (['monolith','studio'].includes(service)) stopSpawnerUpdates = require('./src/studio/spawner-updates').start();
@@ -98,6 +104,7 @@ async function start() {
 async function stop() {
   await stopResourceCleanup();
   await stopSpawnerUpdates();
+  await stopRegistrationDeadlines();
   await stopTournamentNotifications();
   await stopNotificationWorker();
   await stopTelegramWorker();

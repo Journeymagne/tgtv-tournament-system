@@ -16,7 +16,8 @@ const status = (value,locale) => ({open:t(locale,'Ожидает результ�
 const fields = {
   crit:['Crit Op','Crit Op'],kill:['Kill Op','Kill Op'],tac:['Tac Op','Tac Op'],primary:['Primary Op','Primary Op'],
   faction:['Фракция','Faction'],tacOp:['Tac Op','Tac Op selection'],killzone:['Киллзона','Killzone'],critOp:['Crit Op','Crit Op'],layout:['Раскладка','Layout'],
-  tie:['Ничья','Tied score'],aplTens:['APL · десятки','APL · tens'],aplOnes:['APL · единицы','APL · ones'],rollOffWinnerId:['Победитель броска','Roll-off winner']
+  tie:['Ничья','Tied score'],aplTens:['APL · десятки','APL · tens'],aplOnes:['APL · единицы','APL · ones'],
+  fifthTurnResult:['Результат после 5-го хода','Result after turn five'],rollOffWinnerId:['Победитель броска D6','D6 roll-off winner']
 };
 function fieldName(field,locale) { return fields[field]?.[locale==='en'?1:0] || field; }
 function choiceName(choice,field,game,locale) {
@@ -24,7 +25,8 @@ function choiceName(choice,field,game,locale) {
   if(field==='tie') return choice.value?t(locale,'Определить победителя','Resolve winner'):t(locale,'Сохранить ничью','Keep draw');
   if(field==='faction') return factionName(choice.value);
   if(field==='primary') return fieldName(choice.value,locale);
-  if(field==='rollOffWinnerId') return clean(game.players.find(player=>player.id===choice.value)?.name || choice.value);
+  if(field==='fifthTurnResult' && choice.value==='draw') return t(locale,'Снова ничья','Still tied');
+  if(field==='rollOffWinnerId' || field==='fifthTurnResult') return clean(game.players.find(player=>player.id===choice.value)?.name || choice.value);
   return choice.label || String(choice.value??t(locale,'Не указано','Not set'));
 }
 function contextLines(game,locale) {
@@ -56,7 +58,7 @@ function resultLines(game,result,locale) {
   lines.push(winner?t(locale,'Победитель: ','Winner: ')+esc(winner.name):t(locale,'Ничья','Draw'));
   if(result.technical) lines.push(t(locale,'Техническая победа','Technical win'));
   if(result.tiebreakers?.enabled) {
-    const labels={primary:'Primary Op',critTac:'Crit + Tac',apl:'APL',rollOff:t(locale,'Бросок','Roll-off')};
+    const labels={primary:'Primary Op',critTac:'Crit + Tac',apl:'APL',fifthTurn:t(locale,'5-й ход','Turn five'),rollOff:t(locale,'Бросок D6','D6 roll-off')};
     lines.push(t(locale,'Критерий: ','Decided by: ')+(labels[result.tiebreakers.decidedBy] || 'APL'));
     if(result.tiebreakers.apl) lines.push('APL: '+game.players.map(player=>`${esc(player.name)} ${result.tiebreakers.apl[player.id]??0}`).join(' · '));
   }
@@ -117,7 +119,10 @@ function renderDraft(view,locale) {
     const player=game.players.find(item=>item.id===view.step.playerId);
     lines.push('',`<b>${player?esc(player.name)+' · ':''}${esc(fieldName(field,locale))}</b>`);
     if(view.step.index<view.step.total) lines.push(t(locale,'Шаг ','Step ')+(view.step.index+1)+' / '+view.step.total);
-    lines.push(t(locale,'Выбери значение кнопкой.','Choose a value below.'));
+    if(field==='fifthTurnResult') lines.push(t(locale,
+      'Сыграйте 5-й ход и снова сравните VP, бонус Primary Op, сумму Crit Op и Tac Op, затем оставшийся APL. Исходный счёт сохранится.',
+      'Play turn five and compare VP, Primary Op bonus, combined Crit Op and Tac Op, then remaining APL again. The original score will be kept.'));
+    else lines.push(t(locale,'Выбери значение кнопкой.','Choose a value below.'));
     if(view.step.value!==null) lines.push(t(locale,'Сейчас: ','Current: ')+esc(choiceName({value:view.step.value},field,game,locale)));
     const maxPage=Math.max(0,Math.ceil(view.choices.length/PAGE_SIZE)-1);
     const choicePage=Math.max(0,Math.min(maxPage,view.choicePage || 0));

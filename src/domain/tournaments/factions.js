@@ -30,6 +30,14 @@ function registeredFactions(participant = {}) {
   return faction ? [faction] : [];
 }
 
+function registrationExpired(tournament) {
+  return Date.parse(tournament.registrationDeadline) <= Date.now();
+}
+
+function registrationFactionsLocked(tournament) {
+  return tournament.lockFactions && (registrationExpired(tournament) || tournament.status === "registration_closed");
+}
+
 function canDeferFaction(tournament) {
   return tournament.participantMode !== "team" && Date.parse(tournament.factionDeadline) > Date.now();
 }
@@ -74,7 +82,7 @@ function calculateTournamentResult(body, tournament, participants) {
   if (tournament.requireMatchTiebreakers) {
     body = { ...body, tiebreakers: { ...body.tiebreakers, enabled: true } };
   }
-  const result = calculateSubmittedResult(body, a, b, opsForGame(tournament), scoringFactions(tournament, participants));
+  const result = calculateSubmittedResult(body, a, b, opsForGame(tournament), scoringFactions(tournament, participants), tournament);
   if (tournament.requireMatchTiebreakers && result.tiebreakers) result.tiebreakers.required = true;
   return result;
 }
@@ -87,14 +95,14 @@ function calculateTournamentTechnicalResult(body, participants) {
 // Whether a result may name only a faction the player registered. The form
 // offers what this allows, so the picker and the check cannot disagree.
 function restrictsResultFactions(tournament, factions = []) {
-  return tournament.swapLimit > 0 || tournament.factionCount > 1 || tournament.pairingType === "wtc_doubles" ||
+  return tournament.lockFactions || tournament.swapLimit > 0 || tournament.factionCount > 1 || tournament.pairingType === "wtc_doubles" ||
     Boolean(tournament.customAllowed && factions.some(customTeams.parse));
 }
 
 // Only an unrestricted single-team result can correct a player's entry.
 function playedSingleFaction(tournament, result, participant) {
   if (!tournament || tournament.historyKey || !result || result.technical || !participant || participant.factionHidden ||
-      restrictsResultFactions(tournament, registeredFactions(participant))) return "";
+      (participant.source !== "round_proxy" && restrictsResultFactions(tournament, registeredFactions(participant)))) return "";
   const faction = participantScore(result, participant).faction || "";
   return customTeams.parse(faction) ? "" : faction;
 }
@@ -110,6 +118,9 @@ function validateResultFactions(tournament, result, participants) {
   for (const participant of participants) {
     const factions = registeredFactions(participant);
     const faction = result.scores?.[participantResultKey(participant)]?.faction;
+    if (participant.source === "round_proxy" && !result.technical && !faction) {
+      throw new ValidationError("Choose the proxy opponent's faction");
+    }
     if (faction) assertClassifiedTeam(tournament, faction);
     if (restrictsResultFactions(tournament, factions) && factions.length && !factions.includes(faction)) {
       throw new ValidationError("Choose a registered faction for each player");
@@ -117,4 +128,4 @@ function validateResultFactions(tournament, result, participants) {
   }
 }
 
-module.exports = { isClassifiedKillTeam, assertClassifiedTeam, normalizeFactionCount, registeredFactions, canDeferFaction, pendingFactionCount, normalizeFactions, playedSingleFaction, gameFactionChoices, scoringFactions, calculateTournamentResult, calculateTournamentTechnicalResult, validateResultFactions };
+module.exports = { registrationExpired, registrationFactionsLocked, isClassifiedKillTeam, assertClassifiedTeam, normalizeFactionCount, registeredFactions, canDeferFaction, pendingFactionCount, normalizeFactions, playedSingleFaction, gameFactionChoices, scoringFactions, calculateTournamentResult, calculateTournamentTechnicalResult, validateResultFactions };

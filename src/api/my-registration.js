@@ -5,7 +5,7 @@ const { requirePositiveIntId } = require("./params");
 const tournaments = require("../db/repositories/tournaments");
 const swaps = require("../db/repositories/tournament-swaps");
 const { registrationCatalog } = require("../db/repositories/approved-kill-teams");
-const { normalizeFactions, registeredFactions, canDeferFaction } = require("../domain/tournaments/factions");
+const { normalizeFactions, registeredFactions, canDeferFaction, registrationFactionsLocked } = require("../domain/tournaments/factions");
 const customTeams = require("../../public/custom-kill-teams");
 const { registrationAnswerSnapshot } = require("../domain/tournaments/registration-fields");
 
@@ -55,6 +55,10 @@ async function load(ctx, operation) {
   if (beforeStart && tournament.factionDeadline) {
     form.factionDeadline = tournament.factionDeadline;
     form.factionsLocked = !canDeferFaction(tournament);
+  }
+  // A deferred entry may still make its first choice until the separate TBD deadline.
+  if (beforeStart && registrationFactionsLocked(tournament) && (factions.length || !canDeferFaction(tournament))) {
+    form.factionsLocked = true;
   }
   if (selection) form.swap = selection.swap;
   return { tournament, entry, visible, form, history: selection?.history };

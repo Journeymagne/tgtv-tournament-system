@@ -112,6 +112,24 @@ test('ordinary ties explicitly allow a draw while elimination ties require APL a
   assert.equal(scoring.calculateSubmittedResult(body, 11, 22).tiebreakers.decidedBy, 'rollOff');
 });
 
+test('turn five is offered only after equal APL, with a roll-off only for a second draw', () => {
+  const flow = start(game({ sourceType: 'team_match_game', tournament: { requireMatchTiebreakers: true, fifthTurn: true } }));
+  scores(flow, [2, 2, 2, 'crit'], [2, 2, 2, 'crit']);
+  for (const value of [0, 5, 0, 5]) choose(flow, value);
+  assert.equal(view(flow).step.field, 'fifthTurnResult');
+  assert.deepEqual(view(flow).choices.map(choice => choice.value), [11, 22, 'draw']);
+  assert.throws(() => engine.resultBody(flow.context, flow.state), /incomplete/);
+  assert.equal(choose(flow, 'draw').step.field, 'rollOffWinnerId');
+  const roll = choose(flow, 22).summary.result;
+  assert.equal(roll.tiebreakers.decidedBy, 'rollOff');
+  const index = view(flow).editableFields.findIndex(field => field.field === 'fifthTurnResult');
+  event(flow, { type: 'edit', index });
+  const result = choose(flow, 11).summary.result;
+  assert.equal(result.tiebreakers.decidedBy, 'fifthTurn');
+  assert.equal(result.winnerId, 11);
+  assert.equal(engine.resultBody(flow.context, flow.state).tiebreakers.rollOffWinnerId, null);
+});
+
 test('required Swiss tiebreakers skip the draw choice and apply only on equal VP, including team games', () => {
   for (const sourceType of ['tournament_match', 'team_match_game']) {
     const context = game({ sourceType, tournament: { format: 'swiss', requireMatchTiebreakers: true } });

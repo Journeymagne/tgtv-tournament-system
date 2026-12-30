@@ -38,6 +38,11 @@ test("a double forfeit exports 0 TP for both players without a fictitious score"
   for (const name of ["=1+2", "Bravo"]) {
     assert.deepEqual(rows.find(row => row[2] === name).slice(-3), [null, null, 0]);
   }
+  data.matches[4].judgeDoubleForfeit = true;
+  const recorded = tournamentExportTable(data);
+  for (const name of ["=1+2", "Bravo"]) {
+    assert.deepEqual(recorded.rows.find(row => row[2] === name).slice(-3), [0, 0, 0]);
+  }
 });
 
 test("export matches standings and the example's per-round columns, using participant identities", () => {

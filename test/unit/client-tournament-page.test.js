@@ -16,7 +16,7 @@ test("all tournament tabs use the same header and facts for viewers and managers
   )(key => key, String, () => "Swiss", () => 3, () => "open", () => "In progress", (label, value) => `<div>${label}:${value}</div>`,
     () => "18 Sep", () => "24/128", () => "6", () => "Tabletop Simulator", () => "2026 Q3", require("../../public/game-data").opsForGame,
     require("../../public/entity-links"), { getLocale: () => "ru" });
-  const data = { tournament: { name: "A Living Killteam", participantMode: "team", classifiedOnly: true }, rosters: [], rounds: [] };
+  const data = { tournament: { name: "A Living Killteam", participantMode: "team", classifiedOnly: true, factionRevealMode: "registration_closed" }, rosters: [], rounds: [] };
   const publicHeader = render(data);
   for (const activeTab of ["preview", "standings", "matches", "stats", "participants", "settings", "tables"]) {
     assert.equal(render(data, { admin: true, activeTab }), publicHeader);
@@ -27,7 +27,7 @@ test("all tournament tabs use the same header and facts for viewers and managers
   for (const participantMode of ["individual", "team"]) {
     const tournament = { ...data.tournament, participantMode, factionCount: 3 };
     const html = render({ tournament });
-    assert.doesNotMatch(html, /tournaments\.factions\.tag/);
+    assert.doesNotMatch(html, /tournaments\.factions\.tag|factionRevealMode|admin\.tournament\.reveal/);
     assert.equal(html.match(/data-classified-help/g)?.length, 1);
     const metrics = html.match(/<dl class="[^"]*tournament-metrics[^"]*">([\s\S]*?)<\/dl>/)[1];
     assert.match(metrics, /Tabletop Simulator[\s\S]*<dt>tournaments\.factions\.perPlayer<\/dt>\s*<dd data-faction-policy>3\s*<button[^>]*data-classified-help="ru"/);

@@ -14,26 +14,31 @@ function validateSwiss(participants, roundCount) {
   }
 }
 
-function buildSwissRoundOne(participants, roundCount, pairingMode = "backet_random") {
+function oddMatch(roundNumber, participantId, proxyMatch) {
+  return {
+    key: `r${roundNumber}m1`,
+    roundNumber,
+    bracketPosition: 1,
+    status: proxyMatch ? MATCH_STATUSES.ACTIVE : MATCH_STATUSES.COMPLETED,
+    isBye: !proxyMatch,
+    ...(proxyMatch ? { isProxyMatch: true } : {}),
+    participantAId: participantId,
+    // The one-round opponent gets a real seat only when the draw is saved.
+    participantBId: null,
+    winnerParticipantId: proxyMatch ? null : participantId,
+    sourceA: null,
+    sourceB: null
+  };
+}
+
+function buildSwissRoundOne(participants, roundCount, pairingMode = "backet_random", proxyMatch = false) {
   validateSwiss(participants, roundCount);
   const seeded = seedParticipants(participants);
   const pairable = [...seeded];
   const matches = [];
 
   if (pairable.length % 2 === 1) {
-    const bye = pairable.pop();
-    matches.push({
-      key: "r1m1",
-      roundNumber: 1,
-      bracketPosition: 1,
-      status: MATCH_STATUSES.COMPLETED,
-      isBye: true,
-      participantAId: bye.id,
-      participantBId: null,
-      winnerParticipantId: bye.id,
-      sourceA: null,
-      sourceB: null
-    });
+    matches.push(oddMatch(1, pairable.pop().id, proxyMatch));
   }
 
   const half = pairable.length / 2;
@@ -337,20 +342,14 @@ function buildSwissNextRound(tournament, participants, matches, roundNumber, ran
   const byTP = tournament.pairingMode === "by_tp";
 
   if (rows.length % 2 === 1) {
+    // Rotate the odd seat without counting a played proxy match as a bye in the standings.
+    if (tournament.proxyMatch) {
+      const proxies = new Set(participants.filter(p => p.source === "round_proxy").map(p => p.id));
+      for (const row of rows) row.byes += row.opponents.filter(id => proxies.has(id)).length;
+    }
     const byeRow = chooseByeRow(rows, random, preferredByeId, byTP, pairHistory);
     rows.splice(rows.indexOf(byeRow), 1);
-    roundMatches.push({
-      key: `r${roundNumber}m1`,
-      roundNumber,
-      bracketPosition: 1,
-      status: MATCH_STATUSES.COMPLETED,
-      isBye: true,
-      participantAId: byeRow.participant.id,
-      participantBId: null,
-      winnerParticipantId: byeRow.participant.id,
-      sourceA: null,
-      sourceB: null
-    });
+    roundMatches.push(oddMatch(roundNumber, byeRow.participant.id, tournament.proxyMatch));
   }
 
   let pairs = byTP ? pairByTP(rows, pairHistory) : pairScoreBrackets(rows, pairHistory, random);

@@ -50,7 +50,8 @@ async function context(client, gameId, userId) {
     jsonb_build_object('source',jsonb_build_array(g.source_type,g.source_id,g.source_slot,g.player_ids,g.venue_mode),
       'tournament',jsonb_build_array(t.id,t.status,t.format,t.venue_mode,t.participant_mode,t.faction_count,t.classified_only,t.rating_policy,t.challenge_credit_policy)
         || CASE WHEN t.require_result_confirmation THEN '[true]'::jsonb ELSE '[]'::jsonb END
-        || CASE WHEN t.require_match_tiebreakers THEN '["matchTie"]'::jsonb ELSE '[]'::jsonb END,
+        || CASE WHEN t.require_match_tiebreakers THEN '["matchTie"]'::jsonb ELSE '[]'::jsonb END
+        || CASE WHEN t.fifth_turn THEN '["fifthTurn"]'::jsonb ELSE '[]'::jsonb END,
       'match',jsonb_build_array(m.id,m.participant_a_id,m.participant_b_id,m.participant_snapshots,m.mission,m.table_id,m.status,r.status),
       'team',jsonb_build_array(tm.id,tm.roster_a_id,tm.roster_b_id,tm.phase,tm.resolution,tm.pairing_version,tm.pairing_revision,tr.status,
         l.id,l.slot,l.roster_a_member_id,l.roster_b_member_id,l.mission,l.table_id),
@@ -86,6 +87,7 @@ function compact(game) {
     tournament: game.tournament ? { id: game.tournament.id, name: game.tournament.name, slug: game.tournament.slug,
       status: game.tournament.status, format: game.tournament.format, venueMode: game.tournament.venueMode,
       requireMatchTiebreakers: game.tournament.requireMatchTiebreakers === true,
+      fifthTurn: game.tournament.fifthTurn === true,
       classifiedOnly: game.tournament.classifiedOnly === true,
       customAllowed: game.tournament.customAllowed === true } : null,
     tournamentMatch: match ? { id: match.id, roundNumber: match.roundNumber, mission: missionValues(match.mission),

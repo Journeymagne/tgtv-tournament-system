@@ -2173,6 +2173,7 @@ function publicTournamentViewerActions(data) {
   const viewer = tournament.viewer || {};
   const limit = tournamentParticipantLimit(tournament);
   const full = limit > 0 && tournamentRegistrationCount(data) >= limit;
+  const canJoin = tournament.status === "registration_open" && !(Date.parse(tournament.registrationDeadline) <= Date.now());
   if (!state.me) return "";
   if (tournament.participantMode === "team") {
     const mine = (data.rosters || []).filter((item) =>
@@ -2191,7 +2192,7 @@ function publicTournamentViewerActions(data) {
       const clear = withdrawn && preStart && canManage(withdrawn)
         ? `<button class="danger-button" data-public-team-roster-delete="${withdrawn.id}">${t("teams.tournament.delete")}</button>`
         : "";
-      const join = tournament.status === "registration_open"
+      const join = canJoin
         ? `<button class="primary-button" data-public-tournament-join="${tournament.id}" ${full ? "disabled" : ""}>${t(full ? "tournaments.registration.full" : "teams.tournament.register")}</button>`
         : "";
       return `${join}${clear}`;
@@ -2201,7 +2202,7 @@ function publicTournamentViewerActions(data) {
     }
     return "";
   }
-  if (!viewer.participantId && tournament.status === "registration_open") {
+  if (!viewer.participantId && canJoin) {
     return `<button class="primary-button" data-public-tournament-join="${tournament.id}" ${full ? "disabled" : ""}>${t(full ? "tournaments.registration.full" : "tournaments.action.join")}</button>`;
   }
   if (viewer.participantId && ["draft", "registration_open", "registration_closed"].includes(tournament.status)) {
@@ -3175,9 +3176,10 @@ function tournamentCompactHeaderMarkup(data, options = {}) {
     ] : []),
     ...(tournament.format === "swiss" ? [[t("admin.tournament.field.pairingMode"), tournament.pairingMode === "by_tp" ? "By TP" : "Backet Random"]] : []),
     ...(tournament.requireMatchTiebreakers ? [[t("admin.tournament.field.requireMatchTiebreakers"), t("admin.tournament.field.enabled")]] : []),
-    ...(tournament.factionDeadline && !tournament.startedAt ? [[t("tournaments.registration.factionDeadline"), fmtDate(tournament.factionDeadline)]] : []),
-    ...(tournament.factionRevealMode && !tournament.startedAt ? [[t("admin.tournament.field.factionRevealMode"),
-      t("admin.tournament.reveal." + tournament.factionRevealMode)]] : [])
+    ...(tournament.registrationDeadline && !tournament.startedAt ? [[t("tournaments.registration.deadline"), fmtDate(tournament.registrationDeadline)]] : []),
+    ...(tournament.proxyMatch ? [[t("tournaments.registration.odd"), t("admin.tournament.field.proxyMatch")]] : []),
+    ...(tournament.fifthTurn ? [[t("admin.tournament.field.fifthTurn"), t("admin.tournament.field.enabled")]] : []),
+    ...(tournament.factionDeadline && !tournament.startedAt ? [[t("tournaments.registration.factionDeadline"), fmtDate(tournament.factionDeadline)]] : [])
   ];
   const count = isTeam ? (data.rosters || []).filter(roster => roster.status !== "withdrawn").length
     : listedTournamentParticipants(data.participants || []).length;
@@ -3233,6 +3235,7 @@ function roundPairingsText(round) {
   }
   return round.matches.filter(match => match.participantA || match.participantB).map(match => {
     if (match.isBye) return `${playerLabel(match.participantA || match.participantB)} vs ${t("tournaments.match.byeUpper")}`;
+    if (match.isProxyMatch) return `${playerLabel(match.participantA)} vs ${t("tournaments.match.proxy")}`;
     const pair = `${playerLabel(match.participantA)} vs ${playerLabel(match.participantB)}`;
     return match.doubleForfeit ? `${pair} — ${t("tournaments.match.doubleForfeit")}` : pair;
   }).join("\n");
@@ -3686,7 +3689,7 @@ function publicMatchMarkup(match, tournament = {}, actions = publicMatchActions(
   const meta = matchSetupMeta(match, mission);
   const name = player => {
     const link = tournamentParticipantProfileLink(player);
-    const nick = match.doubleForfeit || player?.status === "removed" ? `<s>${link}</s>` : link;
+    const nick = player?.status === "removed" ? `<s>${link}</s>` : link;
     if (!player || player.factionHidden) return nick;
     const result = match.result || match.pendingResult?.result;
     const playerScore = result?.scoresByParticipantId?.[player.id] ?? result?.scores?.[player.resultKey ?? player.userId ?? -player.id];
@@ -3705,6 +3708,7 @@ function publicMatchMarkup(match, tournament = {}, actions = publicMatchActions(
         <span class="status ${match.status === "active" || match.status === "pending_confirmation" ? "pending" : match.status === "completed" ? "completed" : ""}">${escapeHtml(tournamentMatchStatusLabel(match.status, tournament, match.roundNumber))}</span>
       </summary>
       <div class="tournament-match-content">
+        ${match.isProxyMatch && match.status === "active" ? `<p class="row-meta">${t("tournaments.match.proxyHint")}</p>` : ""}
         ${meta ? `<div class="row-meta">${escapeHtml(meta)}</div>` : ""}
         ${match.isBye ? "" : teamTableImageMarkup(match.table?.imageId ? match.table : mission)}
         ${pairingWarningsMarkup(match.pairingWarnings)}
@@ -4113,8 +4117,8 @@ function tournamentParticipantCountLabel(tournament) {
 }
 
 function tournamentParticipantLimit(tournament) {
+  if (tournament.format === "swiss" || tournament.participantMode === "team") return Math.min(tournament.registrationLimit || 128, 128);
   if (tournament.registrationLimit) return Number(tournament.registrationLimit);
-  if (tournament.participantMode === "team") return 128;
   if (tournament.format !== "single_elimination") return 0;
   return Number(tournament.singleEliminationSize || 0);
 }
@@ -5095,6 +5099,9 @@ function gameResultFormHint(game, adminEdit = false) {
   if (adminEdit) return t("games.result.hint");
   const needsReview = game.status === "pending_confirmation" || game.tournament?.requireResultConfirmation === true;
   if (game.sourceType === "tournament_match") {
+    if (game.tournamentMatch?.isProxyMatch) {
+      return t("tournaments.match.proxyHint") + (needsReview ? " " + t("tournaments.match.proxyReview") : "");
+    }
     return t(needsReview ? "games.result.opponentConfirmationHint" : "games.result.immediateHint");
   }
   if (game.sourceType !== "team_match_game") return t("games.result.hint");
@@ -5108,6 +5115,7 @@ function gameResultFormHint(game, adminEdit = false) {
 
 function gameResultSubmissionMessage(game) {
   if (game.status === "completed") return t("message.games.matchResultSaved");
+  if (game.tournamentMatch?.isProxyMatch) return t("tournaments.match.proxyPending");
   if (game.sourceType === "team_match_game") return teamGamePendingMessage(game);
   return t("message.games.resultSubmittedPending");
 }
@@ -5470,6 +5478,7 @@ function tieBreakerLabel(value) {
     primary: t("games.result.tiebreaker.primary"),
     critTac: t("games.result.tiebreaker.critTacReason"),
     apl: t("games.result.tiebreaker.apl"),
+    fifthTurn: t("games.result.tiebreaker.fifthTurn"),
     rollOff: t("games.result.tiebreaker.rollOff")
   }[value] || t("tournaments.tiebreaker.title");
 }
@@ -8606,7 +8615,7 @@ function wireScoreDraft(form, game, scope, revision) {
   const clear = () => { try { sessionStorage.removeItem(key); } catch {} };
   const fields = Array.from(form.querySelectorAll("input[name], select[name], [data-tiebreaker-enabled]"))
     .filter(field => !field.disabled && (field.matches("[data-tiebreaker-enabled]") ||
-      /^(?:(?:faction|tac-op|crit|kill|tac|primary|apl)--?\d+|rollOffWinnerId|killzone|killzoneLayout|critOp)$/.test(field.name)));
+      /^(?:(?:faction|tac-op|crit|kill|tac|primary|apl)--?\d+|fifthTurnResult|rollOffWinnerId|killzone|killzoneLayout|critOp)$/.test(field.name)));
   const snapshot = () => Object.fromEntries(fields.filter(el => el.type !== "radio" || el.checked)
     .map(el => [el.name || "tiebreakers", el.type === "checkbox" ? el.checked : el.value]));
   const original = snapshot();
@@ -8735,7 +8744,7 @@ function renderResultForm(gameId, options = {}) {
           <button class="ghost-button" type="button" data-back>${t("games.result.back")}</button>
         </div>
       </div>
-      ${technicalWin ? technicalWinPanel(game.players) : ""}
+      ${technicalWin ? technicalWinPanel(game.players, game.tournament, game.tournamentMatch) : ""}
       <form class="result-form" data-result-form>
         <div class="score-grid">
           ${game.players.map((player) => scoreCard(player, existingResult?.scores?.[player.id], pack, manualTournamentResult, game.tournament)).join("")}
@@ -8776,29 +8785,7 @@ function renderResultForm(gameId, options = {}) {
             <input type="checkbox" data-tiebreaker-enabled ${existingResult?.tiebreakers?.enabled ? "checked" : ""}>
             <span>${t("games.result.tiebreaker.enable")}</span>
           </label>
-          <div class="tiebreaker-menu" data-tiebreaker-menu ${existingResult?.tiebreakers?.enabled ? "" : "hidden"}>
-            <ol class="tiebreaker-list">
-              <li>${t("games.result.tiebreaker.primary")}</li>
-              <li>${t("games.result.tiebreaker.tacCrit")}</li>
-              <li>${t("games.result.tiebreaker.apl")}</li>
-              <li>${t("games.result.tiebreaker.rollOff")}</li>
-            </ol>
-            <div class="tiebreaker-grid">
-              ${game.players.map((player) => `
-                <div class="field">
-                  <label for="score-apl-${player.id}">${t("games.result.tiebreaker.aplPlayerLabel", { name: escapeHtml(player.name) })}</label>
-                  <score-stepper><input id="score-apl-${player.id}" inputmode="numeric" data-tiebreaker-input name="apl-${player.id}" type="number" min="0" max="99" value="${existingResult?.tiebreakers?.apl?.[player.id] ?? 0}"></score-stepper>
-                </div>
-              `).join("")}
-              <div class="field">
-                <label>${t("games.result.tiebreaker.rollOffWinnerLabel")}</label>
-                <select data-tiebreaker-input data-user-search name="rollOffWinnerId">
-                  <option value="">${t("games.result.tiebreaker.selectIfTied")}</option>
-                  ${game.players.map((player) => `<option value="${player.id}" data-profile-id="${player.isProxy || player.hasProfile === false ? "" : player.userId === undefined ? player.id : player.userId || ""}" ${existingResult?.tiebreakers?.rollOffWinnerId === player.id ? "selected" : ""}>${escapeHtml(player.name)}</option>`).join("")}
-                </select>
-              </div>
-            </div>
-          </div>
+          ${matchTiebreakerMenu(game, existingResult?.tiebreakers)}
           ` : `<p class="muted">${t("teams.results.noTiebreakers")}</p>`}
           <div class="tiebreaker-live" data-result-preview></div>
         </section>
@@ -8833,6 +8820,19 @@ function renderResultForm(gameId, options = {}) {
   const saveResult = async (result, asManager = adminEdit) => {
     if (correction) return submitChallengeChange(game, "correct", result, clearDraft);
     try {
+      if (result.doubleForfeit) {
+        // This closes the pairing and removes its game, so return to the tournament.
+        const match = game.tournamentMatch;
+        await api(`/api/admin/tournaments/${game.tournament.id}/matches/${match.id}/result`, { method: "POST", body: {
+          ...result, expectedGameId: game.id, expectedMatchRevision: match.resultRevision
+        } });
+        clearDraft();
+        await refresh();
+        await loadTop();
+        await loadGames();
+        navigateToPublicTournament(game.tournament.slug, { force: true });
+        return;
+      }
       const path = asManager ? `/api/admin/games/${game.id}/result` : `/api/games/${game.id}/result`;
       const submitted = await api(path, { method: "POST", body: {
         ...result,
@@ -8848,7 +8848,9 @@ function renderResultForm(gameId, options = {}) {
       await loadGame(game.id);
       navigateBack(`/tournament#/games/${String(game.id).replace(/^tournament-match-/, "tournament-match/").replace(/^(\d+)$/, "game/$1")}`);
     } catch (err) {
-      if (asManager && err.status === 409) {
+      if (result.doubleForfeit && err.status === 409) {
+        navigateToPublicTournament(game.tournament.slug, { force: true });
+      } else if (asManager && err.status === 409) {
         await loadGame(game.id);
         state.gameDetailMode = "";
         syncAppHash({ replace: true });
@@ -8962,7 +8964,7 @@ function participantResultPlayer(participant) {
     participantId: participant.id,
     name: participant.displayName || participant.user?.name || t("tournaments.player.fallback"),
     faction: participant.faction || "",
-    factions: tournamentRegisteredFactions(participant),
+    factions: participant.source === "round_proxy" ? [] : tournamentRegisteredFactions(participant),
     factionHidden: participant.factionHidden,
     hasProfile: Boolean(userId)
   };
@@ -8971,6 +8973,7 @@ function participantResultPlayer(participant) {
 function tournamentGameLike(match) {
   return {
     id: match.id,
+    tournamentMatch: match,
     status: match.status,
     players: [participantResultPlayer(match.participantA), participantResultPlayer(match.participantB)].filter(Boolean),
     pendingResult: match.pendingResult,
@@ -8988,13 +8991,17 @@ function tournamentScoreForPlayer(existingResult, player) {
 
 // Rendered above the result form and outside it: the form is long on a phone and stays hidden while players make their
 // pre-match choices: a no-show must be recordable at that point.
-function technicalWinPanel(players) {
+function technicalWinPanel(players, tournament, match) {
+  const both = tournament?.format === "swiss" && tournament.participantMode !== "team" &&
+    tournament.status === "in_progress" && !tournament.roundDraft && match?.resultRevision &&
+    !match.isBye && !match.doubleForfeit && [match.participantA, match.participantB].every(p => p?.status === "active");
   return `
     <details class="killzone-panel technical-win-panel" data-technical-win-panel>
-      <summary>${t("games.result.technical.noShow")}</summary>
-      <p class="muted">${t("games.result.technical.hint")}</p>
+      <summary>${t(both ? "games.result.technical.options" : "games.result.technical.noShow")}</summary>
+      <p class="muted">${t(both ? "games.result.technical.optionsHint" : "games.result.technical.hint")}</p>
       <div class="row-actions">
         ${players.map((player) => `<button class="small-button" type="button" data-technical-win="${player.id}">${escapeHtml(t("games.result.technical.action", { name: player.name }))}</button>`).join("")}
+        ${both ? `<button class="danger-button" type="button" data-technical-win="both">${t("games.result.technical.both")}</button>` : ""}
       </div>
     </details>
   `;
@@ -9004,13 +9011,17 @@ function wireTechnicalWin(players, save) {
   const buttons = [...document.querySelectorAll("[data-technical-win]")];
   for (const button of buttons) {
     button.addEventListener("click", async () => {
+      const both = button.dataset.technicalWin === "both";
       const winner = players.find((player) => player.id === Number(button.dataset.technicalWin));
-      if (!winner || !await confirmAction({ title: t("games.result.technical.title"),
+      if (!both && !winner) return;
+      if (!await confirmAction(both ? { title: t("games.result.technical.both"),
+        message: t("games.result.technical.bothConfirm", { players: players.map(p => p.name).join(" vs ") }),
+        confirmLabel: t("games.result.technical.bothSave"), danger: true } : { title: t("games.result.technical.title"),
         message: t("games.result.technical.confirm", { name: winner.name }),
         confirmLabel: t("games.result.technical.save"), danger: false })) return;
       buttons.forEach((item) => { item.disabled = true; });
       try {
-        await save({ technicalWinnerId: winner.id });
+        await save(both ? { doubleForfeit: true } : { technicalWinnerId: winner.id });
       } finally {
         buttons.forEach((item) => { item.disabled = false; });
       }
@@ -9026,7 +9037,7 @@ function renderTournamentResultForm(data, match, options = {}) {
   const technicalWin = admin || canManageTournamentUi(tournament);
   // A player reports the kill team declared for the event, as in the bot and the
   // Mini App. Whoever runs the event can still correct it here.
-  if (technicalWin && (tournament.factionCount || 1) === 1 && !tournament.swapLimit) {
+  if (technicalWin && !tournament.lockFactions && (tournament.factionCount || 1) === 1 && !tournament.swapLimit) {
     for (const player of game.players) {
       if (!tournament.customAllowed || !player.factions.some(KTCustomKillTeams.parse)) delete player.factions;
     }
@@ -9044,7 +9055,7 @@ function renderTournamentResultForm(data, match, options = {}) {
         </div>
         <button class="ghost-button" type="button" data-tournament-result-back>${t("games.result.back")}</button>
       </div>
-      ${technicalWin ? technicalWinPanel(game.players) : ""}
+      ${technicalWin ? technicalWinPanel(game.players, tournament, match) : ""}
       <form class="result-form" data-tournament-result-form>
         ${admin ? "" : `<p class="muted">${gameResultFormHint({ ...game, sourceType: "tournament_match" })}</p>`}
         <div class="score-grid">
@@ -9086,29 +9097,7 @@ function renderTournamentResultForm(data, match, options = {}) {
             <input type="checkbox" data-tiebreaker-enabled ${existingResult?.tiebreakers?.enabled ? "checked" : ""}>
             <span>${t("games.result.tiebreaker.enable")}</span>
           </label>
-          <div class="tiebreaker-menu" data-tiebreaker-menu ${existingResult?.tiebreakers?.enabled ? "" : "hidden"}>
-            <ol class="tiebreaker-list">
-              <li>${t("games.result.tiebreaker.primary")}</li>
-              <li>${t("games.result.tiebreaker.tacCrit")}</li>
-              <li>${t("games.result.tiebreaker.apl")}</li>
-              <li>${t("games.result.tiebreaker.rollOff")}</li>
-            </ol>
-            <div class="tiebreaker-grid">
-              ${game.players.map((player) => `
-                <div class="field">
-                  <label for="score-apl-${player.id}">${t("games.result.tiebreaker.aplPlayerLabel", { name: escapeHtml(player.name) })}</label>
-                  <score-stepper><input id="score-apl-${player.id}" inputmode="numeric" data-tiebreaker-input name="apl-${player.id}" type="number" min="0" max="99" value="${existingResult?.tiebreakers?.apl?.[player.id] ?? 0}"></score-stepper>
-                </div>
-              `).join("")}
-              <div class="field">
-                <label>${t("games.result.tiebreaker.rollOffWinnerLabel")}</label>
-                <select data-tiebreaker-input data-user-search name="rollOffWinnerId">
-                  <option value="">${t("games.result.tiebreaker.selectIfTied")}</option>
-                  ${game.players.map((player) => `<option value="${player.id}" data-profile-id="${player.isProxy || player.hasProfile === false ? "" : player.userId === undefined ? player.id : player.userId || ""}" ${Number(existingResult?.tiebreakers?.rollOffWinnerId) === player.id ? "selected" : ""}>${escapeHtml(player.name)}</option>`).join("")}
-                </select>
-              </div>
-            </div>
-          </div>
+          ${matchTiebreakerMenu(game, existingResult?.tiebreakers)}
           <div class="tiebreaker-live" data-result-preview></div>
         </section>
         <div class="score-summary" data-live-score role="status"></div>
@@ -9147,7 +9136,7 @@ function renderTournamentResultForm(data, match, options = {}) {
       } });
       clearDraft();
       const pending = findTournamentMatch(saved, match.id)?.status === "pending_confirmation";
-      window.alert(t(pending ? "message.games.resultSubmittedPending" : "message.games.matchResultSaved"));
+      window.alert(t(pending ? (match.isProxyMatch ? "tournaments.match.proxyPending" : "message.games.resultSubmittedPending") : "message.games.matchResultSaved"));
       await refresh();
       await loadTop();
       await loadGames();
@@ -9304,9 +9293,11 @@ function tieBreakerReview(game, result) {
     <section class="tiebreaker-panel">
       <h3>${t("tournaments.tiebreaker.title")}</h3>
       <div class="review-lines">
-        ${metricRowMarkup(t("games.result.tiebreaker.primary"), tieValueLine(game, summary.primary))}
+        ${metricRowMarkup(t("games.result.tiebreaker.primaryBonus"), tieValueLine(game, summary.primary))}
         ${metricRowMarkup(t("games.result.tiebreaker.tacCrit"), tieValueLine(game, summary.critTac))}
         ${metricRowMarkup(t("games.result.tiebreaker.apl"), tieValueLine(game, summary.apl))}
+        ${summary.fifthTurnResult !== undefined ? metricRowMarkup(t("games.result.tiebreaker.fifthTurn"),
+          summary.fifthTurnResult === "draw" ? t("games.result.tiebreaker.stillTied") : winnerName) : ""}
         ${metricRowMarkup(t("games.result.tiebreaker.rollOff"), rollOffWinner ? playerProfileLink(rollOffWinner) : "-")}
         ${metricRowMarkup(t("tournaments.tiebreaker.winner"), winnerText)}
       </div>
@@ -9334,29 +9325,9 @@ function tieBreakerReviewSummary(game, result) {
   ]));
   const rollOffWinnerId = tiebreakers.rollOffWinnerId ? Number(tiebreakers.rollOffWinnerId) : null;
 
-  let winnerId = null;
-  let decidedBy = null;
-  if (a && b) {
-    const ahead = (values) => values[a.id] === values[b.id] ? null : values[a.id] > values[b.id] ? a : b;
-    const winnerByPrimary = ahead(primary);
-    const winnerByCritTac = ahead(critTac);
-    const winnerByApl = ahead(apl);
-    if (winnerByPrimary) {
-      winnerId = winnerByPrimary.id;
-      decidedBy = "primary";
-    } else if (winnerByCritTac) {
-      winnerId = winnerByCritTac.id;
-      decidedBy = "critTac";
-    } else if (winnerByApl) {
-      winnerId = winnerByApl.id;
-      decidedBy = "apl";
-    } else if (rollOffWinnerId) {
-      winnerId = Number(rollOffWinnerId);
-      decidedBy = "rollOff";
-    }
-  }
-
-  return { primary, critTac, apl, rollOffWinnerId, winnerId, decidedBy };
+  const values = { primary, critTac, apl };
+  if (!a || !b) return { ...values, winnerId: null, decidedBy: null };
+  return { ...KTMatchRules.decideTie(a.id, b.id, values, rollOffWinnerId, tiebreakers.fifthTurnResult), rollOffWinnerId };
 }
 
 function primaryBonusForReview(score = {}, fallbackValue = 0) {
@@ -9818,6 +9789,46 @@ function optionsHtml(options, selected) {
   `).join("");
 }
 
+function matchTiebreakerMenu(game, saved) {
+  const fifth = game.tournament?.fifthTurn;
+  const players = selected => game.players.map(player =>
+    `<option value="${player.id}" data-profile-id="${player.isProxy || player.hasProfile === false ? "" : player.userId === undefined ? player.id : player.userId || ""}" ${Number(selected) === player.id ? "selected" : ""}>${escapeHtml(player.name)}</option>`
+  ).join("");
+  return `<div class="tiebreaker-menu" data-tiebreaker-menu ${saved?.enabled ? "" : "hidden"}>
+    <ol class="tiebreaker-list">
+      <li>${t("games.result.tiebreaker.primaryBonus")}</li>
+      <li>${t("games.result.tiebreaker.tacCrit")}</li>
+      <li>${t("games.result.tiebreaker.apl")}</li>
+      ${fifth ? `<li>${t("games.result.tiebreaker.fifthTurn")}</li>` : ""}
+      <li>${t("games.result.tiebreaker.rollOff")}</li>
+    </ol>
+    <div class="tiebreaker-grid${fifth ? " with-fifth-turn" : ""}">
+      ${game.players.map(player => `
+        <div class="field">
+          <label for="score-apl-${player.id}">${t("games.result.tiebreaker.aplPlayerLabel", { name: escapeHtml(player.name) })}</label>
+          <score-stepper><input id="score-apl-${player.id}" inputmode="numeric" data-tiebreaker-input name="apl-${player.id}" type="number" min="0" max="99" value="${saved?.apl?.[player.id] ?? 0}"></score-stepper>
+        </div>
+      `).join("")}
+      ${fifth ? `<div class="field">
+        <label for="score-fifth-turn">${t("games.result.tiebreaker.fifthTurnLabel")}</label>
+        <select id="score-fifth-turn" name="fifthTurnResult" data-tiebreaker-input>
+          <option value="">${t("games.result.notSelected")}</option>
+          ${players(saved?.fifthTurnResult)}
+          <option value="draw" ${saved?.fifthTurnResult === "draw" ? "selected" : ""}>${t("games.result.tiebreaker.stillTied")}</option>
+        </select>
+        <small class="field-help">${t("games.result.tiebreaker.fifthTurnHint")}</small>
+      </div>` : ""}
+      <div class="field" data-roll-off>
+        <label for="score-roll-off">${t("games.result.tiebreaker.rollOffWinnerLabel")}</label>
+        <select id="score-roll-off" data-tiebreaker-input ${fifth ? "" : "data-user-search"} name="rollOffWinnerId">
+          <option value="">${t("games.result.tiebreaker.selectIfTied")}</option>
+          ${players(saved?.rollOffWinnerId)}
+        </select>
+      </div>
+    </div>
+  </div>`;
+}
+
 function updateTiebreakerMenu(game) {
   const checkbox = document.querySelector("[data-tiebreaker-enabled]");
   const menu = document.querySelector("[data-tiebreaker-menu]");
@@ -9830,7 +9841,14 @@ function updateTiebreakerMenu(game) {
     const needApl = checkbox.checked && KTMatchRules.needsApl(a, b);
     menu.querySelector(".tiebreaker-grid").hidden = !needApl;
     const [left, right] = [...menu.querySelectorAll('input[name^="apl-"]')].map(input => Number(input.value));
-    menu.querySelector('[name="rollOffWinnerId"]').closest(".field").hidden = !needApl || left !== right;
+    const fifth = menu.querySelector('[name="fifthTurnResult"]');
+    if (fifth) {
+      fifth.closest(".field").hidden = !needApl || left !== right;
+      fifth.required = needApl && left === right;
+    }
+    const needRoll = needApl && left === right && (!fifth || fifth.value === "draw");
+    menu.querySelector("[data-roll-off]").hidden = !needRoll;
+    if (fifth) menu.querySelector('[name="rollOffWinnerId"]').required = needRoll;
   }
   menu.hidden = !checkbox.checked;
 }
@@ -9894,14 +9912,20 @@ function calculateResultPreview(game) {
     Number(document.querySelector(`[name="apl-${player.id}"]`)?.value || 0)
   ]));
   const rollOffWinnerId = Number(document.querySelector(`[name="rollOffWinnerId"]`)?.value || 0) || null;
-  const outcome = KTMatchRules.tieBreakers(a.id, b.id, scoreA, scoreB, apl, rollOffWinnerId);
+  const fifthTurnResult = game.tournament?.fifthTurn ? document.querySelector('[name="fifthTurnResult"]')?.value || null : undefined;
+  const outcome = KTMatchRules.tieBreakers(a.id, b.id, scoreA, scoreB, apl, rollOffWinnerId, fifthTurnResult);
   const winner = players.find((player) => player.id === outcome.winnerId) || null;
-  const labels = { primary: t("games.result.tiebreaker.primary"), critTac: t("games.result.tiebreaker.tacCrit"),
-    apl: t("games.result.tiebreaker.apl"), rollOff: t("games.result.tiebreaker.rollOff") };
+  const labels = { primary: t("games.result.tiebreaker.primaryBonus"), critTac: t("games.result.tiebreaker.tacCrit"),
+    apl: t("games.result.tiebreaker.apl"), ...(game.tournament?.fifthTurn && { fifthTurn: t("games.result.tiebreaker.fifthTurn") }),
+    rollOff: t("games.result.tiebreaker.rollOff") };
   const steps = [];
   for (const [step, label] of Object.entries(labels)) {
-    if (steps.at(-1)?.state === "winner" || steps.at(-1)?.state === "skipped") {
+    if (steps.length && steps.at(-1).state !== "tie") {
       steps.push({ label, text: t("games.result.preview.notReached"), state: "skipped" });
+    } else if (step === "fifthTurn") {
+      if (outcome.fifthTurnResult === "draw") steps.push({ label, text: t("games.result.tiebreaker.stillTied"), state: "tie" });
+      else steps.push({ label, text: winner ? t("games.result.preview.winsName", { name: formPlayerLink(winner) }) : t("games.result.tiebreaker.selectFifthTurn"),
+        state: winner ? "winner" : "pending" });
     } else if (step === "rollOff") {
       steps.push({ label, text: winner ? t("games.result.preview.winsName", { name: formPlayerLink(winner) }) : t("games.result.preview.selectRollOffWinner"),
         state: winner ? "winner" : "pending" });
@@ -9910,7 +9934,7 @@ function calculateResultPreview(game) {
 
   return winner
     ? previewFromWinner(winner, scoreText, steps, outcome.decidedBy)
-    : { winnerId: null, headline: `${t("games.result.draw", { score: scoreText })}. ${t("games.result.preview.selectRollOffWinner")}.`, steps };
+    : { winnerId: null, headline: `${t("games.result.draw", { score: scoreText })}. ${steps.find(step => step.state === "pending").text}.`, steps };
 }
 
 function scoreFromForm(playerId) {
@@ -9945,6 +9969,7 @@ function approvedOpsPayloadFromForm(players = []) {
         player.id,
         Number(document.querySelector(`[name="apl-${player.id}"]`)?.value || 0)
       ])),
+      fifthTurnResult: document.querySelector('[name="fifthTurnResult"]')?.value,
       rollOffWinnerId: document.querySelector(`[name="rollOffWinnerId"]`)?.value || null
     },
     killzone: {
@@ -12195,7 +12220,7 @@ function renderRoundSetupModal(preview) {
           ${preview.activePairings ? `<div class="field-help" data-round-setup-unassigned></div>${preview.lockedMatches.length ? `<section class="admin-subpanel"><h3>${t("admin.round.lockedPairings")}</h3><div class="list">${preview.lockedMatches.map(match => {
             const side = player => {
               const name = KTEntityLinks.player(player, player?.displayName || "—", { newTab: true });
-              return match.doubleForfeit || player?.status === "removed" ? `<s>${name}</s>` : name;
+              return player?.status === "removed" ? `<s>${name}</s>` : name;
             };
             const label = match.doubleForfeit ? t("tournaments.match.doubleForfeit") : tournamentMatchStatusLabel(match.status);
             return `<div class="row-card compact-row-card"><div class="row-main">
@@ -12205,7 +12230,7 @@ function renderRoundSetupModal(preview) {
           <div class="round-setup-list" data-round-setup-list>
             ${(preview.tableOnly ? [] : round.matches || []).map((match, index) =>
               match.isBye ? `<input type="hidden" data-round-bye-index="${index}" value="${match.participantAId || ""}">`
-              : preview.teamRound ? teamRoundSetupMatchRow(match, tables) : roundSetupMatchRow(match, tournament, tables, preview.participants, tournament.format === "swiss")
+              : preview.teamRound ? teamRoundSetupMatchRow(match, tables) : roundSetupMatchRow(match, tournament, tables, preview.participants, tournament.format === "swiss", preview.activePairings)
             ).join("")}
           </div>
           ${tournament.format === "swiss" && !preview.teamRound && !preview.tableOnly ? `<div><button class="small-button" type="button" data-round-setup-add-empty>${t("admin.roundSetup.addEmpty")}</button></div>` : ""}
@@ -12427,20 +12452,25 @@ function roundMissionFields(tournament, round, activePairings = false) {
   `;
 }
 
-function roundSetupMatchRow(match = {}, tournament = {}, tables = [], participants, allowRemove = false) {
+function roundSetupMatchRow(match = {}, tournament = {}, tables = [], participants, allowRemove = false, active = false) {
+  const proxy = match.isProxyMatch;
+  const fixed = (side, id, label) => `<div class="field"><label>${t("admin.roundSetup.player" + side)}</label>
+    <select name="participant${side}Id" disabled><option value="${id || ""}">${escapeHtml(label)}</option></select></div>`;
   return `
-    <div class="row-card compact-row-card round-setup-match-row" data-round-match-id="${match.id || ""}">
+    <div class="row-card compact-row-card round-setup-match-row" data-round-match-id="${match.id || ""}" ${proxy ? 'data-round-proxy="true"' : ""}>
       <div class="row-main">
         <div class="round-setup-match-grid ${tournament.venueMode === "irl" ? "has-table" : ""}">
-          ${roundSetupPlayerSelect("participantAId", match.participantAId, participants)}
-          ${roundSetupPlayerSelect("participantBId", match.participantBId, participants)}
+          ${proxy && match.participantAId ? fixed("A", match.participantAId, match.participantA.displayName)
+            : roundSetupPlayerSelect("participantAId", match.participantAId, participants)}
+          ${proxy ? fixed("B", active ? match.participantBId : null, t("tournaments.match.proxy"))
+            : roundSetupPlayerSelect("participantBId", match.participantBId, participants)}
           ${tournament.venueMode === "irl" ? roundSetupTableSelect(match.tableId, tables) : ""}
         </div>
         <div data-pairing-warnings></div>
       </div>
       <div class="row-actions">
-        <button class="small-button" type="button" data-round-setup-clear>${t("admin.roundSetup.clear")}</button>
-        ${allowRemove ? `<button class="small-button danger" type="button" data-round-setup-remove>${t("admin.roundSetup.remove")}</button>` : ""}
+        ${proxy ? "" : `<button class="small-button" type="button" data-round-setup-clear>${t("admin.roundSetup.clear")}</button>`}
+        ${allowRemove && (!proxy || (active && !match.participantAId)) ? `<button class="small-button danger" type="button" data-round-setup-remove>${t("admin.roundSetup.remove")}</button>` : ""}
       </div>
     </div>
   `;
@@ -12546,8 +12576,8 @@ function updateRoundSetupSummary(summary, form, preview) {
     const a = row.querySelector(`[name="${prefix}AId"]`).value;
     const b = row.querySelector(`[name="${prefix}BId"]`).value;
     if (a) assigned.add(a);
-    if (b) assigned.add(b);
-    if (a && b) pairs++;
+    if (b && !row.dataset?.roundProxy) assigned.add(b);
+    if (a && (b || row.dataset?.roundProxy)) pairs++;
   }
   const parts = [plural(preview.teamRound ? "admin.roundSetup.rosters" : "admin.roundSetup.players", assigned.size),
     plural("admin.roundSetup.pairs", pairs)];
@@ -12720,6 +12750,7 @@ function updateRoundSetupWarnings(tournament, tables, preview) {
     return preview.teamRound
       ? TGTVPairingWarnings.team({ roundNumber, rosterAId: value("rosterAId"), rosterBId: value("rosterBId") }, data.rosters)
       : TGTVPairingWarnings.individual({ roundNumber, participantAId: value("participantAId"),
+        isProxyMatch: Boolean(row.dataset.roundProxy),
         participantBId: value("participantBId"), tableId: value("tableId") }, preview.participants || data.participants, tables);
   });
   if (!preview.teamRound && !preview.activePairings && tournament.venueMode === "irl") {
@@ -12816,9 +12847,11 @@ function roundSetupPayload(form, tournament, preview = {}, removedMatchIds = [])
       ...(Object.keys(changes).length ? { mission: changes } : {}), matchups };
   }
   const byes = [...form.querySelectorAll("[data-round-bye-index]")];
+  const proxy = preview.round?.matches?.find(match => match.isProxyMatch);
   for (const bye of byes) matchups.splice(Number(bye.dataset.roundByeIndex), 0, {});
   return {
     ...deadline,
+    ...(proxy ? { byeParticipantId: proxy.participantAId } : {}),
     ...(byes.length ? { byeParticipantId: Number(byes[0].value) } : {}),
     mission,
     matchups
@@ -13024,12 +13057,18 @@ function updateTournamentParticipantModeFields(form) {
   }
   syncTournamentTiebreakerFields(form);
   updateTournamentFormatFields(form);
+  const proxy = form.elements.proxyMatch;
+  if (proxy) {
+    proxy.dataset.locked ??= proxy.disabled ? "1" : "0";
+    const eligible = !isTeam && formatSelect?.value === "swiss";
+    proxy.closest("[data-format-option]").hidden = !eligible;
+    proxy.disabled = !eligible || proxy.dataset.locked === "1";
+  }
   const limitField = form.querySelector('[name="registrationLimit"]');
   if (limitField) {
-    const capacity = isTeam ? 128 : formatSelect?.value === "single_elimination"
-      ? Number(form.querySelector('[name="singleEliminationSize"]')?.value || 8) : null;
-    if (capacity) limitField.max = String(capacity);
-    else limitField.removeAttribute("max");
+    const capacity = !isTeam && formatSelect?.value === "single_elimination"
+      ? Number(form.querySelector('[name="singleEliminationSize"]')?.value || 8) : 128;
+    limitField.max = limitField.placeholder = String(capacity);
   }
 }
 

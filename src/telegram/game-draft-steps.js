@@ -1,6 +1,7 @@
 // Pure button workflow. Values come from the website's dictionaries and scoring.
 const { ValidationError } = require('../http/io');
-const { calculateApprovedOps, calculateSubmittedResult, calculateTieBreakers } = require('../domain/scoring');
+const { calculateApprovedOps, calculateSubmittedResult } = require('../domain/scoring');
+const { needsApl } = require('../../public/match-rules');
 const { scoringFactions } = require('../domain/tournaments/factions');
 const { classifiedTeams, isClassified } = require('../../public/entity-links');
 const { KILL_TEAMS } = require('../domain/kill-teams');
@@ -55,15 +56,17 @@ function tieFields(game, state) {
   const forced = game.tournament?.requireMatchTiebreakers || game.tournament?.format === 'single_elimination';
   const fields = forced ? [] : [descriptor('tie')];
   if (!forced && !state.answers.tie) return fields;
-  // Ask for APL/roll-off only if the earlier canonical criteria are still tied.
-  const zero = { apl: { [a]: 0, [b]: 0 }, rollOffWinnerId: a };
-  const probe = calculateTieBreakers(zero, a, b, sa, sb);
-  if (['primary', 'critTac'].includes(probe.decidedBy)) return fields;
+  if (!needsApl(sa, sb)) return fields;
   const aplFields = [a, b].flatMap(id => [descriptor('aplTens', id), descriptor('aplOnes', id)]);
   fields.push(...aplFields);
   if (!aplFields.every(field => state.answered[key(field)])) return fields;
   const apl = Object.fromEntries([a, b].map(id => [id, state.answers.aplDigits[id][0] * 10 + state.answers.aplDigits[id][1]]));
-  if (calculateTieBreakers({ apl, rollOffWinnerId: a }, a, b, sa, sb).decidedBy === 'rollOff') fields.push(descriptor('rollOffWinnerId'));
+  if (apl[a] !== apl[b]) return fields;
+  if (game.tournament?.fifthTurn) {
+    fields.push(descriptor('fifthTurnResult'));
+    if (state.answers.fifthTurnResult !== 'draw') return fields;
+  }
+  fields.push(descriptor('rollOffWinnerId'));
   return fields;
 }
 function fields(game, state) { return [...baseFields(game, scoreEditOrder), ...tieFields(game, state), ...extraFields(game)]; }
@@ -84,6 +87,7 @@ function choicesFor(game, state, field) {
   ];
   else if (field.field === 'tie') values = [false, true];
   else if (['aplTens', 'aplOnes'].includes(field.field)) values = digits;
+  else if (field.field === 'fifthTurnResult') values = [...game.players.map(playerId), 'draw'];
   else if (field.field === 'rollOffWinnerId') values = game.players.map(playerId);
   else throw new ValidationError('Invalid draft field');
   return values.map(value => ({ value, labelKey: value === '' || value === null ? 'gameDraft.unset' :
@@ -122,9 +126,9 @@ function resultBody(game, state) {
     (game.sourceType !== 'team_match_game' && (state.answers.tie === true || game.tournament?.format === 'single_elimination'));
   const apl = Object.fromEntries([a, b].map(id => [id, (state.answers.aplDigits[id]?.[0] || 0) * 10 + (state.answers.aplDigits[id]?.[1] || 0)]));
   const body = { scores: copy(state.answers.scores), killzone: copy(lockedMission(game) ? assignedMission(game) || {} : state.answers.killzone),
-    tiebreakers: { enabled, apl, rollOffWinnerId: state.answers.rollOffWinnerId || null } };
+    tiebreakers: { enabled, apl, ...(game.tournament?.fifthTurn && { fifthTurnResult: state.answers.fifthTurnResult }), rollOffWinnerId: state.answers.rollOffWinnerId || null } };
   // Shared validators also check optional map values and all result bounds.
-  calculateSubmittedResult(body, a, b, opsForGame(game), scoringFactions(game.tournament, game.players));
+  calculateSubmittedResult(body, a, b, opsForGame(game), scoringFactions(game.tournament, game.players), game.tournament);
   return body;
 }
 function view(game, state) {
@@ -137,7 +141,7 @@ function view(game, state) {
   let result = state.mode === 'submit' ? null : game.pendingResult?.result || null;
   if (state.mode === 'submit' && completeBase(game, state) && !tieFields(game, state).some(field => !state.answered[key(field)])) {
     const [a, b] = game.players.map(playerId);
-    result = calculateSubmittedResult(resultBody(game, state), a, b, opsForGame(game), scoringFactions(game.tournament, game.players));
+    result = calculateSubmittedResult(resultBody(game, state), a, b, opsForGame(game), scoringFactions(game.tournament, game.players), game.tournament);
   }
   return { screen: state.screen, step, choices: step ? choicesFor(game, state, step) : [], editableFields,
     summary: { result, confirmationRequired: game.confirmationRequired ?? true } };
@@ -173,13 +177,16 @@ function transition(game, original, event) {
   const { field, playerId: id, extra } = state.field;
   const value = choices[event.index].value;
   if (scoreFields.includes(field) && value !== valueFor(state, state.field)) {
-    for (const item of ['tie', 'rollOffWinnerId']) { delete state.answers[item]; delete state.answered[key(descriptor(item))]; }
+    for (const item of ['tie', 'fifthTurnResult', 'rollOffWinnerId']) { delete state.answers[item]; delete state.answered[key(descriptor(item))]; }
     state.answers.aplDigits = {};
     for (const player of game.players) for (const part of ['aplTens', 'aplOnes']) delete state.answered[key(descriptor(part, playerId(player)))];
   }
   if (['aplTens', 'aplOnes'].includes(field)) {
     state.answers.aplDigits[id] ||= [];
     state.answers.aplDigits[id][field === 'aplTens' ? 0 : 1] = value;
+    for (const item of ['fifthTurnResult', 'rollOffWinnerId']) { delete state.answers[item]; delete state.answered[key(descriptor(item))]; }
+  } else if (field === 'fifthTurnResult') {
+    state.answers.fifthTurnResult = value;
     delete state.answers.rollOffWinnerId; delete state.answered[key(descriptor('rollOffWinnerId'))];
   } else if (id !== null) state.answers.scores[id][field] = value;
   else if (['killzone', 'critOp', 'layout'].includes(field)) {

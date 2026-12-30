@@ -313,6 +313,30 @@
   function uses2026(game) {
     return (game.approvedOpsId || game.tournament?.approvedOpsId) === "approved-ops-2026";
   }
+  function tieFields(game, forced) {
+    const saved = game.pendingResult?.result?.tiebreakers;
+    const fifth = game.tournament?.fifthTurn;
+    const ids = game.players.map(p => p.id);
+    const labels = new Map(game.players.map(p => [p.id, p.name]));
+    return `<details${forced ? " open hidden data-tie-required" : ""}><summary>${tr("При равном счёте")}</summary>
+      <label class="check-row"><input type="checkbox" name="tiebreaker"${forced ? " checked disabled" : saved?.enabled ? " checked" : ""}><span>${tr("Определить победителя по тайбрейкерам")}</span></label>
+      <p class="subtle">${fifth ? tr("Бонус Primary Op → Crit + Tac → оставшийся APL → 5-й ход → бросок D6.") : tr("Бонус Primary Op → Crit + Tac → оставшийся APL → бросок кубика.")}</p>
+      <div class="form-row">${game.players.map(p => `<div><label for="score-apl-${p.id}">APL · ${esc(p.name)}</label><score-stepper><input id="score-apl-${p.id}" type="number" name="${p.id}:apl" min="0" max="99" inputmode="numeric" value="${saved?.apl?.[p.id] ?? 0}"></score-stepper></div>`).join("")}</div>
+      ${fifth ? `<label class="picker">${tr("Результат после 5-го хода")}
+        <select name="fifthTurnResult">${options(ids, saved?.fifthTurnResult, tr("Выберите"), labels)}
+          <option value="draw"${saved?.fifthTurnResult === "draw" ? " selected" : ""}>${tr("Снова ничья")}</option>
+        </select>
+        <span class="subtle">${tr("Сыграйте 5-й ход и снова сравните VP, бонус Primary Op, сумму Crit Op и Tac Op, затем оставшийся APL. Оставьте в форме исходный счёт.")}</span>
+      </label>` : ""}
+      <label class="picker">${tr("Победитель броска D6")}<select name="rollOffWinnerId">${options(ids, saved?.rollOffWinnerId, tr("Не требуется / не выбран"), labels)}</select></label>
+    </details>`;
+  }
+  function tieSummary(game, outcome) {
+    if (!outcome?.decidedBy) return "";
+    const winner = game.players.find(player => player.id === outcome.winnerId);
+    const labels = {primary: tr("Бонус Primary Op"), critTac: "Crit + Tac", apl: "APL", fifthTurn: tr("5-й ход"), rollOff: tr("Бросок D6")};
+    return winner ? tr("Победитель — {name} ({reason})", {name: winner.name, reason: labels[outcome.decidedBy]}) : "";
+  }
   function scoreForm(game) {
     const points = scores(game) || {};
     const reference = state.data.reference;
@@ -327,7 +351,7 @@
       const choices = p.factions?.length ? p.factions : p.faction ? [p.faction] : Object.keys(window.AO2026_ARCHETYPES);
       const factions = game.tournament?.classifiedOnly ? choices.filter(window.KTEntityLinks.isClassified) : choices;
       return `<fieldset class="score-fieldset" data-player="${p.id}"><legend>${playerName(p, game)}${playerIsMe(p) ? tr(" · вы") : ""}</legend><div class="score-fields">${["crit", "kill", "tac"].map(key => `<div><label for="score-${p.id}-${key}">${key.toUpperCase()} OP</label><score-stepper><input id="score-${p.id}-${key}" type="number" inputmode="numeric" min="0" max="6" step="1" required name="${p.id}:${key}" value="${score[key] ?? ""}" aria-label="${esc(p.name)} — ${key.toUpperCase()} OP"></score-stepper></div>`).join("")}</div><div class="form-row"><label>${tr("Primary Op")}<select name="${p.id}:primary" required>${options(["crit", "kill", "tac"], score.primary)}</select></label><label>Tac Op<select name="${p.id}:tacOp">${options(pack.tacOpOptions, score.tacOp, tr("Не указан"))}</select></label></div>${game.tournament?.classifiedOnly ? window.KTEntityLinks.classifiedBadge(locale) : ""}${factions.length ? `<label class="picker">${tr("Команда")}<team-picker><select name="${p.id}:faction"${p.factions?.length || p.faction ? " required" : ""}>${options(factions, score.faction || (factions.length === 1 ? factions[0] : ""), tr("Найти киллтим"), window.KTCustomKillTeams.pickerLabels(factions))}</select></team-picker></label>` : ""}<div class="score-total"><span>${tr("Всего с бонусом Primary Op")}</span><b data-total="${p.id}">—</b></div></fieldset>`;
-    }).join("")}<details${locked ? "" : " open"}><summary>${tr("Миссия и поле")}</summary>${locked ? `<p class="subtle">${esc(missionName(setup))} · ${esc(setup.killzone || tr("Поле назначено организатором"))}. ${tr("Настройки закреплены за парой.")}</p>` : `<div class="form-row"><label>${tr("Киллзона")}<select name="killzone">${TGTVMapCatalog.savedSetOption(killzone)}${options(reference.killzoneOptions, killzone, tr("Не указан"))}</select></label><label>Crit Op<select name="critOp">${options(pack.critOpOptions, setup.critOp, tr("Не указан"))}</select></label></div><label class="picker">${tr("Раскладка")}<select name="layout">${layoutOptions(killzone, setup.layout)}</select></label>`}${uses2026(game) ? `<div class="picker"><span>Kill Op</span>${window.AO2026Match.killOpButton(locale)}</div>` : ""}</details>${!team || forced ? `<details${forced ? " open hidden data-tie-required" : ""}><summary>${tr("При равном счёте")}</summary><label class="check-row"><input type="checkbox" name="tiebreaker"${forced ? " checked disabled" : game.pendingResult?.result?.tiebreakers?.enabled ? " checked" : ""}><span>${tr("Определить победителя по тайбрейкерам")}</span></label><p class="subtle">${tr("Бонус Primary Op → Crit + Tac → оставшийся APL → бросок кубика.")}</p><div class="form-row">${game.players.map(p => `<div><label for="score-apl-${p.id}">APL · ${esc(p.name)}</label><score-stepper><input id="score-apl-${p.id}" type="number" name="${p.id}:apl" min="0" max="99" inputmode="numeric" value="${game.pendingResult?.result?.tiebreakers?.apl?.[p.id] ?? 0}"></score-stepper></div>`).join("")}</div><label class="picker">${tr("Победитель броска (если всё остальное равно)")}<select name="rollOffWinnerId"><option value="">${tr("Не требуется / не выбран")}</option>${game.players.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select></label></details>` : ""}<p class="notice" style="margin-top:20px">${game.confirmationRequired ? tr("Результат будет отправлен на подтверждение другой стороне.") : tr("После сохранения результат сразу попадёт в турнирную таблицу.")}</p><div id="result-error" class="notice error" role="alert" hidden></div><button type="submit" class="primary wide">${game.confirmationRequired ? tr("Проверить и отправить") : tr("Проверить и сохранить")}</button></form>`;
+    }).join("")}<details${locked ? "" : " open"}><summary>${tr("Миссия и поле")}</summary>${locked ? `<p class="subtle">${esc(missionName(setup))} · ${esc(setup.killzone || tr("Поле назначено организатором"))}. ${tr("Настройки закреплены за парой.")}</p>` : `<div class="form-row"><label>${tr("Киллзона")}<select name="killzone">${TGTVMapCatalog.savedSetOption(killzone)}${options(reference.killzoneOptions, killzone, tr("Не указан"))}</select></label><label>Crit Op<select name="critOp">${options(pack.critOpOptions, setup.critOp, tr("Не указан"))}</select></label></div><label class="picker">${tr("Раскладка")}<select name="layout">${layoutOptions(killzone, setup.layout)}</select></label>`}${uses2026(game) ? `<div class="picker"><span>Kill Op</span>${window.AO2026Match.killOpButton(locale)}</div>` : ""}</details>${!team || forced ? tieFields(game, forced) : ""}<p class="notice" style="margin-top:20px">${game.confirmationRequired ? tr("Результат будет отправлен на подтверждение другой стороне.") : tr("После сохранения результат сразу попадёт в турнирную таблицу.")}</p><div id="result-error" class="notice error" role="alert" hidden></div><button type="submit" class="primary wide">${game.confirmationRequired ? tr("Проверить и отправить") : tr("Проверить и сохранить")}</button></form>`;
   }
   function pairingAction(match, side) {
     if (match.phase === "in_progress") return tr("Паринг завершён. Игры идут.");
@@ -389,6 +413,8 @@
     const imageUrl = table?.imageUrl || map?.imageUrl;
     const killzoneLabel = map ? map.set + " · " + map.number : TGTVMapCatalog.editionName(assigned?.killzone || table?.killzone || mission?.killzone);
     html += `<section class="card hero"><div class="hero-top">${badge(game.status)}${roundOf(game) ? `<span class="badge">${tr("Раунд")} ${roundOf(game)}</span>` : ""}</div><div class="match-intro">${game.players.map((p, i) => `${i ? '<span class="versus">VS</span>' : ""}<div class="player${playerIsMe(p) ? " own" : ""}">${avatar(p)}<strong>${playerName(p, game)}</strong><small>${matchFaction(p, game) || tr("Команда не указана")}${playerIsMe(p) ? tr(" · вы") : ""}</small>${points ? `<span class="match-score">${esc(points[p.id]?.total ?? "—")}</span>` : ""}</div>`).join("")}</div><div class="match-facts"><div><small>${tr("СТОЛ")}</small><b>${esc(table?.tableNumber ?? tr("Уточняется"))}</b></div><div><small>${tr("МИССИЯ")}</small><b>${esc(missionName(mission))}</b> ${uses2026(game) && !game.resultPermissions.canSubmit ? window.AO2026Match.killOpButton(locale) : ""}</div><div><small>KILLZONE</small><b>${esc(killzoneLabel || tr("Уточняется"))}</b></div><div><small>${tr("ФОРМАТ")}</small><b>${game.venueMode === "irl" || game.tournament?.venueMode === "irl" ? tr("За столом · IRL") : "Tabletop Simulator"}</b></div></div>${imageUrl ? `<details><summary>${tr("Схема стола")}</summary><a data-external href="${esc(imageUrl)}"><img class="table-image" src="${esc(imageUrl)}" alt="${tr("Схема назначенного стола")}" loading="lazy"></a></details>` : ""}</section>`;
+    const decision = tieSummary(game, (game.pendingResult?.result || game.result)?.tiebreakers);
+    if (decision) html += `<p class="notice">${esc(decision)}</p>`;
     if (game.resultPermissions.canReview) html += `<section class="card"><h2>${tr("Проверьте счёт")}</h2><p class="subtle">${game.resultPermissions.requiresCaptainReview ? tr("Подтверждение ожидается от капитана другой команды.") : tr("Другая сторона отправила результат на подтверждение.")}</p><div class="actions"><button class="primary" data-result-action="confirm-result">${icon("check")}${tr("Подтвердить")} ${esc(scoreLine(game))}</button><button class="danger" data-result-action="reject-result">${tr("Вернуть на исправление")}</button></div></section>`;
     else if (game.status === "pending_confirmation" && !game.resultPermissions.canSubmit) html += `<p class="notice">${tr("Ожидаем подтверждение другой стороны. Обновление появится автоматически.")}</p>`;
     if (game.resultPermissions.canSubmit) html += scoreForm(game);
@@ -546,14 +572,26 @@
       const needApl = !tie.hidden && KTMatchRules.needsApl(a, b);
       const [left, right] = state.game.players.map(player => Number(data.get(player.id + ":apl")));
       tie.querySelector(".form-row").hidden = !needApl;
-      tie.querySelector(".picker").hidden = !needApl || left !== right;
+      const fifth = form.elements.fifthTurnResult;
+      if (fifth) {
+        fifth.closest("label").hidden = !needApl || left !== right;
+        fifth.required = needApl && left === right;
+      }
+      const roll = form.elements.rollOffWinnerId;
+      roll.required = needApl && left === right && (!fifth || fifth.value === "draw");
+      roll.closest("label").hidden = !roll.required;
+      if (!tie.hidden) {
+        const [one, two] = state.game.players;
+        return KTMatchRules.tieBreakers(one.id, two.id, a, b, { [one.id]: left, [two.id]: right }, roll.value, fifth?.value);
+      }
     }
   }
   function resultBody(form) {
     const data = new FormData(form), game = state.game;
     const points = Object.fromEntries(game.players.map(p => [p.id, Object.fromEntries(["crit", "kill", "tac", "primary", "faction", "tacOp"].map(key => [key, data.get(`${p.id}:${key}`) || ""]))]));
     const tiebreakers = { enabled: data.has("tiebreaker") || Boolean(form.querySelector("[data-tie-required]:not([hidden])")),
-      apl: Object.fromEntries(game.players.map(p => [p.id, Number(data.get(`${p.id}:apl`) || 0)])), rollOffWinnerId: data.get("rollOffWinnerId") || null };
+      apl: Object.fromEntries(game.players.map(p => [p.id, Number(data.get(`${p.id}:apl`) || 0)])),
+      fifthTurnResult: data.get("fifthTurnResult") ?? undefined, rollOffWinnerId: data.get("rollOffWinnerId") || null };
     return { scores: points, tiebreakers, killzone: { killzone: data.get("killzone") || "", critOp: data.get("critOp") || "", layout: data.get("layout") || "" }, revision: game.revision };
   }
   async function saveResult(action, form) {
@@ -561,10 +599,11 @@
     const gameId = state.game.id;
     const body = form ? resultBody(form) : { revision: state.game.revision };
     const summary = form ? state.game.players.map(p => `${p.name}: ${form.querySelector(`[data-total="${p.id}"]`).textContent}`).join("\n") : scoreLine(state.game);
+    const decision = tieSummary(state.game, form ? updateTotals() : state.game.pendingResult?.result?.tiebreakers);
     const explanation = action === "reject-result" ? tr("Результат будет возвращён на исправление.") : state.game.confirmationRequired && action === "result" ? tr("Результат уйдёт на подтверждение другой стороне.") : tr("Результат будет сохранён в системе.");
     state.busy = true;
     try {
-      if (!await confirmAction(action === "reject-result" ? tr("Вернуть результат?") : tr("Всё верно?"), summary + "\n\n" + explanation)) return;
+      if (!await confirmAction(action === "reject-result" ? tr("Вернуть результат?") : tr("Всё верно?"), [summary, decision].filter(Boolean).join("\n") + "\n\n" + explanation)) return;
       content.querySelectorAll("button").forEach(b => { b.disabled = true; });
       const result = await api(`/games/${gameId}/${action}`, body, "POST");
       state.dirty = false; state.game = result.game;

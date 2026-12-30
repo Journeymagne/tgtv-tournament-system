@@ -55,23 +55,20 @@ function parseKillzone(input, critOps = CRIT_OPS) {
   return killzone || critOp || layout ? { killzone, critOp, layout } : null;
 }
 
-function calculateTieBreakers(input, playerAId, playerBId, scoreA, scoreB) {
+function calculateTieBreakers(input, playerAId, playerBId, scoreA, scoreB, tournament = null) {
   const apl = {
     [playerAId]: aplInput(input.apl?.[playerAId]),
     [playerBId]: aplInput(input.apl?.[playerBId])
   };
-  const rollOffWinnerId = input.rollOffWinnerId ? Number(input.rollOffWinnerId) : null;
-  const { winnerId, decidedBy, primary, critTac } = matchRules.tieBreakers(playerAId, playerBId, scoreA, scoreB, apl, rollOffWinnerId);
-  if (!decidedBy) throw new ValidationError("Choose the roll-off winner for this tied match");
+  const fifthTurnResult = tournament?.fifthTurn === true ? input.fifthTurnResult ?? null : undefined;
+  const outcome = matchRules.tieBreakers(playerAId, playerBId, scoreA, scoreB, apl, input.rollOffWinnerId, fifthTurnResult);
+  if (outcome.fifthTurnResult === null) throw new ValidationError("Choose the winner after turn five or indicate another tie");
+  if (!outcome.decidedBy) throw new ValidationError("Choose the roll-off winner for this tied match");
 
   return {
     enabled: true,
-    winnerId,
-    decidedBy,
-    primary,
-    critTac,
-    apl,
-    rollOffWinnerId: decidedBy === "rollOff" ? rollOffWinnerId : null
+    ...outcome,
+    rollOffWinnerId: outcome.decidedBy === "rollOff" ? outcome.winnerId : null
   };
 }
 
@@ -97,7 +94,7 @@ function calculateTechnicalResult(winnerId, playerAId, playerBId) {
   };
 }
 
-function calculateSubmittedResult(body, playerAId, playerBId, pack = null, registeredFactions = []) {
+function calculateSubmittedResult(body, playerAId, playerBId, pack = null, registeredFactions = [], tournament = null) {
   if (body.technicalWinnerId != null) {
     throw new ValidationError("Only a tournament organizer can record a technical win");
   }
@@ -119,7 +116,7 @@ function calculateSubmittedResult(body, playerAId, playerBId, pack = null, regis
     winnerId = playerBId;
   } else if (body.tiebreakers?.enabled) {
     const input = matchRules.needsApl(scoreA, scoreB) ? body.tiebreakers : { apl: { [playerAId]: 0, [playerBId]: 0 } };
-    tiebreakers = calculateTieBreakers(input, playerAId, playerBId, scoreA, scoreB);
+    tiebreakers = calculateTieBreakers(input, playerAId, playerBId, scoreA, scoreB, tournament);
     winnerId = tiebreakers.winnerId;
   }
 

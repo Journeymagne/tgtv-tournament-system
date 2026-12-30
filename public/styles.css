@@ -2806,6 +2806,10 @@ tr:last-child td {
   gap: 8px;
 }
 
+.tiebreaker-grid:where(.with-fifth-turn) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .primary-op-choice {
   position: relative;
   min-width: 0;
@@ -3036,6 +3040,10 @@ tr:last-child td {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
+}
+
+.preview-steps:where(:has(> :nth-child(5))) {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 .preview-step {

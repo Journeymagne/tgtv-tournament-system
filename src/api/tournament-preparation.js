@@ -31,6 +31,7 @@ async function clearPreparedRounds(client, tournament, expectedFirstRoundId) {
   }
   if (rounds.length) {
     await client.query("DELETE FROM tournament_rounds WHERE tournament_id = $1", [tournament.id]);
+    if (tournament.proxyMatch) await require("../db/repositories/tournament-participants").removeUnusedRoundProxies(client, tournament.id);
   }
 }
 

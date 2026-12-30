@@ -5,6 +5,15 @@ const { normalizeNewTournament, normalizeTournamentPatch } = require("../../src/
 const { rosterForViewer } = require("../../src/domain/tournaments/privacy");
 const { matchParticipant, participantIdentity } = require("../../src/domain/tournaments/results");
 
+test("locked single-faction results use the registration even for another Classified pick", () => {
+  const tournament = { lockFactions: true, classifiedOnly: true, factionCount: 1, swapLimit: 0 };
+  const player = { userId: 8, factions: ["Ratlings"] };
+  assert.deepEqual(gameFactionChoices(tournament, player.factions), { factions: player.factions });
+  const validate = faction => validateResultFactions(tournament, { scores: { 8: { faction } } }, [player]);
+  assert.throws(() => validate("Nobz Mob"), /registered faction/);
+  assert.doesNotThrow(() => validate("Ratlings"));
+});
+
 test("mandatory match tiebreakers resolve equal VP only, even when the client opts out", () => {
   const players = [{ userId: 1 }, { userId: 2 }];
   const tournament = { requireMatchTiebreakers: true };
@@ -22,6 +31,33 @@ test("mandatory match tiebreakers resolve equal VP only, even when the client op
   assert.throws(() => calculateTournamentResult(body, tournament, players), /roll-off/);
   body.tiebreakers.rollOffWinnerId = 2;
   assert.equal(calculateTournamentResult(body, tournament, players).winnerId, 2);
+});
+
+test("turn five requires an explicit result after equal APL and never replaces the original VP", () => {
+  const participants = [{ id: 7, userId: null }, { userId: 2 }];
+  const tournament = { requireMatchTiebreakers: true, fifthTurn: true };
+  const score = { crit: 3, kill: 2, tac: 1, primary: "crit" };
+  const scores = { [-7]: score, 2: score };
+  const submit = (values, rules = tournament) => calculateTournamentResult({
+    scores, tiebreakers: { enabled: false, apl: { [-7]: 4, 2: 4 }, ...values }
+  }, rules, participants);
+  for (const fifthTurnResult of [undefined, null, "", "tie", 99, true, [2]]) {
+    assert.throws(() => submit({ fifthTurnResult, rollOffWinnerId: 2 }), /turn five/);
+  }
+  const winner = submit({ fifthTurnResult: "-7", rollOffWinnerId: 2 });
+  assert.deepEqual([winner.winnerId, winner.tiebreakers.decidedBy, winner.tiebreakers.fifthTurnResult, winner.tiebreakers.rollOffWinnerId],
+    [-7, "fifthTurn", -7, null]);
+  assert.deepEqual([winner.scores[-7].total, winner.scores[2].total], [8, 8]);
+  assert.deepEqual(calculateTournamentResult(winner, tournament, participants), winner);
+  assert.throws(() => submit({ fifthTurnResult: "draw" }), /roll-off/);
+  assert.throws(() => submit({ fifthTurnResult: "draw", rollOffWinnerId: 88 }), /roll-off/);
+  const roll = submit({ fifthTurnResult: "draw", rollOffWinnerId: "2" });
+  assert.deepEqual([roll.winnerId, roll.tiebreakers.decidedBy, roll.tiebreakers.fifthTurnResult], [2, "rollOff", "draw"]);
+  assert.deepEqual(calculateTournamentResult(roll, tournament, participants), roll);
+  const apl = submit({ apl: { [-7]: 2, 2: 3 }, fifthTurnResult: -7 });
+  assert.deepEqual([apl.winnerId, apl.tiebreakers.decidedBy, apl.tiebreakers.fifthTurnResult], [2, "apl", undefined]);
+  const legacy = submit({ fifthTurnResult: -7, rollOffWinnerId: 2 }, { requireMatchTiebreakers: true });
+  assert.deepEqual([legacy.winnerId, legacy.tiebreakers.decidedBy, legacy.tiebreakers.fifthTurnResult], [2, "rollOff", undefined]);
 });
 
 test("faction limit defaults to one and applies to every tournament format", () => {

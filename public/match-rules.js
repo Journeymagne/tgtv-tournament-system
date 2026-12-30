@@ -19,20 +19,28 @@
     return { primaryScore, primaryBonus: bonus, total: points('crit') + points('kill') + points('tac') + bonus };
   }
 
-  // The steps of a tied match in order; the first difference decides. Without
-  // one the roll-off does, and until it is known there is no winner.
-  function tieBreakers(playerAId, playerBId, scoreA, scoreB, apl, rollOffWinnerId = null) {
-    const values = {
+  function tieBreakers(playerAId, playerBId, scoreA, scoreB, apl, rollOffWinnerId = null, fifthTurnResult) {
+    return decideTie(playerAId, playerBId, {
       primary: { [playerAId]: scoreA.primaryBonus, [playerBId]: scoreB.primaryBonus },
       critTac: { [playerAId]: scoreA.crit + scoreA.tac, [playerBId]: scoreB.crit + scoreB.tac },
       apl: { [playerAId]: apl[playerAId], [playerBId]: apl[playerBId] }
-    };
+    }, rollOffWinnerId, fifthTurnResult);
+  }
+
+  // undefined skips turn five. An unanswered turn (null) must block a stale roll-off.
+  function decideTie(playerAId, playerBId, values, rollOffWinnerId, fifthTurnResult) {
     for (const step of ['primary', 'critTac', 'apl']) {
       const a = values[step][playerAId], b = values[step][playerBId];
       if (a !== b) return { ...values, winnerId: a > b ? playerAId : playerBId, decidedBy: step };
     }
-    const decided = [playerAId, playerBId].includes(rollOffWinnerId);
-    return { ...values, winnerId: decided ? rollOffWinnerId : null, decidedBy: decided ? 'rollOff' : null };
+    const player = value => [playerAId, playerBId].find(id => value === id || value === String(id)) ?? null;
+    if (fifthTurnResult !== undefined && fifthTurnResult !== 'draw') {
+      const winnerId = player(fifthTurnResult);
+      return { ...values, winnerId, decidedBy: winnerId === null ? null : 'fifthTurn', fifthTurnResult: winnerId };
+    }
+    const winnerId = player(rollOffWinnerId);
+    return { ...values, winnerId, decidedBy: winnerId === null ? null : 'rollOff',
+      ...(fifthTurnResult === 'draw' && { fifthTurnResult }) };
   }
 
   function needsApl(a, b) {
@@ -119,5 +127,5 @@
     return current;
   }
 
-  return { primaryBonus, operationsScore, tieBreakers, needsApl, teamGamePermissions, currentTournamentMatch };
+  return { primaryBonus, operationsScore, tieBreakers, decideTie, needsApl, teamGamePermissions, currentTournamentMatch };
 });

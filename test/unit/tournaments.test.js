@@ -52,6 +52,37 @@ function pairingSignature(round) {
     .join("|");
 }
 
+test("Swiss proxy matches replace only odd byes, score normally and rotate without adding a ranked seat", () => {
+  const people = Array.from({ length: 5 }, (_, i) => participant(i + 1, i + 1, { status: "active" }));
+  const tournament = { format: "swiss", swissRoundCount: 3, proxyMatch: true };
+  const draw = (players, settings = tournament) => buildTournamentPreview(settings, players).rounds[0].matches;
+  assert.ok(draw(people, { ...tournament, proxyMatch: false })[0].isBye);
+  assert.ok(draw(people.slice(0, 4)).every(m => !m.isProxyMatch && !m.isBye));
+  const [match] = draw(people);
+  assert.equal(match.isProxyMatch, true);
+  assert.equal(match.participantAId, 5);
+  assert.equal(match.isBye, false);
+  assert.equal(match.winnerParticipantId, null);
+  assert.equal(match.status, "active");
+  const opponent = participant(6, null, { userId: null, source: "round_proxy", isProxy: true, status: "withdrawn" });
+  const seats = [...people, opponent];
+  const games = [completedSwissMatch(1, 1, 3, 1), completedSwissMatch(2, 2, 4, 2), {
+    ...match, participantBId: 6, status: "completed", winnerParticipantId: 6,
+    result: { winnerId: -6, scores: { 5: { total: 8 }, "-6": { total: 12 } } }
+  }];
+  const standings = buildStandings(seats, games);
+  assert.equal(standings.length, 5);
+  const row = standings.find(r => r.participant.id === 5);
+  assert.deepEqual([row.byes, row.losses, row.totalVp, row.vpDiff], [0, 1, 8, -4]);
+  for (const pairingMode of ["by_tp", "backet_random"]) {
+    const next = buildSwissNextRound({ ...tournament, pairingMode }, seats, games, 2);
+    assert.equal(next.matches.length, 3);
+    assert.ok(next.matches[0].isProxyMatch);
+    assert.ok([3, 4].includes(next.matches[0].participantAId));
+    assert.deepEqual(next.matches.flatMap(m => [m.participantAId, m.participantBId]).filter(Boolean).sort(), [1, 2, 3, 4, 5]);
+  }
+});
+
 test("new tournaments default to the current season and retain an explicitly selected season", (t) => {
   for (const [at, seasonId] of [["2026-09-25T19:59:59Z", "2026-q2-dataslate"], ["2026-10-09T10:00:00Z", "2026-q3-dataslate"]]) {
     t.mock.method(Date, "now", () => Date.parse(at));

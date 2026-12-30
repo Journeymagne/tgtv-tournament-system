@@ -59,6 +59,25 @@ async function insert(client, participant) {
   return mapTournamentParticipant(rows[0]);
 }
 
+// One seat per played proxy match keeps opponents' scores independent across rounds.
+// A withdrawn seat is available to game history but never enters the registration or draw.
+async function insertRoundProxy(client, tournamentId, roundNumber) {
+  const name = `Proxy · R${roundNumber}`;
+  const { rows } = await client.query(
+    `INSERT INTO tournament_participants
+       (tournament_id, display_name, display_name_key, status, source, is_proxy)
+     VALUES ($1, $2, lower($2), 'withdrawn', 'round_proxy', true)
+     RETURNING ${COLUMNS}`, [tournamentId, name]);
+  return mapTournamentParticipant(rows[0]);
+}
+
+async function removeUnusedRoundProxies(client, tournamentId) {
+  await client.query(
+    `DELETE FROM tournament_participants p WHERE p.tournament_id = $1 AND p.source = 'round_proxy'
+       AND NOT EXISTS (SELECT 1 FROM tournament_matches m WHERE m.tournament_id = p.tournament_id
+         AND p.id IN (m.participant_a_id, m.participant_b_id))`, [tournamentId]);
+}
+
 // Keep private contacts out of shared participant views, audit records and match snapshots.
 async function registrationContacts(client, tournamentId) {
   const { rows } = await client.query(
@@ -189,6 +208,8 @@ async function setAllCompetitiveStatus(client, tournamentId, status) {
 module.exports = {
   ACTIVE_NAME_STATUSES,
   insert,
+  insertRoundProxy,
+  removeUnusedRoundProxies,
   registrationContacts,
   listByTournament,
   findByTournamentUser,

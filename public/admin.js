@@ -561,7 +561,6 @@ function adminTournamentRow(tournament) {
         <a href="/tournament#/administration/tournaments/admin/${tournament.id}" data-app-link class="text-button row-title" data-admin-tournament-open="${tournament.id}">${escapeHtml(tournament.name || t("tournaments.list.untitled"))}</a>
         ${tournament.provider ? eventProviderLink(tournament.provider) : ""}
         <div class="row-meta">${escapeHtml(tournamentFormatLabel(tournament))} / ${escapeHtml(tournament.slug)} / ${tournamentDateLabel(tournament)}</div>
-        ${tournament.classifiedOnly ? KTEntityLinks.classifiedBadge(i18n.getLocale()) : ""}
         </div>
       </div>
       <div class="tournament-card-actions">
@@ -989,6 +988,13 @@ function adminTournamentSetupForm(data, { active, creating, canApplyTiebreakers 
             <p class="field-help" data-wtc-doubles-hint ${wtcDoubles ? '' : 'hidden'}>${t('wtcDoubles.settingsHint')}</p>
           </div>
           ${adminRegistrationLimitField(tournament, lockAttrs)}
+          <div class="field">
+            <label for="tournament-registration-deadline">${t("tournaments.registration.deadline")}</label>
+            <input id="tournament-registration-deadline" name="registrationDeadline" type="datetime-local"
+              value="${escapeHtml(datetimeLocalValue(tournament.registrationDeadline))}" data-original="${escapeHtml(tournament.registrationDeadline || "")}"
+              aria-describedby="registration-deadline-hint" ${lockAttrs}>
+            <span class="field-help" id="registration-deadline-hint">${escapeHtml(t("admin.tournament.field.registrationDeadlineHint", { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }))}</span>
+          </div>
           ${adminFactionCountField(tournament, lockAttrs)}
           <div class="field">
             <label for="tournament-faction-reveal">${t("admin.tournament.field.factionRevealMode")}</label>
@@ -1030,7 +1036,10 @@ function adminTournamentSetupForm(data, { active, creating, canApplyTiebreakers 
           ${tournamentFormatCheckbox("checkInEnabled", "admin.tournament.field.checkIn",
             tournament.checkInEnabled ?? (tournament.venueMode === "irl"), `data-venue="${escapeHtml(tournament.venueMode || "tts")}" ${textLockAttrs}`)}
           ${tournamentFormatCheckbox("requireMatchTiebreakers", "admin.tournament.field.requireMatchTiebreakers",
-            tournament.requireMatchTiebreakers === true, textLockAttrs)}
+            tournament.requireMatchTiebreakers === true, running && tournament.fifthTurn ? "disabled" : textLockAttrs)}
+          ${tournamentFormatCheckbox("fifthTurn", "admin.tournament.field.fifthTurn", tournament.fifthTurn, lockAttrs)}
+          ${tournamentFormatCheckbox("lockFactions", "admin.tournament.field.lockFactions", tournament.lockFactions, lockAttrs)}
+          ${tournamentFormatCheckbox("proxyMatch", "admin.tournament.field.proxyMatch", tournament.proxyMatch, lockAttrs)}
           ${tournamentFormatCheckbox("classifiedOnly", "tournaments.factions.classifiedOnly",
             tournament.classifiedOnly, tournament.startedAt ? "disabled" : lockAttrs)}
           <div data-classified-error class="message error" role="alert" hidden></div>
@@ -1069,6 +1078,7 @@ function adminTournamentSetupForm(data, { active, creating, canApplyTiebreakers 
       ${adminTournamentSetupPanel("rules", active, `
         ${markdownEditorField({
           name: "tournamentRules",
+          maxlength: 60000,
           label: t("admin.tournament.field.rules"),
           placeholder: t("admin.tournament.field.rulesPlaceholder"),
           value: tournamentRulesValue(tournament),
@@ -1491,7 +1501,7 @@ function adminTournamentMatchMarkup(match, data = {}) {
     adminCompletedMatchEditable(match, data);
   const ownSubmission = Boolean(state.me?.id) && match.pendingResult?.submittedBy === state.me.id;
   const canReview = canResult && match.status === "pending_confirmation" && match.pendingResult?.result && !ownSubmission;
-  const canReset = !match.doubleForfeit && data.tournament?.status === "in_progress" && data.tournament?.format === "swiss" &&
+  const canReset = (!match.doubleForfeit || match.judgeDoubleForfeit) && data.tournament?.status === "in_progress" && data.tournament?.format === "swiss" &&
     data.tournament?.participantMode !== "team" && !data.tournament?.roundDraft &&
     data.rounds?.[data.rounds.length - 1]?.id === match.roundId && !match.isBye &&
     ["completed", "pending_confirmation"].includes(match.status);
@@ -1869,6 +1879,11 @@ function wireAdminTournamentFormBehavior() {
   document.querySelectorAll(".admin-tournament-form").forEach((form) => {
     wireTournamentLogo(form);
     wireAdminRegistrationFields(form);
+    const { fifthTurn, requireMatchTiebreakers } = form.elements;
+    if (fifthTurn && requireMatchTiebreakers) {
+      onLive(fifthTurn, "change", () => { if (fifthTurn.checked) requireMatchTiebreakers.checked = true; });
+      onLive(requireMatchTiebreakers, "change", () => { if (!requireMatchTiebreakers.checked) fifthTurn.checked = false; });
+    }
     const reveal = form.elements.factionRevealMode;
     if (reveal) onLive(reveal, "change", () => {
       form.querySelector("[data-manual-faction-reveal]").hidden = reveal.value !== "manual";
@@ -2843,6 +2858,15 @@ function adminTournamentBodyFromForm(form, options = {}) {
   if (form.elements.factionCount && !form.elements.factionCount.disabled) body.factionCount = Number(form.elements.factionCount.value);
   setFormValue(body, form, "factionRevealMode");
   if (body.factionRevealMode === "manual") body.factionsRevealed = form.elements.factionsRevealed.checked;
+  for (const key of ["lockFactions", "proxyMatch", "fifthTurn"]) {
+    const field = form.elements[key];
+    if (field && !field.disabled) body[key] = field.checked;
+  }
+  const close = form.elements.registrationDeadline;
+  if (close && !close.disabled) {
+    body.registrationDeadline = close.value === close.defaultValue && close.dataset.original
+      ? close.dataset.original : datetimeLocalToIso(close.value) || null;
+  }
   const tbd = form.elements.tbdEnabled;
   if (tbd && !tbd.disabled && form.elements.participantMode?.value !== "team") {
     const deadline = form.elements.factionDeadline;
@@ -3371,7 +3395,7 @@ async function restoreAdminTournamentParticipant(participantId) {
   const player = detail?.removedParticipants?.find(item => item.id === participantId);
   if (!player) return;
   const match = detail.rounds?.at(-1)?.matches.find(m => [m.participantAId, m.participantBId].includes(participantId));
-  const note = player.proxySeatId ? "admin.players.restoreProxyNote" : match?.doubleForfeit ? "dialog.admin.undoDoubleForfeit" :
+  const note = player.proxySeatId ? "admin.players.restoreProxyNote" : match?.doubleForfeit && !match.judgeDoubleForfeit ? "dialog.admin.undoDoubleForfeit" :
     match?.status === "not_ready" ? "dialog.admin.restorePairing" : "dialog.admin.restoreNext";
   if (!await confirmAction({ message: t("dialog.admin.restoreParticipant", { name: player.displayName }),
     note: t(note), confirmLabel: t("admin.round.restore"), danger: false })) return;

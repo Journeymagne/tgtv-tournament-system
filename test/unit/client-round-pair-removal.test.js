@@ -22,6 +22,11 @@ test("Swiss preparation and active pairings offer removal separately from cleari
   assert.match(html, /data-round-setup-remove/);
   render({ ...preview, activePairings: true, lockedMatches: [] });
   assert.match(html, /data-round-setup-remove/);
+  render({ ...preview, round: { matches: [{ isProxyMatch: true, participantAId: 7, participantA: { displayName: "Player" } }] } });
+  assert.match(html, /data-round-proxy="true"/);
+  assert.match(html, /name="participantAId" disabled><option value="7">Player/);
+  assert.match(html, /name="participantBId" disabled><option value="">tournaments.match.proxy/);
+  assert.doesNotMatch(html, /data-round-setup-remove|data-round-setup-clear/);
   tournament.format = "single_elimination";
   render(preview);
   assert.doesNotMatch(html, /data-round-setup-remove/);
@@ -53,4 +58,16 @@ test("removing a preparation row releases its selections and omits it from the s
   assert.equal(warnings, previousWarnings + 1);
   const payload = new Function(functionSource("roundDeadlinePayload") + "\n" + functionSource("roundSetupPayload") + "; return roundSetupPayload;")()(form, { venueMode: "irl" });
   assert.deepEqual(payload.matchups, [{ participantAId: "3", participantBId: "4", tableId: "9" }]);
+});
+
+test("the proxy recipient stays fixed when a later Swiss draw is saved", () => {
+  const row = { dataset: { roundProxy: "true" }, querySelector: selector => ({
+    '[name="participantAId"]': { value: "13" }, '[name="participantBId"]': { value: "" },
+    '[name="tableId"]': { value: "4" }
+  })[selector] };
+  const form = { elements: {}, querySelectorAll: selector => selector === ".round-setup-match-row" ? [row] : [] };
+  const save = new Function(functionSource("roundDeadlinePayload") + "\n" + functionSource("roundSetupPayload") + "; return roundSetupPayload;")();
+  const payload = save(form, { venueMode: "irl" }, { round: { matches: [{ isProxyMatch: true, participantAId: 13 }] } });
+  assert.equal(payload.byeParticipantId, 13);
+  assert.deepEqual(payload.matchups, [{ participantAId: "13", participantBId: "", tableId: "4" }]);
 });

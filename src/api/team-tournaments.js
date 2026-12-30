@@ -30,7 +30,7 @@ const { teamGamePermissions, teamGameNeedsConfirmation, teamPairingUndoLocked } 
 const { participantResultKey } = require("../domain/tournaments/results");
 const { buildTeamIndividualStandings } = require("../domain/team-individual-standings");
 const { registrationCatalog } = require("../db/repositories/approved-kill-teams");
-const { normalizeFactions, registeredFactions, gameFactionChoices, calculateTournamentResult, calculateTournamentTechnicalResult, validateResultFactions } = require("../domain/tournaments/factions");
+const { registrationExpired, registrationFactionsLocked, normalizeFactions, registeredFactions, gameFactionChoices, calculateTournamentResult, calculateTournamentTechnicalResult, validateResultFactions } = require("../domain/tournaments/factions");
 const { applyWtcDoublesSelection } = require('../domain/wtc-doubles');
 const {
   teamSizeFor,
@@ -175,7 +175,7 @@ async function registerRoster({ client, user, params, body }) {
   const registrationStatuses = canManageTournament(user, tournament)
     ? ["draft", "registration_open", "registration_closed"]
     : ["registration_open"];
-  if (!registrationStatuses.includes(tournament.status)) throw new HttpError(409, "Team registration is not open");
+  if (!registrationStatuses.includes(tournament.status) || (!canManageTournament(user, tournament) && registrationExpired(tournament))) throw new HttpError(409, "Team registration is not open");
   if (body.reserve === true) return require("./roster-reservations").create(client, tournament, user, body);
   const teamId = requirePositiveIntId(body.teamId, 400, "Choose a team");
   const team = await teamsRepo.findById(client, teamId, true);
@@ -224,6 +224,10 @@ async function updateRoster({ client, user, params, body }) {
   const roster = await rostersRepo.findById(client, rosterId, true);
   if (!roster || roster.tournamentId !== tournament.id) throw new HttpError(404, "Roster not found");
   if (["withdrawn", "finished"].includes(roster.status)) throw new HttpError(409, "This roster is read-only");
+  if (registrationFactionsLocked(tournament) && !canManageTournament(user, tournament) &&
+      (roster.isReserve || body.members || body.memberFactions)) {
+    throw new HttpError(409, "The faction deadline has passed. Contact the organizer.");
+  }
   if (roster.isReserve) return require("./roster-reservations").fill(client, tournament, roster, user, body);
   const membership = await teamsRepo.activeMembership(client, roster.teamId, user.id);
   if (!canEditRoster(user, roster, membership)) throw new HttpError(403, "Captain, team leader, or administrator rights required");
@@ -1529,7 +1533,7 @@ async function attachTeamGameDetails(client, games) {
             COALESCE((SELECT (entry->>'tableNumber')::int FROM jsonb_array_elements(tr.metadata->'tables') entry
                       WHERE entry->>'id' = l.table_id::text LIMIT 1), tt.table_number) AS table_number,
             t.venue_mode, t.season_id, t.faction_count, t.custom_allowed, t.classified_only, t.swap_limit, t.pairing_type, t.approved_ops_id, t.tac_op_choice, t.require_result_confirmation,
-            t.require_match_tiebreakers, t.provider_id, ${tournamentsRepo.providerSummarySql('t.provider_id')}
+            t.require_match_tiebreakers, t.lock_factions, t.fifth_turn, t.provider_id, ${tournamentsRepo.providerSummarySql('t.provider_id')}
      FROM tournament_team_match_games l
      JOIN tournament_team_matches tm ON tm.id = l.team_match_id
      JOIN tournament_team_rosters ra ON ra.id = tm.roster_a_id
@@ -1550,7 +1554,7 @@ async function attachTeamGameDetails(client, games) {
   return games.map((game) => {
     const link = linkByGameId.get(game.id);
     if (!link) return game;
-    const factionSettings = { factionCount: link.faction_count || 1, customAllowed: link.custom_allowed === true, classifiedOnly: link.classified_only === true, swapLimit: link.swap_limit };
+    const factionSettings = { lockFactions: link.lock_factions === true, factionCount: link.faction_count || 1, customAllowed: link.custom_allowed === true, classifiedOnly: link.classified_only === true, swapLimit: link.swap_limit };
     return {
       ...game,
       resultPlayerIds: (participantsByGameId.get(game.id) || []).map((participant) => participant.resultKey),
@@ -1580,6 +1584,7 @@ async function attachTeamGameDetails(client, games) {
         ...factionSettings,
         tacOpChoice: link.tac_op_choice === true,
         requireResultConfirmation: link.require_result_confirmation === true,
+        fifthTurn: link.fifth_turn === true,
         requireMatchTiebreakers: link.require_match_tiebreakers === true
       },
       teamMatch: {
@@ -1761,7 +1766,7 @@ async function handleGameRequest(context, action) {
   if (!canManageTournament(user, tournament) && !isParticipant && !permissions.captainRosterId) throw new HttpError(403, "Only a game participant or roster captain can change this result");
   const link = match.games.find((item) => item.gameId === game.id);
   if (!link || !["in_progress", "completed"].includes(match.phase)) throw new HttpError(409, "Complete captain pairing before reporting results");
-  if (!tournament.requireMatchTiebreakers && body.tiebreakers?.enabled && ["submit", "admin-save"].includes(action)) {
+  if (!tournament.requireMatchTiebreakers && !tournament.fifthTurn && body.tiebreakers?.enabled && ["submit", "admin-save"].includes(action)) {
     throw new ValidationError("Individual tiebreakers are not allowed in team tournaments");
   }
   const resultBody = { ...body, ...(match.pairingVersion === 2 ? { killzone: link.mission } : {}) };
@@ -1788,7 +1793,7 @@ async function handleGameRequest(context, action) {
     const input = await require("./pre-match").resultBody(client, game, game.pendingResult.result, tournament, participants);
     const pendingResult = calculateTournamentResult(input, tournament, participants);
     if (pendingResult.winnerId !== game.pendingResult.result.winnerId) throw new HttpError(409, "Tiebreaker rules changed. Resubmit the result");
-    if (tournament.swapLimit > 0 || tournament.classifiedOnly) validateResultFactions(tournament, pendingResult, participants);
+    if (tournament.lockFactions || tournament.swapLimit > 0 || tournament.classifiedOnly) validateResultFactions(tournament, pendingResult, participants);
     await recalculateRatingsAfter(client, [await applyFinalGameResult(client, tournament, game, pendingResult, user.id)]);
     await recomputeTeamMatch(client, match.id);
   } else if (action === "reject") {

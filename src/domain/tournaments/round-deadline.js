@@ -4,11 +4,13 @@ const { ValidationError } = require("../../http/io");
 function normalizeDeadline(value, subject) {
   if (value === undefined || value === null || value === "") return null;
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)) {
-    throw new ValidationError(subject === "Faction"
-      ? "Faction deadline must be a date and time with a timezone"
-      : "Round deadline must be a date and time with a timezone");
+    throw new ValidationError({
+      Registration: "Registration deadline must be a date and time with a timezone",
+      Faction: "Faction deadline must be a date and time with a timezone",
+      Round: "Round deadline must be a date and time with a timezone"
+    }[subject]);
   }
-  const invalid = subject === "Faction" ? "Invalid faction deadline" : "Invalid round deadline";
+  const invalid = { Registration: "Invalid registration deadline", Faction: "Invalid faction deadline", Round: "Invalid round deadline" }[subject];
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) throw new ValidationError(invalid);
   const [year, month, day] = value.slice(0, 10).split("-").map(Number);

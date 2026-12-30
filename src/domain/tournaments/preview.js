@@ -14,7 +14,7 @@ function buildTournamentPreview(tournament, participants) {
     return buildSingleElimination(active, tournament.singleEliminationSize);
   }
   if (tournament.format === TOURNAMENT_FORMATS.SWISS) {
-    return buildSwissRoundOne(active, tournament.swissRoundCount, tournament.pairingMode);
+    return buildSwissRoundOne(active, tournament.swissRoundCount, tournament.pairingMode, tournament.proxyMatch);
   }
   throw new ValidationError("Choose single elimination or Swiss");
 }

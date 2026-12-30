@@ -237,7 +237,9 @@ function tournamentMatchView(match, participantById = new Map(), tournament) {
     bracketPosition: match.bracketPosition,
     status: match.status,
     isBye: match.isBye,
+    ...(participantB?.source === "round_proxy" ? { isProxyMatch: true } : {}),
     doubleForfeit: Boolean(match.doubleForfeit),
+    judgeDoubleForfeit: Boolean(match.judgeDoubleForfeit),
     participantAId: match.participantAId,
     participantBId: match.participantBId,
     participantA,
@@ -310,6 +312,10 @@ function tournamentSummaryView(tournament) {
     factionRevealMode: tournament.factionRevealMode || "first_round",
     factionsRevealed: tournament.factionsRevealed === true,
     factionDeadline: tournament.factionDeadline || null,
+    registrationDeadline: tournament.registrationDeadline || null,
+    lockFactions: tournament.lockFactions === true,
+    proxyMatch: tournament.proxyMatch === true,
+    fifthTurn: tournament.fifthTurn === true,
     customAllowed: tournament.customAllowed === true,
     classifiedOnly: tournament.classifiedOnly === true,
     tacOpChoice: tournament.tacOpChoice === true,
@@ -386,6 +392,8 @@ function tournamentDetailView({
   const showPayment = includePayments && viewer.canViewPayments;
   const participantView = (participant) => {
     const view = tournamentParticipantView(participant, people);
+    // This opponent has no registration. Its faction is supplied with the score.
+    if (participant.source === "round_proxy") return view;
     if (showPayment && !participant.isProxy) view.paid = Boolean(participant.paid);
     if (hideFactions && participant.id !== viewer.participantId) {
       return { ...view, faction: "", factions: [], factionRules: "", factionHidden: true };

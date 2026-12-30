@@ -71,8 +71,8 @@ async function saveMatch(client, game, redId, blueId) {
       params: { id: match.tournament.id, matchId: match.id } })
     : require("./team-tournaments").handleGameRequest({ client, user, body, params: { id: match.id } }, action);
   try { await act("submit", author); } catch (error) {
-    // The table does not know the APL left on the board or a roll-off.
-    if (tied && /roll-off/.test(error.message)) throw new HttpError(409, "The score is tied and the tournament needs a winner. Enter this result in Companion with its tiebreakers.");
+    // APL, turn five and the roll-off must be reported in Companion.
+    if (tied && /turn five|roll-off/.test(error.message)) throw new HttpError(409, "The score is tied and the tournament needs a winner. Enter this result in Companion with its tiebreakers.");
     throw error;
   }
   if ((await read()).status === "pending_confirmation") await act("confirm", other);

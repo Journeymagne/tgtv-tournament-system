@@ -6,6 +6,7 @@ const { getPool, closePool, withClient, withTransaction } = require("../../src/d
 const { migrate } = require("../../src/db/migrate");
 const { createRouter } = require("../../src/http/router");
 const { createRateLimiter } = require("../../src/http/rate-limit");
+const { createAdmission } = require("../../src/resources/admission");
 const { loadUserFromRequest } = require("../../src/api/auth");
 const routes = require("../../src/api/routes");
 const { startApiServer, createClient } = require("../helpers/client");
@@ -16,12 +17,16 @@ test.before(async () => {
   const url = new URL(TEST_DATABASE_URL);
   assert.ok(["127.0.0.1", "localhost"].includes(url.hostname) && url.pathname.includes("test"));
   await migrate(getPool());
-  server = await startApiServer(createRouter(routes, { withClient, withTransaction, loadUser: loadUserFromRequest, authLimiter }));
 });
-test.after(async () => { await server?.close(); await closePool(); });
+test.after(closePool);
+test.afterEach(async () => { await server?.close(); });
 test.beforeEach(async () => {
   await getPool().query("TRUNCATE games, tournaments, player_teams, users RESTART IDENTITY CASCADE");
   authLimiter.reset();
+  // Each case reuses the same account IDs, so give it independent request budgets.
+  server = await startApiServer(createRouter(routes, {
+    withClient, withTransaction, loadUser: loadUserFromRequest, authLimiter, admission: createAdmission()
+  }));
   admin = await register("Admin");
   await require("../helpers/access").grantOwner(getPool(), admin);
 });
@@ -44,6 +49,45 @@ async function cup(overrides = {}, owner = admin) {
 }
 const base = (tournament) => `/api/admin/tournaments/${tournament.id}`;
 const join = (player, tournament) => player.http.post(`/api/tournaments/${tournament.id}/join`, { faction: "Kommandos" });
+
+test("league deadline closes registration and locks a chosen faction before seeds are published", async () => {
+  const a = await register("First"), b = await register("Late");
+  const tournamentRules = "Регламент лиги. ".repeat(800).trim();
+  const startsAt = new Date(Date.now() + 86400000).toISOString();
+  const registrationDeadline = new Date(Date.now() + 3600000).toISOString();
+  const options = { startsAt, registrationDeadline, lockFactions: true, fifthTurn: true,
+    requireMatchTiebreakers: true, proxyMatch: true, factionRevealMode: "registration_closed" };
+  const cup1 = await cup({ ...options, tournamentRules });
+  const view = async () => expect(b.http.get(`/api/tournaments/${cup1.slug}`));
+  const path = `/api/tournaments/${cup1.id}/my-registration`;
+  const before = await view();
+  for (const [key, value] of Object.entries(options)) assert.equal(before.tournament[key], value, key);
+  assert.equal(before.tournament.description, tournamentRules);
+  assert.equal(before.tournament.rulesSummary, tournamentRules);
+  await expect(a.http.patch(base(cup1), { registrationDeadline: null }), 403);
+  await expect(admin.http.patch(base(cup1), { registrationLimit: 129 }), 400);
+  await expect(admin.http.patch(base(cup1), { registrationDeadline: new Date(Date.now() + 172800000).toISOString() }), 400);
+  await expect(join(a, cup1));
+  const form = await expect(a.http.get(path));
+  const edit = { version: form.version, factions: ["Ratlings"], registrationAnswers: {} };
+  await expect(a.http.patch(path, edit));
+  const current = await expect(a.http.get(path));
+  assert.deepEqual(current.factions, ["Ratlings"]);
+  await getPool().query("UPDATE tournaments SET registration_deadline=now()-interval '1 second' WHERE id=$1", [cup1.id]);
+  await expect(join(b, cup1), 409);
+  await expect(a.http.patch(path, { ...edit, version: current.version, factions: ["Deathwatch"] }), 409);
+  const { closeDueRegistration } = require("../../src/api/tournaments");
+  assert.equal(await withTransaction(closeDueRegistration), true);
+  assert.equal(await withTransaction(closeDueRegistration), false);
+  const closed = await view();
+  assert.equal(closed.tournament.status, "registration_closed");
+  assert.equal(closed.participants[0].faction, "Ratlings");
+  assert.equal((await expect(a.http.get(path))).factionsLocked, true);
+  await expect(admin.http.post(base(cup1) + "/registration/reopen"), 409);
+  await expect(admin.http.patch(base(cup1), { registrationDeadline: null }));
+  await expect(admin.http.post(base(cup1) + "/registration/reopen"));
+  await expect(join(b, cup1));
+});
 
 test("an individual contact belongs to one registration and is only returned to tournament managers", async () => {
   const player = await register("Guest"), spectator = await register("Spectator");

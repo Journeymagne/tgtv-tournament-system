@@ -22,14 +22,15 @@ const {
   CHALLENGE_CREDIT_POLICIES,
   VENUE_MODES,
   SINGLE_ELIMINATION_SIZES,
+  SWISS_ENTRY_LIMITS,
   STANDINGS_TIEBREAKERS,
   TEAM_STANDINGS_TIEBREAKERS,
   DOUBLES_STANDINGS_TIEBREAKERS
 } = require("./constants");
 
 const NAME_MAX = 120;
-const DESCRIPTION_MAX = 6000;
-const RULES_MAX = 6000;
+const DESCRIPTION_MAX = 60000;
+const RULES_MAX = DESCRIPTION_MAX;
 const GAME_SYSTEM_MAX = 80;
 const SEASON_ID_MAX = 80;
 const VENUE_ADDRESS_MAX = 500;
@@ -207,6 +208,14 @@ function normalizeTournamentPatch(body = {}, current = {}) {
     if (typeof body.requireMatchTiebreakers !== "boolean") throw new ValidationError("Match tiebreakers must be enabled or disabled");
     patch.requireMatchTiebreakers = body.requireMatchTiebreakers;
   }
+  for (const option of ["lockFactions", "proxyMatch", "fifthTurn"]) {
+    if (!Object.hasOwn(body, option)) continue;
+    if (typeof body[option] !== "boolean") throw new ValidationError("Tournament options must be enabled or disabled");
+    patch[option] = body[option];
+  }
+  if ((patch.fifthTurn ?? current.fifthTurn) && !(patch.requireMatchTiebreakers ?? current.requireMatchTiebreakers)) {
+    throw new ValidationError("The fifth turn requires match tiebreakers");
+  }
   if (Object.hasOwn(body, "swapLimit")) {
     if (!Number.isInteger(body.swapLimit) || body.swapLimit < 0 || body.swapLimit > 5) {
       throw new ValidationError("Swap limit must be an integer between 0 and 5");
@@ -267,6 +276,20 @@ function normalizeTournamentPatch(body = {}, current = {}) {
   }
 
   const participantMode = patch.participantMode || current.participantMode || PARTICIPANT_MODES.INDIVIDUAL;
+  if (Object.hasOwn(body, "registrationDeadline")) {
+    const deadline = normalizeDeadline(body.registrationDeadline, "Registration");
+    if (deadline && deadline !== current.registrationDeadline && Date.parse(deadline) <= Date.now()) {
+      throw new ValidationError("Registration deadline must be in the future");
+    }
+    patch.registrationDeadline = deadline;
+  }
+  if (Object.hasOwn(body, "registrationDeadline") || Object.hasOwn(patch, "startsAt")) {
+    const deadline = Object.hasOwn(patch, "registrationDeadline") ? patch.registrationDeadline : current.registrationDeadline;
+    const start = Object.hasOwn(patch, "startsAt") ? patch.startsAt : current.startsAt;
+    if (deadline && start && Date.parse(deadline) > Date.parse(start)) {
+      throw new ValidationError("Registration deadline cannot be after the tournament start");
+    }
+  }
   if (Object.hasOwn(body, "factionDeadline")) {
     patch.factionDeadline = normalizeDeadline(body.factionDeadline, "Faction");
     if (patch.factionDeadline && patch.factionDeadline !== current.factionDeadline && Date.parse(patch.factionDeadline) <= Date.now()) {
@@ -378,10 +401,14 @@ function normalizeTournamentPatch(body = {}, current = {}) {
     if (!Object.hasOwn(body,'swissRoundCount') && !current.swissRoundCount) patch.swissRoundCount = 4;
   }
   const limit = Object.hasOwn(patch, "registrationLimit") ? patch.registrationLimit : current.registrationLimit;
-  const capacity = participantMode === PARTICIPANT_MODES.TEAM ? 128
-    : selectedFormat === TOURNAMENT_FORMATS.SINGLE_ELIMINATION
-      ? (patch.singleEliminationSize || current.singleEliminationSize || 8) : null;
-  if (limit && capacity && limit > capacity) {
+  if (participantMode === PARTICIPANT_MODES.TEAM || selectedFormat !== TOURNAMENT_FORMATS.SWISS) {
+    if (patch.proxyMatch) throw new ValidationError("Proxy matches require an individual Swiss tournament");
+    if (current.proxyMatch) patch.proxyMatch = false;
+  }
+  const capacity = selectedFormat === TOURNAMENT_FORMATS.SINGLE_ELIMINATION
+    ? (patch.singleEliminationSize || current.singleEliminationSize || 8) : SWISS_ENTRY_LIMITS.max;
+  if (limit && limit > capacity && (Object.hasOwn(patch, "registrationLimit") ||
+      (patch.format && patch.format !== current.format) || participantMode !== current.participantMode)) {
     throw new ValidationError(`Registration limit cannot exceed ${capacity}`);
   }
   return patch;
@@ -412,6 +439,10 @@ function normalizeNewTournament(body = {}, ownerUserId, slug) {
     factionRevealMode: patch.factionRevealMode || "first_round",
     factionsRevealed: patch.factionsRevealed === true,
     factionDeadline: patch.factionDeadline || null,
+    registrationDeadline: patch.registrationDeadline || null,
+    proxyMatch: patch.proxyMatch === true,
+    lockFactions: patch.lockFactions === true,
+    fifthTurn: patch.fifthTurn === true,
     tacOpChoice: patch.tacOpChoice === true,
     customAllowed: patch.customAllowed === true,
     classifiedOnly: patch.classifiedOnly === true,

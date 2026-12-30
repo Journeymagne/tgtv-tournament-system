@@ -907,6 +907,93 @@ async function reviewTeamCup(pairingType = "shield_sword", captainPairingEnabled
   return { tournament, params, started, peopleByRoster, tables };
 }
 
+test("Swiss proxy match uses a playable one-round opponent and rotates after a loss and rollback", async () => {
+  const tournament = await createPublishedTournament({ format: "swiss", swissRoundCount: 2, proxyMatch: true, venueMode: "irl" });
+  const params = { id: String(tournament.id) };
+  const ctx = { client, user: root, params };
+  for (let n = 1; n <= 5; n++) await addUserParticipant(tournament, await createUser("Proxy Cup " + n));
+  await tournamentsApi.closeRegistration(ctx);
+  const countProxies = async () => (await client.query(
+    "SELECT id FROM tournament_participants WHERE tournament_id=$1 AND source='round_proxy'", [tournament.id])).rowCount;
+  const preview = await tournamentsApi.previewNextRoundAdmin(ctx);
+  const odd = preview.round.matches.find(m => m.isProxyMatch);
+  assert.ok(odd.tableId);
+  assert.equal(odd.isBye, false);
+  assert.equal(await countProxies(), 0);
+  const body = { byeParticipantId: odd.participantAId, matchups: preview.round.matches.map(m => ({
+    participantAId: m.participantAId, participantBId: m.participantBId || "", tableId: m.tableId
+  })) };
+  await tournamentsApi.generateNextRoundAdmin({ ...ctx, body });
+  await tournamentsApi.generateNextRoundAdmin({ ...ctx, body });
+  assert.equal(await countProxies(), 1);
+  const started = await tournamentsApi.startAdmin(ctx);
+  assert.equal(started.tournament.proxyMatch, true);
+  assert.equal(started.participants.length, 5);
+  assert.equal(started.standings.length, 5);
+  assert.equal(new Set(started.rounds[0].matches.map(m => m.tableId)).size, 3);
+  const match = started.rounds[0].matches.find(m => m.isProxyMatch);
+  assert.equal(match.status, "active");
+  assert.equal(match.winnerParticipantId, null);
+  assert.equal(match.participantB.isProxy, true);
+  assert.equal(match.participantB.userId, null);
+  assert.ok(match.gameId);
+  assert.ok(started.standings.every(row => !row.byes && !row.matchPoints));
+  const player = { id: match.participantA.userId };
+  const report = { client, user: player, params: { id: String(match.gameId) },
+    body: { scores: scores(-match.participantBId, player.id) } };
+  const missing = scores(-match.participantBId, player.id);
+  missing[-match.participantBId].faction = "";
+  await assert.rejects(gamesApi.submitResult({ ...report, body: { scores: missing } }), /proxy opponent/);
+  await assert.rejects(tournamentsApi.submitResult({ ...report, user: await createUser("Outside"),
+    params: { ...params, matchId: String(match.id) } }), { status: 403 });
+  const { game } = await gamesApi.submitResult(report);
+  assert.equal(game.status, "completed");
+  assert.equal(game.result.scores[-match.participantBId].faction, "Kasrkin");
+  assert.equal(game.elo, null);
+  for (const other of started.rounds[0].matches.filter(m => !m.isProxyMatch)) {
+    await tournamentsApi.saveMatchResultAdmin({ ...ctx, params: { ...params, matchId: String(other.id) },
+      body: { scores: scores(other.participantA.userId, other.participantB.userId) } });
+  }
+  const first = await tournamentsApi.getAdmin(ctx);
+  const row = first.standings.find(r => r.participantId === match.participantAId);
+  assert.deepEqual([row.matchPoints, row.losses, row.byes], [0, 1, 0]);
+  assert.ok(row.totalVp > 0 && row.vpDiff < 0);
+  const next = await tournamentsApi.previewNextRoundAdmin(ctx);
+  const recipient = next.round.matches.find(m => m.isProxyMatch).participantAId;
+  assert.notEqual(recipient, match.participantAId);
+  const second = await tournamentsApi.generateNextRoundAdmin({ ...ctx, body: { byeParticipantId: recipient } });
+  const later = second.rounds[1].matches.find(m => m.isProxyMatch);
+  assert.equal(later.participantAId, recipient);
+  assert.notEqual(later.participantBId, match.participantBId);
+  assert.equal(await countProxies(), 2);
+  await tournamentsApi.rollbackLatestRoundAdmin(ctx);
+  assert.equal(await countProxies(), 1);
+  const restored = await tournamentsApi.generateNextRoundAdmin(ctx);
+  assert.equal(restored.rounds[1].matches.find(m => m.isProxyMatch).participantAId, recipient);
+  assert.equal(restored.standings.length, 5);
+  assert.equal(restored.participants.length, 5);
+  assert.equal(await countProxies(), 2);
+});
+
+test("Swiss proxy match respects faction locks and organizer confirmation", async () => {
+  const { started, params } = await reviewSoloCup(5, {
+    proxyMatch: true, lockFactions: true, requireResultConfirmation: true
+  }, ["Kasrkin"]);
+  const match = started.rounds[0].matches.find(m => m.isProxyMatch);
+  const user = { id: match.participantA.userId };
+  const ctx = { client, params: { ...params, matchId: String(match.id) } };
+  const body = { scores: scores(user.id, -match.participantBId) };
+  const view = await tournamentsApi.submitResult({ ...ctx, user, body });
+  assert.equal(view.rounds[0].matches.find(m => m.isProxyMatch).status, "pending_confirmation");
+  await assert.rejects(tournamentsApi.confirmResult({ ...ctx, user }), { status: 403 });
+  const saved = await tournamentsApi.confirmResult({ ...ctx, user: root });
+  assert.equal(saved.standings.find(row => row.participantId === match.participantAId).matchPoints, 3);
+  const reset = await tournamentsApi.previewMatchResetAdmin({ ...ctx, user: root });
+  const cleared = await tournamentsApi.resetMatchResultAdmin({ ...ctx, user: root,
+    body: { expectedRevision: reset.revision, confirmResultsReset: true } });
+  assert.equal(cleared.rounds[0].matches.find(m => m.isProxyMatch).status, "active");
+});
+
 for (const legacyDraft of [false, true]) test(`a later odd Swiss draft preserves its selected bye recipient (${legacyDraft ? "legacy" : "current"})`, async () => {
   const { tournament, started, params } = await reviewSoloCup(5, { pairingMode: "by_tp" });
   const played = started.rounds[0].matches.filter(match => !match.isBye);
@@ -1076,6 +1163,79 @@ function restoreSwiss(params, participant, user = root) {
   return tournamentsApi.restoreParticipant({ client, user, params: { ...params, participantId: String(participant.id) },
     body: { expectedRemovedAt: participant.removedAt } });
 }
+
+test("Swiss judge double forfeit keeps both players active and closes the round without a game or Elo", async () => {
+  const { tournament, started, params } = await reviewSoloCup(4, { ratingPolicy: "ranked", challengeCreditPolicy: "count" });
+  const [match, other] = started.rounds[0].matches;
+  const ctx = { client, params: { ...params, matchId: String(match.id) } };
+  const payload = m => ({ doubleForfeit: true, expectedMatchRevision: m.resultRevision, expectedGameId: m.gameId });
+  const save = (user, body) => tournamentsApi.saveMatchResultAdminRoute({ ...ctx, user, body });
+  const player = { id: match.participantA.userId };
+  await assert.rejects(save(player, payload(match)), { status: 403 });
+  await assert.rejects(tournamentsApi.submitResult({ ...ctx, user: player, body: payload(match) }), { status: 403 });
+  await assert.rejects(save(root, { doubleForfeit: true }), { status: 400 });
+  await assert.rejects(save(root, { ...payload(match), technicalWinnerId: player.id }), { status: 400 });
+  await assert.rejects(save(root, { ...payload(match), expectedGameId: other.gameId }), { status: 409 });
+
+  const played = await save(root, { scores: scores(player.id, match.participantB.userId), expectedMatchRevision: match.resultRevision });
+  const rated = played.rounds[0].matches.find(m => m.id === match.id);
+  assert.notEqual((await usersRepo.findById(client, player.id)).ratings.combined, 1000);
+  await assert.rejects(save(root, payload(match)), { status: 409 });
+  await tournamentsApi.saveMatchResultAdmin({ client, user: root, params: { ...params, matchId: String(other.id) },
+    body: { scores: scores(other.participantA.userId, other.participantB.userId) } });
+  const judge = await createUser("Double forfeit judge");
+  await client.query("INSERT INTO tournament_judges(tournament_id,user_id,granted_by) VALUES ($1,$2,$3)",
+    [tournament.id, judge.id, root.id]);
+  const { startApiServer, createClient } = require("../helpers/client");
+  const server = await startApiServer(require("../../src/http/router").createRouter(require("../../src/api/routes"), {
+    withClient: fn => fn(client), withTransaction: fn => inTransaction(client, () => fn(client)), loadUser: async () => judge
+  }));
+  try {
+    const path = `/api/admin/tournaments/${tournament.id}/matches/${match.id}/result`;
+    const response = await createClient(server.baseUrl).post(path, payload(rated));
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+  } finally { await server.close(); }
+
+  const detail = await tournamentsApi.getPublic({ client, user: null, params: { slug: tournament.slug } });
+  const closed = detail.rounds[0].matches.find(m => m.id === match.id);
+  assert.equal(detail.rounds[0].status, "completed");
+  assert.deepEqual([closed.status, closed.doubleForfeit, closed.judgeDoubleForfeit], ["completed", true, true]);
+  assert.deepEqual([closed.winnerParticipantId, closed.gameId, closed.result, closed.elo], [null, null, null, null]);
+  assert.deepEqual(closed.matchPoints, { [match.participantAId]: 0, [match.participantBId]: 0 });
+  for (const side of [closed.participantA, closed.participantB]) {
+    assert.equal(side.status, "active");
+    const row = detail.standings.find(item => item.participantId === side.id);
+    assert.deepEqual([row.wins, row.draws, row.losses, row.matchPoints, row.totalVp, row.vpDiff], [0, 0, 1, 0, 0, 0]);
+    assert.equal((await usersRepo.findById(client, side.userId)).ratings.combined, 1000);
+    assert.deepEqual(await gamesRepo.listCompletedForUser(client, side.userId), []);
+  }
+  const recalculated = await tournamentsApi.recalculateStandingsAdmin({ client, user: root, params, body: {} });
+  assert.deepEqual(recalculated.standings, detail.standings);
+  const next = await tournamentsApi.generateNextRoundAdmin({ client, user: root, params });
+  const drawn = next.rounds[1].matches.flatMap(m => [m.participantAId, m.participantBId]);
+  assert.ok(drawn.includes(match.participantAId) && drawn.includes(match.participantBId));
+  await assert.rejects(tournamentsApi.previewMatchResetAdmin({ ...ctx, user: root }), { status: 409 });
+  await assert.rejects(tournamentsApi.saveMatchResultAdminRoute({ client, user: root, params: { ...params, matchId: String(other.id) },
+    body: payload(detail.rounds[0].matches.find(m => m.id === other.id)) }), { status: 409 });
+});
+
+test("Swiss judge double forfeit survives player restoration until explicitly reset", async () => {
+  const { started, params } = await reviewSoloCup(4);
+  const match = started.rounds[0].matches[0];
+  const ctx = { client, user: root, params: { ...params, matchId: String(match.id) } };
+  const body = { doubleForfeit: true, expectedMatchRevision: match.resultRevision, expectedGameId: match.gameId };
+  await tournamentsApi.saveMatchResultAdminRoute({ ...ctx, body });
+  await restoreSwiss(params, (await leaveSwiss(params, match.participantA)).participant);
+  const preview = await tournamentsApi.previewMatchResetAdmin(ctx);
+  assert.equal(preview.match.judgeDoubleForfeit, true);
+  const reset = await tournamentsApi.resetMatchResultAdmin({ ...ctx, body: { expectedRevision: preview.revision, confirmResultsReset: true } });
+  const reopened = reset.rounds[0].matches.find(m => m.id === match.id);
+  assert.equal(reopened.status, "active");
+  assert.ok(reopened.gameId && reopened.gameId !== match.gameId);
+  assert.equal(reopened.matchPoints, null);
+  assert.ok(reset.standings.every(row => row.losses === 0));
+  await assert.rejects(tournamentsApi.saveMatchResultAdminRoute({ ...ctx, body }), { status: 409 });
+});
 
 test("Swiss double forfeit closes the unplayed pairing, with two reversible losses and no game or Elo", async () => {
   const { tournament, started, params } = await reviewSoloCup(4);

@@ -10,6 +10,23 @@ function sourceOf(name) {
   return body;
 }
 
+test("the result form and the saved review show the turn-five decision only when played", () => {
+  const ui = new Function("t", "escapeHtml", "KTMatchRules",
+    ["matchTiebreakerMenu", "tieBreakerReviewSummary", "primaryBonusForReview"].map(sourceOf).join("\n") +
+    ";return {matchTiebreakerMenu, tieBreakerReviewSummary};")(String, String, require("../../public/match-rules"));
+  const game = { players: [{id: -7, name: "Guest"}, {id: 2, name: "Player"}] };
+  assert.doesNotMatch(ui.matchTiebreakerMenu(game), /fifthTurnResult/);
+  game.tournament = { fifthTurn: true, requireMatchTiebreakers: true };
+  const tiebreakers = { apl: { [-7]: 4, 2: 4 }, fifthTurnResult: "draw", rollOffWinnerId: 2 };
+  assert.match(ui.matchTiebreakerMenu(game, tiebreakers), /name="fifthTurnResult"[\s\S]*value="draw" selected[\s\S]*name="rollOffWinnerId"[\s\S]*value="2"[^>]* selected/);
+  const summary = () => ui.tieBreakerReviewSummary(game, { tiebreakers });
+  assert.equal(summary().decidedBy, "rollOff");
+  tiebreakers.fifthTurnResult = -7;
+  tiebreakers.rollOffWinnerId = null;
+  assert.equal(summary().decidedBy, "fifthTurn");
+  assert.equal(summary().winnerId, -7);
+});
+
 test("joined players see their faction, optional arrival action and separate registration controls", () => {
   const render = new Function("state", "t", "escapeHtml", "tournamentParticipantLimit", "tournamentRegistrationCount",
     ["publicTournamentViewerActions", "tournamentCheckInButton", "tournamentFactionsMarkup", "tournamentRegisteredFactions"].map(sourceOf).join("\n") + "; return publicTournamentViewerActions;"
@@ -182,6 +199,10 @@ test("double forfeits show both crossed out names and individual returns instead
   assert.ok(html.includes("<s>Alpha</s> vs <s>Bravo</s>"));
   for (const p of data.removedParticipants) assert.ok(html.includes(`data-admin-participant-restore="${p.id}"`));
   assert.doesNotMatch(html, /data-admin-tournament-match-(result|reset)/);
+  const ruling = render({ ...match, judgeDoubleForfeit: true, participantA: { ...participantA, status: "active" },
+    participantB: { ...participantB, status: "active" } }, data);
+  assert.doesNotMatch(ruling, /<s>|data-admin-participant-restore|data-admin-tournament-match-result/);
+  assert.match(ruling, /data-admin-tournament-match-reset="7"/);
   data.tournament.status = "completed";
   assert.doesNotMatch(render(match, data), /data-admin-participant-restore/);
 });
