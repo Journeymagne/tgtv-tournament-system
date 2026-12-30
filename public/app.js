@@ -7916,7 +7916,7 @@ function teamRecentGameCard(item) {
     <div class="row-card">
       <div class="row-main">
         <div class="row-title">${player(item.player)} vs ${player(item.opponent)}</div>
-        <div class="row-meta">${resultLabel}, ${score}-${opponentScore} · vs ${killTeamStatisticsLink(item.opponentTeam)} · ${fmtDate(item.game.submittedAt || item.game.createdAt)}</div>
+        <div class="row-meta">${resultLabel}, <a class="text-link-button entity-link" href="/tournament#/games/game/${item.game.id}" data-app-link data-game-open="${item.game.id}">${score}-${opponentScore}</a> · vs ${killTeamStatisticsLink(item.opponentTeam)} · ${fmtDate(item.game.submittedAt || item.game.createdAt)}</div>
         ${ownTac || opponentTac ? `<div class="row-meta">${t("op.tac")} · ${ownTac || "—"} vs ${opponentTac || "—"}</div>` : ""}
       </div>
       <div class="row-actions">

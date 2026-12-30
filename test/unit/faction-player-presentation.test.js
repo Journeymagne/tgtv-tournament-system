@@ -50,6 +50,7 @@ test('latest games pair each Tac Op with its player, preserve zero and skip abse
   const html = ui.teamRecentGameCard(row);
   assert.match(html, /players\/7"[^>]*>&lt;A&gt;<\/a> vs Guest/);
   assert.match(html, /stats\/team\/Kommandos"/);
+  assert.match(html, /href="\/tournament#\/games\/game\/8"[^>]*data-game-open="8">\d+-\d+<\/a>/);
   assert.match(html.replaceAll('&nbsp;', ' '), /Ritual \(0 VP\) vs Retrieval \(4 VP\)/);
   assert.doesNotMatch(html, /players\/9[12]/);
   row.score = {};
