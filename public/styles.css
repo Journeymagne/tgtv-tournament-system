@@ -1648,6 +1648,32 @@ body:has(dialog[data-round-setup-modal][open]) { overflow: hidden; }
   .tournament-card-facts dd { font-size: 13px; }
 }
 
+.tournament-card:has(.tournament-card-policy) { container: tournament-card / inline-size; }
+.tournament-card-main:has(.tournament-card-policy) { display: contents; }
+.tournament-card-facts:where(:has(.tournament-card-policy)) {
+  width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@container tournament-card (max-width: 260px) {
+  .tournament-card-actions { width: 100%; }
+  .tournament-card-buttons { width: 100%; grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); }
+}
+@container tournament-card (min-width: 470px) {
+  .tournament-card-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container tournament-card (min-width: 560px) {
+  .tournament-card-heading { flex: 1 1 240px; }
+  .tournament-card-facts { order: 1; }
+}
+@container tournament-card (min-width: 740px) {
+  .tournament-card-facts { grid-template-columns: 1fr 1.1fr 1.22fr 1.65fr .65fr max-content; }
+}
+:is(.tournament-card-policy, .tournament-faction-metric) .classified-badge {
+  max-width: 100%;
+  overflow-wrap: normal;
+}
+:is(.tournament-card-policy, .tournament-faction-metric) .classified-badge b { flex-shrink: 0; }
+
 .compact-empty {
   padding: 12px 14px;
 }
@@ -5412,6 +5438,13 @@ body:has(.participant-menu[open]) { overflow: hidden; }
 /* Compact tournament layout, shared by every format and the admin view. */
 .tournament-compact-page { min-width: 0; }
 .tournament-compact-header { display: grid; gap: 20px; min-width: 0; margin-bottom: 20px; container-type: inline-size; }
+.tournament-faction-metric dd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+@container metric-strip (min-width: 651px) {
+  .tournament-metrics > .tournament-faction-metric { flex-grow: 1.35; }
+}
+@container metric-strip (max-width: 420px) {
+  .tournament-metrics > .tournament-faction-metric:nth-child(5) { flex-basis: 100%; }
+}
 .tournament-compact-header .profile-label { margin: 0 0 8px; font-size: 11px; line-height: 1.6; }
 .tournament-heading-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 20px; }
 .tournament-heading-row > :only-child { grid-column: 1 / -1; }

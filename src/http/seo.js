@@ -263,8 +263,12 @@ function tournamentHtml(origin, tournament, locale) {
   const format = labels[formatKey] || tournament.format || "";
   const statusKey = String(tournament.status || "").replace(/_(\w)/g, (_, char) => char.toUpperCase());
   const status = labels[`tournaments.status.${statusKey}`] || tournament.status || "";
+  const formatSummary = tournamentFormatSummary(tournament, format, labels);
+  const factionPolicy = tournament.classifiedOnly
+    ? " " + require("../../public/entity-links").classifiedBadge(locale)
+    : tournament.customAllowed ? " · " + escapeHtml(labels["tournaments.factions.customAllowedBadge"]) : "";
   const facts = [
-    [labels["tournaments.field.format"], format],
+    [labels["tournaments.field.format"], formatSummary],
     [labels["stats.sort.status"], status],
     [labels["admin.tournament.field.gameSystem"], tournament.gameSystem || "Warhammer 40k Kill Team"],
     [labels["tournaments.card.rating"], labels[tournament.ratingPolicy === "ranked" ? "tournaments.card.ranked" : "tournaments.card.unranked"]]
@@ -286,6 +290,7 @@ function tournamentHtml(origin, tournament, locale) {
       : new Intl.NumberFormat(locale, { style: "currency", currency: "RUB", minimumFractionDigits: 0 }).format(tournament.entryFee)]);
   }
   if (tournament.registrationLimit) facts.push([labels[team ? "tournaments.rosterLimit" : "calendar.participantLimit"], tournament.registrationLimit]);
+  if (!tournament.historyKey) facts.push([labels["tournaments.factions.perPlayer"], tournament.factionCount || 1, factionPolicy]);
   return `<!doctype html>
 <html lang="${locale}">
   <head>
@@ -302,17 +307,16 @@ function tournamentHtml(origin, tournament, locale) {
         <section class="card panel public-tournament-shell">
           <div class="panel-header public-tournament-header">
             <div>
-              <p class="profile-label">${escapeHtml(tournamentFormatSummary(tournament, format, labels))}${tournament.customAllowed ? " · " + escapeHtml(labels["tournaments.factions.customAllowedBadge"]) : ""}${tournament.classifiedOnly ? " " + require("../../public/entity-links").classifiedBadge(locale) : ""}</p>
               <h1>${escapeHtml(tournament.name || "Kill Team tournament")}</h1>
               <p class="muted">${escapeHtml(status)}</p>
             </div>
           </div>
           ${textFromMarkdown(tournament.description || tournament.rulesSummary) ? `<p>${escapeHtml(description)}</p>` : ""}
           <dl class="tournament-card-facts">
-            ${facts.map(([label, value]) => `
+            ${facts.map(([label, value, suffixHtml = ""]) => `
               <div>
                 <dt>${escapeHtml(label)}</dt>
-                <dd>${escapeHtml(value)}</dd>
+                <dd>${escapeHtml(value)}${suffixHtml}</dd>
               </div>
             `).join("")}
           </dl>

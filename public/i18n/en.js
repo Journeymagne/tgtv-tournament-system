@@ -124,6 +124,7 @@ const TGTV_I18N_EN = {
   "doubles.breakdown": "Individual TP {tpA}:{tpB} · VP {vpA}:{vpB} · Bonus {bonusA}:{bonusB}",
   "doubles.removeAfterStartConfirm": "Remove roster “{name}” while preserving played history? Unfinished matches block removal because Doubles technical scoring is not defined. The next round requires an even number of teams.",
   "tournaments.factions.count": "Number of factions",
+  "tournaments.factions.perPlayer": "Factions per player",
   "tournaments.factions.classifiedOnly": "Classified only",
   "tournaments.factions.classifiedOnlyHelp": "Which kill teams can I use in a Classified tournament?",
   "tournaments.factions.classifiedOnlyHint": "Players can only use kill teams from the current season’s Classified list. This also applies to swaps. Studio teams are excluded.",

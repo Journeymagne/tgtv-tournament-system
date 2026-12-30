@@ -10,12 +10,13 @@ const extract = name => {
 };
 
 test("all tournament tabs use the same header and facts for viewers and managers", () => {
-  const render = new Function("t", "escapeHtml", "tournamentFormatSummary", "formatLabel", "teamSizeFor", "tournamentStatusClass", "tournamentStatusLabel",
-    "metricCard", "tournamentDateLabel", "tournamentParticipantCountLabel", "tournamentRoundsLabel", "venueModeLabel", "seasonLabel", "opsForGame",
+  const render = new Function("t", "escapeHtml", "formatLabel", "teamSizeFor", "tournamentStatusClass", "tournamentStatusLabel",
+    "metricCard", "tournamentDateLabel", "tournamentParticipantCountLabel", "tournamentRoundsLabel", "venueModeLabel", "seasonLabel", "opsForGame", "KTEntityLinks", "i18n",
     `${extract("isListedTournamentParticipant")}; ${extract("listedTournamentParticipants")}; ${extract("tournamentFactionPolicy")}; ${extract("tournamentCompactHeaderMarkup")}; return tournamentCompactHeaderMarkup;`
-  )(key => key, String, () => "Swiss", () => "Swiss", () => 3, () => "open", () => "In progress", (label, value) => `<div>${label}:${value}</div>`,
-    () => "18 Sep", () => "24/128", () => "6", () => "Tabletop Simulator", () => "2026 Q3", require("../../public/game-data").opsForGame);
-  const data = { tournament: { name: "A Living Killteam", participantMode: "team" }, rosters: [], rounds: [] };
+  )(key => key, String, () => "Swiss", () => 3, () => "open", () => "In progress", (label, value) => `<div>${label}:${value}</div>`,
+    () => "18 Sep", () => "24/128", () => "6", () => "Tabletop Simulator", () => "2026 Q3", require("../../public/game-data").opsForGame,
+    require("../../public/entity-links"), { getLocale: () => "ru" });
+  const data = { tournament: { name: "A Living Killteam", participantMode: "team", classifiedOnly: true }, rosters: [], rounds: [] };
   const publicHeader = render(data);
   for (const activeTab of ["preview", "standings", "matches", "stats", "participants", "settings", "tables"]) {
     assert.equal(render(data, { admin: true, activeTab }), publicHeader);
@@ -23,6 +24,17 @@ test("all tournament tabs use the same header and facts for viewers and managers
   assert.match(publicHeader, /2026 Q3/);
   assert.match(publicHeader, /Approved Ops 2025/);
   assert.match(publicHeader, /24\/128/);
+  for (const participantMode of ["individual", "team"]) {
+    const tournament = { ...data.tournament, participantMode, factionCount: 3 };
+    const html = render({ tournament });
+    assert.doesNotMatch(html, /tournaments\.factions\.tag/);
+    assert.equal(html.match(/data-classified-help/g)?.length, 1);
+    const metrics = html.match(/<dl class="[^"]*tournament-metrics[^"]*">([\s\S]*?)<\/dl>/)[1];
+    assert.match(metrics, /Tabletop Simulator[\s\S]*<dt>tournaments\.factions\.perPlayer<\/dt>\s*<dd data-faction-policy>3\s*<button[^>]*data-classified-help="ru"/);
+    assert.doesNotMatch(html.split('class="tournament-format-details"')[1], /data-faction-policy|classified-badge/);
+    assert.match(render({ tournament: { ...tournament, classifiedOnly: false, customAllowed: true } }), /data-faction-policy>3 · tournaments\.factions\.customAllowedBadge/);
+    assert.doesNotMatch(render({ tournament: { ...tournament, classifiedOnly: false } }), /data-classified-help/);
+  }
 });
 
 test("management extends the public tab order without replacing names or hiding statistics", () => {

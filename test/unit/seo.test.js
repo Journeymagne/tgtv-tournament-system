@@ -83,7 +83,7 @@ test("first paint respects the tournament locale and labels the start time in UT
 
 test("the direct tournament page shows the calendar fee and local date before scripts load", async () => {
   const row = { id: 1, slug: "night", name: "Night", status: "registration_open", format: "swiss",
-    venue_mode: "irl", starts_at: "2026-12-31T21:30:00Z", calendar_info: { timeZone: "Europe/Moscow", entryFee: 900 } };
+    venue_mode: "irl", faction_count: 2, classified_only: true, starts_at: "2026-12-31T21:30:00Z", calendar_info: { timeZone: "Europe/Moscow", entryFee: 900 } };
   let html;
   await handleSeoRequest(
     { method: "GET", url: "/tournaments/night", headers: { host: "localhost" } },
@@ -92,6 +92,9 @@ test("the direct tournament page shows the calendar fee and local date before sc
   );
   assert.match(html, /1 янв.*2027.*00:30/);
   assert.match(html, /900\s*₽/);
+  assert.equal(html.match(/data-classified-help/g)?.length, 1);
+  assert.match(html, /<dt>Формат<\/dt>\s*<dd>Швейцарка<\/dd>/);
+  assert.match(html, /<dt>Фракций на игрока<\/dt>\s*<dd>2\s*<button[^>]*data-classified-help/);
 });
 
 test("direct draft links show private tournament details only to its managers", async (t) => {

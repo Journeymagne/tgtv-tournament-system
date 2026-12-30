@@ -2986,8 +2986,9 @@ function formatLabel(format) {
 }
 
 function tournamentFactionPolicy(tournament) {
-  if (tournament.classifiedOnly) return " " + KTEntityLinks.classifiedBadge(i18n.getLocale());
-  return tournament.customAllowed ? " · " + escapeHtml(t("tournaments.factions.customAllowedBadge")) : "";
+  const count = escapeHtml(tournament.factionCount || 1);
+  if (tournament.classifiedOnly) return count + " " + KTEntityLinks.classifiedBadge(i18n.getLocale());
+  return tournament.customAllowed ? count + " · " + escapeHtml(t("tournaments.factions.customAllowedBadge")) : count;
 }
 
 function tournamentFormatLabel(tournament) {
@@ -3189,7 +3190,6 @@ function tournamentCompactHeaderMarkup(data, options = {}) {
       <div class="tournament-preview-hero ${hasLogo ? "has-logo" : ""}">
         ${hasLogo ? `<div class="tournament-preview-logo">${tournamentLogoMarkup(tournament)}</div>` : ""}
         <div class="tournament-preview-heading">
-          <p class="profile-label">${escapeHtml(t("tournaments.factions.tag", { count: tournament.factionCount || 1 }))}<span data-faction-policy>${tournamentFactionPolicy(tournament)}</span></p>
           <h2>${escapeHtml(tournament.name || t("tournaments.fallbackName"))}</h2>
           ${tournament.provider ? eventProviderLink(tournament.provider) : ""}
           ${options.workflow || `<p class="tournament-compact-status">
@@ -3206,6 +3206,10 @@ function tournamentCompactHeaderMarkup(data, options = {}) {
         : tournament.venueMode === "irl" && tournament.calendarTimeZone ? metricCard(t("calendar.entryFee"), t("calendar.feePending")) : ""}
       ${metricCard(t(isTeam ? "teams.tournament.rosters" : "tournaments.field.participants"), tournamentParticipantCountLabel({ ...tournament, participantCount: count }))}
       ${metricCard(t("tournaments.field.venue"), venueModeLabel(tournament.venueMode))}
+      ${tournament.historyKey ? "" : `<div class="tournament-faction-metric">
+        <dt>${escapeHtml(t("tournaments.factions.perPlayer"))}</dt>
+        <dd data-faction-policy>${tournamentFactionPolicy(tournament)}</dd>
+      </div>`}
     </dl>
     ${tournament.venueMode === "irl" && tournament.venueAddress ? `<p class="muted tournament-compact-address">${escapeHtml(tournament.venueAddress)}</p>` : ""}
     ${options.extraActions ? `<div class="row-actions tournament-extra-actions">${options.extraActions}</div>` : ""}
@@ -4061,7 +4065,6 @@ function publicTournamentCard(tournament) {
           <div class="row-title">${escapeHtml(tournament.name || t("tournaments.list.untitled"))}</div>
           ${tournament.provider ? eventProviderLink(tournament.provider) : ""}
           <div class="row-meta">${escapeHtml(tournamentFormatLabel(tournament))} / ${escapeHtml(tournamentStatusLabel(tournament.status))}</div>
-          ${tournament.classifiedOnly ? KTEntityLinks.classifiedBadge(i18n.getLocale()) : ""}
           </div>
         </div>
         <dl class="tournament-card-facts">
@@ -4070,6 +4073,10 @@ function publicTournamentCard(tournament) {
           ${tournamentCardFact(t("tournaments.field.venue"), venueModeLabel(tournament.venueMode))}
           ${tournamentCardFact(t("tournaments.card.starts"), tournamentDateLabel(tournament))}
           ${tournamentCardFact(t("tournaments.field.rounds"), tournamentRoundCountLabel(tournament))}
+          ${tournament.classifiedOnly ? `<div class="tournament-card-policy">
+            <dt>${t("tournaments.stats.killTeamsCount")}</dt>
+            <dd>${KTEntityLinks.classifiedBadge(i18n.getLocale())}</dd>
+          </div>` : ""}
           ${tournament.venueMode === "irl" && tournament.venueAddress ? `
             <div class="tournament-card-address">
               <dt>${t("tournaments.field.venueAddress")}</dt>

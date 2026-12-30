@@ -37,11 +37,17 @@ test("public tournament Edit is limited to administrators and assigned tournamen
 test("public tournament cards offer Edit only to authorized users", () => {
   for (const isAdmin of [false, true]) {
     const render = new Function("state", "t", "escapeHtml", "tournamentFormatLabel", "tournamentStatusLabel", "tournamentStatusClass", "tournamentParticipantCountLabel", "tournamentRoundCountLabel", "tournamentDateLabel", "venueModeLabel", "tournamentPublicPath",
+      "KTEntityLinks", "i18n",
       `${sourceOf("tournamentEditButton")}; ${sourceOf("tournamentCheckInButton")}; ${sourceOf("tournamentCardFact")}; ${sourceOf("publicTournamentCard")}; return publicTournamentCard;`
-    )({ me: { isAdmin } }, (key) => key, String, () => "Swiss", String, () => "open", () => "24", () => "4", String, () => "Tabletop Simulator", slug => `/tournaments/${slug}`);
+    )({ me: { isAdmin } }, (key) => key, String, () => "Swiss", String, () => "open", () => "24", () => "4", String, () => "Tabletop Simulator", slug => `/tournaments/${slug}`,
+      require("../../public/entity-links"), { getLocale: () => "en" });
     for (const participantMode of ["individual", "team"]) {
       for (const status of ["registration_open", "registration_closed", "in_progress", "completed", "cancelled"]) {
-        const html = render({ id: 6, slug: "test-cup", participantMode, status });
+        const html = render({ id: 6, slug: "test-cup", participantMode, status, classifiedOnly: true });
+        assert.equal(html.match(/data-classified-help/g)?.length, 1);
+        const facts = html.match(/<dl class="tournament-card-facts">([\s\S]*?)<\/dl>/)[1];
+        assert.match(facts, /tournaments\.field\.rounds[\s\S]*data-classified-help="en"/);
+        assert.doesNotMatch(render({ id: 6, slug: "test-cup", participantMode, status }), /tournament-card-policy|classified-badge/);
         assert.match(html, /class="tournament-card-actions">\s*<span class="status [^"]+">[^<]+<\/span>\s*<div class="tournament-card-buttons">/);
         const buttons = html.match(/class="tournament-card-buttons">([\s\S]*?)<\/div>/)[1];
         assert.match(buttons, /data-tournament-open="test-cup"/);
