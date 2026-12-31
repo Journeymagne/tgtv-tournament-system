@@ -2,6 +2,11 @@
 
 KT Companion release history, newest first.
 
+## 1.10.81 - 31 December 2026
+
+- The calendar opens with upcoming events starting today. At the end of each month, you can already see tournaments scheduled for the next month, including January events in December.
+- Select a date to see past events. Choose Today to return to upcoming events, or use the Upcoming tab on your phone.
+
 ## 1.10.80 - 31 December 2026
 
 - Organizers can set their own player or team limit for Swiss tournaments. Leave the field blank for unlimited registration. Bulk entry now accepts more than 100 names at a time.
