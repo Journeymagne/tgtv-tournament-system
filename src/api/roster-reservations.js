@@ -1,3 +1,4 @@
+const waitlist = require("./tournament-waitlist");
 const { registrationAnswerSnapshot } = require("../domain/tournaments/registration-fields");
 const { canManageTournament } = require("../domain/access");
 const { registrationForViewer } = require("../domain/tournaments/privacy");
@@ -21,6 +22,7 @@ async function create(client, tournament, user, body) {
   const existing = await rosters.listByTournament(client, tournament.id, { includeWithdrawn: false });
   if (existing.length >= Math.min(tournament.registrationLimit || 128, 128)) throw new HttpError(409, "Registration limit reached");
   const name = normalizeRosterName(body.name);
+  waitlist.assertAvailable(await waitlist.identities(client, tournament.id), [], teamNameKey(name));
   const seed = await rosters.maxSeed(client, tournament.id) + 1;
   const { rows: [row] } = await client.query(`INSERT INTO tournament_team_rosters
     (tournament_id, name, name_key, registered_by_user_id, seed, status, team_name_snapshot, is_reserve)
@@ -39,6 +41,7 @@ async function fill(client, tournament, roster, user, body) {
   const members = await rosterApi.normalizeRosterMembers(client, team, body.members, { allowProxies: true, teamSize: tournament.teamSize || 3, tournament });
   const captainUserId = rosterApi.rosterCaptainUserId(members, body.captainUserId, { allowNoCaptain: true });
   const name = normalizeRosterName(body.name || roster.name);
+  waitlist.assertAvailable(await waitlist.identities(client, tournament.id), members.map(m => m.userId), teamNameKey(name));
   const registrationAnswers = registrationAnswerSnapshot(tournament.registrationFields, body.registrationAnswers);
   const updated = await rosters.update(client, roster.id, { teamId: team.id, name, nameKey: teamNameKey(name), captainUserId,
     teamNameSnapshot: team.name, teamLogoSnapshot: team.logoData, status: "registered", isReserve: false, registrationAnswers });

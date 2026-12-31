@@ -425,10 +425,17 @@ function adminTournamentsPanel() {
 }
 
 function adminRegistrationLimitField(tournament = {}, disabled = "") {
+  const locked = Boolean(disabled) || tournament.viewer?.canManageWaitlist === false;
+  const limitLocked = disabled || (locked && tournament.waitlistEnabled);
   return `<div class="field">
     <label for="tournament-registration-limit">${t("tournaments.registration.limit")}</label>
-    <input id="tournament-registration-limit" name="registrationLimit" type="number" min="1" step="1" value="${tournament.registrationLimit || ""}" placeholder="${t("tournaments.registration.optional")}" ${disabled}>
+    <input id="tournament-registration-limit" name="registrationLimit" type="number" min="1" step="1" value="${tournament.registrationLimit || ""}" placeholder="${t("tournaments.registration.optional")}" ${limitLocked ? "disabled" : ""}>
     <span class="field-help">${t("tournaments.registration.limitHint")}</span>
+    <label class="checkbox-line"><input name="waitlistEnabled" type="checkbox" role="switch"
+      ${tournament.waitlistEnabled ? "checked" : ""} ${locked ? 'data-locked="1"' : ""}
+      ${locked || !tournament.registrationLimit ? "disabled" : ""} aria-describedby="waitlist-hint">
+      ${t("tournaments.waitlist.title")}</label>
+    <span class="field-help" id="waitlist-hint">${t("tournaments.waitlist.hint")}</span>
   </div>`;
 }
 
@@ -2883,6 +2890,8 @@ function adminTournamentBodyFromForm(form, options = {}) {
   }
   if (form.elements.registrationLimit && !form.elements.registrationLimit.disabled) {
     body.registrationLimit = form.elements.registrationLimit.value.trim() === "" ? null : Number(form.elements.registrationLimit.value);
+    const waitlist = form.elements.waitlistEnabled;
+    if (waitlist && !waitlist.dataset.locked) body.waitlistEnabled = Boolean(body.registrationLimit && waitlist.checked);
   }
   if (Object.hasOwn(body, "startsAt")) {
     const start = form.elements.startsAt.dataset;
@@ -3519,6 +3528,8 @@ window.TGTV_ADMIN = {
   adminTournamentParticipantsContent,
   adminTournamentRoundsPanel,
   adminTournamentSettingsContent,
+  adminRegistrationAnswerDetails,
+  wireAdminRegistrationAnswers,
   adminTournamentTablesContent,
   adminUsersPanel,
   loadAdminGames,

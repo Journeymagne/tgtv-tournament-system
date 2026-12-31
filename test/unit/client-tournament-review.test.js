@@ -46,6 +46,33 @@ test("joined players see their faction, optional arrival action and separate reg
   assert.equal(render(data), "");
 });
 
+test("waitlist needs a limit, works for players and teams, and distinguishes a queued entry from a seat", () => {
+  const state = { me: { id: 11 } };
+  const { actions, settings } = new Function("state", "t",
+    ["publicTournamentViewerActions", "canOpenMyRegistration", "tournamentParticipantLimit", "tournamentRegistrationCount",
+      "adminRegistrationLimitField"].map(sourceOf).join("\n") +
+      "; return { actions: publicTournamentViewerActions, settings: adminRegistrationLimitField };"
+  )(state, key => key);
+  assert.match(settings(), /name="waitlistEnabled"[^>]*disabled/);
+  for (const participantMode of ["individual", "team"]) {
+    const tournament = { id: 2, participantMode, status: "registration_open", registrationLimit: 1, viewer: {} };
+    const data = { tournament, participants: [{ status: "joined" }], rosters: [{ status: "registered" }] };
+    assert.match(actions(data), /disabled.*tournaments.registration.full/);
+    tournament.waitlistEnabled = true;
+    assert.match(settings(tournament), /name="waitlistEnabled"[^>]*checked/);
+    assert.doesNotMatch(settings(tournament), /disabled/);
+    assert.match(actions(data), /tournaments.waitlist.join/);
+    assert.doesNotMatch(actions(data), /disabled/);
+    tournament.viewer = { waitlistId: 9, waitlistPosition: 1, canWithdrawWaitlist: true, waitlistOpen: true };
+    assert.match(actions(data), /data-waitlist-remove="9"/);
+    assert.match(actions(data), /data-focus-registration/);
+    assert.doesNotMatch(actions(data), /data-my-check-in|data-public-tournament-join/);
+    tournament.status = "in_progress";
+    tournament.viewer.waitlistOpen = false;
+    assert.doesNotMatch(actions(data), /data-waitlist-remove|data-focus-registration/);
+  }
+});
+
 function adminMatchRenderer(state = {}) {
   return new Function("state", "t", "escapeHtml", "publicMatchScore", "TGTVMapCatalog", "tournamentMatchStatusLabel", "pairingWarningsMarkup", "individualPairingWarnings",
     `${["matchPreviewMission", "matchSetupMeta", "mapLayoutLabel", "teamTableImageMarkup", "tournamentRegisteredFactions", "tournamentFactionsLabel", "tournamentFactionsMarkup", "tournamentParticipantProfileLink", "playerProfileLink", "publicMatchMarkup"].map(sourceOf).join("\n")}; ${sourceOf("tournamentGameDetailsLink")}; ${sourceOf("adminCompletedMatchEditable")}; ${sourceOf("adminTournamentMatchMarkup")}; return adminTournamentMatchMarkup;`

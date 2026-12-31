@@ -275,6 +275,11 @@
     let html = heading(tr("Мой турнир")) + picker();
     if (!t) return html + empty(tr("Пока нет турниров"), tr("Когда организатор опубликует турнир, он появится здесь."), websiteButton("/tournament#/tournaments", tr("Турниры на сайте")));
     const isMine = state.data.myTournamentIds.includes(t.id);
+    const waiting = t.viewer?.waitlistId;
+    const count = state.detail?.rosters?.filter(r => r.status !== "withdrawn").length ?? state.detail?.participants?.length ?? t.participantCount;
+    const queue = t.waitlistEnabled && t.registrationLimit && t.status === "registration_open" &&
+      !(Date.parse(t.registrationDeadline) <= Date.now()) &&
+      (state.detail?.waitlist?.length || count >= t.registrationLimit);
     const myRow = standingsRows().find(row => row.own);
     const games = gamesForSelection();
     const active = games.filter(g => ["open", "pending_confirmation"].includes(g.status));
@@ -289,15 +294,20 @@
         <div>${icon("profile")}<span>${t.participantMode === "team" ? esc(tr("Командный · {count} игроков в составе", { count: t.teamSize || "" })) : tr("Индивидуальный")} · ${t.format === "single_elimination" ? tr("На выбывание") : tr("Швейцарская система")}${t.customAllowed ? " · " + tr("Разрешены кастомные команды") : ""}${t.classifiedOnly ? " " + window.KTEntityLinks.classifiedBadge(locale) : ""}</span></div>
       </div>
       <div class="actions"><a class="primary" href="#match${active[0] ? "/" + active[0].id : ""}">${tr("Мои игры")}${icon("arrow")}</a><a class="secondary" href="#standings">${tr("Таблица")}</a></div></section>`;
-    html += `<dl class="kt-metric-strip">${stat(myRow?.rank, tr("Ваше место"), true)}${stat(round?.roundNumber || "—", tr("Текущий раунд"))}${stat(state.detail?.rosters?.filter(r => r.status !== "withdrawn").length ?? state.detail?.participants?.length ?? t.participantCount, t.participantMode === "team" ? tr("Команд") : tr("Участников"))}</dl>`;
-    if (!isMine) html += `<div class="notice">${tr("Вы смотрите этот турнир как зритель. Подать заявку можно на странице турнира.")}</div>`;
-    if (games.length || !pairing) {
+    html += `<dl class="kt-metric-strip">${stat(myRow?.rank, tr("Ваше место"), true)}${stat(round?.roundNumber || "—", tr("Текущий раунд"))}${stat(count, t.participantMode === "team" ? tr("Команд") : tr("Участников"))}</dl>`;
+    if (waiting) {
+      const status = t.viewer.waitlistOpen ? tr("Вы в листе ожидания · № {position}", { position: t.viewer.waitlistPosition }) : tr("Заявка осталась в листе ожидания.");
+      html += `<div class="notice">${esc(status)}${websiteButton(websiteTournament(t.slug) + "#waitlist", tr("Лист ожидания"))}</div>`;
+    } else if (!isMine && queue) {
+      html += `<div class="notice">${tr("Свободные места распределяет организатор.")}${websiteButton(websiteTournament(t.slug), tr("Встать в лист ожидания"))}</div>`;
+    } else if (!isMine) html += `<div class="notice">${tr("Вы смотрите этот турнир как зритель. Подать заявку можно на странице турнира.")}</div>`;
+    if (games.length || (!pairing && !waiting)) {
       html += `<div class="section-title"><h2>${active.length ? tr("Следующая игра") : tr("Ваши игры")}</h2><span>${games.length}</span></div>`;
       html += games.length ? `<div data-games-surface="tournamentGames">${games.slice(0, 4).map(matchLink).join("")}</div>` : empty(tr("Пары ещё нет"), isMine ? tr("Соперник появится после публикации пары организатором.") : tr("После регистрации здесь появятся ваши турнирные игры."), "", "match");
     }
     const bye = round?.matches?.find(m => m.isBye && [m.participantA, m.participantB].some(p => p?.userId === state.user.id));
     if (bye) html += `<div class="notice">${tr("В этом раунде у вас BYE — игра без соперника. Результат учитывается системой автоматически.")}</div>`;
-    html += `<details><summary>${tr("О турнире и правила")}</summary><p class="subtle">${esc(t.description || t.rulesSummary || tr("Подробности доступны на странице турнира."))}</p>${websiteButton(websiteTournament(t.slug), isMine ? tr("Страница турнира") : tr("Регистрация на сайте"))}</details>`;
+    html += `<details><summary>${tr("О турнире и правила")}</summary><p class="subtle">${esc(t.description || t.rulesSummary || tr("Подробности доступны на странице турнира."))}</p>${websiteButton(websiteTournament(t.slug), isMine || waiting ? tr("Страница турнира") : tr("Регистрация на сайте"))}</details>`;
     return html;
   }
   function tableFor(game) {

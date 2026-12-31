@@ -401,6 +401,13 @@ function normalizeTournamentPatch(body = {}, current = {}) {
     if (!Object.hasOwn(body,'swissRoundCount') && !current.swissRoundCount) patch.swissRoundCount = 4;
   }
   const limit = Object.hasOwn(patch, "registrationLimit") ? patch.registrationLimit : current.registrationLimit;
+  if (Object.hasOwn(body, "waitlistEnabled")) {
+    if (typeof body.waitlistEnabled !== "boolean") throw new ValidationError("Invalid waitlist setting");
+    if (body.waitlistEnabled && !limit) throw new ValidationError("A waitlist requires a registration limit");
+    patch.waitlistEnabled = body.waitlistEnabled;
+  } else if (!limit && current.waitlistEnabled) {
+    patch.waitlistEnabled = false;
+  }
   if (participantMode === PARTICIPANT_MODES.TEAM || selectedFormat !== TOURNAMENT_FORMATS.SWISS) {
     if (patch.proxyMatch) throw new ValidationError("Proxy matches require an individual Swiss tournament");
     if (current.proxyMatch) patch.proxyMatch = false;
@@ -435,6 +442,7 @@ function normalizeNewTournament(body = {}, ownerUserId, slug) {
     startsAt: patch.startsAt || null,
     registrationFields: patch.registrationFields || [],
     registrationLimit: patch.registrationLimit || null,
+    waitlistEnabled: patch.waitlistEnabled === true,
     factionCount: patch.factionCount || 1,
     factionRevealMode: patch.factionRevealMode || "first_round",
     factionsRevealed: patch.factionsRevealed === true,

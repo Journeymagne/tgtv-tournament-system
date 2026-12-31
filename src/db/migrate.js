@@ -266,7 +266,8 @@ const MIGRATIONS = [
   require("./migrations/267_tournament_league_options"),
   require("./migrations/268_judge_double_forfeit"),
   require("./migrations/269_release_notes_1_10_77"),
-  require("./migrations/270_release_notes_1_10_78")
+  require("./migrations/270_release_notes_1_10_78"),
+  require("./migrations/271_tournament_waitlist")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `

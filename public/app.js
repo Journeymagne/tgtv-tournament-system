@@ -186,7 +186,8 @@ function setLiveContent(element, html, live = false) {
 }
 
 function liveTournamentInterval(data, tab) {
-  if (tab === "my-registration") return 10000;
+  if (tab === "my-registration" || (data?.tournament?.viewer?.waitlistOpen &&
+      (tab === "waitlist" || (tab === "preview" && data.tournament.viewer.waitlistId)))) return 10000;
   if (tab === "participants" && data?.tournament?.checkInEnabled && data.tournament.viewer?.canAdmin &&
       ["registration_open", "registration_closed", "in_progress"].includes(data.tournament.status)) return 5000;
   if (data?.tournament?.status !== "in_progress") return 0;
@@ -258,6 +259,7 @@ function applyLiveRefresh(target, data) {
   }
   // Keep the player's draft while the registration is still editable. Saving checks the form version.
   if (target.kind === "tournament" && state.tournamentInfoTab === "my-registration" && canOpenMyRegistration(data)
+      && data.tournament.viewer?.waitlistId === state.publicTournamentDetail?.tournament?.viewer?.waitlistId
       && ((!data.tournament.startedAt && !state.publicTournamentDetail?.tournament?.startedAt)
         || target.root.querySelector("[data-swap-editing]"))) return;
   const restore = preserveTeamPairingDrafts();
@@ -2073,6 +2075,7 @@ async function renderPublicTournamentRoute(slug, options = {}) {
       }
     }
     if (window.location.hash === "#my-registration") state.tournamentInfoTab = "my-registration";
+    if (window.location.hash === "#waitlist") state.tournamentInfoTab = "waitlist";
     if (window.location.hash === "#matches") state.tournamentInfoTab = "matches";
     renderPublicTournament(data);
   } catch (err) {
@@ -2171,7 +2174,18 @@ function publicTournamentViewerActions(data) {
   const limit = tournamentParticipantLimit(tournament);
   const full = limit > 0 && tournamentRegistrationCount(data) >= limit;
   const canJoin = tournament.status === "registration_open" && !(Date.parse(tournament.registrationDeadline) <= Date.now());
+  const queue = tournament.waitlistEnabled && tournament.registrationLimit && (full || data.waitlist?.length);
   if (!state.me) return "";
+  if (viewer.waitlistId) {
+    const open = viewer.waitlistOpen;
+    return `<section class="registration-summary">
+      <strong role="status">${open ? t("tournaments.waitlist.position", { position: viewer.waitlistPosition }) : t("tournaments.waitlist.ended")}</strong>
+      ${open ? `<div class="row-actions">
+        ${canOpenMyRegistration(data) && state.tournamentInfoTab !== "my-registration" ? `<button type="button" class="small-button" data-tournament-info-tab="my-registration" data-focus-registration>${t("tournaments.registration.manage")}</button>` : ""}
+        ${viewer.canWithdrawWaitlist ? `<button type="button" class="danger-button" data-waitlist-remove="${viewer.waitlistId}">${t("tournaments.waitlist.leave")}</button>` : ""}
+      </div>` : ""}
+    </section>`;
+  }
   if (tournament.participantMode === "team") {
     const mine = (data.rosters || []).filter((item) =>
       (item.members || []).some((member) => !member.endedAt && member.userId === state.me?.id));
@@ -2190,7 +2204,7 @@ function publicTournamentViewerActions(data) {
         ? `<button class="danger-button" data-public-team-roster-delete="${withdrawn.id}">${t("teams.tournament.delete")}</button>`
         : "";
       const join = canJoin
-        ? `<button class="primary-button" data-public-tournament-join="${tournament.id}" ${full ? "disabled" : ""}>${t(full ? "tournaments.registration.full" : "teams.tournament.register")}</button>`
+        ? `<button class="primary-button" data-public-tournament-join="${tournament.id}" ${full && !queue ? "disabled" : ""}>${t(queue ? "tournaments.waitlist.join" : full ? "tournaments.registration.full" : "teams.tournament.register")}</button>`
         : "";
       return `${join}${clear}`;
     }
@@ -2200,7 +2214,7 @@ function publicTournamentViewerActions(data) {
     return "";
   }
   if (!viewer.participantId && canJoin) {
-    return `<button class="primary-button" data-public-tournament-join="${tournament.id}" ${full ? "disabled" : ""}>${t(full ? "tournaments.registration.full" : "tournaments.action.join")}</button>`;
+    return `<button class="primary-button" data-public-tournament-join="${tournament.id}" ${full && !queue ? "disabled" : ""}>${t(queue ? "tournaments.waitlist.join" : full ? "tournaments.registration.full" : "tournaments.action.join")}</button>`;
   }
   if (viewer.participantId && ["draft", "registration_open", "registration_closed"].includes(tournament.status)) {
     const participant = data.participants?.find(player => player.id === viewer.participantId);
@@ -2375,6 +2389,7 @@ function canOpenMyRegistration(data) {
   if (!state.me) return false;
   const live = tournament.status === "in_progress" && tournament.swapLimit > 0;
   if (!live && (tournament.startedAt || !["draft", "registration_open", "registration_closed"].includes(tournament.status))) return false;
+  if (!live && tournament.viewer?.waitlistId) return true;
   if (tournament.participantMode !== "team") {
     const id = tournament.viewer?.participantId;
     return Boolean(id) && (!live || data.participants?.some(p => p.id === id && ["active", "joined", "pending_placement"].includes(p.status)));
@@ -2527,6 +2542,7 @@ function renderTournamentJoinForm(data) {
     renderTeamRosterRegistration(data);
     return;
   }
+  const queue = tournament.waitlistEnabled && tournamentRegistrationQueues(data);
   const registrationUserId = state.me?.id;
   const telegramContact = state.me?.telegramContact || "";
   const canDefer = Date.parse(tournament.factionDeadline) > Date.now();
@@ -2540,6 +2556,7 @@ function renderTournamentJoinForm(data) {
             <p class="profile-label">${t("tournaments.registration.title")}</p>
             <h2>${t("tournaments.registration.heading", { name: escapeHtml(tournament.name || t("tournaments.fallbackName")) })}</h2>
             <p class="muted">${escapeHtml(hint)}</p>
+            ${queue ? `<p>${t("tournaments.waitlist.info")}</p>` : ""}
           </div>
           <div class="row-actions">
             <button class="small-button" type="button" data-tournament-registration-cancel>${t("common.cancel")}</button>
@@ -2562,7 +2579,7 @@ function renderTournamentJoinForm(data) {
           </div>
           ${tournamentFactionFields(tournament, "faction", {}, { allowTbd: canDefer })}
           ${tournamentRegistrationFieldsHtml(tournament)}
-          <button class="primary-button" type="submit">${t("tournaments.registration.submit")}</button>
+          <button class="primary-button" type="submit">${t(queue ? "tournaments.waitlist.join" : "tournaments.registration.submit")}</button>
           <div class="message" data-message></div>
         </form>
       </section>
@@ -2611,7 +2628,8 @@ function renderTournamentJoinForm(data) {
         : null;
       if (form.isConnected === false) return;
       const seat = fresh?.participants?.find(p => p.id === fresh.tournament?.viewer?.participantId);
-      if (!registrationUserId || fresh?.tournament?.id !== tournament.id || seat?.userId !== registrationUserId) {
+      const waiting = fresh?.waitlist?.find(p => p.id === fresh.tournament?.viewer?.waitlistId);
+      if (!registrationUserId || fresh?.tournament?.id !== tournament.id || (seat?.userId !== registrationUserId && waiting?.userId !== registrationUserId)) {
         submit.disabled = false;
         setMessage(err.message, true);
         return;
@@ -2828,6 +2846,7 @@ function updateRosterNameDefault(form, team, rosters) {
 }
 
 function renderTeamRosterRegistration(data, editingRoster = null) {
+  const queue = !editingRoster && data.tournament?.waitlistEnabled && tournamentRegistrationQueues(data);
   const tournament = data.tournament || {};
   const allowProxies = canManageTournamentUi(tournament);
   const teams = (data.viewerTeams || []).filter((team) => !team.archivedAt && (allowProxies || team.id === editingRoster?.teamId || (team.members || []).length >= teamSizeFor(tournament)));
@@ -2838,7 +2857,7 @@ function renderTeamRosterRegistration(data, editingRoster = null) {
     <div class="public-tournament-layout ${state.me ? "embedded-public-tournament" : ""}">
       <section class="card panel public-tournament-shell tournament-registration-shell">
         <div class="panel-header public-tournament-header">
-          <div><p class="profile-label">${t(editingRoster ? "teams.tournament.editTitle" : "teams.tournament.registrationTitle")}</p><h2>${escapeHtml(tournament.name || t("tournaments.fallbackName"))}</h2><p class="muted">${t("teams.tournament.registrationHint")}</p></div>
+          <div><p class="profile-label">${t(editingRoster ? "teams.tournament.editTitle" : "teams.tournament.registrationTitle")}</p><h2>${escapeHtml(tournament.name || t("tournaments.fallbackName"))}</h2><p class="muted">${t("teams.tournament.registrationHint")}</p>${queue ? `<p>${t("tournaments.waitlist.info")}</p>` : ""}</div>
           <button class="small-button" type="button" data-tournament-registration-cancel>${t("common.cancel")}</button>
         </div>
         ${teams.length ? `
@@ -2849,7 +2868,7 @@ function renderTeamRosterRegistration(data, editingRoster = null) {
             </div>
             <div data-team-roster-member-fields>${teamRosterMemberFields(firstTeam, editingRoster, { allowProxies, teamSize: teamSizeFor(tournament), tournament })}</div>
             ${editingRoster ? "" : tournamentRegistrationFieldsHtml(tournament)}
-            <button class="primary-button" type="submit">${t(editingRoster ? "common.save" : "teams.tournament.registerSubmit")}</button>
+            <button class="primary-button" type="submit">${t(editingRoster ? "common.save" : queue ? "tournaments.waitlist.join" : "teams.tournament.registerSubmit")}</button>
             <div class="message" data-message></div>
           </form>
         ` : `<div class="empty">${t("teams.tournament.noEligibleTeam")}</div>`}
@@ -3334,6 +3353,7 @@ function tournamentInfoPanel(data, options = {}) {
   const tabActions = options.tabActions?.(activeTab);
   const titleByTab = {
     "my-registration": myRegistrationTitle(),
+    waitlist: t("tournaments.waitlist.title"),
     results: t("results.title"),
     standings: t("tournaments.tab.standings"),
     matches: t("tournaments.tab.matches"),
@@ -3386,6 +3406,9 @@ function tournamentInfoTabDefinitions(data, options = {}) {
   if (data?.tournament?.participantMode === "team") {
     tabs.push({ id: "participants", label: t("teams.tournament.rosters") });
   }
+  if (data?.waitlist?.length || (data?.tournament?.waitlistEnabled && !data.tournament.startedAt)) {
+    tabs.push({ id: "waitlist", label: t("tournaments.waitlist.title") + " (" + (data.waitlist?.length || 0) + ")" });
+  }
   if (options.admin && canManageTournamentParticipants(data)) {
     if (data?.tournament?.participantMode !== "team") tabs.push({ id: "participants", label: t("tournaments.field.participants") });
     if (data?.tournament?.venueMode === "irl" || data?.tournament?.participantMode === "team") tabs.push({ id: "tables", label: t("tournaments.tab.tables") });
@@ -3415,6 +3438,7 @@ function tournamentInfoTabs(activeTab, data, options = {}) {
 
 function tournamentInfoTabContent(activeTab, data, options = {}) {
   if (activeTab === "my-registration") return '<div data-my-registration><p class="muted">' + t("tournaments.loading") + '</p></div>';
+  if (activeTab === "waitlist") return waitlistMarkup(data, options);
   if (activeTab === "results") return tournamentResultsMarkup(data);
   if (activeTab === "preview") return tournamentPreviewMarkup(data);
   if (activeTab === "settings" && options.admin) return adminUi().adminTournamentSettingsContent(data);
@@ -3428,6 +3452,32 @@ function tournamentInfoTabContent(activeTab, data, options = {}) {
   if (activeTab === "stats") return tournamentStatsContent(data);
   if (activeTab === "matches") return tournamentMatchesContent(data, options);
   return data?.tournament?.participantMode === "team" ? teamTournamentStandingsContent(data) : publicStandingsTable(data);
+}
+
+function waitlistMarkup({ tournament, waitlist = [], rounds }, options) {
+  const manage = options.admin && tournament.viewer?.canManageWaitlist;
+  const open = tournament.viewer?.waitlistOpen;
+  const canAdmit = open && (!tournament.startedAt || (!tournament.roundDraft && rounds?.at(-1)?.status === "active"));
+  const player = person => KTEntityLinks.player(person, person.name) +
+    (person.factions?.length ? " · " + tournamentFactionsMarkup(person) : "");
+  const rows = waitlist.map((entry, i) => `
+    <article class="row-card waitlist-entry">
+      <div>
+        <div class="row-title"><span class="muted">${i + 1}.</span> ${entry.members ? escapeHtml(entry.name) : player(entry)}</div>
+        ${(entry.members || []).map(m => `<div class="row-meta">${player(m)}</div>`).join("")}
+        ${manage && entry.registrationContact ? `<div class="row-meta">${escapeHtml(entry.registrationContact)}</div>` : ""}
+        ${manage ? adminUi().adminRegistrationAnswerDetails(entry, "waitlist", tournament) : ""}
+      </div>
+      ${manage && open ? `<div class="row-actions">
+        ${canAdmit ? `<button type="button" class="primary-button" data-waitlist-promote="${entry.id}">${t("tournaments.waitlist.admit")}</button>` : ""}
+        <button type="button" class="small-button" data-waitlist-remove="${entry.id}">${t("tournaments.waitlist.remove")}</button>
+      </div>` : ""}
+    </article>`).join("");
+  return `<div class="tournament-participant-admin" data-waitlist>
+    ${open ? `<p class="muted">${t(tournament.waitlistEnabled ? "tournaments.waitlist.info" : "tournaments.waitlist.paused")}</p>` : ""}
+    ${rows || `<div class="empty">${t("tournaments.waitlist.empty")}</div>`}
+    <div data-waitlist-error role="alert"></div>
+  </div>`;
 }
 
 function tournamentMatchesContent(data, options = {}) {
@@ -4067,6 +4117,7 @@ function publicTournamentCard(tournament) {
           <div class="row-title">${escapeHtml(tournament.name || t("tournaments.list.untitled"))}</div>
           ${tournament.provider ? eventProviderLink(tournament.provider) : ""}
           <div class="row-meta">${escapeHtml(tournamentFormatLabel(tournament))} / ${escapeHtml(tournamentStatusLabel(tournament.status))}</div>
+          ${tournament.viewer?.waitlistId ? `<span class="tag">${t("tournaments.waitlist.title")}</span>` : ""}
           </div>
         </div>
         <dl class="tournament-card-facts">
@@ -4116,6 +4167,10 @@ function tournamentParticipantLimit(tournament) {
   if (tournament.registrationLimit) return Number(tournament.registrationLimit);
   if (tournament.format !== "single_elimination") return 0;
   return Number(tournament.singleEliminationSize || 0);
+}
+
+function tournamentRegistrationQueues(data) {
+  return data.tournament.registrationLimit && (data.waitlist?.length || tournamentRegistrationCount(data) >= data.tournament.registrationLimit);
 }
 
 function tournamentRegistrationCount(data) {
@@ -11973,7 +12028,44 @@ async function refreshTournamentParticipantView(tournament) {
   renderTournaments();
 }
 
+function wireWaitlist(data, options) {
+  const { tournament, waitlist } = data;
+  if (options.admin && document.querySelector("[data-waitlist]")) adminUi().wireAdminRegistrationAnswers(data);
+  document.querySelectorAll("[data-waitlist-promote], [data-waitlist-remove]").forEach(button => {
+    onLive(button, "click", async () => {
+      const promote = Boolean(button.dataset.waitlistPromote);
+      const entry = waitlist.find(item => item.id === Number(button.dataset.waitlistPromote || button.dataset.waitlistRemove));
+      if (!entry || button.disabled) return;
+      const next = tournamentRegistrationCount(data) + 1;
+      const limit = tournament.registrationLimit;
+      const over = Boolean(promote && limit && next > limit);
+      const reset = promote && tournament.status === "registration_closed" && data.rounds?.length;
+      const vars = { name: entry.name, next, limit };
+      if ((!promote || over || reset) && !await confirmAction({
+        message: t(!promote ? "tournaments.waitlist.cancelConfirm" : over ? "tournaments.waitlist.overConfirm" : "tournaments.waitlist.resetRound", vars),
+        note: over && reset ? t("tournaments.waitlist.resetRound", vars) : "",
+        confirmLabel: over ? t("tournaments.waitlist.over") : button.textContent.trim(),
+        danger: !promote || over
+      })) return;
+      button.disabled = true;
+      try {
+        const path = `/tournaments/${tournament.id}/waitlist/${entry.id}`;
+        if (promote) await api("/api/admin" + path + "/promote", { method: "POST", body: { confirmOverLimit: over } });
+        else await api("/api" + path, { method: "DELETE" });
+        await refreshTournamentParticipantView(tournament);
+      } catch (error) {
+        button.disabled = false;
+        const message = error.message === "Registration limit reached" ? t("tournaments.waitlist.fullNow") : error.message;
+        const alert = document.querySelector("[data-waitlist-error]");
+        if (alert) alert.textContent = message;
+        else setMessage(message, true);
+      }
+    });
+  });
+}
+
 function wireTournamentInfoControls(data, options = {}) {
+  if (data?.waitlist?.length) wireWaitlist(data, options);
   if (data?.tournament?.checkInEnabled) wireTournamentCheckIns(document, data);
   const pairingsButton = document.querySelector("[data-round-pairings-text]");
   onLive(pairingsButton, "click", async () => {
@@ -12014,9 +12106,9 @@ function wireTournamentTabButtons(root, data, options) {
     onLive(button, "click", async () => {
       const tab = button.dataset.tournamentInfoTab || "preview";
       state.tournamentInfoTab = tab;
-      if (options.publicRoute && tab === "my-registration") {
-        pushAppLocation(tournamentPublicPath(data.tournament.slug) + "#my-registration", { replace: true });
-      } else if (options.publicRoute && (window.location.hash === "#my-registration" || (window.location.hash === "#matches" && tab !== "matches") ||
+      if (options.publicRoute && (tab === "my-registration" || tab === "waitlist")) {
+        pushAppLocation(tournamentPublicPath(data.tournament.slug) + "#" + tab, { replace: true });
+      } else if (options.publicRoute && (window.location.hash === "#my-registration" || window.location.hash === "#waitlist" || (window.location.hash === "#matches" && tab !== "matches") ||
         (window.location.hash === "#settings" && tab !== "settings"))) {
         pushAppLocation(tournamentPublicPath(data.tournament.slug), { replace: true });
       }
@@ -13087,6 +13179,15 @@ function updateTournamentParticipantModeFields(form) {
   }
   const limitField = form.querySelector('[name="registrationLimit"]');
   if (limitField) {
+    const waitlist = form.querySelector('[name="waitlistEnabled"]');
+    if (waitlist && !waitlist.dataset.locked) {
+      const sync = () => {
+        waitlist.disabled = limitField.disabled || !(Number.isInteger(limitField.valueAsNumber) && limitField.valueAsNumber > 0);
+        if (waitlist.disabled) waitlist.checked = false;
+      };
+      limitField.oninput = sync;
+      sync();
+    }
     const capacity = !isTeam && formatSelect?.value === "single_elimination"
       ? Number(form.querySelector('[name="singleEliminationSize"]')?.value || 8) : 128;
     limitField.max = limitField.placeholder = String(capacity);

@@ -1,8 +1,9 @@
+const waitlist = require("./tournament-waitlist");
 const { registrationAnswerSnapshot } = require("../domain/tournaments/registration-fields");
 const { requiredProfileText } = require("../domain/validation");
 const { opsForGame } = require("../../public/game-data");
 const { HttpError, ValidationError } = require("../http/io");
-const { canManageTournament, canFinishTournament, canDeleteTournament, canChangeCompletedTiebreakers, tournamentPermissions, canManagePayments, isPlatformAdmin } = require("../domain/access");
+const { canManageTournament, canFinishTournament, canDeleteTournament, canChangeCompletedTiebreakers, tournamentPermissions, canManagePayments, canManageWaitlist, isPlatformAdmin } = require("../domain/access");
 const { registrationForViewer, withoutPayments } = require("../domain/tournaments/privacy");
 const tournamentsRepo = require("../db/repositories/tournaments");
 const participantsRepo = require("../db/repositories/tournament-participants");
@@ -370,7 +371,8 @@ const { resolveTournamentResultSides, assertTournamentResultContext, attachRecor
 
 async function fullView(client, tournament, user, { includeAudit = false, publicView = false } = {}) {
   if (tournament.participantMode === "team") {
-    return require("./team-tournaments").tournamentData(client, tournament, user, { includeAudit, publicView });
+    const detail = await require("./team-tournaments").tournamentData(client, tournament, user, { includeAudit, publicView });
+    return waitlist.attach(client, tournament, user, detail, publicView);
   }
   const participants = await participantsRepo.listByTournament(client, tournament.id);
   const rounds = await roundsRepo.listByTournament(client, tournament.id);
@@ -407,7 +409,7 @@ async function fullView(client, tournament, user, { includeAudit = false, public
   detail.standingsRevision = standingsRevision(tournament, standings);
   detail.tournament.leagues = await require("../db/repositories/leagues").forTournament(client, tournament.id);
   await checkIn.attach(client, user, [detail.tournament], detail);
-  return detail;
+  return waitlist.attach(client, tournament, user, detail, publicView);
 }
 
 async function listPublic({ client, user, query }) {
@@ -416,7 +418,7 @@ async function listPublic({ client, user, query }) {
   const result = await tournamentsRepo.listPage(client, query, mine ? user : null, { mine });
   const tournaments = result.tournaments.map(tournament => ({
     ...tournamentSummaryView(tournament),
-    ...(mine ? { viewer: tournamentPermissions(user, tournament) } : {})
+    ...(mine ? { viewer: { ...tournamentPermissions(user, tournament), waitlistId: tournament.waitlistId } } : {})
   }));
   await checkIn.attach(client, user, tournaments);
   return { pagination: result.pagination, tournaments };
@@ -562,6 +564,27 @@ async function updateAdmin({ client, user, params, body }) {
     }
   }
   const patch = normalizeTournamentPatch(body, tournament);
+  if ((Object.hasOwn(patch, "waitlistEnabled") && patch.waitlistEnabled !== tournament.waitlistEnabled ||
+      tournament.waitlistEnabled && Object.hasOwn(patch, "registrationLimit") && patch.registrationLimit !== tournament.registrationLimit)
+      && !canManageWaitlist(user, tournament)) {
+    throw new HttpError(403, "Only the organizer or an administrator can manage the waitlist");
+  }
+  if (["participantMode", "teamSize", "factionCount", "customAllowed", "classifiedOnly", "factionDeadline"].some(key =>
+      Object.hasOwn(patch, key) && patch[key] !== tournament[key])) {
+    const pending = await waitlist.list(client, tournament.id);
+    if (pending.length && ((patch.participantMode && patch.participantMode !== tournament.participantMode) ||
+        (patch.teamSize && patch.teamSize !== tournament.teamSize))) {
+      throw new HttpError(409, "Resolve waitlist entries before changing the tournament mode");
+    }
+    const updated = { ...tournament, ...patch };
+    for (const { registration } of pending) {
+      for (const entry of registration.members || [registration]) {
+        normalizeFactions(entry, updated, {
+          existing: entry.factions, allowEmpty: entry.isProxy || Boolean(updated.factionDeadline)
+        });
+      }
+    }
+  }
   const calendarFields = ['startsAt','name','venueMode','venueAddress','participantMode','teamSize','format','singleEliminationSize','registrationLimit','swissRoundCount'];
   const calendarChanged = calendarFields.some(key => Object.hasOwn(patch,key) && tournament[key] !== patch[key]);
   const event = hasFee || calendarChanged || listed !== undefined ? await calendar.findLinked(client,tournament.id) : null;
@@ -610,7 +633,7 @@ async function updateAdmin({ client, user, params, body }) {
       throw new HttpError(409, "Faction count cannot be lower than the number already registered by a player");
     }
   }
-  if (patch.registrationLimit) {
+  if (patch.registrationLimit && patch.registrationLimit !== tournament.registrationLimit) {
     const entries = tournament.participantMode === "team"
       ? await require("../db/repositories/team-rosters").listByTournament(client, tournament.id)
       : await participantsRepo.listByTournament(client, tournament.id);
@@ -781,9 +804,9 @@ async function participantAddRound(client, tournament, source) {
   return round;
 }
 
-async function assertParticipantCapacityAllowed(client, tournament, additionalCount = 1) {
-  const participants = await participantsRepo.listByTournament(client, tournament.id);
-  const registeredCount = participants.filter((participant) => !["withdrawn", "removed"].includes(participant.status)).length;
+async function assertParticipantCapacityAllowed(client, tournament, additionalCount = 1, { confirmed = false, entries } = {}) {
+  const participants = entries || await participantsRepo.listByTournament(client, tournament.id);
+  const registeredCount = participants.filter(isListedParticipant).length;
   if (tournament.format === TOURNAMENT_FORMATS.SWISS) {
     if (registeredCount + additionalCount > SWISS_ENTRY_LIMITS.max) throw new HttpError(409, "Registration limit reached");
     const quotas = require('../resources/quotas'), limits = await quotas.limits(client, tournament.ownerUserId);
@@ -792,7 +815,7 @@ async function assertParticipantCapacityAllowed(client, tournament, additionalCo
     const seats = participants.filter(participant => !participant.proxySeatId && participant.source !== "round_proxy").length;
     quotas.check('tournamentParticipants', limits.tournamentParticipants, seats, seats + additionalCount);
   }
-  if (tournament.registrationLimit && registeredCount + additionalCount > tournament.registrationLimit) {
+  if (!confirmed && tournament.registrationLimit && registeredCount + additionalCount > tournament.registrationLimit) {
     throw new HttpError(409, "Registration limit reached");
   }
   if (tournament.format !== TOURNAMENT_FORMATS.SINGLE_ELIMINATION) return;
@@ -809,9 +832,22 @@ async function assertParticipantCapacityAllowed(client, tournament, additionalCo
   }
 }
 
-async function createParticipant(client, tournament, user, body, source, capacityChecked = false) {
+async function createParticipant(client, tournament, user, body, source, bulkWaitlist = null) {
   const round = await participantAddRound(client, tournament, source);
-  if (!capacityChecked) await assertParticipantCapacityAllowed(client, tournament);
+  const waiting = bulkWaitlist || await waitlist.identities(client, tournament.id);
+  let entries;
+  let queue = false;
+  if (source === "self_join" && tournament.waitlistEnabled && tournament.registrationLimit) {
+    entries = await participantsRepo.listByTournament(client, tournament.id);
+    const participants = entries.filter(isListedParticipant);
+    const nameKey = participantNameKey(normalizeParticipantName(body.displayName || body.name || user.name));
+    if (participants.some(p => p.userId === user.id || p.displayNameKey === nameKey)) {
+      throw new HttpError(409, "Participant already exists");
+    }
+    // A cancellation must not let the next applicant bypass the existing queue.
+    queue = waiting.length > 0 || participants.length >= tournament.registrationLimit;
+  }
+  if (!bulkWaitlist && !queue) await assertParticipantCapacityAllowed(client, tournament, 1, { entries });
   const registrationAnswers = source === "self_join" || Object.hasOwn(body, "registrationAnswers")
     ? registrationAnswerSnapshot(tournament.registrationFields, body.registrationAnswers)
     : [];
@@ -831,24 +867,22 @@ async function createParticipant(client, tournament, user, body, source, capacit
   if (await participantsRepo.findProxyOwner(client, tournament.id, linkedUser?.id, participantNameKey(displayName))) {
     throw new HttpError(409, "Return this player through their proxy");
   }
+  const entry = {
+    userId: linkedUser?.id || null, displayName, displayNameKey: participantNameKey(displayName),
+    faction: factions[0] || "", factions, factionRules: normalizeFactionRules(body.factionRules),
+    registrationAnswers, registrationContact, source
+  };
+  waitlist.assertAvailable(waiting, [entry.userId], entry.displayNameKey);
+  if (queue) return waitlist.add(client, tournament, entry);
+  return insertParticipant(client, tournament, user, entry, round);
+}
+
+async function insertParticipant(client, tournament, user, entry, round) {
   const status = round ? PARTICIPANT_STATUSES.PENDING_PLACEMENT : PARTICIPANT_STATUSES.JOINED;
   const seed = (await participantsRepo.maxSeed(client, tournament.id)) + 1;
   let participant;
   try {
-    participant = await participantsRepo.insert(client, {
-      tournamentId: tournament.id,
-      userId: linkedUser?.id || null,
-      displayName,
-      displayNameKey: participantNameKey(displayName),
-      faction: factions[0] || "",
-      factions,
-      factionRules: normalizeFactionRules(body.factionRules),
-      registrationAnswers,
-      registrationContact,
-      status,
-      source,
-      seed
-    });
+    participant = await participantsRepo.insert(client, { ...entry, tournamentId: tournament.id, status, seed });
   } catch (err) {
     if (err.code === "23505") throw new HttpError(409, "Participant already exists");
     throw err;
@@ -895,11 +929,46 @@ async function join({ client, user, params, body }) {
     body,
     "self_join"
   );
+  if (participant.waitlistEntry) {
+    await audit(client, tournament, user, "waitlist_join", { entityType: "waitlist", entityId: participant.waitlistEntry.id });
+    return participant;
+  }
   await audit(client, tournament, user, "participant_join", {
     entityType: "participant",
     entityId: participant.id,
     after: participant
   });
+  return { participant: registrationForViewer(participant, user) };
+}
+
+async function leaveWaitlist({ client, user, params }) {
+  const tournament = await requireTournament(client, params.id, { forUpdate: true });
+  const entry = await waitlist.take(client, tournament, params.entryId, user, false);
+  await audit(client, tournament, user, "waitlist_withdraw", {
+    entityType: "waitlist", entityId: Number(params.entryId), metadata: { name: entry.displayName || entry.name }
+  });
+  return { withdrawn: true };
+}
+
+async function promoteWaitlistEntry({ client, user, params, body = {} }) {
+  const tournament = await requireTournament(client, params.id, { forUpdate: true });
+  const entry = await waitlist.take(client, tournament, params.entryId, user, true);
+  const confirmed = body.confirmOverLimit === true;
+  const metadata = { waitlistId: Number(params.entryId), confirmed };
+  if (tournament.participantMode === "team") {
+    return require("./team-tournaments").promoteRoster(client, tournament, user, entry, metadata);
+  }
+  await assertParticipantCapacityAllowed(client, tournament, 1, { confirmed });
+  if (!await usersRepo.findById(client, entry.userId)) throw new HttpError(409, "Participant user not found");
+  if (await participantsRepo.findProxyOwner(client, tournament.id, entry.userId, entry.displayNameKey)) {
+    throw new HttpError(409, "Return this player through their proxy");
+  }
+  const round = await participantAddRound(client, tournament, "waitlist");
+  if (round && tournament.factionDeadline && !entry.factions.length) {
+    throw new HttpError(409, "Choose at least one faction");
+  }
+  const participant = await insertParticipant(client, tournament, user, entry, round);
+  await audit(client, tournament, user, "waitlist_promote", { entityType: "participant", entityId: participant.id, after: participant, metadata });
   return { participant: registrationForViewer(participant, user) };
 }
 
@@ -957,6 +1026,7 @@ async function bulkParticipants({ client, user, params, body }) {
   require('../resources/quotas').check('tournamentBulk', quotaLimits.tournamentBulk, 0, names.length);
   await assertParticipantCapacityAllowed(client, tournament, names.length);
 
+  const waiting = await waitlist.identities(client, tournament.id);
   const participants = [];
   const seen = new Set();
   for (const rawName of names) {
@@ -965,7 +1035,7 @@ async function bulkParticipants({ client, user, params, body }) {
     if (seen.has(key)) throw new HttpError(409, "Duplicate participant name in bulk list");
     seen.add(key);
     participants.push(
-      await createParticipant(client, tournament, null, { displayName }, "admin_bulk", true)
+      await createParticipant(client, tournament, null, { displayName }, "admin_bulk", waiting)
     );
   }
   await audit(client, tournament, user, "participant_bulk_add", { after: participants });
@@ -1002,6 +1072,7 @@ async function updateParticipant({ client, user, params, body }) {
     const displayName = normalizeParticipantName(body.displayName);
     patch.displayName = displayName;
     patch.displayNameKey = participantNameKey(displayName);
+    waitlist.assertAvailable(await waitlist.identities(client, tournament.id), [], patch.displayNameKey);
     if (await participantsRepo.findProxyOwner(client, tournament.id, null, patch.displayNameKey)) {
       throw new HttpError(409, "Return this player through their proxy");
     }
@@ -3116,6 +3187,8 @@ module.exports = {
   reopenRegistration: withRegistrationStatus(TOURNAMENT_STATUSES.REGISTRATION_OPEN),
   join,
   withdraw,
+  promoteWaitlistEntry,
+  leaveWaitlist,
   addParticipant,
   bulkParticipants,
   updateParticipant,
@@ -3167,7 +3240,8 @@ for (const name of ["updateAdmin","deleteAdmin","publishAdmin","closeRegistratio
   "addTableAdmin","updateTableAdmin","deleteTableAdmin","publishFinalStandingsAdmin","recalculateStandingsAdmin","saveMatchResultAdmin"]) {
   module.exports[name] = withProviderWriteAccess(module.exports[name]);
 }
-for (const name of ["join","withdraw","submitResult","confirmResult","rejectResult"]) {
+module.exports.promoteWaitlistEntry = withProviderWriteAccess(promoteWaitlistEntry, "waitlist.manage");
+for (const name of ["join","withdraw","leaveWaitlist","submitResult","confirmResult","rejectResult"]) {
   module.exports[name] = withProviderWriteAccess(module.exports[name],"tournament.participate");
 }
 

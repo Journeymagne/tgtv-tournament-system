@@ -1,4 +1,4 @@
-const { canManageTournament, canManagePayments } = require("../domain/access");
+const { canManageTournament, canManageWaitlist, canManagePayments } = require("../domain/access");
 const { HttpError, ValidationError } = require("../http/io");
 const { requirePositiveIntId } = require("./params");
 const tournaments = require("../db/repositories/tournaments");
@@ -36,7 +36,8 @@ function paymentHandler(team) {
 
 const answerTables = new Map([
   ["participants", "tournament_participants"],
-  ["rosters", "tournament_team_rosters"]
+  ["rosters", "tournament_team_rosters"],
+  ["waitlist", "tournament_waitlist"]
 ]);
 
 async function getAnswers({ client, params, user }) {
@@ -44,11 +45,14 @@ async function getAnswers({ client, params, user }) {
   const entryId = requirePositiveIntId(params.entryId, 404, "Registration not found");
   const table = answerTables.get(params.kind);
   if (!table || entryId > 2147483647) throw new HttpError(404, "Registration not found");
-  const { rows: [row] } = await client.query(`SELECT entry.registration_answers, t.owner_user_id, t.provider_id
+  const waiting = params.kind === "waitlist";
+  const column = waiting ? "entry.registration->'registrationAnswers'" : "entry.registration_answers";
+  const { rows: [row] } = await client.query(`SELECT ${column} AS registration_answers, t.owner_user_id, t.provider_id
     FROM ${table} entry JOIN tournaments t ON t.id = entry.tournament_id
     WHERE entry.id = $1 AND entry.tournament_id = $2`, [entryId, id]);
   if (!row) throw new HttpError(404, "Registration not found");
-  if (!canManageTournament(user, { id, ownerUserId: row.owner_user_id, providerId: row.provider_id })) {
+  const canView = waiting ? canManageWaitlist : canManageTournament;
+  if (!canView(user, { id, ownerUserId: row.owner_user_id, providerId: row.provider_id })) {
     throw new HttpError(403, "Tournament access required");
   }
   return { answers: row.registration_answers };

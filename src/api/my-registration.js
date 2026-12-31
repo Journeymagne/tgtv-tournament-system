@@ -28,6 +28,18 @@ async function ownEntry(client, tournament, userId) {
   return rows[0];
 }
 
+async function waitingEntry(client, tournamentId, userId) {
+  const { rows: [row] } = await client.query(`SELECT w.id, w.registration, EXISTS (
+      SELECT 1 FROM player_team_memberships tm WHERE tm.team_id = (w.registration->>'teamId')::integer
+      AND tm.user_id = $2 AND tm.ended_at IS NULL AND tm.role = 'leader') AS leader
+    FROM tournament_waitlist w WHERE w.tournament_id = $1 AND $2 = ANY(w.user_ids)`, [tournamentId, userId]);
+  if (!row) return;
+  const waiting = row.registration;
+  const member = waiting.members?.find(item => item.userId === userId);
+  return { id: row.id, waiting, member_id: member?.slot, factions: (member || waiting).factions,
+    answers: waiting.registrationAnswers, can_answer: !member || waiting.captainUserId === userId || row.leader };
+}
+
 async function load(ctx, operation) {
   const { client, params, user } = ctx;
   const id = requirePositiveIntId(params.id, 404, "Tournament not found");
@@ -39,7 +51,7 @@ async function load(ctx, operation) {
   if (!beforeStart && (!live || operation === "edit")) {
     throw new HttpError(409, "Registration can only be edited before the tournament starts");
   }
-  const entry = await ownEntry(client, tournament, user.id);
+  const entry = await ownEntry(client, tournament, user.id) || (beforeStart && await waitingEntry(client, tournament.id, user.id));
   if (!entry) throw new HttpError(403, "An active registration is required");
   const fields = entry.can_answer ? tournament.registrationFields.filter(field => field.visible) : [];
   const visible = new Set(fields.map(field => field.id));
@@ -47,7 +59,7 @@ async function load(ctx, operation) {
   const currentFactions = registeredFactions(entry);
   const selection = live ? await swaps.selection(client, tournament, user.id, entry, currentFactions) : null;
   const factions = selection?.factions ?? currentFactions;
-  const version = createHash("sha256").update(JSON.stringify([entry.id, entry.member_id, fields,
+  const version = createHash("sha256").update(JSON.stringify([...(entry.waiting ? ["waitlist"] : []), entry.id, entry.member_id, fields,
     tournament.factionCount, tournament.customAllowed, tournament.classifiedOnly, factions, answers, entry.can_answer,
     ...(beforeStart && tournament.factionDeadline ? [tournament.factionDeadline] : []),
     ...(selection ? [selection.swap, selection.history[0]?.id] : [])])).digest("hex");
@@ -86,7 +98,13 @@ async function update(ctx) {
   } else if (Object.hasOwn(body, "registrationAnswers")) {
     throw new HttpError(403, "Only the roster captain or team leader can edit team answers");
   }
-  if (entry.member_id) {
+  if (entry.waiting) {
+    const member = entry.waiting.members?.find(item => item.slot === entry.member_id);
+    if (member) Object.assign(member, { factions, factionSnapshot: factions[0] || "" });
+    else Object.assign(entry.waiting, { factions, faction: factions[0] || "" });
+    if (answers) entry.waiting.registrationAnswers = answers;
+    await client.query("UPDATE tournament_waitlist SET registration=$2 WHERE id=$1", [entry.id, JSON.stringify(entry.waiting)]);
+  } else if (entry.member_id) {
     await client.query(`UPDATE tournament_team_roster_members SET faction_snapshot=$2, factions=$3, updated_at=NOW()
       WHERE id=$1`, [entry.member_id, factions[0], factions]);
     if (answers) await client.query("UPDATE tournament_team_rosters SET registration_answers=$2, updated_at=NOW() WHERE id=$1",

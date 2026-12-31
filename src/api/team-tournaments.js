@@ -1,3 +1,4 @@
+const waitlist = require("./tournament-waitlist");
 const { registrationAnswerSnapshot } = require("../domain/tournaments/registration-fields");
 const { opsForGame, isPreviousEdition } = require("../../public/game-data");
 const { canManageTournament, canFinishTournament, tournamentPermissions } = require("../domain/access");
@@ -190,27 +191,59 @@ async function registerRoster({ client, user, params, body }) {
   const captainUserId = rosterCaptainUserId(members, body.captainUserId, { allowNoCaptain: canManageTournament(user, tournament) });
   const registrationAnswers = registrationAnswerSnapshot(tournament.registrationFields, body.registrationAnswers);
   const existing = await rostersRepo.listByTournament(client, tournament.id, { includeWithdrawn: true });
-  if (tournament.registrationLimit && existing.filter((roster) => roster.status !== "withdrawn").length >= tournament.registrationLimit) {
+  const waiting = await waitlist.list(client, tournament.id);
+  const name = normalizeRosterName(String(body.name || "").trim() ||
+    defaultRosterName(team, [...existing, ...waiting.map(row => row.registration)]));
+  const entry = { teamId, name, nameKey: teamNameKey(name), captainUserId, registeredByUserId: user.id, registrationAnswers, members };
+  const ids = members.map(member => member.userId).filter(Boolean);
+  waitlist.assertAvailable(waiting, ids, entry.nameKey);
+  const count = existing.filter(roster => roster.status !== "withdrawn").length;
+  if (tournament.status === "registration_open" && tournament.waitlistEnabled && tournament.registrationLimit &&
+      (waiting.length || count >= tournament.registrationLimit)) {
+    if (existing.some(roster => roster.nameKey === entry.nameKey || activeRosterMembers(roster).some(m => ids.includes(m.userId)))) {
+      throw new HttpError(409, "Roster name, seed, or player is already used in this tournament");
+    }
+    const body = await waitlist.add(client, tournament, entry);
+    await audit(client, tournament, user, "waitlist_join", { teamId, entityType: "waitlist", entityId: body.waitlistEntry.id });
+    return { status: 201, body };
+  }
+  return saveRoster(client, tournament, user, team, entry, count);
+}
+
+async function promoteRoster(client, tournament, user, entry, metadata) {
+  const team = await teamsRepo.findById(client, entry.teamId, true);
+  if (!team || team.archivedAt) throw new HttpError(409, "Choose an active team");
+  const ids = entry.members.map(member => member.userId).filter(Boolean);
+  for (const id of ids) {
+    if (!await teamsRepo.activeMembership(client, team.id, id)) {
+      throw new HttpError(409, "Every roster player must be a current member of the same team");
+    }
+  }
+  if ((await usersRepo.findByIds(client, ids)).length !== ids.length) {
+    throw new HttpError(409, "Every roster player must have an active account");
+  }
+  const rosters = await rostersRepo.listByTournament(client, tournament.id, { includeWithdrawn: false });
+  return saveRoster(client, tournament, user, team, entry, rosters.length, metadata);
+}
+
+async function saveRoster(client, tournament, user, team, { members, ...entry }, count, metadata = {}) {
+  if (!metadata.confirmed && tournament.registrationLimit && count >= tournament.registrationLimit) {
     throw new HttpError(409, "Registration limit reached");
   }
-  if (existing.filter((roster) => roster.status !== "withdrawn").length >= 128) throw new HttpError(409, "A team tournament is limited to 128 rosters");
-  const name = normalizeRosterName(String(body.name || "").trim() || defaultRosterName(team, existing));
+  if (count >= 128) throw new HttpError(409, "A team tournament is limited to 128 rosters");
   try {
     const roster = await rostersRepo.insert(client, {
+      ...entry,
       tournamentId: tournament.id,
-      teamId: team.id,
-      name,
-      nameKey: teamNameKey(name),
-      captainUserId,
-      registeredByUserId: user.id,
-      registrationAnswers,
       seed: (await rostersRepo.maxSeed(client, tournament.id)) + 1,
       status: "registered",
       teamNameSnapshot: team.name,
       teamLogoSnapshot: team.logoData
     }, members);
     await clearPreparedRounds(client, tournament);
-    await audit(client, tournament, user, "roster_create", { teamId: team.id, entityType: "roster", entityId: roster.id, after: roster });
+    await audit(client, tournament, user, metadata.waitlistId ? "waitlist_promote" : "roster_create", {
+      teamId: team.id, entityType: "roster", entityId: roster.id, after: roster, metadata
+    });
     return { status: 201, body: { roster: rosterForViewer(roster, user, { tournament }) } };
   } catch (err) {
     if (err.code === "23505") throw new HttpError(409, "Roster name, seed, or player is already used in this tournament");
@@ -253,6 +286,7 @@ async function updateRoster({ client, user, params, body }) {
     patch.name = normalizeRosterName(body.name);
     patch.nameKey = teamNameKey(patch.name);
   }
+  if (patch.nameKey) waitlist.assertAvailable(await waitlist.identities(client, tournament.id), [], patch.nameKey);
   if (Object.hasOwn(body, "memberFactions")) {
     if (!canManageTournament(user, tournament)) throw new HttpError(403, "Only tournament administrators can change roster factions");
     if (Object.hasOwn(body, "members")) throw new ValidationError("Change roster players and factions separately");
@@ -284,6 +318,7 @@ async function updateRoster({ client, user, params, body }) {
     const members = await normalizeRosterMembers(client, team, body.members, {
       allowProxies: canManageTournament(user, tournament), existingRoster: roster, teamSize: teamSizeFor(tournament), tournament
     });
+    waitlist.assertAvailable(await waitlist.identities(client, tournament.id), members.map(m => m.userId));
     const replacements = [];
     for (const member of members) {
       const current = activeRosterMembers(roster).find((item) => item.slot === member.slot);
@@ -1997,6 +2032,7 @@ module.exports = {
   normalizeRosterMembers,
   rosterCaptainUserId,
   registerRoster,
+  promoteRoster,
   updateRoster,
   withdrawRoster,
   deleteRoster,

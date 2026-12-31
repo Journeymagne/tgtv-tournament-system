@@ -1,7 +1,7 @@
 const { HttpError } = require("../http/io");
 const access = require("../db/repositories/access");
 const tournaments = require("../db/repositories/tournaments");
-const { canManageTournament, canManageJudges, canManagePayments, canCreateTournament, canOpenAdministration, isPlatformAdmin } = require("../domain/access");
+const { canManageTournament, canManageJudges, canManagePayments, canManageWaitlist, canCreateTournament, canOpenAdministration, isPlatformAdmin } = require("../domain/access");
 const { requirePositiveIntId } = require("./params");
 
 async function freshUser(client,user) {
@@ -26,6 +26,8 @@ async function tournamentAccess(client,user,id,{lock=false,scopedOnly=false,perm
   const manager = canManageTournament(user,tournament);
   if (permission === 'tournament.participate' || permission === 'game.participate') {
     if (!manager && row.provider_id != null && !tournaments.PUBLISHED_STATUSES.includes(row.status)) throw new HttpError(404,"Tournament not found");
+  } else if (permission === 'waitlist.manage') {
+    if (!canManageWaitlist(user, tournament)) throw new HttpError(403,"Only the organizer or an administrator can manage the waitlist");
   } else if (permission === 'payments.manage') {
     if (!canManagePayments(user,tournament)) throw new HttpError(403,"Tournament payment access required");
   } else if (!(permission === 'judges.manage' ? canManageJudges(user,tournament) : manager)) {

@@ -3329,6 +3329,13 @@ tr:last-child td {
   gap: 12px;
 }
 
+.waitlist-entry { flex-wrap: wrap; }
+.waitlist-entry > div { min-width: 0; overflow-wrap: anywhere; }
+.waitlist-entry .admin-settings-section { margin: 6px 0 0; padding: 0; border: 0; }
+.waitlist-entry .admin-settings-section > summary { font-size: 14px; }
+.waitlist-entry .admin-settings-section dd { margin-inline-start: 0; }
+.waitlist-entry .row-actions { flex-wrap: wrap; }
+
 .participant-add { min-width: 0; }
 .participant-add > summary {
   display: inline-flex;

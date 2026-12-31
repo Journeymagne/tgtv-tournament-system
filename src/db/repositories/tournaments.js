@@ -50,6 +50,7 @@ const FIELD_COLUMNS = {
   gameSystem: "game_system",
   startsAt: "starts_at",
   registrationLimit: "registration_limit",
+  waitlistEnabled: "waitlist_enabled",
   registrationFields: "registration_fields",
   factionCount: "faction_count",
   factionRevealMode: "faction_reveal_mode",
@@ -117,8 +118,8 @@ async function insert(client, tournament) {
         rules_summary, rules_link, status, format, swiss_round_count,
         single_elimination_size, tiebreaker_order, rating_policy,
         challenge_credit_policy, season_id, venue_mode, participant_mode, team_size, pairing_type, logo_data, registration_limit, captain_pairing_enabled, team_tiebreaker_order, faction_count, venue_address, pairing_mode, provider_id, approved_ops_id, tac_op_choice, registration_fields, custom_allowed, require_result_confirmation,
-        swap_limit, swap_required_losses, require_match_tiebreakers, faction_reveal_mode, factions_revealed, faction_deadline, check_in_enabled, classified_only, registration_deadline, lock_factions, proxy_match, fifth_turn)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'draft', $9, $10, $11, $12::text[], $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23::text[], $24, $25, $26, $27, $28, $29, $30::jsonb, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42, $43, $44)
+        swap_limit, swap_required_losses, require_match_tiebreakers, faction_reveal_mode, factions_revealed, faction_deadline, check_in_enabled, classified_only, registration_deadline, lock_factions, proxy_match, fifth_turn, waitlist_enabled)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'draft', $9, $10, $11, $12::text[], $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23::text[], $24, $25, $26, $27, $28, $29, $30::jsonb, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42, $43, $44, $45)
      RETURNING ${COLUMNS}, registration_fields, ${providerSummarySql('tournaments.provider_id')}`,
     [
       tournament.ownerUserId || null,
@@ -164,7 +165,8 @@ async function insert(client, tournament) {
       tournament.registrationDeadline || null,
       tournament.lockFactions === true,
       tournament.proxyMatch === true,
-      tournament.fifthTurn === true
+      tournament.fifthTurn === true,
+      tournament.waitlistEnabled === true
     ]
   );
   return mapTournament(rows[0]);
@@ -295,9 +297,13 @@ async function listPage(client, query, user = null, { mine = false } = {}) {
     CASE WHEN t.participant_mode='team' THEN (SELECT count(*) FROM tournament_team_rosters WHERE tournament_id=t.id AND status<>'withdrawn')
     ELSE (SELECT count(*) FROM tournament_participants WHERE tournament_id=t.id AND status NOT IN ('withdrawn','removed')) END::int AS participant_count,
     (SELECT count(*)::int FROM tournament_rounds WHERE tournament_id=t.id) AS round_count
-    FROM tournaments t WHERE ${mine ? `
+    ${mine ? ", w.id AS waitlist_id" : ""}
+    FROM tournaments t ${mine ? `
+    LEFT JOIN tournament_waitlist w ON w.tournament_id=t.id AND $1=ANY(w.user_ids)
+      AND (t.started_at IS NULL OR (t.participant_mode='individual' AND t.format='swiss'))
+    WHERE
       t.status=ANY($3::text[]) AND (
-        (t.provider_id IS NULL AND t.owner_user_id=$1) OR t.id=ANY($2::int[]) OR (
+        w.id IS NOT NULL OR (t.provider_id IS NULL AND t.owner_user_id=$1) OR t.id=ANY($2::int[]) OR (
           (t.participant_mode='individual' AND EXISTS (
             SELECT 1 FROM tournament_participants p
             WHERE p.tournament_id=t.id AND p.user_id=$1 AND p.status NOT IN ('withdrawn','removed')
@@ -312,10 +318,12 @@ async function listPage(client, query, user = null, { mine = false } = {}) {
           ))
         )
       )
-    ` : `($1::boolean AND ((t.provider_id IS NULL AND t.owner_user_id=$2) OR $3 OR t.id=ANY($4::int[])))
+    ` : `WHERE ($1::boolean AND ((t.provider_id IS NULL AND t.owner_user_id=$2) OR $3 OR t.id=ANY($4::int[])))
       OR (NOT $1 AND t.status=ANY($5::text[]))`} ORDER BY ${sectionOrder}t.created_at DESC, t.id DESC`,
     mine ? [user?.id || null, user?.managedTournamentIds || [], ["registration_open", "registration_closed", "in_progress"]]
       : [!!user,user?.id||null,!!(user?.isAdmin||user?.isSuperAdmin),user?.managedTournamentIds||[],PUBLISHED_STATUSES],query);
-  return {tournaments:result.rows.map(mapTournament),pagination:result.pagination};
+  const tournaments = result.rows.map(row => row.waitlist_id
+    ? { ...mapTournament(row), waitlistId: row.waitlist_id } : mapTournament(row));
+  return { tournaments, pagination: result.pagination };
 }
 module.exports.listPage=listPage;

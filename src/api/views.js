@@ -308,6 +308,7 @@ function tournamentSummaryView(tournament) {
     ...(tournament.calendarTimeZone && { calendarTimeZone: tournament.calendarTimeZone, entryFee: tournament.entryFee }),
     ...(tournament.showInCalendar !== undefined && { showInCalendar: tournament.showInCalendar }),
     registrationLimit: tournament.registrationLimit || null,
+    waitlistEnabled: tournament.waitlistEnabled === true,
     factionCount: tournament.factionCount || 1,
     factionRevealMode: tournament.factionRevealMode || "first_round",
     factionsRevealed: tournament.factionsRevealed === true,

@@ -255,6 +255,172 @@ test("the last individual place cannot be claimed twice; withdrawal frees it; ad
   assert.equal(data.participants.filter((entry) => !["withdrawn", "removed"].includes(entry.status)).length, 2);
 });
 
+test("waitlist requires an explicit limit and admits only by organizer or admin confirmation", async () => {
+  const organizer = await register("Organizer"), judge = await register("Judge");
+  await expect(admin.http.patch(`/api/admin/users/${organizer.id}/permissions`, { canCreateTournaments: true }));
+  const event = await cup({ registrationFields: [{ id: "city", type: "text", title: "City", required: true }] }, organizer);
+  const url = base(event), path = "/api/tournaments/" + event.id;
+  assert.equal(event.waitlistEnabled, false);
+  await expect(organizer.http.patch(url, { waitlistEnabled: true }), 400);
+  await expect(organizer.http.patch(url, { registrationLimit: 1, waitlistEnabled: true }));
+  await expect(organizer.http.post(url + "/judges", { userId: judge.id }));
+  await expect(judge.http.patch(url, { waitlistEnabled: false }), 403);
+  const a = await register("First"), b = await register("Waiting");
+  const enter = p => p.http.post(path + "/join", { faction: "Kommandos", registrationContact: "private contact",
+    registrationAnswers: { city: "private city" } });
+  await expect(enter(a));
+  await expect(join(b, event), 400);
+  const { waitlistEntry } = await expect(enter(b));
+  await expect(enter(b), 409);
+  await expect(enter(a), 409);
+  const publicData = await expect(b.http.get("/api/tournaments/" + event.slug));
+  const mine = await expect(b.http.get("/api/tournaments?scope=mine"));
+  assert.equal(mine.tournaments[0].viewer.waitlistId, waitlistEntry.id);
+  assert.equal(mine.tournaments[0].participantCount, 1);
+  assert.equal(publicData.tournament.viewer.waitlistPosition, 1);
+  assert.equal(publicData.tournament.viewer.participantId, null);
+  assert.equal(publicData.participants.length, 1);
+  assert.equal(publicData.waitlist[0].userId, b.id);
+  assert.doesNotMatch(JSON.stringify(publicData.waitlist), /private|Kommandos/);
+  const id = waitlistEntry.id;
+  const promote = url + "/waitlist/" + id + "/promote";
+  const answers = url + "/registration-answers/waitlist/" + id;
+  await expect(a.http.del(path + "/waitlist/" + id), 403);
+  await expect(judge.http.get(answers), 403);
+  await expect(judge.http.post(promote, { confirmOverLimit: true }), 403);
+  await expect(b.http.post(promote, { confirmOverLimit: true }), 403);
+  await expect(organizer.http.post(promote), 409);
+  await expect(admin.http.post(promote, { confirmOverLimit: "true" }), 409);
+  const form = await expect(b.http.get(path + "/my-registration"));
+  await expect(b.http.patch(path + "/my-registration", { version: form.version,
+    factions: ["Pathfinders"], registrationAnswers: { city: "Edited" } }));
+  assert.equal((await expect(organizer.http.get(answers))).answers[0].value, "Edited");
+  await expect(organizer.http.post(url + "/registration/close"));
+  await expect(organizer.http.post(promote, { confirmOverLimit: true }));
+  await expect(admin.http.post(promote, { confirmOverLimit: true }), 404);
+  const detail = await expect(admin.http.get(url));
+  assert.equal(detail.tournament.registrationLimit, 1);
+  assert.equal(detail.participants.length, 2);
+  assert.equal(detail.waitlist.length, 0);
+  const active = detail.participants.find(p => p.userId === b.id);
+  assert.deepEqual(active.factions, ["Pathfinders"]);
+  assert.equal(active.registrationContact, "private contact");
+  assert.equal((await expect(b.http.get(path + "/my-registration"))).answers.city, "Edited");
+  await expect(admin.http.patch(url, { registrationLimit: 1, waitlistEnabled: true }));
+});
+
+test("waitlist respects Classified changes, faction locks and ordering across My tournaments pages", async () => {
+  const first = await register("Seated"), waiting = await register("Waiting");
+  const event = await cup({ registrationLimit: 1, waitlistEnabled: true, lockFactions: true });
+  const url = base(event), path = "/api/tournaments/" + event.id;
+  await expect(first.http.post(path + "/join", { faction: "Nemesis Claw" }));
+  const { waitlistEntry } = await expect(waiting.http.post(path + "/join", { faction: "Kasrkin" }));
+  await expect(admin.http.patch(url, { classifiedOnly: true }), 400);
+  const form = await expect(waiting.http.get(path + "/my-registration"));
+  await expect(waiting.http.patch(path + "/my-registration", {
+    version: form.version, factions: ["Nemesis Claw"], registrationAnswers: {}
+  }));
+  await expect(admin.http.patch(url, { classifiedOnly: true }));
+  await expect(admin.http.post(url + "/registration/close"));
+  const updated = await expect(waiting.http.get(path + "/my-registration"));
+  assert.equal(updated.factionsLocked, true);
+  await expect(waiting.http.patch(path + "/my-registration", {
+    version: updated.version, factions: ["Ratlings"], registrationAnswers: {}
+  }), 409);
+  const later = await cup({ name: "Later Cup" });
+  await expect(join(waiting, later));
+  for (const [page, id] of [[1, later.id], [2, event.id]]) {
+    const result = await expect(waiting.http.get("/api/tournaments?scope=mine&limit=1&page=" + page));
+    assert.equal(result.pagination.total, 2);
+    assert.equal(result.tournaments[0].id, id);
+  }
+  await expect(admin.http.post(url + "/waitlist/" + waitlistEntry.id + "/promote", { confirmOverLimit: true }));
+  const detail = await expect(admin.http.get(url));
+  assert.deepEqual(detail.participants.find(p => p.userId === waiting.id).factions, ["Nemesis Claw"]);
+});
+
+test("waitlist serializes competing claims, survives vacancies and disabling, and permits withdrawal", async () => {
+  const event = await cup({ registrationLimit: 1, waitlistEnabled: true });
+  const players = await Promise.all(["Alpha", "Beta", "Gamma"].map(register));
+  const entries = await Promise.all(players.map(player => expect(join(player, event))));
+  const path = "/api/tournaments/" + event.id;
+  const url = base(event);
+  const first = players[entries.findIndex(result => result.participant)];
+  const queue = entries.flatMap((result, i) => result.waitlistEntry ? [{ id: result.waitlistEntry.id, player: players[i] }] : []);
+  assert.equal(queue.length, 2);
+  await expect(first.http.post(path + "/withdraw"));
+  const fresh = await expect(admin.http.get(url));
+  assert.equal(fresh.waitlist.length, 2);
+  assert.equal(fresh.participants.filter(p => p.status === "joined").length, 0);
+  const late = await register("Late");
+  const { waitlistEntry } = await expect(join(late, event));
+  await expect(late.http.del(path + "/waitlist/" + waitlistEntry.id));
+  await expect(admin.http.post(url + "/waitlist/" + queue[1].id + "/promote"));
+  await expect(admin.http.patch(url, { registrationLimit: null }));
+  const view = await expect(admin.http.get(url));
+  assert.equal(view.tournament.waitlistEnabled, false);
+  assert.deepEqual(view.waitlist.map(row => row.id), [queue[0].id]);
+  await expect(queue[0].player.http.del(path + "/waitlist/" + queue[0].id));
+  assert.equal((await expect(admin.http.get(url))).waitlist.length, 0);
+});
+
+test("waitlist does not participate in seeding or check-in and promotion resets prepared pairs", async () => {
+  const event = await cup({ registrationLimit: 4, waitlistEnabled: true, checkInEnabled: true });
+  const url = base(event);
+  for (const name of ["One", "Two", "Three", "Four"]) await expect(join(await register(name), event));
+  const spare = await register("Spare");
+  const { waitlistEntry } = await expect(join(spare, event));
+  await expect(spare.http.patch("/api/tournaments/" + event.id + "/check-in", { checkedIn: true }), 403);
+  const late = await register("AfterStart");
+  const queued = await expect(join(late, event));
+  await expect(admin.http.post(url + "/registration/close"));
+  const prepared = await expect(admin.http.post(url + "/rounds/next"));
+  assert.equal(prepared.rounds[0].matches.length, 2);
+  assert.equal(prepared.participants.length, 4);
+  assert.ok(prepared.participants.every(p => p.userId !== spare.id));
+  const promote = url + "/waitlist/" + waitlistEntry.id + "/promote";
+  await expect(admin.http.post(promote), 409);
+  assert.equal((await expect(admin.http.get(url))).rounds.length, 1);
+  await expect(admin.http.post(promote, { confirmOverLimit: true }));
+  const updated = await expect(admin.http.get(url));
+  assert.equal(updated.rounds.length, 0);
+  const added = updated.participants.find(p => p.userId === spare.id);
+  assert.equal(added.seed, 5);
+  assert.equal(added.checkedIn, false);
+  await expect(admin.http.post(url + "/rounds/next"));
+  const started = await expect(admin.http.post(url + "/start"));
+  assert.equal(started.participants.length, 5);
+  const admit = url + "/waitlist/" + queued.waitlistEntry.id + "/promote";
+  await expect(admin.http.post(admit), 409);
+  const { participant } = await expect(admin.http.post(admit, { confirmOverLimit: true }));
+  assert.equal(participant.status, "pending_placement");
+  assert.equal(participant.userId, late.id);
+});
+
+test("team waitlist keeps a complete roster off the draw until manually admitted", async () => {
+  const event = await cup({ participantMode: "team", registrationLimit: 1, waitlistEnabled: true });
+  const a = await team("Amber"), b = await team("Blue");
+  const path = "/api/tournaments/" + event.id;
+  const apply = squad => squad.people[0].http.post(path + "/rosters", squad.body);
+  await expect(apply(a), 201);
+  const { waitlistEntry } = await expect(apply(b), 201);
+  await expect(apply(b), 409);
+  assert.equal(waitlistEntry.members.length, 3);
+  assert.equal((await expect(admin.http.get(base(event)))).rosters.length, 1);
+  const player = b.people[1];
+  await expect(player.http.del(path + "/waitlist/" + waitlistEntry.id), 403);
+  const form = await expect(player.http.get(path + "/my-registration"));
+  await expect(player.http.patch(path + "/my-registration", { version: form.version, factions: ["Pathfinders"] }));
+  const promote = base(event) + "/waitlist/" + waitlistEntry.id + "/promote";
+  await expect(admin.http.post(promote), 409);
+  const { roster } = await expect(admin.http.post(promote, { confirmOverLimit: true }), 201);
+  assert.equal(roster.captainUserId, b.people[0].id);
+  assert.deepEqual(roster.members.find(m => m.userId === player.id).factions, ["Pathfinders"]);
+  const detail = await expect(admin.http.get(base(event)));
+  assert.equal(detail.rosters.length, 2);
+  assert.equal(detail.waitlist.length, 0);
+});
+
 test("check-in defaults to IRL and preserves an explicit opt-out", async () => {
   const tts = await cup();
   assert.equal(tts.checkInEnabled, false);

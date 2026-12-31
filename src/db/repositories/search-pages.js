@@ -4,7 +4,7 @@ const { PUBLISHED_STATUSES } = require("./tournaments");
 // internal settings and private pairing drafts.
 const PUBLIC_FIELDS = [
   "name", "description", "startsAt", "venueMode", "venueAddress", "rulesSummary",
-  "rulesLink", "format", "registrationLimit", "gameSystem", "participantMode",
+  "rulesLink", "format", "registrationLimit", "waitlistEnabled", "gameSystem", "participantMode",
   "ratingPolicy", "customAllowed", "pairingType", "status", "logoData", "finalResults"
 ];
 

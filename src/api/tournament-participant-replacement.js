@@ -1,3 +1,4 @@
+const waitlist = require("./tournament-waitlist");
 const { HttpError, ValidationError } = require("../http/io");
 const { canManageTournament } = require("../domain/access");
 const { requirePositiveIntId } = require("./params");
@@ -53,6 +54,7 @@ async function replaceParticipant(client, tournament, participant, user, body, r
   if (returning) displayName = owner.displayName;
   const patch = { userId: returning ? owner.userId : replacementUser?.id ?? null, displayName,
     displayNameKey: participantNameKey(displayName), isProxy };
+  waitlist.assertAvailable(await waitlist.identities(client, tournament.id), [patch.userId], patch.displayNameKey);
   const others = participants.filter(p => p.id !== participant.id && p.id !== owner?.id &&
     (p.proxySeatId || !["withdrawn", "removed"].includes(p.status)));
   if (patch.userId && others.some(p => p.userId === patch.userId)) {

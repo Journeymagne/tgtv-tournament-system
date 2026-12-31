@@ -38,6 +38,10 @@ function canManagePayments(user, tournament) {
   return canManageTournament(user, tournament) && (isPlatformAdmin(user) || isTournamentOrganizer(user, tournament));
 }
 
+function canManageWaitlist(user, tournament) {
+  return canManageTournament(user, tournament) && (isPlatformAdmin(user) || isTournamentOrganizer(user, tournament));
+}
+
 function canFinishTournament(user, tournament) {
   return !tournament?.historyKey && (isPlatformAdmin(user) || isTournamentOrganizer(user, tournament));
 }
@@ -111,4 +115,4 @@ function userCapabilities(user) {
 }
 
 module.exports = { isPlatformAdmin, canManageTournament, canManageJudges, canFinishTournament, canDeleteTournament, canChangeCompletedTiebreakers, canCreateTournament,
-  canOpenAdministration, tournamentPermissions, calendarEventPermissions, userCapabilities, canCreateLeague, canManageLeague, canManagePayments };
+  canOpenAdministration, tournamentPermissions, calendarEventPermissions, userCapabilities, canCreateLeague, canManageLeague, canManagePayments, canManageWaitlist };

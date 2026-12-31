@@ -183,6 +183,8 @@ module.exports = [
     tx: true
   },
   { method: "POST", path: "/api/tournaments/:id/rosters", handler: teamTournaments.registerRoster, auth: "user", tx: true },
+  { method: "POST", path: "/api/admin/tournaments/:id/waitlist/:entryId/promote", handler: tournaments.promoteWaitlistEntry, auth: "user", permission: "waitlist.manage", tx: true },
+  { method: "DELETE", path: "/api/tournaments/:id/waitlist/:entryId", handler: tournaments.leaveWaitlist, auth: "user", permission: "tournament.participate", tx: true },
   { method: "PATCH", path: "/api/tournaments/:id/rosters/:rosterId", handler: teamTournaments.updateRoster, auth: "user", tx: true },
   { method: "POST", path: "/api/tournaments/:id/rosters/:rosterId/withdraw", handler: teamTournaments.withdrawRoster, auth: "user", tx: true },
   { method: "DELETE", path: "/api/tournaments/:id/rosters/:rosterId", handler: teamTournaments.deleteRoster, auth: "user", tx: true },

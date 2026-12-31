@@ -207,6 +207,7 @@
       const closed = event.status === 'registration_closed';
       const full = event.registrationLimit && event.participantCount >= event.registrationLimit;
       text.append(el('div', closed ? t('Регистрация закрыта', 'Registration closed')
+        : full && event.waitlistEnabled ? t('Лист ожидания', 'Waitlist')
         : full ? t('Мест нет', 'Full') : t('Регистрация открыта', 'Registration open'), 'home-registration'));
     }
     const cta = el('span', t('Открыть турнир', 'View tournament'), 'home-cta');
