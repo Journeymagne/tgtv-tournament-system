@@ -28,6 +28,12 @@
 .calendar-month-footer .ghost-button{font-size:11px;padding:0 6px}.calendar-desktop-hint{padding:0 6px;line-height:1.7}
 .calendar-event-list{min-width:0}.calendar-list-header{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
 .calendar-list-header h3{margin:0;font-size:16px}.calendar-list-header h3 span{font-size:12px;font-weight:400;margin-left:5px}.calendar-scope{display:none}
+@media(max-width:760px){
+  .calendar-list-header h3{display:none}
+  .calendar-scope{width:100%}
+  .calendar-list-header .calendar-scope .tab{flex:1 1 auto;padding-inline:6px;gap:6px}
+  .calendar-scope .tab span{font-weight:400}
+}
 .calendar-date-group{margin-bottom:22px;scroll-margin-top:100px}.calendar-date-group h4{font-size:12px;text-transform:capitalize;color:var(--muted);margin:0 0 10px}
 .calendar-event-row{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;justify-content:stretch;width:100%;text-align:left;height:auto;padding:16px;gap:10px;margin-bottom:10px;border-radius:8px;line-height:1.5;color:var(--ink);font:inherit}
 /* The title selects the whole card. The organizer link sits above its hit area. */

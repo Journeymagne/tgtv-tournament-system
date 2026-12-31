@@ -1,6 +1,5 @@
 (function (root) {
   'use strict';
-  const now = new Date();
   const dateKey = date => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
   const parseDate = value => new Date(`${value}T12:00:00`);
   function monthDays(month) {
@@ -73,10 +72,10 @@
     return { create: viewer.canCreateEvents === true, createTournament: eventViewer.canCreateTournament === true,
       edit: eventViewer.canEdit === true, remove: eventViewer.canDelete === true };
   }
-  let host, ctx, request = 0, loadedMonth = '', loading = false, error = '';
+  let host, ctx, request = 0, loading = false, error = '';
   let viewer = {}, editor = null, openingEditor = false;
   let monthCatalog = [];
-  let events = [], selectedId = null, selectedDate = dateKey(now), month = selectedDate.slice(0,7), scope = 'day';
+  let events = [], selectedId, selectedDate, month, scope, upcomingFrom;
   let filters = { search:'',city:'',type:'' }, filtersOpen = false;
   const active = () => host?.isConnected && ctx?.isCurrent();
   const tr = (key, params) => ctx.t(`calendar.${key}`,params);
@@ -100,12 +99,22 @@
     const mode=eventMode(event), size=eventSize(event);
     return `<div class="calendar-form-grid"><div class="field"><label for="calendar-edit-mode">${ctx.t('admin.tournament.field.participantMode')}</label><select id="calendar-edit-mode" name="participantMode">${['individual','team'].map(value=>`<option value="${value}" ${mode===value?'selected':''}>${ctx.t('tournaments.participantMode.'+value)}</option>`).join('')}</select></div><div class="field"><label for="calendar-edit-rounds">${tr('rounds')}</label><input id="calendar-edit-rounds" name="swissRoundCount" type="number" min="1" max="2147483647" step="1" required value="${event?.swissRoundCount??3}"></div></div><div class="field" data-calendar-team-size ${mode==='team'?'':'hidden'}><label for="calendar-edit-team-size">${tr('teamSize')}</label><select id="calendar-edit-team-size" name="teamSize" ${mode==='team'?'':'disabled'}>${[2,3].map(value=>`<option value="${value}" ${size===value?'selected':''}>${value}</option>`).join('')}</select></div>`;
   }
-  const filtered = () => filterEvents(events,filters);
+  function showUpcoming() {
+    scope = 'upcoming';
+    upcomingFrom = dateKey(new Date());
+    selectedDate = upcomingFrom;
+    month = selectedDate.slice(0,7);
+    selectedId = null;
+  }
+  const dayChanged = () => scope==='upcoming' && upcomingFrom!==dateKey(new Date());
+  function listEvents() {
+    return events.filter(e=>scope==='upcoming' ? e.date>=upcomingFrom : e.date.slice(0,7)===month);
+  }
   const small = () => matchMedia('(max-width: 760px)').matches;
-  const selected = () => filtered().find(e=>e.id===selectedId);
+  const selected = () => filterEvents(listEvents(),filters).find(e=>e.id===selectedId);
 
   function monthMarkup() {
-    const list = filtered(), today = dateKey(new Date());
+    const list = filterEvents(events,filters), today = dateKey(new Date());
     return `<section class="card panel calendar-month"><div class="panel-header"><h3>${esc(fmt(`${month}-01`,{month:'long',year:'numeric'}))}</h3><div class="row-actions"><button type="button" class="small-button" data-calendar-month="-1" aria-label="${tr('previousMonth')}">‹</button><button type="button" class="small-button" data-calendar-month="1" aria-label="${tr('nextMonth')}">›</button></div></div><div class="calendar-weekdays" aria-hidden="true">${Array.from({length:7},(_,i)=>`<span>${esc(new Intl.DateTimeFormat(ctx.locale(),{weekday:'short'}).format(new Date(2026,10,2+i)))}</span>`).join('')}</div><div class="calendar-dates">${monthDays(month).map(date=>{
       const dayEvents = list.filter(e=>e.date===date), has = dayEvents.length>0, mine = dayEvents.some(e=>e.isParticipant);
       const modes = ['individual','team'].filter(mode=>dayEvents.some(e=>eventMode(e)===mode));
@@ -172,26 +181,54 @@
     const focused = document.activeElement;
     const control = focused && host.contains(focused) && ['month','date','today','scope','filters','event']
       .map(key => 'data-calendar-' + key).find(attr => focused.hasAttribute(attr));
-    const list = filtered(), dayList = list.filter(e=>e.date===selectedDate);
-    const visible = small() && scope==='day' ? dayList : list;
-    const dates = [...new Set(visible.map(e=>e.date))];
-    host.innerHTML = `<section class="card panel calendar-header"><div class="panel-header"><div><h2>${tr('title')}</h2><p class="muted">${tr('intro')}</p></div><button type="button" class="small-button" data-calendar-subscribe>${tr('subscribe')}</button>${calendarActions(viewer).create?`<button class="primary-button" type="button" data-calendar-add>${tr('add')}</button>`:''}</div><p class="message error" role="alert" data-calendar-main-error hidden></p><div class="calendar-search-row"><div class="field"><label for="calendar-search">${tr('search')}</label><input id="calendar-search" type="search" maxlength="120" value="${esc(filters.search)}" placeholder="${tr('searchPlaceholder')}"></div><button class="small-button calendar-filter-toggle" type="button" data-calendar-filters aria-expanded="${filtersOpen}" aria-controls="calendar-filter-fields">${tr('filters')}${filters.city||filters.type?' ·':''}</button></div><div id="calendar-filter-fields" class="calendar-filter-fields ${filtersOpen?'is-open':''}">${cityField('calendarCityFilter',filters.city,monthCatalog,events.map(e=>e.filterCity),true)}<div class="field"><label for="calendar-type">${tr('tournamentType')}</label><select id="calendar-type"><option value="">${tr('allTypes')}</option>${['individual','team'].map(value=>`<option value="${value}" ${filters.type===value?'selected':''}>${ctx.t('tournaments.participantMode.'+value)}</option>`).join('')}</select></div></div></section><div class="event-calendar-layout"><div class="calendar-month-column">${monthMarkup()}<p class="field-help calendar-desktop-hint">${tr('monthHint')}</p></div><section class="calendar-event-list" aria-label="${tr('events')}"><div class="calendar-list-header"><h3>${small()&&scope==='day'?esc(fmt(selectedDate,{day:'numeric',month:'long'})):tr('events')} <span class="muted">${visible.length}</span></h3><div class="tabs calendar-scope"><button type="button" class="tab ${scope==='day'?'active':''}" data-calendar-scope="day" aria-pressed="${scope==='day'}">${tr('day')}</button><button type="button" class="tab ${scope==='month'?'active':''}" data-calendar-scope="month" aria-pressed="${scope==='month'}">${tr('month')}</button></div></div>${loading?`<div class="card panel" role="status">${ctx.t('common.loading')}</div>`:error?`<div class="card panel"><p role="alert">${esc(error)}</p><button class="small-button" type="button" data-calendar-retry>${tr('retry')}</button></div>`:dates.map(date=>`<section class="calendar-date-group" id="calendar-day-${date}"><h4>${esc(fmt(date,{weekday:'long',day:'numeric',month:'long'}))}</h4>${visible.filter(e=>e.date===date).map(eventRow).join('')}</section>`).join('')||`<section class="card panel calendar-empty"><h3>${tr(small()&&scope==='day'?'emptyDay':'emptyMonth')}</h3><p class="muted">${tr('emptyHint')}</p>${small()&&scope==='day'?`<button type="button" class="small-button" data-calendar-scope="month">${tr('viewMonth')}</button>`:''}</section>`}</section><aside class="calendar-detail-column">${details(selected())}</aside></div><p class="field-help calendar-time-hint">${tr('localTime')}</p>`;
+    const available = listEvents();
+    const cities = new Set(available.map(e=>cityKey(e.filterCity)));
+    const catalog = monthCatalog.filter(city=>cities.has(cityKey(city.name)));
+    const list = filterEvents(available,filters);
+    const visible = small() && scope==='day' ? list.filter(e=>e.date===selectedDate) : list;
+    const byDate = new Map();
+    for (const event of visible) {
+      if (!byDate.has(event.date)) byDate.set(event.date,[]);
+      byDate.get(event.date).push(event);
+    }
+    const heading = tr(scope==='upcoming'?'upcomingEvents':'events');
+    const tabs = ['upcoming','day','month'].map(value=>{
+      const active = value===scope;
+      return `<button type="button" class="tab ${active?'active':''}" data-calendar-scope="${value}" aria-pressed="${active}">${tr(value)}${active?`<span>${visible.length}</span>`:''}</button>`;
+    }).join('');
+    const currentYear = String(new Date().getFullYear());
+    const groups = [...byDate].map(([date,rows])=>{
+      const label = fmt(date,{weekday:'long',day:'numeric',month:'long',year:date.startsWith(currentYear)?undefined:'numeric'});
+      return `<section class="calendar-date-group" id="calendar-day-${date}"><h4>${esc(label)}</h4>${rows.map(eventRow).join('')}</section>`;
+    }).join('');
+    host.innerHTML = `<section class="card panel calendar-header"><div class="panel-header"><div><h2>${tr('title')}</h2><p class="muted">${tr('intro')}</p></div><button type="button" class="small-button" data-calendar-subscribe>${tr('subscribe')}</button>${calendarActions(viewer).create?`<button class="primary-button" type="button" data-calendar-add>${tr('add')}</button>`:''}</div><p class="message error" role="alert" data-calendar-main-error hidden></p><div class="calendar-search-row"><div class="field"><label for="calendar-search">${tr('search')}</label><input id="calendar-search" type="search" maxlength="120" value="${esc(filters.search)}" placeholder="${tr('searchPlaceholder')}"></div><button class="small-button calendar-filter-toggle" type="button" data-calendar-filters aria-expanded="${filtersOpen}" aria-controls="calendar-filter-fields">${tr('filters')}${filters.city||filters.type?' ·':''}</button></div><div id="calendar-filter-fields" class="calendar-filter-fields ${filtersOpen?'is-open':''}">${cityField('calendarCityFilter',filters.city,catalog,available.map(e=>e.filterCity),true)}<div class="field"><label for="calendar-type">${tr('tournamentType')}</label><select id="calendar-type"><option value="">${tr('allTypes')}</option>${['individual','team'].map(value=>`<option value="${value}" ${filters.type===value?'selected':''}>${ctx.t('tournaments.participantMode.'+value)}</option>`).join('')}</select></div></div></section>
+      <div class="event-calendar-layout"><div class="calendar-month-column">${monthMarkup()}<p class="field-help calendar-desktop-hint">${tr('monthHint')}</p></div>
+      <section class="calendar-event-list" aria-label="${tr('events')}"><div class="calendar-list-header"><h3>${heading} <span class="muted">${visible.length}</span></h3>
+        <div class="tabs calendar-scope">${tabs}</div></div>
+        ${loading?`<div class="card panel" role="status">${ctx.t('common.loading')}</div>`:error?`<div class="card panel"><p role="alert">${esc(error)}</p><button class="small-button" type="button" data-calendar-retry>${tr('retry')}</button></div>`:
+          groups||`<section class="card panel calendar-empty"><h3>${tr(small()&&scope==='day'?'emptyDay':'emptyMonth')}</h3><p class="muted">${tr('emptyHint')}</p>${small()&&scope==='day'?`<button type="button" class="small-button" data-calendar-scope="month">${tr('viewMonth')}</button>`:''}</section>`}</section>
+      <aside class="calendar-detail-column">${details(visible.find(e=>e.id===selectedId))}</aside></div><p class="field-help calendar-time-hint">${tr('localTime')}</p>`;
     wire(host);
     if (control) host.querySelector(`[${control}="${focused.getAttribute(control)}"]`)?.focus({preventScroll:true});
   }
 
   async function load() {
+    if (dayChanged()) showUpcoming();
     const token = ++request, target = host, requestedMonth = month;
+    const query = scope==='upcoming' ? `month=${upcomingFrom.slice(0,7)}&upcoming=1` : `month=${month}`;
     loading = true; error = ''; events = []; monthCatalog = []; render();
     try {
       const [data, catalog] = await Promise.all([
-        ctx.api(`/api/calendar-events?month=${encodeURIComponent(month)}`), loadCityCatalog()
+        ctx.api(`/api/calendar-events?${query}`), loadCityCatalog()
       ]);
       if (token!==request || target!==host || requestedMonth!==month || !active()) return;
       const indexed = indexMonth(data.events, catalog);
       events = indexed.events; monthCatalog = indexed.entries;
-      viewer = data.viewer || {}; loadedMonth = month;
-      if (!events.some(e=>e.id===selectedId)) selectedId = events.find(e=>e.date===selectedDate)?.id || null;
+      viewer = data.viewer || {};
+      const list = filterEvents(listEvents(),filters);
+      if (!list.some(e=>e.id===selectedId)) {
+        selectedId = (scope==='upcoming' ? list[0] : list.find(e=>e.date===selectedDate))?.id || null;
+      }
       await checkEditorPermission();
     } catch (e) { if(token===request && target===host && active()) error=e.message; }
     finally { if(token===request && target===host && active()){loading=false;render();} }
@@ -261,7 +298,7 @@
   }
 
   function applyFilters() {
-    if (filters.search.trim() || filters.city || filters.type) scope='month';
+    if (scope==='day' && (filters.search.trim() || filters.city || filters.type)) scope='month';
     render();
   }
 
@@ -284,21 +321,24 @@
     root.querySelectorAll('[data-calendar-month]').forEach(b=>b.onclick=()=>{
       const d=parseDate(month+'-01');d.setMonth(d.getMonth()+Number(b.dataset.calendarMonth));
       if(d.getFullYear()<2000||d.getFullYear()>2099)return;
-      month=dateKey(d).slice(0,7);selectedDate=dateKey(d);selectedId=null;load();
+      scope='month';month=dateKey(d).slice(0,7);selectedDate=dateKey(d);selectedId=null;load();
     });
     root.querySelectorAll('[data-calendar-today]').forEach(b=>b.onclick=()=>{
-      selectedDate=dateKey(new Date());month=selectedDate.slice(0,7);selectedId=null;load();
+      showUpcoming();load();
     });
     root.querySelectorAll('[data-calendar-date]').forEach(b=>b.onclick=()=>{
-      const date=b.dataset.calendarDate;selectedDate=date;selectedId=filtered().find(e=>e.date===date)?.id||null;
+      const date=b.dataset.calendarDate;scope='day';selectedDate=date;selectedId=filterEvents(events,filters).find(e=>e.date===date)?.id||null;
       if(month!==date.slice(0,7)){month=date.slice(0,7);load();return;}
-      scope='day';render();
+      render();
       if(!small())host.querySelector(`#calendar-day-${date}`)?.scrollIntoView({block:'nearest'});
     });
     root.querySelectorAll('[data-calendar-event]').forEach(b=>b.onclick=()=>{
-      selectedId=Number(b.dataset.calendarEvent);const event=selected();selectedDate=event.date;render();if(matchMedia('(max-width: 1350px)').matches)openDetails(event);
+      selectedId=Number(b.dataset.calendarEvent);const event=selected();selectedDate=event.date;month=event.date.slice(0,7);render();if(matchMedia('(max-width: 1350px)').matches)openDetails(event);
     });
-    root.querySelectorAll('[data-calendar-scope]').forEach(b=>b.onclick=()=>{scope=b.dataset.calendarScope;render();});
+    root.querySelectorAll('[data-calendar-scope]').forEach(b=>b.onclick=()=>{
+      if (b.dataset.calendarScope==='upcoming') { showUpcoming(); load(); return; }
+      scope=b.dataset.calendarScope;render();
+    });
     root.querySelector('[data-calendar-filters]')?.addEventListener('click',()=>{filtersOpen=!filtersOpen;render();});
     root.querySelector('[data-calendar-retry]')?.addEventListener('click',load);
     const input=root.querySelector('#calendar-search');
@@ -331,7 +371,7 @@
     const current = editor;
     if (!current || current.locked) return;
     if (current.event) {
-      if (current.event.date?.slice(0, 7) === month &&
+      if ((scope==='upcoming' || current.event.date?.slice(0, 7) === month) &&
           !calendarActions(viewer, events.find(event => event.id === current.event.id)?.viewer).edit) current.lock();
       return;
     }
@@ -406,7 +446,7 @@
       }
       try{
         const data=await ctx.api('/api/admin/calendar-events'+(event?'/'+event.id:''),{method:event?'PATCH':'POST',body});
-        selectedId=data.event.id;selectedDate=data.event.date;month=selectedDate.slice(0,7);filters={search:'',city:'',type:''};dialog.close();await load();
+        scope='day';selectedId=data.event.id;selectedDate=data.event.date;month=selectedDate.slice(0,7);filters={search:'',city:'',type:''};dialog.close();await load();
       }catch(e){
         if([401,403,404].includes(e.status)){current.lock();await load();return;}
         form.querySelector('[data-calendar-form-error]').textContent=e.message;
@@ -422,12 +462,14 @@
     const requestedId=Number(query.get('calendarEvent'));
     const requestedMonth=query.get('calendarMonth');
     const preselect=Number.isSafeInteger(requestedId)&&requestedId>0;
+    showUpcoming();
     if(preselect){
+      scope='month';
       if(/^(?:20\d\d)-(?:0[1-9]|1[0-2])$/.test(requestedMonth||''))month=requestedMonth;
       selectedId=requestedId;
       filters={search:'',city:'',type:''};
     }
-    if(loadedMonth!==month)await load();else{render();await load();}
+    await load();
     if(!active()||host!==container)return;
     if(preselect&&selected()?.id===requestedId){
       const event=selected();selectedDate=event.date;render();
@@ -451,7 +493,7 @@
     matchMedia('(max-width: 760px)').addEventListener('change',onResize);
     window.addEventListener('hashchange',()=>{if(!active())closeDialogs();});
     window.addEventListener('focus',()=>{if(active())load();});
-    window.setInterval(()=>{if(active()&&editor&&!document.hidden)void load();},15000);
+    window.setInterval(()=>{if(active()&&!document.hidden&&(editor||dayChanged()))void load();},15000);
   }
   const api={mount,unmount,monthDays,filterEvents,cityItems,calendarActions};
   if(typeof module!=='undefined')module.exports={...api,cityKey,indexMonth};

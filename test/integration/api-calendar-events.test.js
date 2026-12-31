@@ -59,6 +59,17 @@ test('public iCalendar filters city and organizer, folds UTF-8, updates in place
   assert.equal((await feed({city:'Казань'})).match(/UID:.+/)[0],venue.match(/UID:.+/)[0]);
 });
 
+test('the upcoming view includes the grid month and later events in calendar order without changing monthly requests', async () => {
+  for (const [date,time] of [['2027-03-03','10:00'],['2027-01-05','16:00'],['2026-12-01','12:00'],['2027-01-05','09:00']]) {
+    await tx(client=>calendar.create({client,user:admin,body:{...data,date,time}}));
+  }
+  const list=async query=>(await calendar.list({client:pool,user:null,query:new URLSearchParams(query)})).events;
+  assert.deepEqual((await list('month=2026-12')).map(e=>e.date),['2026-12-01']);
+  assert.deepEqual((await list('month=2026-12&upcoming=1')).map(e=>[e.date,e.time]),[
+    ['2026-12-01','12:00'],['2027-01-05','09:00'],['2027-01-05','16:00'],['2027-03-03','10:00']
+  ]);
+});
+
 test('manual pending conditions persist, can be filled, and can be cleared without affecting free entry', async () => {
   const saved = await tx(client=>calendar.create({client,user:admin,body:{...data,participantLimit:'',entryFee:''}}));
   const id=saved.body.event.id;

@@ -69,7 +69,10 @@ async function tournamentCreationContext(client,user,body) {
 
 async function list({ client, user, query }) {
   const month = query.get('month') || new Date().toISOString().slice(0,7);
-  return { events: await repo.list(client,monthRange(month),user),
+  const range = monthRange(month);
+  // Keep the month's grid markers and use the subscription horizon for later events.
+  if (query.get('upcoming') === '1') range.until = calendarRange(new Date(range.from)).until;
+  return { events: await repo.list(client,range,user),
     viewer: { canCreateEvents: canCreateTournament(user) || Boolean(user?.capabilities?.canCreateProviderEvents) } };
 }
 

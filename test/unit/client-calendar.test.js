@@ -93,19 +93,25 @@ const december = [
 
 async function mountCities(events, fetch = async () => ({
   ok:true, json:async () => require('../../public/cities/cities.json')
-}), mobile = false) {
+}), mobile = false, locationSearch = '?calendarMonth=2026-12&calendarEvent=999') {
   const source = fs.readFileSync(path.join(__dirname,'../../public/calendar.js'),'utf8');
   const sandbox = {
     module:{exports:{}}, URLSearchParams, fetch, AbortSignal,
-    location:{search:'?calendarMonth=2026-12&calendarEvent=999'},
+    location:{search:locationSearch},
+    Date:class extends Date {
+      constructor(...args) { super(...(args.length ? args : [2026,11,31,0,15])); }
+    },
     document:{querySelectorAll:()=>[]}, matchMedia:()=>({matches:mobile})
   };
   require('node:vm').runInNewContext(source,sandbox);
   const input = {addEventListener(type,fn){ this[type]=fn; }};
   const search = {focus(){},setSelectionRange(){}};
   const next = {dataset:{calendarMonth:'1'}};
+  const today = {}, day = {dataset:{calendarDate:'2026-12-01'}};
   const host = {
-    isConnected:true, querySelectorAll:selector=>selector==='[data-calendar-month]'?[next]:[],
+    isConnected:true, querySelectorAll:selector=>({
+      '[data-calendar-month]':[next], '[data-calendar-today]':[today], '[data-calendar-date]':[day]
+    })[selector] || [],
     querySelector:selector=>selector==='[name="calendarCityFilter"]'?input:selector==='#calendar-search'?search:null
   };
   let items, selected;
@@ -118,6 +124,9 @@ async function mountCities(events, fetch = async () => ({
     }
   });
   return {
+    get html() { return host.innerHTML; },
+    async today() { today.onclick(); await new Promise(resolve=>setImmediate(resolve)); },
+    async firstDay() { day.onclick(); await new Promise(resolve=>setImmediate(resolve)); },
     get items() { return items; },
     search(value) {
       search.oninput({target:{value,selectionStart:value.length}});
@@ -132,6 +141,36 @@ async function mountCities(events, fetch = async () => ({
     }
   };
 }
+
+test('December 31 opens on January 5 across screen sizes, with the past still accessible by date', async()=>{
+  const past = {id:1,date:'2026-12-01',name:'Old cup',city:'Тбилиси'};
+  const future = [{id:2,date:'2027-01-05',name:'New cup',city:'Москва'},
+    {id:3,date:'2027-03-03',name:'Spring cup',city:'Ереван'}];
+  for (const mobile of [false,true]) {
+    const picker=await mountCities(url=>url.includes('upcoming=1')?[past,...future]:[past],undefined,mobile,'');
+    assert.match(picker.html,/id="calendar-day-2027-01-05"/);
+    assert.doesNotMatch(picker.html,/Old cup/);
+    assert.deepEqual(picker.items.map(i=>i.label),['Ереван','Москва']);
+    assert.deepEqual(picker.select(''),[2,3]);
+    assert.deepEqual(picker.select('Ереван'),[3]);
+    picker.select('');
+    await picker.firstDay();
+    assert.match(picker.html,/data-calendar-event="1"/);
+    assert.doesNotMatch(picker.html,/data-calendar-event="2"/);
+    await picker.today();
+    assert.deepEqual(picker.select(''),[2,3]);
+  }
+});
+
+test('upcoming includes the local calendar day and continues past the end of the year', async()=>{
+  const picker=await mountCities([
+    {id:1,date:'2026-12-30',name:'Yesterday'}, {id:2,date:'2026-12-31',name:'Today'},
+    {id:3,date:'2027-01-05',name:'January'}
+  ],undefined,true,'');
+  assert.deepEqual(picker.select(''),[2,3]);
+  assert.match(picker.search('January'),/data-calendar-event="3"/);
+  assert.doesNotMatch(picker.search('Yesterday'),/data-calendar-event=/);
+});
 
 test('a phone search lists matches for the whole month even when the selected day is empty', async()=>{
   const picker=await mountCities(url=>url.endsWith('2027-01')?[
