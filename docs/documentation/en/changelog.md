@@ -2,6 +2,10 @@
 
 KT Companion release history, newest first.
 
+## 1.10.78 - 31 December 2026
+
+- On tournament pages and in the tournament list, “Classified Only” now uses the same style as the surrounding values. We removed the exclamation mark button and the faction count per player.
+
 ## 1.10.77 - 31 December 2026
 
 - Organizers can schedule registration to close automatically, lock faction choices at closing and restrict results to registered teams. Tournament rules now support up to 60,000 characters.
