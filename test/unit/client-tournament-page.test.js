@@ -11,11 +11,10 @@ const extract = name => {
 
 test("all tournament tabs use the same header and facts for viewers and managers", () => {
   const render = new Function("t", "escapeHtml", "formatLabel", "teamSizeFor", "tournamentStatusClass", "tournamentStatusLabel",
-    "metricCard", "tournamentDateLabel", "tournamentParticipantCountLabel", "tournamentRoundsLabel", "venueModeLabel", "seasonLabel", "opsForGame", "KTEntityLinks", "i18n",
+    "metricCard", "tournamentDateLabel", "tournamentParticipantCountLabel", "tournamentRoundsLabel", "venueModeLabel", "seasonLabel", "opsForGame",
     `${extract("isListedTournamentParticipant")}; ${extract("listedTournamentParticipants")}; ${extract("tournamentFactionPolicy")}; ${extract("tournamentCompactHeaderMarkup")}; return tournamentCompactHeaderMarkup;`
-  )(key => key, String, () => "Swiss", () => 3, () => "open", () => "In progress", (label, value) => `<div>${label}:${value}</div>`,
-    () => "18 Sep", () => "24/128", () => "6", () => "Tabletop Simulator", () => "2026 Q3", require("../../public/game-data").opsForGame,
-    require("../../public/entity-links"), { getLocale: () => "ru" });
+  )(key => require("../../public/i18n/en")[key] || key, String, () => "Swiss", () => 3, () => "open", () => "In progress", (label, value) => `<div>${label}:${value}</div>`,
+    () => "18 Sep", () => "24/128", () => "6", () => "Tabletop Simulator", () => "2026 Q3", require("../../public/game-data").opsForGame);
   const data = { tournament: { name: "A Living Killteam", participantMode: "team", classifiedOnly: true, factionRevealMode: "registration_closed" }, rosters: [], rounds: [] };
   const publicHeader = render(data);
   for (const activeTab of ["preview", "standings", "matches", "stats", "participants", "settings", "tables"]) {
@@ -28,12 +27,12 @@ test("all tournament tabs use the same header and facts for viewers and managers
     const tournament = { ...data.tournament, participantMode, factionCount: 3 };
     const html = render({ tournament });
     assert.doesNotMatch(html, /tournaments\.factions\.tag|factionRevealMode|admin\.tournament\.reveal/);
-    assert.equal(html.match(/data-classified-help/g)?.length, 1);
+    assert.doesNotMatch(html, /Factions per player|data-classified-help|classified-badge/);
     const metrics = html.match(/<dl class="[^"]*tournament-metrics[^"]*">([\s\S]*?)<\/dl>/)[1];
-    assert.match(metrics, /Tabletop Simulator[\s\S]*<dt>tournaments\.factions\.perPlayer<\/dt>\s*<dd data-faction-policy>3\s*<button[^>]*data-classified-help="ru"/);
-    assert.doesNotMatch(html.split('class="tournament-format-details"')[1], /data-faction-policy|classified-badge/);
-    assert.match(render({ tournament: { ...tournament, classifiedOnly: false, customAllowed: true } }), /data-faction-policy>3 · tournaments\.factions\.customAllowedBadge/);
-    assert.doesNotMatch(render({ tournament: { ...tournament, classifiedOnly: false } }), /data-classified-help/);
+    assert.match(metrics, /Tabletop Simulator[\s\S]*<dd>Classified Only<\/dd>/);
+    assert.doesNotMatch(html.split('class="tournament-format-details"')[1], /Classified Only/);
+    assert.match(render({ tournament: { ...tournament, classifiedOnly: false, customAllowed: true } }), /<dd>Custom Allowed<\/dd>/);
+    assert.doesNotMatch(render({ tournament: { ...tournament, classifiedOnly: false } }), /tournament-card-policy|Factions per player/);
   }
 });
 

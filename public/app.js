@@ -2987,9 +2987,13 @@ function formatLabel(format) {
 }
 
 function tournamentFactionPolicy(tournament) {
-  const count = escapeHtml(tournament.factionCount || 1);
-  if (tournament.classifiedOnly) return count + " " + KTEntityLinks.classifiedBadge(i18n.getLocale());
-  return tournament.customAllowed ? count + " · " + escapeHtml(t("tournaments.factions.customAllowedBadge")) : count;
+  const policy = tournament.classifiedOnly ? t("tournaments.factions.classifiedLabel")
+    : tournament.customAllowed ? t("tournaments.factions.customAllowedBadge") : "";
+  if (!policy || tournament.historyKey) return "";
+  return `<div class="tournament-card-policy">
+    <dt aria-label="${escapeHtml(t("tournaments.stats.killTeamsCount"))}"></dt>
+    <dd>${escapeHtml(policy)}</dd>
+  </div>`;
 }
 
 function tournamentFormatLabel(tournament) {
@@ -2997,7 +3001,7 @@ function tournamentFormatLabel(tournament) {
   const format = tournament?.participantMode === "team"
     ? t("tournaments.participantMode.team")
     : formatLabel(tournament?.format);
-  return `${format} · ${t("tournaments.factions.tag", { count: tournament?.factionCount || 1 })}${tournament?.customAllowed ? " · " + t("tournaments.factions.customAllowedBadge") : ""}`;
+  return tournament?.customAllowed ? `${format} · ${t("tournaments.factions.customAllowedBadge")}` : format;
 }
 
 function tournamentMatchStatusLabel(status, tournament, roundNumber) {
@@ -3208,10 +3212,7 @@ function tournamentCompactHeaderMarkup(data, options = {}) {
         : tournament.venueMode === "irl" && tournament.calendarTimeZone ? metricCard(t("calendar.entryFee"), t("calendar.feePending")) : ""}
       ${metricCard(t(isTeam ? "teams.tournament.rosters" : "tournaments.field.participants"), tournamentParticipantCountLabel({ ...tournament, participantCount: count }))}
       ${metricCard(t("tournaments.field.venue"), venueModeLabel(tournament.venueMode))}
-      ${tournament.historyKey ? "" : `<div class="tournament-faction-metric">
-        <dt>${escapeHtml(t("tournaments.factions.perPlayer"))}</dt>
-        <dd data-faction-policy>${tournamentFactionPolicy(tournament)}</dd>
-      </div>`}
+      ${tournamentFactionPolicy(tournament)}
     </dl>
     ${tournament.venueMode === "irl" && tournament.venueAddress ? `<p class="muted tournament-compact-address">${escapeHtml(tournament.venueAddress)}</p>` : ""}
     ${options.extraActions ? `<div class="row-actions tournament-extra-actions">${options.extraActions}</div>` : ""}
@@ -4077,10 +4078,7 @@ function publicTournamentCard(tournament) {
           ${tournamentCardFact(t("tournaments.field.venue"), venueModeLabel(tournament.venueMode))}
           ${tournamentCardFact(t("tournaments.card.starts"), tournamentDateLabel(tournament))}
           ${tournamentCardFact(t("tournaments.field.rounds"), tournamentRoundCountLabel(tournament))}
-          ${tournament.classifiedOnly ? `<div class="tournament-card-policy">
-            <dt>${t("tournaments.stats.killTeamsCount")}</dt>
-            <dd>${KTEntityLinks.classifiedBadge(i18n.getLocale())}</dd>
-          </div>` : ""}
+          ${tournament.classifiedOnly ? tournamentFactionPolicy(tournament) : ""}
           ${tournament.venueMode === "irl" && tournament.venueAddress ? `
             <div class="tournament-card-address">
               <dt>${t("tournaments.field.venueAddress")}</dt>

@@ -264,9 +264,8 @@ function tournamentHtml(origin, tournament, locale) {
   const statusKey = String(tournament.status || "").replace(/_(\w)/g, (_, char) => char.toUpperCase());
   const status = labels[`tournaments.status.${statusKey}`] || tournament.status || "";
   const formatSummary = tournamentFormatSummary(tournament, format, labels);
-  const factionPolicy = tournament.classifiedOnly
-    ? " " + require("../../public/entity-links").classifiedBadge(locale)
-    : tournament.customAllowed ? " · " + escapeHtml(labels["tournaments.factions.customAllowedBadge"]) : "";
+  const factionPolicy = tournament.classifiedOnly ? labels["tournaments.factions.classifiedLabel"]
+    : tournament.customAllowed ? labels["tournaments.factions.customAllowedBadge"] : "";
   const facts = [
     [labels["tournaments.field.format"], formatSummary],
     [labels["stats.sort.status"], status],
@@ -290,7 +289,6 @@ function tournamentHtml(origin, tournament, locale) {
       : new Intl.NumberFormat(locale, { style: "currency", currency: "RUB", minimumFractionDigits: 0 }).format(tournament.entryFee)]);
   }
   if (tournament.registrationLimit) facts.push([labels[team ? "tournaments.rosterLimit" : "calendar.participantLimit"], tournament.registrationLimit]);
-  if (!tournament.historyKey) facts.push([labels["tournaments.factions.perPlayer"], tournament.factionCount || 1, factionPolicy]);
   return `<!doctype html>
 <html lang="${locale}">
   <head>
@@ -313,12 +311,16 @@ function tournamentHtml(origin, tournament, locale) {
           </div>
           ${textFromMarkdown(tournament.description || tournament.rulesSummary) ? `<p>${escapeHtml(description)}</p>` : ""}
           <dl class="tournament-card-facts">
-            ${facts.map(([label, value, suffixHtml = ""]) => `
+            ${facts.map(([label, value]) => `
               <div>
                 <dt>${escapeHtml(label)}</dt>
-                <dd>${escapeHtml(value)}${suffixHtml}</dd>
+                <dd>${escapeHtml(value)}</dd>
               </div>
             `).join("")}
+            ${factionPolicy && !tournament.historyKey ? `<div class="tournament-card-policy">
+              <dt aria-label="${escapeHtml(labels["tournaments.stats.killTeamsCount"])}"></dt>
+              <dd>${escapeHtml(factionPolicy)}</dd>
+            </div>` : ""}
           </dl>
         </section>
       </main>

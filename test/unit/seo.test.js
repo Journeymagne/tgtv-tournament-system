@@ -92,9 +92,9 @@ test("the direct tournament page shows the calendar fee and local date before sc
   );
   assert.match(html, /1 янв.*2027.*00:30/);
   assert.match(html, /900\s*₽/);
-  assert.equal(html.match(/data-classified-help/g)?.length, 1);
+  assert.doesNotMatch(html, /data-classified-help|classified-badge|Фракций на игрока/);
   assert.match(html, /<dt>Формат<\/dt>\s*<dd>Швейцарка<\/dd>/);
-  assert.match(html, /<dt>Фракций на игрока<\/dt>\s*<dd>2\s*<button[^>]*data-classified-help/);
+  assert.match(html, /<dd>Classified Only<\/dd>/);
 });
 
 test("direct draft links show private tournament details only to its managers", async (t) => {

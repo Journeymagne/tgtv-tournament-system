@@ -2715,8 +2715,11 @@ async function saveAdminTournamentUpdate(form, options = {}) {
       ...state.adminTournamentDetail.tournament,
       ...data.tournament
     };
-    const label = form.isConnected && form.closest(".tournament-compact-page")?.querySelector("[data-faction-policy]");
-    if (label) label.innerHTML = tournamentFactionPolicy(data.tournament);
+    const metrics = form.isConnected && form.closest(".tournament-compact-page")?.querySelector(".tournament-metrics");
+    if (metrics) {
+      metrics.querySelector(".tournament-card-policy")?.remove();
+      metrics.insertAdjacentHTML("beforeend", tournamentFactionPolicy(state.adminTournamentDetail.tournament));
+    }
   }
   if (data?.tournament) {
     state.adminTournaments = (state.adminTournaments || []).map((tournament) =>
