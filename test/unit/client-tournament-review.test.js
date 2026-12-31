@@ -61,6 +61,9 @@ test("individual participant rows keep the seed and identity visible and defer f
   const player = { id: 8, seed: 12, displayName: "Mira <9>", status: "joined", faction: "Kasrkin",
     user: { telegramContact: "@mira" }, paid: true };
   const open = render(player, true);
+  assert.doesNotMatch(sourceOf("adminTournamentParticipantsContent"), /admin\.players\.status/);
+  assert.doesNotMatch(open, /participant-state/);
+  assert.match(open, /role="group" aria-label="Mira &lt;9&gt;, joined"/);
   assert.match(open, /data-participant-seed="8"/);
   assert.match(open, /https:\/\/t.me\/mira/);
   const privateRow = render({ ...player, registrationContact: "Call <Anna>" }, false);

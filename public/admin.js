@@ -1291,7 +1291,6 @@ function adminTournamentParticipantsContent(data) {
           <span class="participant-seeding">${t("admin.players.seed")}</span><span class="participant-number">№</span>
           <span>${t("admin.players.player")}</span>
           <span class="participant-team">${t("admin.players.team")}</span>
-          <span class="participant-state">${t("admin.players.status")}</span>
           ${showCheckIn ? `<span class="participant-check-in">${t("admin.tournament.field.checkIn")}</span>` : ""}
           ${showPayment ? `<span class="participant-payment">${t("tournaments.registration.paid")}</span>` : ""}
         </div>
@@ -1338,14 +1337,13 @@ function participantIcon(name) {
 
 function adminTournamentParticipantAdminRow(player, canSeed, owner, { hasActions = true, showCheckIn, showPayment, canManagePayments, readOnly } = {}) {
   const removed = player.status === "removed";
-  const state = removed ? "removed" : ["active", "joined"].includes(player.status) ? "active" : "other";
   const status = escapeHtml(tournamentParticipantStatusLabel(player.status));
   const name = tournamentParticipantProfileLink(player);
   const team = tournamentFactionsMarkup(player);
   const proxyFor = owner && t("admin.players.proxyFor", { name: KTEntityLinks.player(owner) });
   const contact = proxyFor || participantContactMarkup(player.user, false, player.registrationContact);
   const label = escapeHtml(t("admin.players.actions", { name: player.displayName }));
-  return `<div class="participant-line participant-admin-row is-${state}" data-live-key="participant-${player.id}" role="group" aria-label="${escapeHtml(player.displayName)}, ${status}">
+  return `<div class="participant-line participant-admin-row${removed ? " is-removed" : ""}" data-live-key="participant-${player.id}" role="group" aria-label="${escapeHtml(player.displayName)}, ${status}">
     ${canSeed && ["joined", "active"].includes(player.status)
       ? `<input class="seed-input" aria-label="${escapeHtml(t("admin.players.seedFor", { name: player.displayName }))}" type="number" inputmode="numeric" min="1" value="${player.seed || 1}" data-participant-seed="${player.id}">`
       : `<span class="participant-seed">${player.seed || "—"}</span>`}
@@ -1355,7 +1353,6 @@ function adminTournamentParticipantAdminRow(player, canSeed, owner, { hasActions
       <span class="participant-compact-team">${proxyFor || team}</span>
     </div>
     <span class="participant-team">${team}</span>
-    <span class="participant-state">${status}</span>
     ${showCheckIn ? participantCheckIn(player, readOnly) : ""}
     ${showPayment ? `<div class="participant-payment">${registrationPaymentCheckbox(player, "participants", canManagePayments)}</div>` : ""}
     ${hasActions ? `<button type="button" class="participant-more" aria-label="${label}" aria-haspopup="dialog"
