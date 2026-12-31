@@ -2,6 +2,14 @@
 
 KT Companion release history, newest first.
 
+## 1.10.79 - 31 December 2026
+
+- Organizers can enable a waitlist for players and teams in tournaments with a registration limit. New entries join the queue when spots run out. An organizer or administrator admits entries manually, with separate confirmation to exceed the limit.
+- Players can see their position on the website and in the Mini App. On the website they can edit an entry before the tournament starts or leave the queue. Waiting entries are excluded from pairings and check-in.
+- Removed the Status column from participant management. The status remains in the player details.
+- Confirming a team game preserves the original submitter and submission time for Elo calculations. Only organizers and administrators can change published places and awards.
+- The website, bot and Mini App check whether a result has changed since the match was opened. Fixed score refreshes when switching games and searches for Russian names in game history.
+
 ## 1.10.78 - 31 December 2026
 
 - On tournament pages and in the tournament list, “Classified Only” now uses the same style as the surrounding values. We removed the exclamation mark button and the faction count per player.
