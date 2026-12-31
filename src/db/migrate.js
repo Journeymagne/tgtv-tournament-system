@@ -269,7 +269,8 @@ const MIGRATIONS = [
   require("./migrations/270_release_notes_1_10_78"),
   require("./migrations/271_tournament_waitlist"),
   require("./migrations/272_release_notes_1_10_79"),
-  require("./migrations/273_tbd_at_start")
+  require("./migrations/273_tbd_at_start"),
+  require("./migrations/274_release_notes_1_10_80")
 ].sort((a, b) => a.version - b.version);
 
 const JOURNAL = `

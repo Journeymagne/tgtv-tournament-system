@@ -2,6 +2,13 @@
 
 KT Companion release history, newest first.
 
+## 1.10.80 - 31 December 2026
+
+- Organizers can set their own player or team limit for Swiss tournaments. Leave the field blank for unlimited registration. Bulk entry now accepts more than 100 names at a time.
+- When players can register without choosing a faction (TBD), the faction deadline defaults to the tournament start and follows any changes to it. Set a custom deadline or clear the field to use the start time again.
+- Removed the help text below the registration limit, waitlist and faction deadline fields.
+- Check-in opens after registration closes. Reopening registration hides the check-in button and attendance count while preserving existing check-ins.
+
 ## 1.10.79 - 31 December 2026
 
 - Organizers can enable a waitlist for players and teams in tournaments with a registration limit. New entries join the queue when spots run out. An organizer or administrator admits entries manually, with separate confirmation to exceed the limit.
