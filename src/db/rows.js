@@ -207,7 +207,7 @@ function mapTournament(row) {
     teamTablesLocked: Boolean(row.team_tables_locked),
     registrationFields: row.registration_fields || [],
     registrationLimit: row.registration_limit || null,
-    waitlistEnabled: row.waitlist_enabled === true,
+    waitlistEnabled: row.waitlist_enabled,
     factionCount: row.faction_count || 1,
     factionRevealMode: row.faction_reveal_mode || "first_round",
     factionsRevealed: row.factions_revealed === true,

@@ -38,7 +38,8 @@ async function attach(client, tournament, user, detail, publicView) {
   const viewer = detail.tournament.viewer;
   viewer.canManageWaitlist = canManageWaitlist(user, tournament);
   viewer.waitlistOpen = isOpen(tournament);
-  const rows = await list(client, tournament.id);
+  // Older schemas predate both the flag and the table. A disabled queue still retains its entries.
+  const rows = tournament.waitlistEnabled === undefined ? [] : await list(client, tournament.id);
   if (rows.length && detail.viewerTeams?.length) {
     const rosters = [...detail.rosters, ...rows.map(row => row.registration)];
     for (const team of detail.viewerTeams) team.defaultRosterName = defaultRosterName(team, rosters);
