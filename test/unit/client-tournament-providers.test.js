@@ -196,7 +196,8 @@ test('venue time in an IRL form, local TTS time and the fee survive editing from
     Intl: {DateTimeFormat: function(locale, options) {
       return new Intl.DateTimeFormat(locale, {timeZone:'Asia/Yerevan',...options});
     }},
-    escapeHtml:String, t:String, adminLabel:(_ru,en) => en
+    escapeHtml:String, t:String, adminLabel:(_ru,en) => en,
+    datetimeLocalValue: instant => appFunctions(scheduleFunctions, 'adminTournamentWallTime')(instant, 'Asia/Yerevan')
   };
   const {render,body,update} = appFunctions([...scheduleFunctions, 'adminTournamentStartFields','adminTournamentTimeHint',
     'adminTournamentBodyFromForm','setFormValue','updateTournamentStart'],
@@ -216,8 +217,12 @@ test('venue time in an IRL form, local TTS time and the fee survive editing from
     dataset:{venue:'irl',calendarZone:'Europe/Moscow',displayZone:'Europe/Moscow',original:tournament.startsAt} };
   const entryFee = {value:'900.50'};
   const hint = {};
-  const form = {dataset:{}, elements:{startsAt,venueMode:{value:'irl'},entryFee}, querySelector:()=>hint, querySelectorAll:()=>[]};
+  const factionDeadline = {dataset:{atStart:'1'}};
+  const form = {dataset:{}, elements:{startsAt,venueMode:{value:'irl'},entryFee,factionDeadline}, querySelector:()=>hint, querySelectorAll:()=>[]};
   update(form);
+  assert.equal(factionDeadline.value,'2026-12-28T13:30');
+  factionDeadline.dataset.atStart='0';
+  factionDeadline.value='2026-12-27T20:30';
   assert.equal(body(form).startsAt,'2026-12-28T09:30:00.000Z');
   assert.equal(body(form).calendarTimeZone,'Europe/Moscow');
   assert.equal(body(form).entryFee,900.5);
@@ -230,6 +235,7 @@ test('venue time in an IRL form, local TTS time and the fee survive editing from
   form.elements.venueMode.value='tts';
   update(form);
   assert.equal(startsAt.value,'2026-12-28T13:30');
+  assert.equal(factionDeadline.value,'2026-12-27T20:30');
   assert.equal(hint.textContent,'Your local time · Asia/Yerevan');
   assert.equal(body(form).startsAt,'2026-12-28T09:30:00.000Z');
   assert.equal(body(form).calendarTimeZone,'Europe/Moscow');

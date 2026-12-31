@@ -153,13 +153,15 @@ test("live attendance refreshes for organizers while check-in is open", () => {
   h.state.tournamentInfoTab = "participants";
   const tournament = { checkInEnabled: true, viewer: { canAdmin: true } };
   h.state.publicTournamentDetail = { tournament };
-  for (const status of ["registration_open", "registration_closed", "in_progress"]) {
+  tournament.status = "registration_open";
+  assert.equal(h.target(), null);
+  for (const status of ["registration_closed", "in_progress"]) {
     tournament.status = status;
     assert.equal(h.target().interval, 5000);
   }
   tournament.status = "completed";
   assert.equal(h.target(), null);
-  tournament.status = "registration_open";
+  tournament.status = "registration_closed";
   tournament.checkInEnabled = false;
   assert.equal(h.target(), null);
   tournament.checkInEnabled = true;

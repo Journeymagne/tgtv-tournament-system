@@ -189,7 +189,7 @@ function liveTournamentInterval(data, tab) {
   if (tab === "my-registration" || (data?.tournament?.viewer?.waitlistOpen &&
       (tab === "waitlist" || (tab === "preview" && data.tournament.viewer.waitlistId)))) return 10000;
   if (tab === "participants" && data?.tournament?.checkInEnabled && data.tournament.viewer?.canAdmin &&
-      ["registration_open", "registration_closed", "in_progress"].includes(data.tournament.status)) return 5000;
+      ["registration_closed", "in_progress"].includes(data.tournament.status)) return 5000;
   if (data?.tournament?.status !== "in_progress") return 0;
   return tab === "matches" || tab === "stats" ? 5000 : tab === "standings" || tab === "preview" ? 15000 : 0;
 }
@@ -2234,13 +2234,15 @@ function publicTournamentViewerActions(data) {
 }
 
 function tournamentCheckInButton(tournament) {
-  if (!tournament?.checkInEnabled || typeof tournament.myCheckIn !== "boolean") return "";
+  if (!tournament?.checkInEnabled || typeof tournament.myCheckIn !== "boolean" ||
+      !["registration_closed", "in_progress"].includes(tournament.status)) return "";
   const checked = tournament.myCheckIn;
   return `<button type="button" class="small-button tournament-check-in" data-my-check-in="${tournament.id}"
     aria-pressed="${checked}" title="${t(checked ? "tournaments.undoCheckIn" : "tournaments.checkIn")}">${t(checked ? "tournaments.checkedIn" : "tournaments.checkIn")}</button>`;
 }
 
 function tournamentCheckInPlayers(data) {
+  if (!["registration_closed", "in_progress", "completed"].includes(data.tournament.status)) return [];
   const entries = data.tournament.participantMode === "team"
     ? (data.rosters || []).flatMap(activeRosterMembersForUi) : data.participants || [];
   return entries.filter(player => typeof player.checkedIn === "boolean");
@@ -2404,10 +2406,11 @@ async function wireMyRegistration(panel, tournament, saved = false) {
   try {
     const model = await api(path);
     if (!panel.isConnected) return;
-    const pending = model.factionDeadline && !model.factions.length;
+    const pending = (model.tbdAtStart || model.factionDeadline) && !model.factions.length;
     const deadlineHint = model.factionsLocked
       ? t(pending ? "tournaments.registration.tbdExpired" : "tournaments.registration.factionLocked")
-      : pending ? t("tournaments.registration.tbdPending", { deadline: fmtDate(model.factionDeadline) }) : "";
+      : !pending ? "" : model.factionDeadline ? t("tournaments.registration.tbdPending", { deadline: fmtDate(model.factionDeadline) })
+        : t("tournaments.registration.tbdBeforeDraw");
     panel.innerHTML = `<form class="tournament-registration-form">
       ${deadlineHint ? `<p class="field-help">${escapeHtml(deadlineHint)}</p>` : ""}
       ${tournamentFactionFields(tournament, "faction", model, { disabled: Boolean(model.swap || model.factionsLocked), allowTbd: pending && !model.factionsLocked })}
@@ -2545,8 +2548,10 @@ function renderTournamentJoinForm(data) {
   const queue = tournament.waitlistEnabled && tournamentRegistrationQueues(data);
   const registrationUserId = state.me?.id;
   const telegramContact = state.me?.telegramContact || "";
-  const canDefer = Date.parse(tournament.factionDeadline) > Date.now();
-  const hint = canDefer ? t("tournaments.registration.tbdHint", { deadline: fmtDate(tournament.factionDeadline) })
+  const undated = tournament.tbdAtStart && !tournament.factionDeadline;
+  const canDefer = undated || Date.parse(tournament.factionDeadline) > Date.now();
+  const hint = undated ? t("tournaments.registration.tbdBeforeDraw")
+    : canDefer ? t("tournaments.registration.tbdHint", { deadline: fmtDate(tournament.factionDeadline) })
     : t(tournament.factionDeadline ? "tournaments.registration.tbdClosed" : "tournaments.registration.hint");
   publicTournamentContainer().innerHTML = `
     <div class="public-tournament-layout ${state.me ? "embedded-public-tournament" : ""}">
@@ -2701,7 +2706,7 @@ function tournamentFactionFields(tournament = {}, name, participant = {}, { opti
     const label = count > 1 ? t("tournaments.factions.number", { number: index + 1 }) : t("tournaments.field.faction");
     const isOptional = optional || index > 0;
     const deferred = allowTbd && index === 0;
-    const selected = deferred && participant.factionDeadline && !factions.length ? "TBD" : factions[index];
+    const selected = deferred && (participant.tbdAtStart || participant.factionDeadline) && !factions.length ? "TBD" : factions[index];
     const choices = tournament.customAllowed && KTCustomKillTeams.parse(selected) ? [...killTeamOptions, selected] : killTeamOptions;
     return factionPicker(label, fieldName, choices, selected,
       t(isOptional ? "tournaments.factions.optional" : "tournaments.registration.factionPlaceholder"),
@@ -2720,7 +2725,7 @@ function wireDeferredFaction(form, deadline) {
   };
   primary.addEventListener("change", syncExtras);
   primary.closest("team-picker").addEventListener("focus", () => {
-    if (Date.now() < Date.parse(deadline)) return;
+    if (!deadline || Date.now() < Date.parse(deadline)) return;
     primary.querySelector('[value="TBD"]')?.remove();
     syncExtras();
   }, true);
@@ -3199,7 +3204,8 @@ function tournamentCompactHeaderMarkup(data, options = {}) {
     ...(tournament.registrationDeadline && !tournament.startedAt ? [[t("tournaments.registration.deadline"), fmtDate(tournament.registrationDeadline)]] : []),
     ...(tournament.proxyMatch ? [[t("tournaments.registration.odd"), t("admin.tournament.field.proxyMatch")]] : []),
     ...(tournament.fifthTurn ? [[t("admin.tournament.field.fifthTurn"), t("admin.tournament.field.enabled")]] : []),
-    ...(tournament.factionDeadline && !tournament.startedAt ? [[t("tournaments.registration.factionDeadline"), fmtDate(tournament.factionDeadline)]] : [])
+    ...((tournament.tbdAtStart || tournament.factionDeadline) && !tournament.startedAt ? [[t("tournaments.registration.factionDeadline"),
+      tournament.factionDeadline ? fmtDate(tournament.factionDeadline) : t("tournaments.registration.atStart")]] : [])
   ];
   const count = isTeam ? (data.rosters || []).filter(roster => roster.status !== "withdrawn").length
     : listedTournamentParticipants(data.participants || []).length;
@@ -4163,7 +4169,6 @@ function tournamentParticipantCountLabel(tournament) {
 }
 
 function tournamentParticipantLimit(tournament) {
-  if (tournament.format === "swiss" || tournament.participantMode === "team") return Math.min(tournament.registrationLimit || 128, 128);
   if (tournament.registrationLimit) return Number(tournament.registrationLimit);
   if (tournament.format !== "single_elimination") return 0;
   return Number(tournament.singleEliminationSize || 0);
@@ -13188,9 +13193,11 @@ function updateTournamentParticipantModeFields(form) {
       limitField.oninput = sync;
       sync();
     }
-    const capacity = !isTeam && formatSelect?.value === "single_elimination"
-      ? Number(form.querySelector('[name="singleEliminationSize"]')?.value || 8) : 128;
-    limitField.max = limitField.placeholder = String(capacity);
+    if (!isTeam && formatSelect?.value === "single_elimination") {
+      limitField.max = form.elements.singleEliminationSize?.value || "8";
+    } else {
+      limitField.removeAttribute("max");
+    }
   }
 }
 

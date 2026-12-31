@@ -38,12 +38,21 @@ function registrationFactionsLocked(tournament) {
   return tournament.lockFactions && (registrationExpired(tournament) || tournament.status === "registration_closed");
 }
 
+function tbdEnabled(tournament) {
+  return tournament.participantMode !== "team" && Boolean(tournament.tbdAtStart || tournament.factionDeadline);
+}
+
+function factionDeadline(tournament) {
+  return (tournament.tbdAtStart ? tournament.startsAt : tournament.factionDeadline) || null;
+}
+
 function canDeferFaction(tournament) {
-  return tournament.participantMode !== "team" && Date.parse(tournament.factionDeadline) > Date.now();
+  const deadline = factionDeadline(tournament);
+  return tbdEnabled(tournament) && !tournament.startedAt && (!deadline || Date.parse(deadline) > Date.now());
 }
 
 function pendingFactionCount(tournament, participants) {
-  if (!tournament.factionDeadline || tournament.participantMode === "team") return 0;
+  if (!tbdEnabled(tournament)) return 0;
   return participants.filter(player => ["joined", "active"].includes(player.status) && !registeredFactions(player).length).length;
 }
 
@@ -128,4 +137,4 @@ function validateResultFactions(tournament, result, participants) {
   }
 }
 
-module.exports = { registrationExpired, registrationFactionsLocked, isClassifiedKillTeam, assertClassifiedTeam, normalizeFactionCount, registeredFactions, canDeferFaction, pendingFactionCount, normalizeFactions, playedSingleFaction, gameFactionChoices, scoringFactions, calculateTournamentResult, calculateTournamentTechnicalResult, validateResultFactions };
+module.exports = { tbdEnabled, factionDeadline, registrationExpired, registrationFactionsLocked, isClassifiedKillTeam, assertClassifiedTeam, normalizeFactionCount, registeredFactions, canDeferFaction, pendingFactionCount, normalizeFactions, playedSingleFaction, gameFactionChoices, scoringFactions, calculateTournamentResult, calculateTournamentTechnicalResult, validateResultFactions };

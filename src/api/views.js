@@ -2,7 +2,7 @@ const { contentVersion } = require("../domain/data-url");
 const { isTechnicalDraw, currentRatingSeason } = require("../../public/game-data");
 const { publicId } = require("../domain/entity-id");
 const { winnerParticipantIdFromResult, matchParticipant } = require("../domain/tournaments/results");
-const { playedSingleFaction } = require("../domain/tournaments/factions");
+const { playedSingleFaction, factionDeadline, tbdEnabled } = require("../domain/tournaments/factions");
 const { buildChallengeTracks } = require("../domain/challenge-progress");
 const { tournamentFactionsHidden } = require("../domain/tournaments/privacy");
 
@@ -312,7 +312,8 @@ function tournamentSummaryView(tournament) {
     factionCount: tournament.factionCount || 1,
     factionRevealMode: tournament.factionRevealMode || "first_round",
     factionsRevealed: tournament.factionsRevealed === true,
-    factionDeadline: tournament.factionDeadline || null,
+    factionDeadline: factionDeadline(tournament),
+    tbdAtStart: tournament.tbdAtStart === true,
     registrationDeadline: tournament.registrationDeadline || null,
     lockFactions: tournament.lockFactions === true,
     proxyMatch: tournament.proxyMatch === true,
@@ -399,7 +400,7 @@ function tournamentDetailView({
     if (hideFactions && participant.id !== viewer.participantId) {
       return { ...view, faction: "", factions: [], factionRules: "", factionHidden: true };
     }
-    if (tournament.factionDeadline && !view.factions.length && !view.faction) view.tbd = true;
+    if (tbdEnabled(tournament) && !view.factions.length && !view.faction) view.tbd = true;
     return view;
   };
   // Past matches and standings use the same visibility rules for players who left.

@@ -51,7 +51,7 @@ function normalizeCalendarEvent(body, {allowIncomplete=false} = {}) {
   const swissRoundCount = Number(rawRounds);
   if (!['number','string'].includes(typeof rawRounds) || !Number.isSafeInteger(swissRoundCount) || swissRoundCount<1 || swissRoundCount>2147483647) throw new ValidationError('Swiss round count must be a positive integer');
   const participantLimit = body.participantLimit==null||body.participantLimit===''?null:Number(body.participantLimit);
-  const max = allowIncomplete?2147483647*size:size === 1 ? 10000 : 128 * size, min=allowIncomplete?size:Math.max(2,size);
+  const max = allowIncomplete?2147483647*size:10000, min=allowIncomplete?size:Math.max(2,size);
   if (participantLimit!==null&&(!['number', 'string'].includes(typeof body.participantLimit) || !Number.isSafeInteger(participantLimit) || participantLimit < min || participantLimit > max)) {
     throw new ValidationError(`Participant limit must be between ${min} and ${max}`);
   }

@@ -20,7 +20,7 @@ function requireReservationAccess(tournament, user) {
 async function create(client, tournament, user, body) {
   requireReservationAccess(tournament, user);
   const existing = await rosters.listByTournament(client, tournament.id, { includeWithdrawn: false });
-  if (existing.length >= Math.min(tournament.registrationLimit || 128, 128)) throw new HttpError(409, "Registration limit reached");
+  if (tournament.registrationLimit && existing.length >= tournament.registrationLimit) throw new HttpError(409, "Registration limit reached");
   const name = normalizeRosterName(body.name);
   waitlist.assertAvailable(await waitlist.identities(client, tournament.id), [], teamNameKey(name));
   const seed = await rosters.maxSeed(client, tournament.id) + 1;

@@ -430,12 +430,10 @@ function adminRegistrationLimitField(tournament = {}, disabled = "") {
   return `<div class="field">
     <label for="tournament-registration-limit">${t("tournaments.registration.limit")}</label>
     <input id="tournament-registration-limit" name="registrationLimit" type="number" min="1" step="1" value="${tournament.registrationLimit || ""}" placeholder="${t("tournaments.registration.optional")}" ${limitLocked ? "disabled" : ""}>
-    <span class="field-help">${t("tournaments.registration.limitHint")}</span>
     <label class="checkbox-line"><input name="waitlistEnabled" type="checkbox" role="switch"
       ${tournament.waitlistEnabled ? "checked" : ""} ${locked ? 'data-locked="1"' : ""}
-      ${locked || !tournament.registrationLimit ? "disabled" : ""} aria-describedby="waitlist-hint">
+      ${locked || !tournament.registrationLimit ? "disabled" : ""}>
       ${t("tournaments.waitlist.title")}</label>
-    <span class="field-help" id="waitlist-hint">${t("tournaments.waitlist.hint")}</span>
   </div>`;
 }
 
@@ -901,6 +899,7 @@ function adminTournamentSetupForm(data, { active, creating, canApplyTiebreakers 
   const isTeam = tournament.participantMode === "team";
   const doubles = tournament.pairingType === "doubles";
   const wtcDoubles = tournament.pairingType === "wtc_doubles";
+  const tbdEnabled = Boolean(tournament.tbdAtStart || tournament.factionDeadline);
   const externalPanel = active === "tables" || (canApplyTiebreakers && active === "tiebreakers");
   return `
     <form class="admin-tournament-form tournament-settings-form" ${creating ? "data-admin-tournament-create" : "data-admin-tournament-update"}
@@ -1055,14 +1054,14 @@ function adminTournamentSetupForm(data, { active, creating, canApplyTiebreakers 
           ${tournamentFormatCheckbox("customAllowed", "tournaments.factions.customAllowed",
             tournament.customAllowed, tournament.startedAt ? "disabled" : lockAttrs)}
           <div data-individual-mode-field ${isTeam ? "hidden" : ""}>
-            ${tournamentFormatCheckbox("tbdEnabled", "admin.tournament.field.tbd", Boolean(tournament.factionDeadline), lockAttrs)}
-            <div data-faction-deadline ${tournament.factionDeadline ? "" : "hidden"}>
+            ${tournamentFormatCheckbox("tbdEnabled", "admin.tournament.field.tbd", tbdEnabled, lockAttrs)}
+            <div data-faction-deadline ${tbdEnabled ? "" : "hidden"}>
               <div class="field">
                 <label for="tournament-faction-deadline">${t("tournaments.registration.factionDeadline")}</label>
-                <input id="tournament-faction-deadline" name="factionDeadline" type="datetime-local" required
+                <input id="tournament-faction-deadline" name="factionDeadline" type="datetime-local"
+                  data-at-start="${tournament.tbdAtStart || !tournament.factionDeadline ? "1" : "0"}"
                   value="${escapeHtml(datetimeLocalValue(tournament.factionDeadline))}" data-original="${escapeHtml(tournament.factionDeadline || "")}"
-                  aria-describedby="tournament-faction-deadline-hint" ${tournament.factionDeadline ? lockAttrs : "disabled"}>
-                <span class="field-help" id="tournament-faction-deadline-hint">${escapeHtml(t("admin.tournament.field.factionDeadlineHint", { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }))}</span>
+                  ${tbdEnabled ? lockAttrs : "disabled"}>
               </div>
             </div>
           </div>
@@ -1271,7 +1270,7 @@ function adminTournamentParticipantsContent(data) {
               <input name="displayName" maxlength="80" placeholder="${t("admin.tournament.participants.displayNamePlaceholder")}">
             </div>
           </div>
-          ${tournamentFactionFields(tournament, "faction", {}, { optional: !tournament.startedAt || !tournament.factionDeadline })}
+          ${tournamentFactionFields(tournament, "faction", {}, { optional: !tournament.startedAt || !(tournament.tbdAtStart || tournament.factionDeadline) })}
           ${tournamentRegistrationFieldsHtml(tournament)}
           <button class="small-button" type="submit">${t("admin.tournament.participants.add")}</button>
         </form>
@@ -1451,7 +1450,7 @@ function participantMenuPage(page, player, data) {
     switch (page) {
       case "contacts": return participantContacts(player);
       case "team": return `<form class="participant-faction-control">
-        ${tournamentFactionFields(data.tournament, `participant-faction-${player.id}`, player, { optional: !data.tournament.startedAt || !data.tournament.factionDeadline })}
+        ${tournamentFactionFields(data.tournament, `participant-faction-${player.id}`, player, { optional: !data.tournament.startedAt || !(data.tournament.tbdAtStart || data.tournament.factionDeadline) })}
         <button type="submit" class="primary-button">${t("common.save")}</button>
       </form>`;
       case "swap": return participantAction("account", "user", "admin.players.account", true) +
@@ -1581,12 +1580,12 @@ function adminTeamRostersContent(data) {
           <div class="team-roster-members">${activeRosterMembersForUi(roster).map((member) => `
             <div class="team-roster-player">
               <div>${KTEntityLinks.player(member, member.displayNameSnapshot)}${participantContactMarkup(member.user)} · ${tournamentFactionsMarkup(member)}${member.userId && member.userId === roster.captainUserId ? ` · ${t("teams.role.captain")}` : ""}</div>
-              ${tournament.checkInEnabled && typeof member.checkedIn === "boolean" ? participantCheckIn(member, ["completed", "cancelled"].includes(tournament.status), true) : ""}
+              ${checkIns.length && typeof member.checkedIn === "boolean" ? participantCheckIn(member, ["completed", "cancelled"].includes(tournament.status), true) : ""}
             </div>`).join("")}</div>
           ${adminRegistrationAnswerDetails(roster, "rosters", tournament)}
         </div>
         <div class="row-actions">
-          ${roster.status !== "withdrawn" ? `<input class="seed-input" type="number" min="1" max="128" value="${roster.seed || 1}" data-team-roster-seed="${roster.id}" ${seedLocked ? "disabled" : ""}>` : ""}
+          ${roster.status !== "withdrawn" ? `<input class="seed-input" type="number" min="1" value="${roster.seed || 1}" data-team-roster-seed="${roster.id}" ${seedLocked ? "disabled" : ""}>` : ""}
           ${tournament.viewer?.canViewPayments ? registrationPaymentCheckbox(roster, "rosters", tournament.viewer.canManagePayments) : ""}
           ${canEditTeamRosterDetails(data, roster) ? `<button class="small-button" data-roster-details-edit="${roster.id}">${t("teams.roster.editDetails")}</button>` : ""}
           ${!["withdrawn", "finished"].includes(roster.status) && !["completed", "cancelled"].includes(tournament.status) ? `<button class="small-button" data-admin-team-roster-edit="${roster.id}">${t(roster.isReserve ? "teams.reserve.fill" : "teams.tournament.edit")}</button>` : ""}
@@ -1896,10 +1895,19 @@ function wireAdminTournamentFormBehavior() {
       form.querySelector("[data-manual-faction-reveal]").hidden = reveal.value !== "manual";
       if (reveal.value !== "manual") form.elements.factionsRevealed.checked = false;
     });
-    if (form.elements.tbdEnabled) onLive(form.elements.tbdEnabled, "change", () => {
-      updateTournamentParticipantModeFields(form);
-      if (form.elements.tbdEnabled.checked) form.elements.factionDeadline.focus();
-    });
+    const { tbdEnabled, factionDeadline } = form.elements;
+    if (tbdEnabled) {
+      onLive(tbdEnabled, "change", () => {
+        updateTournamentParticipantModeFields(form);
+        if (tbdEnabled.checked) updateTournamentStart(form);
+      });
+      onLive(factionDeadline, "input", () => {
+        factionDeadline.dataset.atStart = factionDeadline.value ? "0" : "1";
+      });
+      onLive(factionDeadline, "blur", () => {
+        if (!factionDeadline.value && !factionDeadline.validity.badInput) updateTournamentStart(form);
+      });
+    }
     const swapEnabled = form.elements.swapEnabled;
     if (swapEnabled) {
       onLive(swapEnabled, "change", () => {
@@ -2681,9 +2689,10 @@ function wireAdminTournamentControls(options = {}) {
 
 async function saveAdminTournamentUpdate(form, options = {}) {
   const { renderAfterSave = true } = options;
-  const id = state.adminTournamentDetail?.tournament?.id;
-  const previousCheckIn = state.adminTournamentDetail?.tournament?.checkInEnabled;
-  const hadTbd = Boolean(state.adminTournamentDetail?.tournament?.factionDeadline);
+  const previous = state.adminTournamentDetail?.tournament;
+  const id = previous?.id;
+  const previousCheckIn = previous?.checkInEnabled;
+  const hadTbd = Boolean(previous?.tbdAtStart || previous?.factionDeadline);
   const body = adminTournamentBodyFromForm(form);
   const visibility = form.elements.showInCalendar;
   if (visibility && body.showInCalendar === visibility.defaultChecked) delete body.showInCalendar;
@@ -2694,17 +2703,16 @@ async function saveAdminTournamentUpdate(form, options = {}) {
     if (body.entryFee === original) delete body.entryFee;
     else body.expectedEntryFee = original;
   }
-  const current = state.adminTournamentDetail.tournament;
   let data;
   try {
     data = await api(`/api/admin/tournaments/${id}`, {
       method: "PATCH",
-      body: { ...body, expectedUpdatedAt: current.updatedAt }
+      body: { ...body, expectedUpdatedAt: previous.updatedAt }
     });
   } catch (error) {
-    if (error.status === 409 && body.classifiedOnly && !current.classifiedOnly && form.elements.classifiedOnly.checked) {
+    if (error.status === 409 && body.classifiedOnly && !previous.classifiedOnly && form.elements.classifiedOnly.checked) {
       form.elements.classifiedOnly.checked = false;
-      form.elements.customAllowed.checked = current.customAllowed;
+      form.elements.customAllowed.checked = previous.customAllowed;
       const message = form.querySelector("[data-classified-error]");
       message.textContent = error.message;
       message.hidden = false;
@@ -2740,7 +2748,7 @@ async function saveAdminTournamentUpdate(form, options = {}) {
   if (renderAfterSave) {
     await loadTournamentAdmin();
     renderTournaments();
-  } else if (form.isConnected && (data.preparationChanged || previousCheckIn !== data.tournament.checkInEnabled || hadTbd !== Boolean(data.tournament.factionDeadline))) {
+  } else if (form.isConnected && (data.preparationChanged || previousCheckIn !== data.tournament.checkInEnabled || hadTbd !== Boolean(data.tournament.tbdAtStart || data.tournament.factionDeadline))) {
     // Refresh the participant list and header without replacing an editor in use.
     const detail = await api(`/api/admin/tournaments/${id}`);
     if (form.isConnected && state.adminTournamentDetail?.tournament?.id === id) {
@@ -2837,7 +2845,11 @@ function updateTournamentStart(form) {
   hint.textContent = adminTournamentTimeHint(irl, zone);
   start.setCustomValidity("");
   try {
-    adminTournamentSchedule(start.value, zone, start.dataset.original);
+    const instant = adminTournamentSchedule(start.value, zone, start.dataset.original);
+    const deadline = form.elements.factionDeadline;
+    if (deadline?.dataset.atStart === "1" && !deadline.disabled) {
+      deadline.value = datetimeLocalValue(instant);
+    }
   } catch (error) {
     start.setCustomValidity(error.message);
     hint.textContent += " · " + error.message;
@@ -2880,8 +2892,10 @@ function adminTournamentBodyFromForm(form, options = {}) {
   const tbd = form.elements.tbdEnabled;
   if (tbd && !tbd.disabled && form.elements.participantMode?.value !== "team") {
     const deadline = form.elements.factionDeadline;
-    body.factionDeadline = !tbd.checked ? null : deadline.value === deadline.defaultValue && deadline.dataset.original
-      ? deadline.dataset.original : datetimeLocalToIso(deadline.value);
+    body.tbdAtStart = tbd.checked && (!deadline.value || deadline.dataset.atStart === "1");
+    body.factionDeadline = !tbd.checked || body.tbdAtStart ? null
+      : deadline.value === deadline.defaultValue && deadline.dataset.original
+        ? deadline.dataset.original : datetimeLocalToIso(deadline.value);
   }
   const swapEnabled = form.elements.swapEnabled;
   if (swapEnabled && !swapEnabled.disabled) {

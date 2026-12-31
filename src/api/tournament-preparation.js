@@ -2,7 +2,7 @@ const { HttpError } = require("../http/io");
 const roundsRepo = require("../db/repositories/tournament-rounds");
 const { competitiveParticipants } = require("../domain/tournaments/seeding");
 const { pendingFactionCount } = require("../domain/tournaments/factions");
-const { SWISS_ENTRY_LIMITS } = require("../domain/tournaments/constants");
+const { SWISS_MIN_ENTRIES } = require("../domain/tournaments/constants");
 
 function firstRoundEntryIssue({ tournament, participants, rosters }) {
   const team = tournament.participantMode === "team";
@@ -10,10 +10,9 @@ function firstRoundEntryIssue({ tournament, participants, rosters }) {
   const count = team ? rosters.filter(roster => ["registered", "active"].includes(roster.status)).length
     : competitiveParticipants(participants).length;
   const bracket = tournament.format === "single_elimination" ? Number(tournament.singleEliminationSize || 8) : 0;
-  const minimum = bracket || SWISS_ENTRY_LIMITS.min;
-  const maximum = bracket || SWISS_ENTRY_LIMITS.max;
+  const minimum = bracket || SWISS_MIN_ENTRIES;
   if (count < minimum) return { reason: team ? "missingRosters" : "missingPlayers", missing: minimum - count };
-  if (count > maximum) return { reason: team ? "tooManyRosters" : "tooManyPlayers", maximum };
+  if (bracket && count > bracket) return { reason: "tooManyPlayers", maximum: bracket };
   if (team && count % 2) return { reason: "oddRosters" };
   const pending = pendingFactionCount(tournament, participants);
   if (pending) return { reason: "pendingFactions", count: pending };

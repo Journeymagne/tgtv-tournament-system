@@ -44,6 +44,25 @@ test("each format option has its own accessible hint in both languages", () => {
   }
 });
 
+test("registration settings allow any positive integer or an empty limit without inline hints", () => {
+  const render = new Function("t", functionSource("adminRegistrationLimitField") + "; return adminRegistrationLimitField;")(key => key);
+  for (const registrationLimit of [null, 357]) {
+    const html = render({ registrationLimit });
+    assert.ok(html.includes(`min="1" step="1" value="${registrationLimit || ""}"`));
+    assert.doesNotMatch(html, /\bmax=|\brequired\b|field-help|aria-describedby/);
+  }
+});
+
+test("Swiss registration displays the configured value and no implicit capacity", () => {
+  const label = new Function(functionSource("tournamentParticipantLimit") + "\n" +
+    functionSource("tournamentParticipantCountLabel") + "\nreturn tournamentParticipantCountLabel;")();
+  const base = { format: "swiss", participantCount: 5 };
+  assert.equal(label(base), "5");
+  assert.equal(label({ ...base, registrationLimit: 137 }), "5/137");
+  assert.equal(label({ ...base, participantMode: "team", registrationLimit: 131 }), "5/131");
+  assert.equal(label({ ...base, format: "single_elimination", singleEliminationSize: 16 }), "5/16");
+});
+
 test("format settings send the local TBD deadline as an instant and exclude it from team events", () => {
   const collect = new Function(["setFormValue", "adminTournamentBodyFromForm", "datetimeLocalToIso"]
     .map(functionSource).join("\n") + "\nreturn adminTournamentBodyFromForm;")();
@@ -54,7 +73,11 @@ test("format settings send the local TBD deadline as an instant and exclude it f
   assert.equal(body().factionDeadline, new Date(fields.factionDeadline.value).toISOString());
   assert.equal(body().factionsRevealed, true);
   assert.equal(body().requireMatchTiebreakers, true);
+  fields.factionDeadline.value = "";
+  assert.equal(body().tbdAtStart, true);
+  assert.equal(body().factionDeadline, null);
   fields.tbdEnabled.checked = false;
+  assert.equal(body().tbdAtStart, false);
   assert.equal(body().factionDeadline, null);
   fields.participantMode.value = "team";
   assert.equal(Object.hasOwn(body(), "factionDeadline"), false);
@@ -177,6 +200,9 @@ test("check-in shows attendance without blocking start or counting ineligible pl
   assert.match(html, /data-check-in-count>1\/2/);
   assert.match(html, /admin.workflow.optionalCheckIn/);
   assert.match(html, /data-admin-tournament-action="start"/);
+  data.tournament.status = "registration_open";
+  assert.doesNotMatch(render(data), /data-check-in-count|admin.workflow.optionalCheckIn/);
+  data.tournament.status = "registration_closed";
   data.tournament.checkInEnabled = false;
   assert.doesNotMatch(render(data), /data-check-in-count/);
 });

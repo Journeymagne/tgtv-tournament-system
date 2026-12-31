@@ -22,7 +22,6 @@ const {
   CHALLENGE_CREDIT_POLICIES,
   VENUE_MODES,
   SINGLE_ELIMINATION_SIZES,
-  SWISS_ENTRY_LIMITS,
   STANDINGS_TIEBREAKERS,
   TEAM_STANDINGS_TIEBREAKERS,
   DOUBLES_STANDINGS_TIEBREAKERS
@@ -208,7 +207,7 @@ function normalizeTournamentPatch(body = {}, current = {}) {
     if (typeof body.requireMatchTiebreakers !== "boolean") throw new ValidationError("Match tiebreakers must be enabled or disabled");
     patch.requireMatchTiebreakers = body.requireMatchTiebreakers;
   }
-  for (const option of ["lockFactions", "proxyMatch", "fifthTurn"]) {
+  for (const option of ["lockFactions", "proxyMatch", "fifthTurn", "tbdAtStart"]) {
     if (!Object.hasOwn(body, option)) continue;
     if (typeof body[option] !== "boolean") throw new ValidationError("Tournament options must be enabled or disabled");
     patch[option] = body[option];
@@ -290,14 +289,18 @@ function normalizeTournamentPatch(body = {}, current = {}) {
       throw new ValidationError("Registration deadline cannot be after the tournament start");
     }
   }
-  if (Object.hasOwn(body, "factionDeadline")) {
+  if (patch.tbdAtStart) {
+    patch.factionDeadline = null;
+  } else if (Object.hasOwn(body, "factionDeadline")) {
+    patch.tbdAtStart = false;
     patch.factionDeadline = normalizeDeadline(body.factionDeadline, "Faction");
     if (patch.factionDeadline && patch.factionDeadline !== current.factionDeadline && Date.parse(patch.factionDeadline) <= Date.now()) {
       throw new ValidationError("Choose a future faction deadline");
     }
   }
   if (participantMode === PARTICIPANT_MODES.TEAM) {
-    if (patch.factionDeadline) throw new ValidationError("TBD is available only for individual tournaments");
+    if (patch.factionDeadline || patch.tbdAtStart) throw new ValidationError("TBD is available only for individual tournaments");
+    if (current.tbdAtStart) patch.tbdAtStart = false;
     if (current.factionDeadline) patch.factionDeadline = null;
   }
   const selectedFormat = patch.format || current.format || body.format || TOURNAMENT_FORMATS.SINGLE_ELIMINATION;
@@ -412,10 +415,9 @@ function normalizeTournamentPatch(body = {}, current = {}) {
     if (patch.proxyMatch) throw new ValidationError("Proxy matches require an individual Swiss tournament");
     if (current.proxyMatch) patch.proxyMatch = false;
   }
-  const capacity = selectedFormat === TOURNAMENT_FORMATS.SINGLE_ELIMINATION
-    ? (patch.singleEliminationSize || current.singleEliminationSize || 8) : SWISS_ENTRY_LIMITS.max;
-  if (limit && limit > capacity && (Object.hasOwn(patch, "registrationLimit") ||
-      (patch.format && patch.format !== current.format) || participantMode !== current.participantMode)) {
+  const capacity = patch.singleEliminationSize || current.singleEliminationSize || 8;
+  if (selectedFormat === TOURNAMENT_FORMATS.SINGLE_ELIMINATION && limit > capacity &&
+      (Object.hasOwn(patch, "registrationLimit") || patch.singleEliminationSize || selectedFormat !== current.format)) {
     throw new ValidationError(`Registration limit cannot exceed ${capacity}`);
   }
   return patch;
@@ -447,6 +449,7 @@ function normalizeNewTournament(body = {}, ownerUserId, slug) {
     factionRevealMode: patch.factionRevealMode || "first_round",
     factionsRevealed: patch.factionsRevealed === true,
     factionDeadline: patch.factionDeadline || null,
+    tbdAtStart: patch.tbdAtStart === true,
     registrationDeadline: patch.registrationDeadline || null,
     proxyMatch: patch.proxyMatch === true,
     lockFactions: patch.lockFactions === true,

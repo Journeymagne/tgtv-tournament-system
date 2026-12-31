@@ -5,7 +5,7 @@ const { requirePositiveIntId } = require("./params");
 const tournaments = require("../db/repositories/tournaments");
 const swaps = require("../db/repositories/tournament-swaps");
 const { registrationCatalog } = require("../db/repositories/approved-kill-teams");
-const { normalizeFactions, registeredFactions, canDeferFaction, registrationFactionsLocked } = require("../domain/tournaments/factions");
+const { normalizeFactions, registeredFactions, tbdEnabled, factionDeadline, canDeferFaction, registrationFactionsLocked } = require("../domain/tournaments/factions");
 const customTeams = require("../../public/custom-kill-teams");
 const { registrationAnswerSnapshot } = require("../domain/tournaments/registration-fields");
 
@@ -59,13 +59,15 @@ async function load(ctx, operation) {
   const currentFactions = registeredFactions(entry);
   const selection = live ? await swaps.selection(client, tournament, user.id, entry, currentFactions) : null;
   const factions = selection?.factions ?? currentFactions;
+  const tbd = beforeStart && tbdEnabled(tournament);
   const version = createHash("sha256").update(JSON.stringify([...(entry.waiting ? ["waitlist"] : []), entry.id, entry.member_id, fields,
     tournament.factionCount, tournament.customAllowed, tournament.classifiedOnly, factions, answers, entry.can_answer,
-    ...(beforeStart && tournament.factionDeadline ? [tournament.factionDeadline] : []),
+    ...(tbd ? [factionDeadline(tournament)] : []),
     ...(selection ? [selection.swap, selection.history[0]?.id] : [])])).digest("hex");
   const form = { fields, answers, factions, canEditAnswers: !live && Boolean(entry.can_answer), version };
-  if (beforeStart && tournament.factionDeadline) {
-    form.factionDeadline = tournament.factionDeadline;
+  if (tbd) {
+    form.factionDeadline = factionDeadline(tournament);
+    form.tbdAtStart = tournament.tbdAtStart === true;
     form.factionsLocked = !canDeferFaction(tournament);
   }
   // A deferred entry may still make its first choice until the separate TBD deadline.
@@ -88,7 +90,7 @@ async function update(ctx) {
     throw new HttpError(409, "The faction deadline has passed. Contact the organizer.");
   }
   const factions = normalizeFactions(body, tournament, {
-    allowEmpty: Boolean(tournament.factionDeadline) && !form.factions.length,
+    allowEmpty: tbdEnabled(tournament) && !form.factions.length,
     existing: form.factions, approved: await registrationCatalog(client, tournament, [body])
   });
   let answers;

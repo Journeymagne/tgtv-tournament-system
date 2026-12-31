@@ -6,7 +6,7 @@ const tournaments = require("../db/repositories/tournaments");
 const audit = require("../db/repositories/tournament-audit-events");
 const teams = require("../db/repositories/player-teams");
 
-const open = new Set(["registration_open", "registration_closed", "in_progress"]);
+const open = new Set(["registration_closed", "in_progress"]);
 
 // Apply the same eligibility rules on the tournament cards, the organizer's
 // list and writes. One query per format covers a whole page of tournaments.

@@ -65,7 +65,7 @@ test("league deadline closes registration and locks a chosen faction before seed
   assert.equal(before.tournament.description, tournamentRules);
   assert.equal(before.tournament.rulesSummary, tournamentRules);
   await expect(a.http.patch(base(cup1), { registrationDeadline: null }), 403);
-  await expect(admin.http.patch(base(cup1), { registrationLimit: 129 }), 400);
+  assert.equal((await expect(admin.http.patch(base(cup1), { registrationLimit: 129 }))).tournament.registrationLimit, 129);
   await expect(admin.http.patch(base(cup1), { registrationDeadline: new Date(Date.now() + 172800000).toISOString() }), 400);
   await expect(join(a, cup1));
   const form = await expect(a.http.get(path));
@@ -128,6 +128,31 @@ test("an individual contact belongs to one registration and is only returned to 
   assert.equal((await read()).participants[0].registrationContact, "private contact");
   await expect(admin.http.patch(seat, { userId: spectator.id }));
   assert.equal((await read()).participants[0].registrationContact, undefined);
+});
+
+test("TBD follows the start until a custom deadline is set and works before a date is announced", async () => {
+  const player = await register("Later");
+  const event = await cup({ tbdAtStart: true, startsAt: null });
+  const path = base(event);
+  const edit = async patch => (await expect(admin.http.patch(path, patch))).tournament;
+  assert.equal(event.tbdAtStart, true);
+  assert.equal(event.factionDeadline, null);
+  await expect(player.http.post(`/api/tournaments/${event.id}/join`, { factions: [] }));
+  const registration = () => expect(player.http.get(`/api/tournaments/${event.id}/my-registration`));
+  assert.equal((await registration()).factionsLocked, false);
+  await expect(admin.http.patch(path, { tbdAtStart: false }), 409);
+  const date = days => new Date(Date.now() + days * 86400000).toISOString();
+  const start = date(2), later = date(3), custom = date(1);
+  assert.equal((await edit({ startsAt: start })).factionDeadline, start);
+  assert.equal((await registration()).factionDeadline, start);
+  assert.equal((await edit({ startsAt: later })).factionDeadline, later);
+  assert.equal((await edit({ factionDeadline: custom })).tbdAtStart, false);
+  assert.equal((await edit({ startsAt: start })).factionDeadline, custom);
+  assert.equal((await edit({ tbdAtStart: true })).factionDeadline, start);
+  await edit({ startsAt: date(-1) });
+  assert.equal((await registration()).factionsLocked, true);
+  await expect(admin.http.post("/api/admin/tournaments", { participantMode: "team", format: "swiss",
+    swissRoundCount: 3, tbdAtStart: true }), 400);
 });
 
 test("TBD reserves a seat until its owner supplies a faction, including after registration closes", async () => {
@@ -226,7 +251,6 @@ test("optional registration limits are validated, published and editable without
   for (const registrationLimit of [0, -1, 2.5, "12", true, 2147483648]) {
     await expect(admin.http.post("/api/admin/tournaments", { format: "swiss", swissRoundCount: 3, registrationLimit }), 400);
   }
-  await expect(admin.http.post("/api/admin/tournaments", { participantMode: "team", format: "swiss", swissRoundCount: 3, registrationLimit: 129 }), 400);
   await expect(admin.http.post("/api/admin/tournaments", { format: "single_elimination", singleEliminationSize: 8, registrationLimit: 9 }), 400);
   const tournament = await cup({ registrationLimit: 12 });
   const guest = createClient(server.baseUrl);
@@ -235,7 +259,27 @@ test("optional registration limits are validated, published and editable without
   await expect(admin.http.patch(base(tournament), { description: "Rules" }));
   assert.equal((await expect(admin.http.get(base(tournament)))).tournament.registrationLimit, 12);
   assert.equal((await expect(admin.http.patch(base(tournament), { registrationLimit: null }))).tournament.registrationLimit, null);
-  assert.equal((await cup()).registrationLimit, null);
+  const team = await cup({ participantMode: "team" });
+  assert.equal(team.registrationLimit, null);
+  assert.equal((await expect(admin.http.patch(base(team), { registrationLimit: 131 }))).tournament.registrationLimit, 131);
+});
+
+test("Swiss accepts a bulk list and a 257th registration, enforces only the chosen limit and draws all players", async () => {
+  const tournament = await cup({ proxyMatch: true });
+  const url = base(tournament);
+  const names = Array.from({ length: 256 }, (_, i) => "Player " + (i + 1)).join("\n");
+  const batch = await expect(admin.http.post(url + "/participants/bulk", { names }), 201);
+  assert.equal(batch.participants.length, 256);
+  await expect(join(await register("Last"), tournament));
+  assert.equal((await expect(admin.http.patch(url, { registrationLimit: 257 }))).tournament.registrationLimit, 257);
+  await expect(admin.http.post(url + "/participants", { displayName: "Extra" }), 409);
+  await expect(admin.http.post(url + "/registration/close"));
+  const preview = await expect(admin.http.get(url + "/rounds/next/preview"));
+  assert.equal(preview.round.matches.length, 129);
+  assert.equal(preview.round.matches.filter(m => m.isProxyMatch).length, 1);
+  await expect(admin.http.post(url + "/rounds/next"));
+  const started = await expect(admin.http.post(url + "/start"));
+  assert.equal(started.standings.length, 257);
 });
 
 test("the last individual place cannot be claimed twice; withdrawal frees it; admin and bulk additions respect the limit", async () => {
@@ -370,10 +414,10 @@ test("waitlist does not participate in seeding or check-in and promotion resets 
   for (const name of ["One", "Two", "Three", "Four"]) await expect(join(await register(name), event));
   const spare = await register("Spare");
   const { waitlistEntry } = await expect(join(spare, event));
-  await expect(spare.http.patch("/api/tournaments/" + event.id + "/check-in", { checkedIn: true }), 403);
   const late = await register("AfterStart");
   const queued = await expect(join(late, event));
   await expect(admin.http.post(url + "/registration/close"));
+  await expect(spare.http.patch("/api/tournaments/" + event.id + "/check-in", { checkedIn: true }), 403);
   const prepared = await expect(admin.http.post(url + "/rounds/next"));
   assert.equal(prepared.rounds[0].matches.length, 2);
   assert.equal(prepared.participants.length, 4);
@@ -443,6 +487,17 @@ test("check-in lets only the entrant and organizers mark attendance without chan
   const self = `/api/tournaments/${event.id}/check-in`;
   const path = `${base(event)}/participants/${participant.id}/check-in`;
   const mark = { checkedIn: true };
+  const publicPath = `/api/tournaments/${event.slug}`;
+  const assertUnavailable = async () => {
+    assert.equal((await read()).participants[0].checkedIn, undefined);
+    assert.equal((await expect(player.http.get(publicPath))).tournament.myCheckIn, undefined);
+    const cards = await expect(player.http.get("/api/tournaments?scope=mine"));
+    assert.equal(cards.tournaments.find(t => t.id === event.id).myCheckIn, undefined);
+    await expect(player.http.patch(self, mark), 409);
+    await expect(admin.http.patch(path, { checkedIn: false }), 409);
+  };
+  await assertUnavailable();
+  await expect(admin.http.post(base(event) + "/registration/close"));
   assert.equal((await read()).participants[0].checkedIn, false);
   await expect(guest.patch(self, mark), 401);
   await expect(spectator.http.patch(self, mark), 403);
@@ -453,11 +508,13 @@ test("check-in lets only the entrant and organizers mark attendance without chan
   await expect(admin.http.patch(path, { ...mark, expectedUserId: spectator.id }), 409);
   await expect(player.http.patch(self, mark));
   await expect(player.http.patch(self, mark));
+  await expect(admin.http.post(base(event) + "/registration/reopen"));
+  await assertUnavailable();
+  await expect(admin.http.post(base(event) + "/registration/close"));
   for (const url of ["/api/tournaments", "/api/tournaments?scope=mine"]) {
     const { tournaments } = await expect(player.http.get(url));
     assert.equal(tournaments.find(t => t.id === event.id).myCheckIn, true);
   }
-  const publicPath = `/api/tournaments/${event.slug}`;
   assert.equal((await expect(player.http.get(publicPath))).tournament.myCheckIn, true);
   assert.doesNotMatch(JSON.stringify(await expect(spectator.http.get(publicPath))), /"checkedIn"|"myCheckIn"/);
   assert.equal((await read()).participants[0].checkedIn, true);
@@ -476,7 +533,6 @@ test("check-in lets only the entrant and organizers mark attendance without chan
   const guestEntry = (await read()).participants.find(p => p.displayName === "First");
   await expect(admin.http.patch(`${base(event)}/participants/${guestEntry.id}/check-in`, { ...mark, expectedUserId: null }));
   assert.equal((await read()).participants.find(p => p.id === guestEntry.id).checkedIn, true);
-  await expect(admin.http.post(`${base(event)}/registration/close`));
   const prepared = await expect(admin.http.post(`${base(event)}/rounds/next`));
   await expect(player.http.patch(self, mark));
   const updated = await read();
@@ -522,6 +578,8 @@ test("organizers and site admins manage payments and see their history, judges o
     const attendance = teamMode ? `${url}/roster-members/${entry.members[0].id}/check-in` : `${url}/participants/${entry.id}/check-in`;
     await expect(organizer.http.patch(payment, { paid: true }));
     await expect(judge.http.patch(payment, { paid: false }), 403);
+    await expect(judge.http.patch(attendance, { checkedIn: true }), 409);
+    await expect(organizer.http.post(url + "/registration/close"));
     for (const actor of [organizer, judge]) {
       await expect(actor.http.patch(attendance, { checkedIn: actor === organizer }));
       const detail = await expect(actor.http.get(url + "?audit=1"));
@@ -605,6 +663,9 @@ test("team check-in is per person, never for an entire roster or a withdrawn tea
   const { roster } = await expect(squad.people[0].http.post(`${path}/rosters`, squad.body), 201);
   const self = `${path}/check-in`, mark = { checkedIn: true };
   const get = async () => (await expect(admin.http.get(base(tournament)))).rosters[0].members;
+  assert.ok((await get()).every(m => m.checkedIn === undefined));
+  await expect(squad.people[1].http.patch(self, mark), 409);
+  await expect(admin.http.post(base(tournament) + "/registration/close"));
   await expect(squad.people[1].http.patch(self, mark));
   const member = (await get()).find(m => m.userId === squad.people[2].id);
   const button = `${base(tournament)}/roster-members/${member.id}/check-in`;

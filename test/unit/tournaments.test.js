@@ -431,8 +431,8 @@ test("Swiss still produces a complete round when every opponent has already been
     .sort((a, b) => a - b), [1, 2, 3, 4]);
 });
 
-test("Swiss searches across score brackets for the maximum field of 128 participants", () => {
-  const participants = Array.from({ length: 128 }, (_, index) =>
+test("Swiss searches across score brackets for a field of 130 participants", () => {
+  const participants = Array.from({ length: 130 }, (_, index) =>
     participant(index + 1, index + 1, { status: "active" })
   );
   const round = buildSwissNextRound(
@@ -440,8 +440,8 @@ test("Swiss searches across score brackets for the maximum field of 128 particip
     participants, [completedSwissMatch(1, 1, 2, null)], 2, seededRandom(7)
   );
 
-  assert.equal(round.matches.length, 64);
-  assert.equal(new Set(round.matches.flatMap(match => [match.participantAId, match.participantBId])).size, 128);
+  assert.equal(round.matches.length, 65);
+  assert.equal(new Set(round.matches.flatMap(match => [match.participantAId, match.participantBId])).size, 130);
   assert.ok(!pairingSignature(round).split("|").includes("1-2"));
 });
 

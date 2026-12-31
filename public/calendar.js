@@ -389,7 +389,7 @@
       const team=form.elements.participantMode.value==='team', size=Number(form.elements.teamSize.value);
       form.querySelector('[data-calendar-team-size]').hidden=!team;
       form.elements.teamSize.disabled=!team;
-      capacity.min=String(team?size:event?.autoCreated?1:2);capacity.max=String(event?.autoCreated?2147483647*(team?size:1):team?128*size:10000);
+      capacity.min=String(team?size:event?.autoCreated?1:2);capacity.max=String(event?.autoCreated?2147483647*(team?size:1):10000);
     };
     form.elements.participantMode.addEventListener('change',updateCapacity);
     form.elements.teamSize.addEventListener('change',updateCapacity);updateCapacity();

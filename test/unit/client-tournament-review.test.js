@@ -35,10 +35,12 @@ test("joined players see their faction, optional arrival action and separate reg
     checkInEnabled: true, myCheckIn: false }, participants: [{ id: 7, faction: "Novitiates" }] };
   const html = render(data);
   assert.match(html, /tournaments.registration.joined · <a [^>]*href="\/tournament#\/stats\/team\/Novitiates"[^>]*>Novitiates<\/a>/);
-  assert.match(html, /tournaments.registration.onArrival/);
-  assert.match(html, /data-my-check-in="2"/);
+  assert.doesNotMatch(html, /data-arrival-hint|data-my-check-in/);
   assert.match(html, /data-focus-registration/);
   assert.match(html, /data-public-tournament-withdraw="2"/);
+  data.tournament.status = "registration_closed";
+  assert.match(render(data), /tournaments.registration.onArrival/);
+  assert.match(render(data), /data-my-check-in="2"/);
   data.participants[0].factionHidden = true;
   data.tournament.checkInEnabled = false;
   assert.doesNotMatch(render(data), /Novitiates|data-my-check-in/);

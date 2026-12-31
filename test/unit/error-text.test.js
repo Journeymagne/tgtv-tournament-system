@@ -31,7 +31,7 @@ test("the refusal follows the language of the page", () => {
   assert.equal(errorText("Game not found", "en"), "Game not found");
   assert.equal(errorText("Game not found", null), "Game not found");
   assert.equal(errorText("Карта не найдена.", "en"), "Map not found.");
-  assert.equal(errorText("Swiss requires 2-256 active participants", "ru"), "Для швейцарки нужно от 2 до 256 действующих участников.");
+  assert.equal(errorText("Swiss requires at least 4 active participants", "ru"), "Для швейцарки нужно не менее 4 действующих участников.");
   assert.equal(errorText("An unknown refusal", "ru"), "An unknown refusal");
 });
 

@@ -230,7 +230,6 @@ async function saveRoster(client, tournament, user, team, { members, ...entry },
   if (!metadata.confirmed && tournament.registrationLimit && count >= tournament.registrationLimit) {
     throw new HttpError(409, "Registration limit reached");
   }
-  if (count >= 128) throw new HttpError(409, "A team tournament is limited to 128 rosters");
   try {
     const roster = await rostersRepo.insert(client, {
       ...entry,

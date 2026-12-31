@@ -11,7 +11,8 @@ async function get({ client, user, params = {} }) {
   if (!target) throw new HttpError(404, 'User not found');
   const { rows: [row] } = await client.query('SELECT * FROM accounts.resource_quotas WHERE user_id=$1', [id]);
   const { rows: [usage] } = await client.query('SELECT accounts.resource_usage($1) AS value', [id]);
-  return { user: target, catalog: CATALOG, limits: { ...DEFAULTS, ...row?.limits }, overrides: row?.limits || {},
+  const overrides = Object.fromEntries(Object.entries(row?.limits || {}).filter(([key]) => Object.hasOwn(DEFAULTS, key)));
+  return { user: target, catalog: CATALOG, limits: { ...DEFAULTS, ...overrides }, overrides,
     usage: usage.value, revision: row?.revision || 0, reason: row?.reason || '', updatedAt: row?.updated_at || null };
 }
 async function update(ctx) {

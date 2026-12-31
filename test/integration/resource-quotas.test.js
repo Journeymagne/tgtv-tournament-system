@@ -96,13 +96,19 @@ test('training retries and answers remain available after the new-session budget
   await expect(request(player,'POST',`/api/training/sessions/${body.sessionId}/answers`,{revision:started.state.revision,questionId:first.questionId,questionVersion:question.version,selected:0},headers));
 });
 
-test('tournament audit is paged and retained participants consume the capacity after removal',async()=>{
+test('tournament audit is paged and retired participant quotas no longer restrict registration',async()=>{
   const cup=(await expect(request(admin,'POST','/api/admin/tournaments',{name:'Retained participants',format:'swiss',swissRoundCount:3,startsAt:'2027-01-01T12:00:00Z'}),201)).tournament;
-  await getPool().query('INSERT INTO resource_quotas(user_id,limits,reason) VALUES($1,$2,$3)',[admin.id,{tournamentParticipants:1},'Small fixture boundary']);
+  await getPool().query('INSERT INTO resource_quotas(user_id,limits,reason) VALUES($1,$2,$3)',[admin.id,{tournamentParticipants:1,tournamentBulk:1,teamsActive:7},'Legacy overrides']);
+  const settings=await expect(request(admin,'GET','/api/account/quotas'));
+  assert.deepEqual(settings.overrides,{teamsActive:7});
+  for(const key of ['tournamentParticipants','tournamentBulk']){
+    assert.ok(!Object.hasOwn(settings.limits,key));
+    assert.ok(!settings.catalog.some(item=>item.key===key));
+  }
   await expect(request(admin,'POST',`/api/admin/tournaments/${cup.id}/participants`,{displayName:'First participant'}),201);
   await getPool().query("UPDATE tournament_participants SET status='removed' WHERE tournament_id=$1",[cup.id]);
-  const next=await request(admin,'POST',`/api/admin/tournaments/${cup.id}/participants`,{displayName:'Second participant'});
-  assert.equal(next.status,409);assert.equal(next.body.quota.key,'tournamentParticipants');
+  await expect(request(admin,'POST',`/api/admin/tournaments/${cup.id}/participants`,{displayName:'Second participant'}),201);
+  await expect(request(admin,'POST',`/api/admin/tournaments/${cup.id}/participants/bulk`,{names:'Third participant\nFourth participant'}),201);
   const path=`/api/admin/tournaments/${cup.id}/audit?limit=1`;
   await expect(request(player,'GET',path),403);
   const page=await expect(request(admin,'GET',path));assert.equal(page.events.length,1);assert.ok(page.pagination.total>=2);
@@ -185,11 +191,13 @@ test('Studio serializes quota checks across projects; an existing over-quota pro
   await withTransaction(client=>studio.remove(client,player.id,saved.team.id,2));
   assert.equal((await withClient(client=>quotas.studioUsage(client,player.id))).projects,0);
 });
-test('unfinished tournaments, Swiss rounds and bulk imports are bounded for administrators',async()=>{
+test('administrator quotas restrict tournament creation and Swiss rounds but allow large bulk imports',async()=>{
   const body={name:'Quota cup',format:'swiss',swissRoundCount:3,startsAt:'2027-01-01T12:00:00Z'};
   await expect(request(admin,'POST','/api/admin/tournaments',{...body,swissRoundCount:21}),409);
   const cup=(await expect(request(admin,'POST','/api/admin/tournaments',body),201)).tournament;
-  await expect(request(admin,'POST',`/api/admin/tournaments/${cup.id}/participants/bulk`,{names:Array.from({length:101},(_,i)=>'Player '+i).join('\n')}),409);
+  const names=Array.from({length:301},(_,i)=>'Player '+i).join('\n');
+  const batch=await expect(request(admin,'POST',`/api/admin/tournaments/${cup.id}/participants/bulk`,{names}),201);
+  assert.equal(batch.participants.length,301);
   await expect(request(admin,'POST','/api/admin/tournaments',{...body,name:'Second cup'}),201);
   await expect(request(admin,'POST','/api/admin/tournaments',{...body,name:'Third cup'}),429);
 });

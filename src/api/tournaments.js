@@ -31,7 +31,7 @@ const { matchParticipant, participantIdentity, participantResultKey, winnerParti
 const { parseKillzone } = require("../domain/scoring");
 const { applyTournamentElo } = require("./tournament-elo");
 const { registrationCatalog, hasRegisteredCustomTeams } = require("../db/repositories/approved-kill-teams");
-const { registrationExpired, isClassifiedKillTeam, assertClassifiedTeam, normalizeFactions, registeredFactions, canDeferFaction, pendingFactionCount, playedSingleFaction, calculateTournamentResult, calculateTournamentTechnicalResult, validateResultFactions } = require("../domain/tournaments/factions");
+const { registrationExpired, isClassifiedKillTeam, assertClassifiedTeam, normalizeFactions, registeredFactions, tbdEnabled, canDeferFaction, pendingFactionCount, playedSingleFaction, calculateTournamentResult, calculateTournamentTechnicalResult, validateResultFactions } = require("../domain/tournaments/factions");
 const { usesSharedTeamTables, teamSizeFor } = require("../domain/team-tournaments");
 const { tournamentSlug } = require("../domain/tournaments/slug");
 const { decodeDataUrl, contentVersion } = require("../domain/data-url");
@@ -51,7 +51,6 @@ const {
 const {
   TOURNAMENT_STATUSES,
   TOURNAMENT_FORMATS,
-  SWISS_ENTRY_LIMITS,
   PARTICIPANT_STATUSES,
   ROUND_STATUSES,
   MATCH_STATUSES
@@ -569,7 +568,7 @@ async function updateAdmin({ client, user, params, body }) {
       && !canManageWaitlist(user, tournament)) {
     throw new HttpError(403, "Only the organizer or an administrator can manage the waitlist");
   }
-  if (["participantMode", "teamSize", "factionCount", "customAllowed", "classifiedOnly", "factionDeadline"].some(key =>
+  if (["participantMode", "teamSize", "factionCount", "customAllowed", "classifiedOnly", "factionDeadline", "tbdAtStart"].some(key =>
       Object.hasOwn(patch, key) && patch[key] !== tournament[key])) {
     const pending = await waitlist.list(client, tournament.id);
     if (pending.length && ((patch.participantMode && patch.participantMode !== tournament.participantMode) ||
@@ -580,7 +579,7 @@ async function updateAdmin({ client, user, params, body }) {
     for (const { registration } of pending) {
       for (const entry of registration.members || [registration]) {
         normalizeFactions(entry, updated, {
-          existing: entry.factions, allowEmpty: entry.isProxy || Boolean(updated.factionDeadline)
+          existing: entry.factions, allowEmpty: entry.isProxy || tbdEnabled(updated)
         });
       }
     }
@@ -615,7 +614,7 @@ async function updateAdmin({ client, user, params, body }) {
   if (!patch.classifiedOnly && patch.customAllowed === false && tournament.customAllowed && await hasRegisteredCustomTeams(client, tournament.id)) {
     throw new HttpError(409, "Change registered Studio teams before disabling custom teams");
   }
-  if (patch.factionDeadline === null && tournament.factionDeadline &&
+  if (tbdEnabled(tournament) && !tbdEnabled({ ...tournament, ...patch }) &&
       pendingFactionCount(tournament, await participantsRepo.listByTournament(client, tournament.id))) {
     throw new HttpError(409, "Choose a faction for every TBD player before disabling TBD");
   }
@@ -805,16 +804,9 @@ async function participantAddRound(client, tournament, source) {
 }
 
 async function assertParticipantCapacityAllowed(client, tournament, additionalCount = 1, { confirmed = false, entries } = {}) {
+  if (tournament.format === TOURNAMENT_FORMATS.SWISS && (confirmed || !tournament.registrationLimit)) return;
   const participants = entries || await participantsRepo.listByTournament(client, tournament.id);
   const registeredCount = participants.filter(isListedParticipant).length;
-  if (tournament.format === TOURNAMENT_FORMATS.SWISS) {
-    if (registeredCount + additionalCount > SWISS_ENTRY_LIMITS.max) throw new HttpError(409, "Registration limit reached");
-    const quotas = require('../resources/quotas'), limits = await quotas.limits(client, tournament.ownerUserId);
-    // Withdrawn/removed entries retain history and still consume storage.
-    // Repeated removal must not make unlimited fresh participant rows possible.
-    const seats = participants.filter(participant => !participant.proxySeatId && participant.source !== "round_proxy").length;
-    quotas.check('tournamentParticipants', limits.tournamentParticipants, seats, seats + additionalCount);
-  }
   if (!confirmed && tournament.registrationLimit && registeredCount + additionalCount > tournament.registrationLimit) {
     throw new HttpError(409, "Registration limit reached");
   }
@@ -860,7 +852,7 @@ async function createParticipant(client, tournament, user, body, source, bulkWai
   }
   const linkedUser = await participantLinkedUser(client, user, body, source);
   const factions = normalizeFactions(body, tournament, {
-    allowEmpty: source === "self_join" ? canDeferFaction(tournament) : !round || !tournament.factionDeadline,
+    allowEmpty: source === "self_join" ? canDeferFaction(tournament) : !round || !tbdEnabled(tournament),
     approved: await registrationCatalog(client, tournament, [body])
   });
   const displayName = normalizeParticipantName(body.displayName || body.name || linkedUser?.name);
@@ -964,7 +956,7 @@ async function promoteWaitlistEntry({ client, user, params, body = {} }) {
     throw new HttpError(409, "Return this player through their proxy");
   }
   const round = await participantAddRound(client, tournament, "waitlist");
-  if (round && tournament.factionDeadline && !entry.factions.length) {
+  if (round && tbdEnabled(tournament) && !entry.factions.length) {
     throw new HttpError(409, "Choose at least one faction");
   }
   const participant = await insertParticipant(client, tournament, user, entry, round);
@@ -1022,8 +1014,6 @@ async function bulkParticipants({ client, user, params, body }) {
     .map((line) => line.trim())
     .filter(Boolean);
   if (!names.length) throw new ValidationError("Paste at least one participant name");
-  const quotaLimits = await require('../resources/quotas').limits(client, tournament.ownerUserId);
-  require('../resources/quotas').check('tournamentBulk', quotaLimits.tournamentBulk, 0, names.length);
   await assertParticipantCapacityAllowed(client, tournament, names.length);
 
   const waiting = await waitlist.identities(client, tournament.id);
@@ -1079,7 +1069,7 @@ async function updateParticipant({ client, user, params, body }) {
   }
   if (Object.hasOwn(body, "faction") || Object.hasOwn(body, "factions")) {
     patch.factions = normalizeFactions(body, tournament, {
-      allowEmpty: !tournament.startedAt || !tournament.factionDeadline,
+      allowEmpty: !tournament.startedAt || !tbdEnabled(tournament),
       existing: registeredFactions(participant), approved: await registrationCatalog(client, tournament, [body])
     });
     patch.faction = patch.factions[0] || "";
@@ -1317,8 +1307,7 @@ async function restoreParticipant({ client, user, params, body = {} }) {
     throw new HttpError(409, "Only players who entered the draw can return to their seat");
   }
   const listed = participants.filter(isListedParticipant);
-  if ((tournament.registrationLimit && listed.length >= tournament.registrationLimit) ||
-      (tournament.format === TOURNAMENT_FORMATS.SWISS && listed.length >= SWISS_ENTRY_LIMITS.max)) throw new HttpError(409, "Registration limit reached");
+  if (tournament.registrationLimit && listed.length >= tournament.registrationLimit) throw new HttpError(409, "Registration limit reached");
   if (participants.some(p => (isListedParticipant(p) || p.proxySeatId) &&
       (p.displayNameKey === player.displayNameKey || (player.userId && p.userId === player.userId)))) {
     throw new HttpError(409, "Player or display name already participates in this tournament");
@@ -1427,7 +1416,7 @@ async function updateActivePairingsAdmin({ client, user, params, body = {} }) {
   const context = await activePairingsContext(client, user, params, true);
   const { tournament, round, participants, matches, tables, revision } = context;
   if (body.expectedRevision !== revision) throw new HttpError(409, "Round changed. Reopen the pairing editor and try again");
-  if (!Array.isArray(body.matchups) || body.matchups.length > 128 ||
+  if (!Array.isArray(body.matchups) || body.matchups.length > Math.max(128, participants.length) ||
       Object.keys(body).some(key => !["matchups", "expectedRevision", "endsAt", "mission", "removedMatchIds"].includes(key))) {
     throw new ValidationError("Provide the editable round pairings");
   }
@@ -2035,7 +2024,7 @@ async function previewRoundShuffleAdmin({ client, user, params, body = {} }) {
     if (assertNextSwissRoundAllowed(tournament, rounds, matches) !== round) changed();
   }
   const ids = body.participantIds;
-  if (!Array.isArray(ids) || ids.length < 2 || ids.length > SWISS_ENTRY_LIMITS.max || ids.length % 2 ||
+  if (!Array.isArray(ids) || ids.length < 2 || ids.length % 2 ||
       ids.some(id => !Number.isSafeInteger(id) || id <= 0)) {
     throw new ValidationError("Provide complete pairings with distinct players");
   }

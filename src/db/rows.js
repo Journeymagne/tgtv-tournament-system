@@ -29,7 +29,7 @@ const TOURNAMENT_COLUMNS = `
   single_elimination_size, tiebreaker_order, pairing_mode, rating_policy,
   challenge_credit_policy, season_id, approved_ops_id, venue_mode, venue_address, final_results, round_draft,
   participant_mode, team_size, pairing_type, team_tables_locked, registration_limit, waitlist_enabled, captain_pairing_enabled, team_tiebreaker_order,
-  faction_count, faction_reveal_mode, factions_revealed, faction_deadline, registration_deadline, lock_factions, proxy_match, fifth_turn, custom_allowed, classified_only, tac_op_choice,
+  faction_count, faction_reveal_mode, factions_revealed, faction_deadline, tbd_at_start, registration_deadline, lock_factions, proxy_match, fifth_turn, custom_allowed, classified_only, tac_op_choice,
   require_result_confirmation, require_match_tiebreakers, check_in_enabled, swap_limit, swap_required_losses, published_at, started_at,
   completed_at, cancelled_at, created_at, updated_at
 `;
@@ -212,6 +212,7 @@ function mapTournament(row) {
     factionRevealMode: row.faction_reveal_mode || "first_round",
     factionsRevealed: row.factions_revealed === true,
     factionDeadline: toIso(row.faction_deadline),
+    tbdAtStart: row.tbd_at_start === true,
     registrationDeadline: toIso(row.registration_deadline),
     lockFactions: row.lock_factions === true,
     proxyMatch: row.proxy_match === true,

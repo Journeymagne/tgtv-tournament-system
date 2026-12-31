@@ -3,7 +3,7 @@ const { ValidationError } = require("../http/io");
 const { CRIT_OPS, KILLZONES } = require("./kill-teams");
 const { pairScoreBrackets, pairByTP, chooseByTPBye } = require("./tournaments/swiss");
 const { shuffledIds } = require("./tournaments/seeding");
-const { DEFAULT_DOUBLES_TIEBREAKERS, SWISS_ENTRY_LIMITS } = require("./tournaments/constants");
+const { DEFAULT_DOUBLES_TIEBREAKERS, SWISS_MIN_ENTRIES } = require("./tournaments/constants");
 const { wtcDoublesNextAction } = require('./wtc-doubles');
 
 function teamSizeFor(value) {
@@ -100,9 +100,8 @@ function validateTeamTournament(tournament, rosters) {
   }
   const started = tournament.status === "in_progress" || Boolean(tournament.startedAt);
   if (started && !rosters.length) throw new ValidationError("No active rosters remain in this tournament");
-  const { min, max } = SWISS_ENTRY_LIMITS;
-  if (rosters.length < (started ? 1 : min) || rosters.length > max) {
-    throw new ValidationError(`Team Swiss requires ${min}-${max} active rosters`);
+  if (!started && rosters.length < SWISS_MIN_ENTRIES) {
+    throw new ValidationError(`Team Swiss requires at least ${SWISS_MIN_ENTRIES} active rosters`);
   }
   if ((!started || teamSizeFor(tournament) === 2) && rosters.length % 2 !== 0) {
     throw new ValidationError("Team Swiss requires an even number of rosters; bye is not supported");
@@ -432,7 +431,7 @@ function doublesScoring(match, progress = teamMatchProgress(match)) {
 }
 
 function validateTeamLines(tables, venueMode = "tts", size = 3) {
-  if (!Array.isArray(tables) || !tables.length || tables.length % size || tables.length > 128 * size ||
+  if (!Array.isArray(tables) || !tables.length || tables.length % size ||
       tables.some(table => !table || !validTableKillzone(table, venueMode) || !["number", "string"].includes(typeof table.deployment) || !Number.isInteger(Number(table.deployment)) || Number(table.deployment) < 1 || !validLayout(table.killzone, table.deployment))) {
     throw new ValidationError(venueMode === "irl" ? `Configure complete lines of ${size === 3 ? "three" : "two"} tables with valid deployments; Killzones are optional` : "Configure complete lines of three tables with a Killzone and valid deployment on every table");
   }

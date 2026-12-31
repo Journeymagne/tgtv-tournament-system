@@ -53,12 +53,14 @@ test("public tournament cards offer Edit only to authorized users", () => {
         assert.equal((buttons.match(/<a /g) || []).length, isAdmin ? 2 : 1);
         assert.doesNotMatch(buttons, /class="status/);
         assert.doesNotMatch(buttons, /data-my-check-in/);
-        if (["registration_open", "registration_closed", "in_progress"].includes(status)) {
+        if (["registration_closed", "in_progress"].includes(status)) {
           for (const myCheckIn of [false, true]) {
             const card = render({ id: 6, slug: "test-cup", participantMode, status, checkInEnabled: true, myCheckIn });
             assert.match(card, /data-my-check-in="6"/);
             assert.ok(card.includes(`aria-pressed="${myCheckIn}"`));
           }
+        } else {
+          assert.doesNotMatch(render({ id: 6, slug: "test-cup", participantMode, status, checkInEnabled: true, myCheckIn: false }), /data-my-check-in/);
         }
       }
     }

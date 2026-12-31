@@ -85,7 +85,7 @@ test("pairing polling reads rounds once and only loads history after round one",
   }
 });
 
-test("team tournaments require an even number of 4-128 rosters and never create a bye", () => {
+test("team tournaments require an even number of at least four rosters and never create a bye", () => {
   assert.doesNotThrow(() => validateTeamTournament(tournament, rosters));
   assert.throws(() => validateTeamTournament(tournament, rosters.slice(0, 3)), ValidationError);
   assert.throws(() => validateTeamTournament(tournament, [...rosters, { id: 5, seed: 5 }]), /bye is not supported/);
@@ -179,17 +179,17 @@ test("team groups may cross when necessary to avoid an otherwise forced rematch"
   }
 });
 
-test("team draw completes with unavoidable repeats and with the maximum field of 128 rosters", () => {
+test("team draw completes with unavoidable repeats and with a field of 132 rosters", () => {
   const playedEveryone = rosters.flatMap(a => rosters.filter(b => b.id > a.id).map(b => ({
     phase: "completed", rosterAId: a.id, rosterBId: b.id, teamTournamentPointsA: 1, teamTournamentPointsB: 1
   })));
   const repeated = buildNextTeamRound(tournament, rosters, playedEveryone, 3, seededRandom(8));
   assert.deepEqual(repeated.pairings.flatMap(pair => [pair.rosterAId, pair.rosterBId]).sort(), [1, 2, 3, 4]);
-  const field = Array.from({ length: 128 }, (_, index) => ({ id: index + 1, seed: index + 1 }));
+  const field = Array.from({ length: 132 }, (_, index) => ({ id: index + 1, seed: index + 1 }));
   const { pairings } = buildNextTeamRound(tournament, field, winningFirstRound(field.length), 2, seededRandom(9));
-  assert.equal(pairings.length, 64);
-  assert.equal(new Set(pairings.flatMap(pair => [pair.rosterAId, pair.rosterBId])).size, 128);
-  assert.ok(pairings.every(pair => (pair.rosterAId <= 64) === (pair.rosterBId <= 64)));
+  assert.equal(pairings.length, 66);
+  assert.equal(new Set(pairings.flatMap(pair => [pair.rosterAId, pair.rosterBId])).size, 132);
+  assert.ok(pairings.every(pair => (pair.rosterAId <= 66) === (pair.rosterBId <= 66)));
 });
 
 test("started tournaments keep pairing after withdrawals, including odd fields and a single roster", () => {

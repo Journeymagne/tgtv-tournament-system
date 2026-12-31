@@ -1,13 +1,12 @@
 const { ValidationError } = require("../../http/io");
-const { MATCH_STATUSES, ROUND_STATUSES, SWISS_ENTRY_LIMITS } = require("./constants");
+const { MATCH_STATUSES, ROUND_STATUSES, SWISS_MIN_ENTRIES } = require("./constants");
 const { seedParticipants } = require("./seeding");
 const { buildStandings } = require("./standings");
 const { maximumMatchingSize } = require("./maximum-matching");
 
 function validateSwiss(participants, roundCount) {
-  const { min, max } = SWISS_ENTRY_LIMITS;
-  if (participants.length < min || participants.length > max) {
-    throw new ValidationError(`Swiss requires ${min}-${max} active participants`);
+  if (participants.length < SWISS_MIN_ENTRIES) {
+    throw new ValidationError(`Swiss requires at least ${SWISS_MIN_ENTRIES} active participants`);
   }
   if (!Number.isSafeInteger(roundCount) || roundCount < 1) {
     throw new ValidationError("Swiss round count must be 1 or greater");

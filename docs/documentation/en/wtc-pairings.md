@@ -2,7 +2,7 @@ In the 3×3 team format, two teams of three players face each other. Before the 
 
 ## Who your team faces
 
-One of each team's three players serves as captain and represents the team during pairings. Tournaments have an even number of teams, from 4 to 128, so every team has an opponent in every round.
+One of each team's three players serves as captain and represents the team during pairings. A tournament starts with at least four teams. The number of teams must be even so each team has an opponent in the first round.
 
 In the first round, teams from the top half of the seed list face teams from the bottom half. Later opponents are determined by the current team standings. Repeat matchups are avoided where possible, and the organizer confirms the final pairings.
 
